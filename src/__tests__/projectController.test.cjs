@@ -405,6 +405,41 @@ test('result scenes reproduce the bound request after wildcards, across models a
   }
 });
 
+test('restoring descendants replaces previous cut captions and preserves descriptive text', async () => {
+  for (const [source, expected] of [
+    ['항구 · 슬픔 · 컷 4 · 시드 0', '항구 · 슬픔 · 컷 1 · 시드 12'],
+    [
+      '항구 · 슬픔 · 컷 4 · 시드 0 · 컷 6 · 시드 7',
+      '항구 · 슬픔 · 컷 1 · 시드 12',
+    ],
+    ['컷 4 · 시드 0', '컷 1 · 시드 12'],
+    ['의상 컷 4 · 시드 7 메모', '의상 컷 4 · 시드 7 메모 · 컷 1 · 시드 12'],
+  ]) {
+    const f = fixture();
+    f.workspace.scenes[0].name = source;
+    await f.controller.save();
+    const content = f.controller.content();
+    const image = {
+      id: 'result',
+      pngBytes: 2,
+      sceneId: content.scenes[0].id,
+      draft: content.scenes[0].draft,
+      seed: 12,
+    };
+    f.controller.acceptGenerated({
+      project: {
+        ...content,
+        id: f.controller.getSnapshot().id,
+        images: [image],
+      },
+      revision: 'c'.repeat(64),
+    });
+    assert.ok(await f.controller.createSceneFromResult(image.id));
+    assert.equal(f.workspace.scenes.at(-1).name, expected);
+    assert.equal(f.workspace.scenes[0].name, source);
+  }
+});
+
 test('failed result-scene writes, imported PNGs and full projects leave the editor intact', async () => {
   let writes = 0;
   const f = fixture({

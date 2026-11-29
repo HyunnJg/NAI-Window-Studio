@@ -19,7 +19,11 @@ import type { WorkspaceState } from '../preview/workspaceDraft';
 
 function restoredSceneName(source: string | undefined, cut: number, seed: number) {
   const label = `컷 ${cut} · 시드 ${seed}`;
-  const name = source?.trim();
+  // Earlier versions could append the same caption format on every restoration.
+  const name = source?.trim().replace(
+    /(?:(?:^| · )컷 [1-9]\d* · 시드 (?:0|[1-9]\d*))+$/u,
+    '',
+  );
   if (!name) return label;
   const suffix = ` · ${label}`;
   if (name.length + suffix.length <= PROJECT_LIMITS.sceneNameLength)
