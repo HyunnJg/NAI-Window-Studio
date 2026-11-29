@@ -644,6 +644,11 @@ app.on('web-contents-created', (_event, contents) => {
 
         await click('[data-testid=send-live-queue]');
         await until(() => evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('다음 생성')"));
+        // Inspect an earlier result while the remaining requests are running.
+        await until(() => evaluate("document.querySelectorAll('[data-image-id]').length >= 2"));
+        const inspectedId = await evaluate("document.querySelector('[data-image-id]:last-child').dataset.imageId");
+        await click(`[data-image-id="${inspectedId}"]`);
+        assert.ok(requests < 6);
         await until(
           async () =>
             requests === 6 &&
@@ -662,6 +667,31 @@ app.on('web-contents-created', (_event, contents) => {
         lock = path.join(profile, 'projects-v1', id, 'write.lock');
         const saved = JSON.parse(fs.readFileSync(manifest));
         assert.equal(saved.images.length, 6);
+        const inspected = `[data-image-id="${inspectedId}"]`;
+        await until(() => evaluate("document.querySelectorAll('[data-image-id]').length === 6"));
+        assert.equal(await evaluate(`document.querySelector('${inspected}').getAttribute('aria-pressed')`), 'true');
+        await click('[data-testid=follow-latest-result]');
+        assert.equal(await evaluate(`document.querySelector('[data-image-id="${saved.images.at(-1).id}"]').getAttribute('aria-pressed')`), 'true');
+        const togglePicks = '.gallery-export button[aria-pressed]';
+        await click(togglePicks);
+        const sceneId = saved.images.find((image) => image.id === inspectedId).sceneId;
+        await evaluate(`(() => {
+          const filter = document.querySelector('select[aria-label="선별할 씬"]');
+          filter.value = ${JSON.stringify(sceneId)};
+          filter.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await click(inspected);
+        await until(() => evaluate(`document.querySelector('${inspected}').getAttribute('aria-pressed') === 'true'`));
+        await click('#gallery-only-picked');
+        await click(togglePicks);
+        assert.equal(await evaluate("document.querySelectorAll('[data-image-id]').length"), 6);
+        await click(togglePicks);
+        assert.equal(await evaluate(`document.querySelector('select[aria-label="선별할 씬"]').value`), sceneId);
+        assert.equal(await evaluate("document.querySelector('#gallery-only-picked').checked"), true);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-image-id]')].map(b => b.dataset.imageId)"), [inspectedId]);
+        await click(togglePicks);
+        checks.push('inspected cut survived queue updates, latest view resumed, and scene/pick filters survived leaving and re-entering curation');
+
         assert.deepEqual(
           saved.images.map((i) => i.sceneId),
           reserved.items.map((i) => i.sceneId),
@@ -693,7 +723,7 @@ app.on('web-contents-created', (_event, contents) => {
           'real session transport/ASAR-compatible worker stores6 original PNG records in repetition-first order with the confirmed seeds',
         );
         const window = BrowserWindow.fromWebContents(contents);
-        window.setSize(1280, 800);
+        window.setContentSize(1280, 800);
         await until(() => evaluate('innerWidth===1280'));
         if (process.env.SDSTUDIO_GENERATION_SCREENSHOT)
           fs.writeFileSync(
@@ -868,7 +898,7 @@ app.on('web-contents-created', (_event, contents) => {
           'received PNG survives queue storage failure and saves to a new project with no14th request; original lock/11 PNG records stay intact',
         );
         window.setMinimumSize(360, 500);
-        window.setSize(390, 844);
+        window.setContentSize(390, 844);
         await until(() => evaluate('innerWidth===390'));
         assert.equal(
           await evaluate('document.documentElement.scrollWidth<=innerWidth'),

@@ -217,6 +217,7 @@ export default function ConnectedImageHistory({
     if (picks?.has(image.id)) tally.picked += 1;
     counts.set(image.sceneId, tally);
   });
+  const filterPicked = selecting && onlyPicked;
   const scoped =
     selecting && scene ? images.filter((i) => i.sceneId === scene) : images;
   const ids = scoped.filter((i) => picks?.has(i.id)).map((i) => i.id);
@@ -310,8 +311,6 @@ export default function ConnectedImageHistory({
             aria-pressed={selecting}
             onClick={() => {
               setSelecting(!selecting);
-              setScene('');
-              setOnlyPicked(false);
               setExportError('');
             }}
           >
@@ -412,12 +411,12 @@ export default function ConnectedImageHistory({
         {!images.length && (
           <p className="connected-history-empty">아직 이미지가 없습니다.</p>
         )}
-        {onlyPicked && !ids.length && (
+        {filterPicked && !ids.length && (
           <p className="connected-history-empty">선별한 결과가 없습니다.</p>
         )}
         {projectId &&
           [...scoped]
-            .filter((image) => !onlyPicked || picks?.has(image.id))
+            .filter((image) => !filterPicked || picks?.has(image.id))
             .reverse()
             .map((image) => (
               <Thumbnail

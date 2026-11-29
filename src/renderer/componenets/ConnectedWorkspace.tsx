@@ -207,7 +207,16 @@ export default function ConnectedWorkspace({
     projectId: string;
     imageId: string;
   }>();
-  const [selected, setSelected] = useState('');
+  const [pinned, setPinned] = useState<{ projectId: string; imageId: string }>();
+  const pinnedImage =
+    pinned && pinned.projectId === view.id
+      ? images.find((image) => image.id === pinned.imageId)
+      : undefined;
+  const result = pinnedImage ?? images.at(-1);
+  const selected = result?.id ?? '';
+  useEffect(() => {
+    if (pinned && !pinnedImage) setPinned(undefined);
+  }, [pinned, pinnedImage]);
   const [imageURL, setImageURL] = useState('');
   const [importFile, setImportFile] = useState<File>();
   const [metadataUndo, setMetadataUndo] = useState<{
@@ -388,7 +397,6 @@ export default function ConnectedWorkspace({
             current.revision === knownRevision
           ) {
             project.acceptGenerated(queued.latest.snapshot);
-            setSelected(queued.latest.imageId);
           }
         }
         if (alive && epoch === generationEpoch.current) {
@@ -412,13 +420,6 @@ export default function ConnectedWorkspace({
       clearInterval(timer);
     };
   }, [client, project]);
-  useEffect(() => {
-    setSelected((previous) =>
-      images.some((image) => image.id === previous)
-        ? previous
-        : (images.at(-1)?.id ?? ''),
-    );
-  }, [images]);
   useEffect(() => {
     let alive = true;
     let url = '';
@@ -623,7 +624,7 @@ export default function ConnectedWorkspace({
   };
   const accept = (value: GeneratedProject, asNewProject = false) => {
     project.acceptGenerated(value.snapshot, asNewProject);
-    setSelected(value.imageId);
+    setPinned(undefined);
     setMobilePane('result');
     setPending(false);
     setMessage('완료');
@@ -738,7 +739,6 @@ export default function ConnectedWorkspace({
       value.latest.snapshot.project.id === project.getSnapshot().id
     ) {
       project.acceptGenerated(value.latest.snapshot);
-      setSelected(value.latest.imageId);
     }
     const outcome = queueOutcome(value.queue);
     const { error } = outcome;
@@ -874,10 +874,8 @@ export default function ConnectedWorkspace({
       setPhase('');
     }
   };
-  const result = images.find((i) => i.id === selected);
-
   const showResult = (id: string) => {
-    setSelected(id);
+    if (view.id) setPinned({ projectId: view.id, imageId: id });
     setMobilePane('result');
     setSidebarOpen(false);
   };
@@ -1600,6 +1598,15 @@ export default function ConnectedWorkspace({
               className="connected-canvas-actions"
               aria-label="선택 이미지 작업"
             >
+              {pinnedImage && (
+                <button
+                  type="button"
+                  data-testid="follow-latest-result"
+                  onClick={() => setPinned(undefined)}
+                >
+                  최신 결과 따라가기
+                </button>
+              )}
               {result && (
                 <>
                   <button
