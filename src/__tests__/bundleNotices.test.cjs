@@ -297,8 +297,11 @@ test('real ASAR runtime metadata is checked with either path separator and unind
     fs.copyFileSync(path.join(root, doc.source), target);
   }
   const archive = path.join(resources, 'app.asar');
-  const pack = () =>
-    asar.createPackage(path.join(root, 'release/app'), archive);
+  const pack = async () => {
+    // The pinned ASAR writer returns its stream after end(), before all bytes flush.
+    const output = await asar.createPackage(path.join(root, 'release/app'), archive);
+    await require('node:stream/promises').finished(output);
+  };
   await pack();
   const checker = path.resolve(
     __dirname,
