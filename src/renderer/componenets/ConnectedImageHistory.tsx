@@ -1,6 +1,7 @@
 /* eslint react/require-default-props: ["error", {"functions": "defaultArguments"}] */
 /* eslint no-void: off -- Local image loading effects handle fixed UI failures. */
 import { useEffect, useRef, useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import type { GenerationClient } from '../../workspaceGeneration';
 import { projectErrorMessage } from '../projects/projectController';
 import type { ProjectClient, ProjectImage } from '../../workspaceProject';
@@ -128,6 +129,8 @@ function Thumbnail({
 }
 interface Props {
   client: GenerationClient;
+  canvasHost?: HTMLDivElement | null;
+  canvasReady?: boolean;
   projectId: string | undefined;
   images: ProjectImage[];
   selected: string;
@@ -151,6 +154,8 @@ export default function ConnectedImageHistory({
   selected,
   selectedURL,
   onSelect,
+  canvasHost = null,
+  canvasReady = false,
   projects = undefined,
   revision = undefined,
   scenes = [],
@@ -220,6 +225,10 @@ export default function ConnectedImageHistory({
   const filterPicked = selecting && onlyPicked;
   const scoped =
     selecting && scene ? images.filter((i) => i.sceneId === scene) : images;
+  const visible = filterPicked
+    ? scoped.filter((image) => picks?.has(image.id))
+    : scoped;
+  const position = visible.findIndex((image) => image.id === selected);
   const ids = scoped.filter((i) => picks?.has(i.id)).map((i) => i.id);
   const saveIds = selecting
     ? ids
@@ -303,6 +312,63 @@ export default function ConnectedImageHistory({
     images.length > 0 || (projectId && queueSceneIds.length > 0);
   return (
     <>
+      {canvasHost &&
+        projects &&
+        selected &&
+        createPortal(
+          <div
+            className="canvas-review-controls"
+            role="group"
+            aria-label="큰 화면 컷 선별"
+          >
+            <button
+              type="button"
+              disabled={position <= 0}
+              onClick={() => onSelect(visible[position - 1].id)}
+            >
+              이전 컷
+            </button>
+            {position >= 0 && (
+              <span>
+                {position + 1} / {visible.length}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={position + 1 >= visible.length}
+              onClick={() => onSelect(visible[position + 1].id)}
+            >
+              {position < 0 ? '목록 첫 컷 보기' : '다음 컷'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={!!picks?.has(selected)}
+              disabled={
+                position < 0 ||
+                !canvasReady ||
+                !picks ||
+                writing ||
+                saving ||
+                !!pickError
+              }
+              onClick={() => {
+                onSelect(selected);
+                void changePicks([selected], !picks?.has(selected));
+              }}
+            >
+              {picks?.has(selected) ? '현재 컷 선별 해제' : '현재 컷 선별'}
+            </button>
+            {pickError && (
+              <small role="alert">
+                {pickError}{' '}
+                <button type="button" onClick={() => setReload((n) => n + 1)}>
+                  선별 다시 읽기
+                </button>
+              </small>
+            )}
+          </div>,
+          canvasHost,
+        )}
       {projects && showPickControls && (
         <div className="gallery-export" aria-label="결과 저장">
           <button
@@ -415,8 +481,7 @@ export default function ConnectedImageHistory({
           <p className="connected-history-empty">선별한 결과가 없습니다.</p>
         )}
         {projectId &&
-          [...scoped]
-            .filter((image) => !filterPicked || picks?.has(image.id))
+          [...visible]
             .reverse()
             .map((image) => (
               <Thumbnail

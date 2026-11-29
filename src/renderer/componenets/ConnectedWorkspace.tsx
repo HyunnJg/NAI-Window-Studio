@@ -207,7 +207,11 @@ export default function ConnectedWorkspace({
     projectId: string;
     imageId: string;
   }>();
-  const [pinned, setPinned] = useState<{ projectId: string; imageId: string }>();
+  const [pinned, setPinned] = useState<{
+    projectId: string;
+    imageId: string;
+    knownImages: Set<string>;
+  }>();
   const pinnedImage =
     pinned && pinned.projectId === view.id
       ? images.find((image) => image.id === pinned.imageId)
@@ -217,7 +221,23 @@ export default function ConnectedWorkspace({
   useEffect(() => {
     if (pinned && !pinnedImage) setPinned(undefined);
   }, [pinned, pinnedImage]);
-  const [imageURL, setImageURL] = useState('');
+  const newResultCount =
+    pinnedImage && pinned
+      ? images.filter(
+          (image) => !image.origin && !pinned.knownImages.has(image.id),
+        ).length
+      : 0;
+  const [canvasHost, setCanvasHost] = useState<HTMLDivElement | null>(null);
+  const [preview, setPreview] = useState<{
+    projectId: string;
+    id: string;
+    url: string;
+  }>();
+  const [decodedURL, setDecodedURL] = useState('');
+  const imageURL =
+    preview && preview.projectId === view.id && preview.id === selected
+      ? preview.url
+      : '';
   const [importFile, setImportFile] = useState<File>();
   const [metadataUndo, setMetadataUndo] = useState<{
     before: WorkspaceDraft;
@@ -423,17 +443,18 @@ export default function ConnectedWorkspace({
   useEffect(() => {
     let alive = true;
     let url = '';
-    setImageURL('');
-    if (view.id && selected)
+    const projectId = view.id;
+    setPreview(undefined);
+    if (projectId && selected)
       void client
-        .image(view.id, selected)
+        .image(projectId, selected)
         .then((reply) => {
           if (!alive) return undefined;
           const bytes = unwrap(reply);
           url = URL.createObjectURL(
             new Blob([Uint8Array.from(bytes)], { type: 'image/png' }),
           );
-          setImageURL(url);
+          setPreview({ projectId, id: selected, url });
           return undefined;
         })
         .catch((error) => {
@@ -875,7 +896,19 @@ export default function ConnectedWorkspace({
     }
   };
   const showResult = (id: string) => {
-    if (view.id) setPinned({ projectId: view.id, imageId: id });
+    const projectId = view.id;
+    if (projectId) {
+      setPinned((previous) => ({
+        projectId,
+        imageId: id,
+        knownImages:
+          previous?.projectId === projectId
+            ? previous.knownImages
+            : new Set(
+                [...images, ...view.trashedImages].map((image) => image.id),
+              ),
+      }));
+    }
     setMobilePane('result');
     setSidebarOpen(false);
   };
@@ -1602,9 +1635,11 @@ export default function ConnectedWorkspace({
                 <button
                   type="button"
                   data-testid="follow-latest-result"
+                  title="컷을 직접 연 뒤 새로 도착한 결과를 봅니다."
                   onClick={() => setPinned(undefined)}
                 >
                   최신 결과 따라가기
+                  {newResultCount > 0 && ` (새 ${newResultCount}장)`}
                 </button>
               )}
               {result && (
@@ -1921,6 +1956,7 @@ export default function ConnectedWorkspace({
                 }
                 data-testid="generated-png"
                 src={imageURL}
+                onLoad={() => setDecodedURL(imageURL)}
                 alt="프로젝트에 저장된 NovelAI 생성 결과"
                 onError={() =>
                   setMessage(
@@ -1942,15 +1978,24 @@ export default function ConnectedWorkspace({
             )}
           </div>
           {result && (
-            <p className="connected-image-caption" data-testid="generated-seed">
-              {result.origin
-                ? `V3 선별 · ${result.sourceScene} · ${result.filename}`
-                : `${MODELS[modelId(result.draft)]} · 시드 ${result.seed}`}
-              {!result.origin &&
-                result.draft.family === 'v5' &&
-                result.draft.transparentBackground &&
-                ' · 투명 배경 요청'}
-            </p>
+            <div className="canvas-review-footer">
+              <div
+                ref={setCanvasHost}
+                className="connected-canvas-actions"
+              />
+              <p
+                className="connected-image-caption"
+                data-testid="generated-seed"
+              >
+                {result.origin
+                  ? `V3 선별 · ${result.sourceScene} · ${result.filename}`
+                  : `${MODELS[modelId(result.draft)]} · 시드 ${result.seed}`}
+                {!result.origin &&
+                  result.draft.family === 'v5' &&
+                  result.draft.transparentBackground &&
+                  ' · 투명 배경 요청'}
+              </p>
+            </div>
           )}
         </section>
         <aside
@@ -2143,6 +2188,8 @@ export default function ConnectedWorkspace({
                 projectId={view.id}
                 images={images}
                 selected={selected}
+                canvasHost={canvasHost}
+                canvasReady={!!imageURL && decodedURL === imageURL}
                 selectedURL={imageURL}
                 onSelect={showResult}
               />

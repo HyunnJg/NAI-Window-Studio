@@ -7,6 +7,10 @@ const { app, net, session, BrowserWindow, ipcMain } = require('electron');
 const { png } = require('../../src/__tests__/fixtures/nai/png.cjs');
 const JSZip = require('jszip');
 const expectedPNG = png();
+function queuePNG(number) {
+  const pixels = Buffer.from([25 * number, 40, 220, 255, 0, 255, 25 * number, 255]);
+  return require('electron').nativeImage.createFromBitmap(pixels, { width: 2, height: 1 }).toPNG();
+}
 const phase = process.env.SDSTUDIO_GENERATION_PHASE;
 if (phase === 'recipe') {
   global.fetch = async (url, options) => {
@@ -245,7 +249,13 @@ const server = http.createServer(async (request, response) => {
   );
   if (response.destroyed) return;
   response.writeHead(200, { 'Content-Type': 'binary/octet-stream' });
-  response.end(await payload);
+  if (phase === 'queue' && number <= 6) {
+    const zip = new JSZip();
+    zip.file('image.png', queuePNG(number));
+    response.end(await zip.generateAsync({ type: 'nodebuffer' }));
+  } else {
+    response.end(await payload);
+  }
 });
 const originalRequest = net.request.bind(net);
 net.request = (options) => {
@@ -647,7 +657,10 @@ app.on('web-contents-created', (_event, contents) => {
         // Inspect an earlier result while the remaining requests are running.
         await until(() => evaluate("document.querySelectorAll('[data-image-id]').length >= 2"));
         const inspectedId = await evaluate("document.querySelector('[data-image-id]:last-child').dataset.imageId");
-        await click(`[data-image-id="${inspectedId}"]`);
+        const atPin = await evaluate(`(() => {
+          document.querySelector('[data-image-id="${inspectedId}"]').click();
+          return document.querySelectorAll('[data-image-id]').length;
+        })()`);
         assert.ok(requests < 6);
         await until(
           async () =>
@@ -670,6 +683,10 @@ app.on('web-contents-created', (_event, contents) => {
         const inspected = `[data-image-id="${inspectedId}"]`;
         await until(() => evaluate("document.querySelectorAll('[data-image-id]').length === 6"));
         assert.equal(await evaluate(`document.querySelector('${inspected}').getAttribute('aria-pressed')`), 'true');
+        assert.equal(
+          await evaluate("document.querySelector('[data-testid=follow-latest-result]').textContent.trim()"),
+          `최신 결과 따라가기 (새 ${6 - atPin}장)`,
+        );
         await click('[data-testid=follow-latest-result]');
         assert.equal(await evaluate(`document.querySelector('[data-image-id="${saved.images.at(-1).id}"]').getAttribute('aria-pressed')`), 'true');
         const togglePicks = '.gallery-export button[aria-pressed]';
@@ -680,9 +697,58 @@ app.on('web-contents-created', (_event, contents) => {
           filter.value = ${JSON.stringify(sceneId)};
           filter.dispatchEvent(new Event('change', { bubbles: true }));
         })()`);
-        await click(inspected);
-        await until(() => evaluate(`document.querySelector('${inspected}').getAttribute('aria-pressed') === 'true'`));
+        const controls = '.canvas-review-controls';
+        const first = controls + ' button:first-child';
+        const next = controls + ' button:nth-of-type(2)';
+        const pick = controls + ' button[aria-pressed]';
+        const expectCanvas = async (image, marked) => {
+          await until(() => evaluate(`document.querySelector('[data-testid=generated-seed]').textContent.includes('시드 ${image.seed}') &&
+            !document.querySelector('${pick}').disabled &&
+            document.querySelector('${pick}').getAttribute('aria-pressed') === '${marked}'`));
+          const displayed = await evaluate(`(() => {
+            const context = document.createElement('canvas').getContext('2d');
+            context.drawImage(document.querySelector('[data-testid=generated-png]'), 0, 0);
+            return [...context.getImageData(0, 0, 1, 1).data];
+          })()`);
+          assert.deepEqual(displayed, [220, 40, 25 * (saved.images.indexOf(image) + 1), 255]);
+        };
+        const pair = saved.images.filter((image) => image.sceneId === sceneId);
+        assert.equal(pair.length, 2);
+        await click(next); // Enter the filtered list from a different scene.
+        await expectCanvas(pair[0], false);
+        assert.ok(await evaluate(`document.querySelector('${first}').disabled`));
+        await click(pick);
+        await expectCanvas(pair[0], true);
+        await click(next);
+        await expectCanvas(pair[1], false);
+        assert.ok(await evaluate(`document.querySelector('${next}').disabled`));
+        await click(pick);
+        await expectCanvas(pair[1], true);
         await click('#gallery-only-picked');
+        await click(first);
+        await expectCanvas(pair[0], true);
+        const destination = path.join(path.dirname(profile), 'canvas-picks.zip');
+        const { dialog } = require('electron');
+        const originalDialog = dialog.showSaveDialog;
+        try {
+          dialog.showSaveDialog = async () => ({ canceled: false, filePath: destination });
+          await click('[data-testid=gallery-save]');
+          await until(() => fs.existsSync(destination));
+          const zip = await JSZip.loadAsync(fs.readFileSync(destination));
+          assert.equal(Object.keys(zip.files).length, 2);
+          for (const image of pair) {
+            const entry = Object.values(zip.files).find(file => file.name.endsWith(image.id + '.png'));
+            assert.deepEqual(await entry.async('nodebuffer'), queuePNG(saved.images.indexOf(image) + 1));
+          }
+        } finally {
+          dialog.showSaveDialog = originalDialog;
+        }
+        await click(next);
+        await expectCanvas(pair[1], true);
+        await click(pick); // This image leaves the picked-only list.
+        await until(() => evaluate(`document.querySelector('${pick}').disabled && document.querySelectorAll('[data-image-id]').length === 1`));
+        await click(next);
+        await expectCanvas(pair[0], true);
         await click(togglePicks);
         assert.equal(await evaluate("document.querySelectorAll('[data-image-id]').length"), 6);
         await click(togglePicks);
@@ -690,7 +756,7 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(await evaluate("document.querySelector('#gallery-only-picked').checked"), true);
         assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-image-id]')].map(b => b.dataset.imageId)"), [inspectedId]);
         await click(togglePicks);
-        checks.push('inspected cut survived queue updates, latest view resumed, and scene/pick filters survived leaving and re-entering curation');
+        checks.push('canvas pixels, scene navigation bounds, newly arrived count, shared picks and two original PNGs in the export ZIP verified');
 
         assert.deepEqual(
           saved.images.map((i) => i.sceneId),
@@ -700,7 +766,7 @@ app.on('web-contents-created', (_event, contents) => {
           saved.images.map((i) => i.seed),
           reserved.items.map((i) => i.seed),
         );
-        saved.images.forEach((i) =>
+        saved.images.forEach((i, index) =>
           assert.deepEqual(
             fs.readFileSync(
               path.join(
@@ -711,7 +777,7 @@ app.on('web-contents-created', (_event, contents) => {
                 i.sha256 + '.png',
               ),
             ),
-            expectedPNG,
+            queuePNG(index + 1),
           ),
         );
         await until(() =>
