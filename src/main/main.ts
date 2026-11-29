@@ -18,7 +18,7 @@ import { normalizeVertexAccount } from './vertexAccount';
 import { PROVIDERS } from '../recipeAssistant';
 import type { Provider } from '../recipeAssistant';
 import registerGeminiCuts from './geminiCuts';
-import { registerNaiAuth, isTrustedAuthFrame } from './nai/authIpc';
+import { registerNaiAuth, registerImageBalance, isTrustedAuthFrame } from './nai/authIpc';
 import { GenerationJournal } from './nai/generationJournal';
 import { WorkspaceGeneration } from './nai/workspaceGeneration';
 import { registerGeneration } from './nai/generationIpc';
@@ -995,6 +995,8 @@ if (!gotTheLock) {
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
       const offline = () => runtimeOptions.offline;
       registerNaiAuth(ipcMain, tokenStore, offline, trustedFrame);
+      registerImageBalance(ipcMain, tokenStore, offline, trustedFrame,
+        (url, options) => session.defaultSession.fetch(url, options));
       const keys = new Map<Provider, NaiTokenStore>();
       for (const provider of PROVIDERS) {
         const store = new NaiTokenStore(

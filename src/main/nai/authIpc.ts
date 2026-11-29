@@ -1,5 +1,7 @@
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron';
-import type { NaiAuthResult } from '../../naiAuth';
+import type { ImageBalanceResult, NaiAuthResult } from '../../naiAuth';
+import { IMAGE_SUBSCRIPTION_URL, imageAnlasBalance } from '../../imageAnlas';
+import readBoundedJSON from '../vibeResponse';
 import type { Provider } from '../../recipeAssistant';
 import { wrongProviderKey, isProvider } from '../../recipeAssistant';
 import { NaiError } from './errors';
@@ -69,5 +71,48 @@ export function registerNaiAuth(
   handle(`${namespace}-check`, async () => {
     await store.read();
     return { ...(await store.status()), locallyReadable: true };
+  });
+}
+
+export function registerImageBalance(
+  ipc: Pick<IpcMain, 'handle'>,
+  store: NaiTokenStore,
+  offline: () => boolean,
+  trusted: (event: IpcMainInvokeEvent) => boolean,
+  request: (url: string, options: RequestInit) => Promise<Response>,
+) {
+  ipc.handle('nai-image-balance', async (event): Promise<ImageBalanceResult> => {
+    const revision = store.revision;
+    const guard = () => {
+      if (!trusted(event)) throw new NaiError('UNTRUSTED_SENDER');
+      if (offline()) throw new NaiError('OFFLINE');
+      if (revision !== store.revision) throw new NaiError('CANCELLED');
+    };
+    try {
+      guard();
+      const token = await store.read();
+      guard();
+      const response = await request(IMAGE_SUBSCRIPTION_URL, {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new NaiError('HTTP_ERROR');
+      }
+      let balance: number;
+      try {
+        balance = imageAnlasBalance(await readBoundedJSON(response, 64 * 1024));
+      } catch {
+        throw new NaiError('RESPONSE_FORMAT');
+      }
+      guard();
+      return { ok: true, balance };
+    } catch (error) {
+      return { ok: false, code: error instanceof NaiError ? error.code : 'NETWORK' };
+    }
   });
 }

@@ -52,6 +52,7 @@ import type { WorkspaceState, WorkspaceDraft } from '../preview/workspaceDraft';
 import { selectWorkspaceScene } from '../preview/workspaceDraft';
 import { runtimeOptions } from '../runtime';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
+import ImageAnlasBalance from './ImageAnlasBalance';
 import SceneRecipePanel from './SceneRecipePanel';
 import { matchRecipeScenes } from '../generation/sceneRecipe';
 import ConnectedQueueControls from './ConnectedQueueControls';
@@ -1771,6 +1772,9 @@ export default function ConnectedWorkspace({
                 data-testid="high-steps-confirm"
               >
                 <h3>사용량 확인</h3>
+                {!runtimeOptions.offline && window.electron?.naiAuth && (
+                  <ImageAnlasBalance key={singlePlan.ticket} client={window.electron.naiAuth} />
+                )}
                 {requiresAnlasWarning(singlePlan) && (
                   <p>{ANLAS_STEP_WARNING}</p>
                 )}
@@ -1824,6 +1828,9 @@ export default function ConnectedWorkspace({
                   총 {queuePlan.total}회 요청 · 이미지 {queuePlan.total}장 ·
                   간격 {queuePlan.intervalSeconds}초
                 </h3>
+                {!runtimeOptions.offline && window.electron?.naiAuth && (
+                  <ImageAnlasBalance key={queuePlan.ticket} client={window.electron.naiAuth} />
+                )}
                 {queuePlan.settings.map((settings) => (
                   <p key={JSON.stringify(settings)}>
                     {settings.model} · {settings.width}×{settings.height} ·{' '}
