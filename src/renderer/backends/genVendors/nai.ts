@@ -8,6 +8,7 @@ import {
 } from '../imageGen';
 
 import JSZip from 'jszip';
+import { IMAGE_SUBSCRIPTION_URL, imageAnlasBalance } from '../../../imageAnlas';
 import { Buffer } from 'buffer';
 
 import libsodium_wrappers_sumo_1 from 'libsodium-wrappers-sumo';
@@ -199,23 +200,13 @@ export class NovelAiImageGenService implements ImageGenService {
   }
 
   async getRemainCredits(token: string) {
-    const response = await fetch(this.apiEndpoint2 + '/user/subscription', {
+    const response = await fetch(IMAGE_SUBSCRIPTION_URL, {
       headers: { Authorization: `Bearer ${token}` },
       credentials: 'omit',
       redirect: 'error',
     });
     if (!response.ok) throw new Error('HTTP error:' + response.status);
-    const subscription = await response.json();
-    const { fixedTrainingStepsLeft, purchasedTrainingSteps } =
-      subscription?.trainingStepsLeft ?? {};
-    if (
-      !Number.isSafeInteger(fixedTrainingStepsLeft) || fixedTrainingStepsLeft < 0 ||
-      !Number.isSafeInteger(purchasedTrainingSteps) || purchasedTrainingSteps < 0 ||
-      !Number.isSafeInteger(fixedTrainingStepsLeft + purchasedTrainingSteps)
-    ) {
-      throw new Error('Invalid image Anlas balance');
-    }
-    return fixedTrainingStepsLeft + purchasedTrainingSteps;
+    return imageAnlasBalance(await response.json());
   }
 
   async augmentImage(authorization: string, params: ImageAugmentInput) {

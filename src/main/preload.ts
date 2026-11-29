@@ -2,7 +2,7 @@
 /* eslint no-unused-vars: off */
 import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron';
 import { isProvider } from '../recipeAssistant';
-import type { NaiAuthResult } from '../naiAuth';
+import type { ImageBalanceResult, NaiAuthResult } from '../naiAuth';
 import type { CutRequest, CutResult, Provider } from '../recipeAssistant';
 import type { GenerationClient } from '../workspaceGeneration';
 import type { ProjectClient } from '../workspaceProject';
@@ -111,6 +111,7 @@ const electronHandler = {
       ipcRenderer.invoke('network-mode-restart'),
   },
   naiAuth: {
+    balance: (): Promise<ImageBalanceResult> => ipcRenderer.invoke('nai-image-balance'),
     status: (): Promise<NaiAuthResult> => ipcRenderer.invoke('nai-auth-status'),
     setToken: (token: string, remember: boolean): Promise<NaiAuthResult> =>
       ipcRenderer.invoke('nai-auth-set', token, remember),

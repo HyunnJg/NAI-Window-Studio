@@ -19,6 +19,10 @@ export class NaiTokenStore {
 
   private generation = 0;
 
+  get revision(): number {
+    return this.generation;
+  }
+
   private pending?: Promise<NaiTokenStatus>;
 
   private lastAvailable = false;

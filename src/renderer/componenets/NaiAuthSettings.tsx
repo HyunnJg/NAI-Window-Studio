@@ -14,6 +14,7 @@ import {
 import './NaiAuthSettings.css';
 import VibeProviderSettings from './VibeProviderSettings';
 import NetworkModeSettings from './NetworkModeSettings';
+import ImageAnlasBalance from './ImageAnlasBalance';
 import type { NetworkModeClient } from '../../networkMode';
 
 interface Props {
@@ -144,6 +145,9 @@ export default function NaiAuthSettings({
       <p role="status" data-testid="nai-auth-status">
         {tokenStatusLabel(status)}
       </p>
+      {client && !offline && status?.configured && !busy && !networkBusy && (
+        <ImageAnlasBalance client={client} />
+      )}
       {offline && (
         <p>오프라인 모드에서는 토큰을 확인하거나 변경할 수 없습니다.</p>
       )}
