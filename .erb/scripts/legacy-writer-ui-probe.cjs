@@ -50,7 +50,13 @@ module.exports = async ({
   await evaluate(`(() => {
     const original = window.fetch.bind(window), responses = ${JSON.stringify(zips)};
     window.fetch = (url, options) => {
-      if (url === 'https://api.novelai.net/user/data') return Promise.resolve(Response.json({subscription:{trainingStepsLeft:{fixedTrainingStepsLeft:0,purchasedTrainingSteps:0}}}));
+      if (url === 'https://image.novelai.net/user/subscription') {
+        if (window.balanceFixture === 'error') return Promise.resolve(new Response(null, {status: 400}));
+        const steps = window.balanceFixture === 'malformed' ? {fixedTrainingStepsLeft: '3', purchasedTrainingSteps: 1}
+          : window.balanceFixture === 'zero' ? {fixedTrainingStepsLeft: 0, purchasedTrainingSteps: 0}
+          : {fixedTrainingStepsLeft: 3, purchasedTrainingSteps: 4};
+        return Promise.resolve(Response.json({trainingStepsLeft: steps}));
+      }
       if (url === 'https://image.novelai.net/ai/generate-image') {
         if (!responses.length) throw Error('extra generation');
         return Promise.resolve(new Response(Uint8Array.from(atob(responses.shift()), c => c.charCodeAt(0))));
@@ -73,6 +79,16 @@ module.exports = async ({
   assert.equal(fs.existsSync(path.join(root,'vibes','dummy')), false);
   await click('[data-testid=open-legacy]');
   await ready('button.icon-button.nback-sky.mx-1');
+  const balanceShows = (value) => until(() => evaluate(
+    `document.querySelector('[data-testid=legacy-anlas]')?.textContent === ${JSON.stringify(value)}`,
+  ));
+  await evaluate('window.loginService.refresh()');
+  await balanceShows('7');
+  for (const [fixture, expected] of [['error', '조회 불가'], ['zero', '0'], ['malformed', '조회 불가']]) {
+    await evaluate(`(async () => {window.balanceFixture = ${JSON.stringify(fixture)}; await window.loginService.refresh();})()`);
+    await balanceShows(expected);
+  }
+  checks.push('V3 displays the sum, a real zero, and unavailable balances after failed or malformed responses');
   await click('button.icon-button.nback-sky.mx-1');
   await ready('.confirm-window input');
   await fill('.confirm-window input', name);

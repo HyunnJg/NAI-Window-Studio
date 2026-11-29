@@ -199,21 +199,23 @@ export class NovelAiImageGenService implements ImageGenService {
   }
 
   async getRemainCredits(token: string) {
-    const url = this.apiEndpoint;
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    };
-    const reponse = await fetch(url + '/user/data', {
-      method: 'GET',
-      headers: headers,
+    const response = await fetch(this.apiEndpoint2 + '/user/subscription', {
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'omit',
+      redirect: 'error',
     });
-    if (!reponse.ok) {
-      throw new Error('HTTP error:' + reponse.status);
+    if (!response.ok) throw new Error('HTTP error:' + response.status);
+    const subscription = await response.json();
+    const { fixedTrainingStepsLeft, purchasedTrainingSteps } =
+      subscription?.trainingStepsLeft ?? {};
+    if (
+      !Number.isSafeInteger(fixedTrainingStepsLeft) || fixedTrainingStepsLeft < 0 ||
+      !Number.isSafeInteger(purchasedTrainingSteps) || purchasedTrainingSteps < 0 ||
+      !Number.isSafeInteger(fixedTrainingStepsLeft + purchasedTrainingSteps)
+    ) {
+      throw new Error('Invalid image Anlas balance');
     }
-    const res = await reponse.json();
-    const steps = res['subscription']['trainingStepsLeft'];
-    return steps['fixedTrainingStepsLeft'] + steps['purchasedTrainingSteps'];
+    return fixedTrainingStepsLeft + purchasedTrainingSteps;
   }
 
   async augmentImage(authorization: string, params: ImageAugmentInput) {

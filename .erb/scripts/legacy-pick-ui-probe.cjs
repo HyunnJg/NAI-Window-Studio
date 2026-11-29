@@ -66,6 +66,9 @@ module.exports = async ({
       "[...document.querySelectorAll('[data-testid=reference-panel] img')].filter(i=>i.naturalWidth>0).length===2",
     ),
   );
+  await until(() =>
+    evaluate("document.querySelector('[data-testid=project-save]')?.disabled === false"),
+  );
   await click('[data-testid=project-save]');
   await until(() =>
     evaluate(

@@ -8,22 +8,27 @@ import { loginService, backend, taskQueueService } from '../models';
 
 const TobBar = ({ onOpenPreview, onOpenAuth }: { onOpenPreview?: () => void; onOpenAuth?: () => void }) => {
   const [loggedIn, setLoggedIn] = useState(false);
-  const [credits, setCredits] = useState(0);
+  const [credits, setCredits] = useState<number | '조회 중' | '조회 불가'>('조회 중');
 
   useEffect(() => {
-    const onChange = () => {
+    let latestRequest = 0;
+    const onChange = async () => {
+      const request = ++latestRequest;
       setLoggedIn(loginService.loggedIn);
-      (async () => {
-        try {
-          const credits = await backend.getRemainCredits();
-          setCredits(credits);
-        } catch (e) {}
-      })();
+      setCredits('조회 중');
+      if (!loginService.loggedIn || runtimeOptions.offline) return;
+      try {
+        const balance = await backend.getRemainCredits();
+        if (request === latestRequest) setCredits(balance);
+      } catch {
+        if (request === latestRequest) setCredits('조회 불가');
+      }
     };
     onChange();
     loginService.addEventListener('change', onChange);
     taskQueueService.addEventListener('complete', onChange);
     return () => {
+      latestRequest++;
       loginService.removeEventListener('change', onChange);
       taskQueueService.removeEventListener('complete', onChange);
     };
@@ -46,7 +51,7 @@ const TobBar = ({ onOpenPreview, onOpenAuth }: { onOpenPreview?: () => void; onO
         ) : (
           <>
             <span className="text-sub">Anlas: </span>{' '}
-            <span className={`round-tag back-yellow`}>{credits}</span>
+            <span data-testid="legacy-anlas" className={`round-tag back-yellow`}>{credits}</span>
           </>
         )}
       </p>
@@ -60,11 +65,13 @@ const TobBar = ({ onOpenPreview, onOpenAuth }: { onOpenPreview?: () => void; onO
         환경설정
       </button>
       <p className="md:hidden ml-2">
-        {!loggedIn ? (
+        {runtimeOptions.offline ? (
+          <span className="round-tag back-yellow">오프라인</span>
+        ) : !loggedIn ? (
           <span className={`round-tag back-red`}>V3 로그인 안 됨</span>
         ) : (
           <>
-            <span className={`round-tag back-yellow mr-2`}>{credits}</span>
+            <span className={`round-tag back-yellow mr-2`}>Anlas {credits}</span>
           </>
         )}
       </p>
