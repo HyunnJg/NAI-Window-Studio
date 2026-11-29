@@ -389,6 +389,7 @@ test('result scenes reproduce the bound request after wildcards, across models a
     f.edit();
     assert.ok(await f.controller.createSceneFromResult(image.id));
     const restored = f.workspace.scenes.at(-1);
+    assert.equal(restored.name, '컷 1 · 시드 0');
     assert.equal(f.workspace.scenes[0].draft.prompt, 'edited');
     assert.equal(f.workspace.selectedSceneId, restored.id);
     assert.equal(restored.draft.seed, '0');
@@ -459,10 +460,12 @@ test('an edit delivered during result-scene saving remains in the original scene
           });
       }),
   });
+  f.workspace.scenes[0].name = '👩‍🎨'.repeat(22) + ' · 기쁨';
   await f.controller.save();
   const initial = f.controller.content();
   const image = {
     id: 'result',
+    sceneId: initial.scenes[0].id,
     pngBytes: 2,
     draft: initial.scenes[0].draft,
     seed: 7,
@@ -477,5 +480,8 @@ test('an edit delivered during result-scene saving remains in the original scene
   assert.ok(await write);
   assert.equal(f.workspace.scenes[0].draft.prompt, 'edited');
   assert.equal(f.workspace.scenes.at(-1).id, f.workspace.selectedSceneId);
+  const name = f.workspace.scenes.at(-1).name;
+  assert.ok(name.length <= 120);
+  assert.match(name, /^…(?:👩‍🎨)+ · 기쁨 · 컷 1 · 시드 7$/u);
   assert.ok(f.controller.dirty());
 });

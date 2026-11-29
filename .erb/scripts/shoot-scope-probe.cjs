@@ -16,7 +16,7 @@ module.exports = async ({
         )
       ).ok,
     );
-    await fill('#live-prompt', 'synthetic portrait');
+    await fill('#live-prompt', 'synthetic portrait, {rain|sun}');
     await click('[data-testid=transparent-background]');
     await fill('#live-interval', '0');
     await fill('#live-repeats', '2');
@@ -37,17 +37,32 @@ module.exports = async ({
         requests() === 6 &&
         !(await evaluate('window.electron.generation.status()')).value.active,
     );
-    const picks = await evaluate(`(async()=>{
-      const api=window.electron.projects, id=(await api.list()).value[0].id;
-      const {project,revision}=(await api.open(id)).value;
-      const ids=['기쁨','슬픔'].map(name=>{
-        const scene=project.scenes.find(s=>s.name.endsWith(name));
-        return project.images.find(i=>i.sceneId===scene.id).id;
-      });
-      return api.setResultPicks(id,revision,ids,true);
+    const project = await evaluate(`(async () => {
+      const api = window.electron.projects;
+      const { id } = (await api.list()).value[0];
+      return (await api.open(id)).value.project;
     })()`);
-    assert.ok(picks.ok);
-    checks.push('completed three scenes twice and kept picks for two scenes');
+    const pick = '.canvas-review-controls button[aria-pressed]';
+    for (const emotion of ['기쁨', '슬픔']) {
+      const scene = project.scenes.find((s) => s.name.endsWith(emotion));
+      const image = project.images.find((item) => item.sceneId === scene.id);
+      const selector = JSON.stringify(`[data-image-id="${image.id}"]`);
+      await until(() => evaluate(`!!document.querySelector(${selector})`));
+      await evaluate(`document.querySelector(${selector}).dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))`);
+      await until(() => evaluate(`document.activeElement.matches('.canvas-review-controls') &&
+        document.querySelector('[data-testid=generated-seed]').textContent.includes('시드 ${image.seed}') &&
+        document.querySelector('${pick}').matches(':enabled')`));
+      await evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'ㅔ', bubbles: true }))");
+      await until(() => evaluate(`document.querySelector('${pick}').getAttribute('aria-pressed') === 'true'`));
+    }
+    await click('[data-testid=result-create-scene]');
+    await until(() => evaluate("document.querySelector('#live-scene').selectedOptions[0].textContent.includes('슬픔 · 컷')"));
+    const seed = await evaluate("document.querySelector('#live-seed').value");
+    const status = await evaluate("document.querySelector('[data-testid=generation-status]').textContent");
+    assert.ok(status.includes('시드 ' + seed + ' 고정') && status.includes('와일드카드'));
+    assert.match(await evaluate("document.querySelector('#live-prompt').value"), /synthetic portrait, (rain|sun),/);
+    assert.equal(requests(), 6);
+    checks.push('picked two emotions from six cuts and restored sadness with the source name, resolved prompt and seed notice');
   } else {
     await click('[data-testid=project-list]');
     await until(() =>
@@ -59,6 +74,7 @@ module.exports = async ({
         "document.querySelectorAll('[data-queue-scene]:checked').length===3",
       ),
     );
+    assert.match(await evaluate("document.querySelector('#live-scene').selectedOptions[0].textContent"), /슬픔 · 컷 \d+ · 시드 \d+/);
     await until(() =>
       evaluate(
         "(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='선별 (2)');if(b)b.click();return !!b})()",

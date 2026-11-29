@@ -17,6 +17,22 @@ import type {
 import { snapshotWorkspaceScenes } from '../preview/workspaceDraft';
 import type { WorkspaceState } from '../preview/workspaceDraft';
 
+function restoredSceneName(source: string | undefined, cut: number, seed: number) {
+  const label = `컷 ${cut} · 시드 ${seed}`;
+  const name = source?.trim();
+  if (!name) return label;
+  const suffix = ` · ${label}`;
+  if (name.length + suffix.length <= PROJECT_LIMITS.sceneNameLength)
+    return name + suffix;
+
+  // Recipe names end with the emotion or situation. Keep that end intact.
+  const start = name.length + suffix.length + 1 - PROJECT_LIMITS.sceneNameLength;
+  for (const { index } of new Intl.Segmenter('ko').segment(name)) {
+    if (index >= start) return `…${name.slice(index)}${suffix}`;
+  }
+  return label;
+}
+
 export const projectErrorMessage = (code: ProjectErrorCode): string =>
   ({
     PROJECT_INPUT:
@@ -267,7 +283,11 @@ export class ProjectController {
         throw new ProjectError('PROJECT_LIMIT');
       const scene = {
         id: crypto.randomUUID(),
-        name: `컷 ${index + 1} · 시드 ${image.seed}`,
+        name: restoredSceneName(
+          content.scenes.find((item) => item.id === image.sceneId)?.name,
+          index + 1,
+          image.seed,
+        ),
         draft: {
           ...structuredClone(image.draft),
           seedMode: 'fixed' as const,
@@ -284,7 +304,9 @@ export class ProjectController {
           : [...this.content().scenes, scene];
       this.options.apply({ ...saved, project: { ...saved.project, scenes } });
       this.bind(saved, JSON.stringify(content));
-      this.update({ message: `‘${scene.name}’ 씬을 저장했습니다.` });
+      this.update({
+        message: `새 씬을 저장했습니다. 시드 ${image.seed} 고정 · 와일드카드는 이 컷의 선택값 사용`,
+      });
     });
   }
 
