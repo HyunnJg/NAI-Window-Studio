@@ -254,6 +254,40 @@ export class ProjectController {
     });
   }
 
+  async createSceneFromResult(imageId: string) {
+    return this.execute('컷 입력으로 씬 저장 중', async () => {
+      const { id, revision, imageRecords } = this.state;
+      const index = imageRecords.findIndex((image) => image.id === imageId);
+      const image = imageRecords[index];
+      if (!id || !revision || !image || image.origin)
+        throw new ProjectError('PROJECT_INPUT');
+      const editor = this.options.workspace();
+      const content = this.content();
+      if (content.scenes.length >= PROJECT_LIMITS.scenes)
+        throw new ProjectError('PROJECT_LIMIT');
+      const scene = {
+        id: crypto.randomUUID(),
+        name: `컷 ${index + 1} · 시드 ${image.seed}`,
+        draft: {
+          ...structuredClone(image.draft),
+          seedMode: 'fixed' as const,
+          seed: String(image.seed),
+        },
+      };
+      content.scenes.push(scene);
+      content.selectedSceneId = scene.id;
+      const saved = unwrap(await this.client().save(id, revision, content));
+      // Keep editor changes that arrived while the revision was being written.
+      const scenes =
+        this.options.workspace() === editor
+          ? saved.project.scenes
+          : [...this.content().scenes, scene];
+      this.options.apply({ ...saved, project: { ...saved.project, scenes } });
+      this.bind(saved, JSON.stringify(content));
+      this.update({ message: `‘${scene.name}’ 씬을 저장했습니다.` });
+    });
+  }
+
   async copy(inputOnly = false) {
     return this.execute('복사 중', async () => {
       const content = this.content();
