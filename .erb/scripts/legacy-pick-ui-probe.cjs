@@ -8,7 +8,6 @@ const JSZip = require('jszip');
 
 module.exports = async ({
   evaluate,
-  click,
   until,
   checks,
   folder = path.join(
@@ -21,6 +20,12 @@ module.exports = async ({
   filename = 'picked.png',
   prompt = 'imported sky',
 }) => {
+  const click = (selector) => until(() => evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(selector)});
+    if (!button || button.matches(':disabled')) return false;
+    button.click();
+    return true;
+  })()`));
   const bytes = fs.readFileSync(path.join(folder, filename));
   const selected = await evaluate(
     "document.querySelector('[data-image-id][aria-pressed=true]').dataset.imageId",
@@ -65,9 +70,6 @@ module.exports = async ({
     evaluate(
       "[...document.querySelectorAll('[data-testid=reference-panel] img')].filter(i=>i.naturalWidth>0).length===2",
     ),
-  );
-  await until(() =>
-    evaluate("document.querySelector('[data-testid=project-save]')?.disabled === false"),
   );
   await click('[data-testid=project-save]');
   await until(() =>
