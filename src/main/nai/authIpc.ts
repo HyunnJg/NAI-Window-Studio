@@ -100,8 +100,10 @@ export function registerImageBalance(
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) {
-        await response.body?.cancel();
-        throw new NaiError('HTTP_ERROR');
+        await response.body?.cancel().catch(() => undefined);
+        guard();
+        const denied = response.status === 401 || response.status === 403;
+        return { ok: false, code: denied ? 'BALANCE_ACCESS_DENIED' : 'HTTP_ERROR' };
       }
       let balance: number;
       try {

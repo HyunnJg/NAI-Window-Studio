@@ -61,7 +61,10 @@ test('balance errors omit raw subscription fields and reject oversized responses
   registerImageBalance({ handle: (_, fn) => { invoke = fn; } },
     { revision: 0, read: async () => 'fixture' }, () => false, () => true, async () => response);
   for (const [body, status, code] of [
-    ['private error details', 401, 'HTTP_ERROR'],
+    ['private error details', 401, 'BALANCE_ACCESS_DENIED'],
+    ['private error details', 403, 'BALANCE_ACCESS_DENIED'],
+    ['private error details', 429, 'HTTP_ERROR'],
+    ['private error details', 500, 'HTTP_ERROR'],
     ['not JSON', 200, 'RESPONSE_FORMAT'],
     [JSON.stringify(subscription(2, null)), 200, 'RESPONSE_FORMAT'],
     [JSON.stringify({ ...subscription(2, 3), ignored: 'x'.repeat(65536) }), 200, 'RESPONSE_FORMAT'],
@@ -69,4 +72,48 @@ test('balance errors omit raw subscription fields and reject oversized responses
     response = new Response(body, { status });
     assert.deepEqual(await invoke({}), { ok: false, code });
   }
+});
+
+test('a denial received for a previous token does not prompt the user to replace their current token', async () => {
+  let invoke;
+  const store = { revision: 1, read: async () => 'fixture' };
+  registerImageBalance({ handle: (_, fn) => { invoke = fn; } }, store,
+    () => false, () => true, async () => {
+      store.revision++;
+      return new Response(null, { status: 401 });
+    });
+  assert.deepEqual(await invoke({}), { ok: false, code: 'CANCELLED' });
+});
+
+test('a denied balance opens token settings on demand and retry replaces the message with a real zero', async (t) => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const Balance = require('../renderer/componenets/ImageAnlasBalance').default;
+  let opened = 0;
+  let reply = { ok: false, code: 'BALANCE_ACCESS_DENIED' };
+  let view;
+  await act(async () => {
+    view = create(React.createElement(Balance, {
+      client: { balance: async () => reply },
+      onOpenAuth: () => { opened++; },
+    }));
+  });
+  t.after(() => act(() => view.unmount()));
+  const refresh = () => act(async () => {
+    await view.root.findByProps({ 'data-testid': 'image-balance-read' }).props.onClick();
+  });
+  const settings = () => view.root.findAllByType('button').filter(b => b.children.includes('API 토큰 설정 열기'));
+  const message = () => view.root.findByProps({ role: 'status' }).children.join('');
+  await refresh();
+  assert.match(message(), /등록한 API 토큰을 확인/);
+  assert.equal(opened, 0);
+  act(() => settings()[0].props.onClick());
+  assert.equal(opened, 1);
+  reply = { ok: false, code: 'NETWORK' };
+  await refresh();
+  assert.match(message(), /연결을 확인/);
+  assert.equal(settings().length, 0);
+  reply = { ok: true, balance: 0 };
+  await refresh();
+  assert.equal(message(), '조회한 잔액 0 Anlas');
 });
