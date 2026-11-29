@@ -109,6 +109,10 @@ test('a denied balance opens token settings on demand and retry replaces the mes
   assert.equal(opened, 0);
   act(() => settings()[0].props.onClick());
   assert.equal(opened, 1);
+  reply = { ok: false, code: 'CANCELLED' };
+  await refresh();
+  assert.match(message(), /토큰 상태가 바뀌었습니다/);
+  assert.equal(settings().length, 0);
   reply = { ok: false, code: 'NETWORK' };
   await refresh();
   assert.match(message(), /연결을 확인/);

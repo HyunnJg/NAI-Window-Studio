@@ -64,3 +64,28 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./.erb/scripts/windows-update-check.ps1
+      - name: Keep the Windows installer used by the upgrade checks
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-x64-installer
+          path: release/build/* Setup *.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  released-project-upgrade:
+    needs: desktop
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v6
+        with:
+          name: windows-x64-installer
+          path: release/build/candidate
+      - name: Install the published rc.2, save a project and reopen it after the update
+        shell: pwsh
+        run: ./.erb/scripts/windows-released-update.ps1
