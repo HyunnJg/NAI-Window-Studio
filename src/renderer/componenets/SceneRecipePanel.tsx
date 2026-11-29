@@ -1,6 +1,7 @@
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { createPortal } from 'react-dom';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { PROJECT_LIMITS } from '../../workspaceProject';
 import RecipeAssistant from './RecipeAssistant';
 import { characterLimit } from '../../workspaceCatalog';
 import {
@@ -16,6 +17,7 @@ import {
   emotionCuts,
   recipeHasPlaceholder,
   buildRecipeScenes,
+  matchRecipeScenes,
   validRecipe,
   validCutStrength,
   cutParagraphStart,
@@ -68,6 +70,7 @@ export default function SceneRecipePanel({
   const [emotions, setEmotions] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(0);
   const panel = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
   const [deleteName, setDeleteName] = useState('');
   const [applied, setApplied] = useState<{
     before: SceneRecipe;
@@ -125,6 +128,26 @@ export default function SceneRecipePanel({
   const hasCuts = recipe.situations.some((row) => row.cutMode);
   const jobs = recipeJobs(recipe);
   const count = jobs.length;
+  const preview = useMemo(() => {
+    if (!open || !count || count > 60) return undefined;
+    try {
+      const scenes = buildRecipeScenes(
+        recipe,
+        base,
+        presets,
+        60,
+        () => '',
+        sources,
+      );
+      const added = matchRecipeScenes(sources, scenes).additions.length;
+      return { scenes, added };
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+  }, [open, count, recipe, base, presets, sources]);
+  const remaining = PROJECT_LIMITS.scenes - sources.length;
+  const exceedsCapacity =
+    preview?.added !== undefined && preview.added > remaining;
   const references = recipeReferenceChoices(sources);
   const currentCards = sceneReferences(base.draft);
   const jobCards = jobs.map(({ characterId }) =>
@@ -156,6 +179,7 @@ export default function SceneRecipePanel({
   return (
     <details
       ref={panel}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
       className="workspace-saved-presets"
       data-testid="scene-recipe"
     >
@@ -587,11 +611,23 @@ export default function SceneRecipePanel({
           {count * repeats > 60 &&
             ' · 한 번에 60장까지 예약할 수 있습니다. 감정·인물 또는 반복 횟수를 줄이세요.'}
         </p>
+        {preview?.added !== undefined && (
+          <p data-testid="recipe-scene-counts">
+            새 씬 {preview.added}개 · 기존 씬 {count - preview.added}개 재사용
+            {exceedsCapacity
+              ? ` · 남은 씬 자리는 ${remaining}개입니다. 조합을 줄이거나 씬을 정리하세요.`
+              : preview.added > 0 &&
+                ' · 예약 검토를 열면 새 씬을 저장합니다. 전송을 취소해도 씬은 남습니다.'}
+          </p>
+        )}
+        {preview?.error && <p role="alert">{preview.error}</p>}
         <button
           data-testid="prepare-recipe"
           type="button"
           disabled={
             !canPrepare ||
+            !preview?.scenes ||
+            exceedsCapacity ||
             missingReference ||
             !count ||
             !Number.isInteger(repeats) ||
@@ -600,15 +636,12 @@ export default function SceneRecipePanel({
           }
           onClick={() => {
             try {
+              if (!preview?.scenes || exceedsCapacity) return;
               onCreate(
-                buildRecipeScenes(
-                  recipe,
-                  base,
-                  presets,
-                  60,
-                  () => crypto.randomUUID(),
-                  sources,
-                ),
+                preview.scenes.map((scene) => ({
+                  ...scene,
+                  id: crypto.randomUUID(),
+                })),
               );
               setError('');
             } catch (e) {

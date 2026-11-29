@@ -102,6 +102,15 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   checks.push('named recipe reloads from profile storage');
   await fill('#live-interval', '0');
   await fill('#live-repeats', '2');
+  const counts = () => evaluate("document.querySelector('[data-testid=recipe-scene-counts]')?.textContent");
+  assert.match(await counts(), /새 씬 1개 · 기존 씬 0개 재사용.*전송을 취소해도 씬은 남습니다/);
+  const beforeReview = await evaluate("document.querySelector('#live-scene').length");
+  await click('[data-testid=prepare-recipe]');
+  await until(() => evaluate("!!document.querySelector('[data-testid=queue-confirm]')"));
+  await click('[data-testid=queue-confirm] button:last-of-type');
+  await until(async () => (await counts())?.includes('새 씬 0개 · 기존 씬 1개 재사용'));
+  assert.equal(await evaluate("document.querySelector('#live-scene').length"), beforeReview + 1);
+  assert.equal(requests(), 0);
   await click('[data-testid=prepare-recipe]');
   await until(() =>
     evaluate("!!document.querySelector('[data-testid=queue-confirm]')"),
@@ -112,6 +121,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     ),
   );
   assert.equal(requests(), 0);
+  assert.equal(await evaluate("document.querySelector('#live-scene').length"), beforeReview + 1);
   checks.push(
     'recipe created a persisted scene and prepared two jobs without sending',
   );
@@ -145,7 +155,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   );
   await click('[data-testid=image-use-variation]');
   await until(() =>
-    evaluate("!!document.querySelector('[data-testid=reference-panel] img')"),
+    evaluate("!!document.querySelector('[data-testid=reference-panel] img') && !document.querySelector('[data-testid=add-recipe-cut]').matches(':disabled')"),
   );
   const panel = '[data-testid=scene-recipe]';
   await select(panel + ' select', ' ');

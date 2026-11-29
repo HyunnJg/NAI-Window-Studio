@@ -180,6 +180,28 @@ export function recipeReferences(
   return card && [card, ...current.slice(1).filter((r) => r.id !== card.id)];
 }
 
+export function matchRecipeScenes(
+  existing: WorkspaceScene[],
+  candidates: WorkspaceScene[],
+) {
+  const key = (s: WorkspaceScene) => JSON.stringify([s.name, s.draft]);
+  const available = new Map<string, string[]>();
+  for (const scene of existing) {
+    const signature = key(scene);
+    const ids = available.get(signature);
+    if (ids) ids.push(scene.id);
+    else available.set(signature, [scene.id]);
+  }
+  const additions: WorkspaceScene[] = [];
+  const ids = candidates.map((candidate) => {
+    const reusable = available.get(key(candidate))?.shift();
+    if (reusable !== undefined) return reusable;
+    additions.push(candidate);
+    return candidate.id;
+  });
+  return { ids, additions };
+}
+
 export function buildRecipeScenes(
   recipe: SceneRecipe,
   base: WorkspaceScene,

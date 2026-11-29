@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom';
 import {
   useEffect,
+  useMemo,
   useCallback,
   useState,
   useRef,
@@ -52,6 +53,7 @@ import { selectWorkspaceScene } from '../preview/workspaceDraft';
 import { runtimeOptions } from '../runtime';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
 import SceneRecipePanel from './SceneRecipePanel';
+import { matchRecipeScenes } from '../generation/sceneRecipe';
 import ConnectedQueueControls from './ConnectedQueueControls';
 import ConnectedCharacters from './ConnectedCharacters';
 import ConnectedImageHistory from './ConnectedImageHistory';
@@ -143,6 +145,15 @@ export default function ConnectedWorkspace({
   const client: GenerationClient = window.electron.generation;
   const { projects }: { projects: ProjectClient } = window.electron;
   const view = useSyncExternalStore(project.subscribe, project.getSnapshot);
+  const recipeSources = useMemo(
+    () =>
+      state.scenes.map((scene) =>
+        scene.id === state.selectedSceneId
+          ? { ...scene, draft: state.draft }
+          : scene,
+      ),
+    [state.scenes, state.selectedSceneId, state.draft],
+  );
   const operation = useRef(false);
   const generationEpoch = useRef(0);
   const [phase, setPhase] = useState('');
@@ -2054,12 +2065,7 @@ export default function ConnectedWorkspace({
             <SceneRecipePanel
               key={view.inputEpoch}
               presets={presets}
-              base={{
-                id: state.selectedSceneId,
-                name: state.scenes.find((s) => s.id === state.selectedSceneId)!
-                  .name,
-                draft: state.draft,
-              }}
+              base={recipeSources.find((s) => s.id === state.selectedSceneId)!}
               repeats={Number(repeats)}
               vibeOpen={vibeOpen}
               onVibeClose={() => setVibeOpen(false)}
@@ -2072,32 +2078,16 @@ export default function ConnectedWorkspace({
                 setRepeats(String(count));
                 setQueuePlan(undefined);
               }}
-              sources={state.scenes.map((s) =>
-                s.id === state.selectedSceneId
-                  ? { ...s, draft: state.draft }
-                  : s,
-              )}
+              sources={recipeSources}
               disabled={locked}
               canPrepare={
                 !interruption && !runtimeOptions.offline && intervalValid
               }
               onCreate={(scenes) => {
                 const existing = project.content().scenes;
-                const chosenIds = new Set<string>();
-                const additions = scenes.filter((candidate) => {
-                  const same = existing.find(
-                    (s) =>
-                      !chosenIds.has(s.id) &&
-                      s.name === candidate.name &&
-                      JSON.stringify(s.draft) ===
-                        JSON.stringify(candidate.draft),
-                  );
-                  chosenIds.add(same?.id ?? candidate.id);
-                  return !same;
-                });
+                const { ids, additions } = matchRecipeScenes(existing, scenes);
                 if (existing.length + additions.length > PROJECT_LIMITS.scenes)
                   throw Error('프로젝트에 조합을 담을 씬 자리가 부족합니다.');
-                const ids = [...chosenIds];
                 flushSync(() => {
                   setState((old) => ({
                     ...old,
