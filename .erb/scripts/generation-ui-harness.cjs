@@ -658,10 +658,11 @@ app.on('web-contents-created', (_event, contents) => {
         await until(() => evaluate("document.querySelectorAll('[data-image-id]').length >= 2"));
         const inspectedId = await evaluate("document.querySelector('[data-image-id]:last-child').dataset.imageId");
         const atPin = await evaluate(`(() => {
-          document.querySelector('[data-image-id="${inspectedId}"]').click();
+          document.querySelector('[data-image-id="${inspectedId}"]').dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
           return document.querySelectorAll('[data-image-id]').length;
         })()`);
         assert.ok(requests < 6);
+        assert.ok(await evaluate("document.activeElement.matches('.canvas-review-controls')"));
         await until(
           async () =>
             requests === 6 &&
@@ -713,10 +714,10 @@ app.on('web-contents-created', (_event, contents) => {
           assert.deepEqual(displayed, [220, 40, 25 * (saved.images.indexOf(image) + 1), 255]);
         };
         const pair = saved.images.filter((image) => image.sceneId === sceneId);
-        const key = (selector, value) => evaluate(`(() => {
+        const key = (selector, value, options = {}) => evaluate(`(() => {
           const target = document.querySelector(${JSON.stringify(selector)});
           target.focus();
-          return target.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(value)}, bubbles: true, cancelable: true }));
+          return target.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(value)}, ...${JSON.stringify(options)}, bubbles: true, cancelable: true }));
         })()`);
         assert.equal(pair.length, 2);
         await click(next); // Enter the filtered list from a different scene.
@@ -725,7 +726,12 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(await key('#live-prompt', 'p'), true);
         assert.equal(await key('#live-prompt', 'ArrowRight'), true);
         await expectCanvas(pair[0], false);
-        assert.equal(await key(controls, 'p'), false);
+        const koreanP = { code: 'KeyP', isComposing: true };
+        assert.equal(await key('#live-prompt', 'ㅔ', koreanP), true);
+        assert.equal(await key(controls, 'ㅔ', { ...koreanP, ctrlKey: true }), true);
+        assert.equal(await key(controls, 'ㅔ', { ...koreanP, repeat: true }), false);
+        await expectCanvas(pair[0], false);
+        assert.equal(await key(controls, 'ㅔ', koreanP), false);
         await expectCanvas(pair[0], true);
         assert.equal(await key(controls, 'ArrowRight'), false);
         await expectCanvas(pair[1], false);

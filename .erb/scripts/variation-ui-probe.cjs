@@ -154,4 +154,16 @@ module.exports = async ({
   checks.push(
     'reusing the canvas result creates a second independent record and preserves the first',
   );
+  await until(() => evaluate("document.querySelector('[data-testid=result-create-scene]')?.matches(':enabled')"));
+  await fill('#live-prompt', 'unfinished edit kept in source scene');
+  await click('[data-testid=result-create-scene]');
+  await until(() => evaluate("document.querySelector('#live-scene').options.length === 2 && document.querySelector('#live-seed-mode').value === 'fixed'"));
+  await until(() => evaluate("[...document.querySelectorAll('[data-testid=reference-panel] img')].filter(img => img.naturalWidth > 0).length === 2"));
+  const restored = await open();
+  assert.equal(restored.scenes[0].draft.prompt, 'unfinished edit kept in source scene');
+  assert.equal(restored.selectedSceneId, restored.scenes[1].id);
+  assert.deepEqual(restored.scenes[1].draft, { ...second.draft, seedMode: 'fixed', seed: String(second.seed) });
+  assert.deepEqual(restored.images, [first, second]);
+  assert.equal(requestCount(), 2);
+  checks.push('restoring a result saves the current edit and opens the fixed-seed scene with both stored asset previews without generating');
 };

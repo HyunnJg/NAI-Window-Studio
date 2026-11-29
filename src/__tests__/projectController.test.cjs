@@ -74,7 +74,7 @@ function fixture(overrides = {}) {
         ...createWorkspaceState(),
         scenes: s.project.scenes,
         selectedSceneId: s.project.selectedSceneId,
-        draft: s.project.scenes[0].draft,
+        draft: s.project.scenes.find((scene) => scene.id === s.project.selectedSceneId).draft,
       };
     },
   });
@@ -307,4 +307,175 @@ test('preset presentation scope changes on new input and explicit reopen, not ro
   assert.equal(controller.getSnapshot().inputEpoch,initial+1);
   await controller.open(controller.getSnapshot().id);
   assert.equal(controller.getSnapshot().inputEpoch,initial+2);
+});
+
+test('result scenes reproduce the bound request after wildcards, across models and image inputs', async () => {
+  const { randomUUID } = require('node:crypto');
+  const {
+    createConnectedWorkspaceState,
+  } = require('../renderer/generation/connectedDraft');
+  const { bindBasicGeneration } = require('../main/nai/workspaceBinding');
+  const asset = () => ({
+    id: randomUUID(),
+    sourceHash: 'a'.repeat(64),
+    uploadHash: 'b'.repeat(64),
+    sourceBytes: 2,
+    uploadBytes: 2,
+    width: 832,
+    height: 1216,
+  });
+  const cards = ['character', 'outfit', 'style'].map((role, i) => ({
+    ...asset(),
+    role,
+    strength: i + 1,
+    preferSameOutfit: false,
+  }));
+  const data = Uint8Array.of(1, 2);
+  const v5 = createConnectedWorkspaceState().draft;
+  const legacy = createConnectedWorkspaceState('v4.5').draft;
+  for (const [draft, uploads] of [
+    [
+      {
+        ...v5,
+        transparentBackground: true,
+        reference: cards[0],
+        additionalReferences: cards.slice(1),
+        img2img: { ...asset(), strength: 0.45, noise: 0.1 },
+      },
+      { references: [data, Uint8Array.of(3), Uint8Array.of(4)], img2img: data },
+    ],
+    [
+      {
+        ...legacy,
+        model: 'nai-diffusion-3',
+        resolution: '832x1216',
+        inpaintSource: asset(),
+        inpaintMask: asset(),
+      },
+      { inpaintSource: data, inpaintMask: Uint8Array.of(5) },
+    ],
+    [legacy, {}],
+  ]) {
+    const source = {
+      id: 'removed-scene',
+      draft: {
+        ...draft,
+        prompt: '<set.weather>',
+        pieces: [{ key: 'set.weather', text: '{rain|sun}' }],
+      },
+    };
+    const bound = bindBasicGeneration(source, () => 0, uploads);
+    const image = { ...bound.input, id: randomUUID(), pngBytes: 2 };
+    let snapshot;
+    const f = fixture({
+      save: async (id, revision, content) => {
+        assert.equal(revision, snapshot.revision);
+        return {
+          ok: true,
+          value: { ...snapshot, project: { ...snapshot.project, ...content } },
+        };
+      },
+    });
+    await f.controller.save();
+    snapshot = {
+      revision: 'c'.repeat(64),
+      project: {
+        ...f.controller.content(),
+        id: f.controller.getSnapshot().id,
+        images: [image],
+      },
+    };
+    f.controller.acceptGenerated(snapshot);
+    f.edit();
+    assert.ok(await f.controller.createSceneFromResult(image.id));
+    const restored = f.workspace.scenes.at(-1);
+    assert.equal(f.workspace.scenes[0].draft.prompt, 'edited');
+    assert.equal(f.workspace.selectedSceneId, restored.id);
+    assert.equal(restored.draft.seed, '0');
+    assert.deepEqual(f.workspace.draft, {
+      ...image.draft,
+      seedMode: 'fixed',
+      seed: '0',
+    });
+    assert.deepEqual(
+      bindBasicGeneration(restored, assert.fail, uploads).request,
+      bound.request,
+    );
+  }
+});
+
+test('failed result-scene writes, imported PNGs and full projects leave the editor intact', async () => {
+  let writes = 0;
+  const f = fixture({
+    save: async () => {
+      writes++;
+      return { ok: false, code: 'PROJECT_CONFLICT' };
+    },
+  });
+  await f.controller.save();
+  const initial = f.controller.content();
+  const image = {
+    id: 'result',
+    pngBytes: 2,
+    draft: initial.scenes[0].draft,
+    seed: 7,
+  };
+  f.controller.acceptGenerated({
+    project: {
+      ...initial,
+      id: f.controller.getSnapshot().id,
+      images: [image, { id: 'imported', origin: 'v3-pick', pngBytes: 2 }],
+    },
+    revision: 'c'.repeat(64),
+  });
+  f.edit();
+  const before = structuredClone(f.workspace);
+  assert.equal(await f.controller.createSceneFromResult('imported'), false);
+  assert.equal(await f.controller.createSceneFromResult('missing'), false);
+  assert.equal(writes, 0);
+  assert.equal(await f.controller.createSceneFromResult('result'), false);
+  assert.equal(f.controller.getSnapshot().error, 'PROJECT_CONFLICT');
+  assert.deepEqual(f.workspace, before);
+  const { scenes } = require('../workspaceProject').PROJECT_LIMITS;
+  while (f.workspace.scenes.length < scenes)
+    f.workspace.scenes.push({
+      ...initial.scenes[0],
+      id: String(f.workspace.scenes.length),
+    });
+  assert.equal(await f.controller.createSceneFromResult('result'), false);
+  assert.equal(f.controller.getSnapshot().error, 'PROJECT_LIMIT');
+  assert.equal(writes, 1);
+});
+
+test('an edit delivered during result-scene saving remains in the original scene and stays dirty', async () => {
+  let finish;
+  const f = fixture({
+    save: (id, revision, content) =>
+      new Promise((resolve) => {
+        finish = () =>
+          resolve({
+            ok: true,
+            value: { project: { ...content, id, images: [image] }, revision },
+          });
+      }),
+  });
+  await f.controller.save();
+  const initial = f.controller.content();
+  const image = {
+    id: 'result',
+    pngBytes: 2,
+    draft: initial.scenes[0].draft,
+    seed: 7,
+  };
+  f.controller.acceptGenerated({
+    project: { ...initial, id: f.controller.getSnapshot().id, images: [image] },
+    revision: 'c'.repeat(64),
+  });
+  const write = f.controller.createSceneFromResult(image.id);
+  f.edit();
+  finish();
+  assert.ok(await write);
+  assert.equal(f.workspace.scenes[0].draft.prompt, 'edited');
+  assert.equal(f.workspace.scenes.at(-1).id, f.workspace.selectedSceneId);
+  assert.ok(f.controller.dirty());
 });

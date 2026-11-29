@@ -1655,6 +1655,32 @@ export default function ConnectedWorkspace({
               )}
               {result && (
                 <>
+                  {!result.origin && (
+                    <button
+                      type="button"
+                      data-testid="result-create-scene"
+                      disabled={
+                        locked || !imageURL || imageURL !== decodedURL ||
+                        state.scenes.length >= PROJECT_LIMITS.scenes
+                      }
+                      title={
+                        state.scenes.length >= PROJECT_LIMITS.scenes
+                          ? `프로젝트에 씬이 ${PROJECT_LIMITS.scenes}개 있습니다. 씬을 정리하면 추가할 수 있습니다.`
+                          : '현재 편집을 함께 저장하고, 이 컷의 생성 입력과 시드를 새 씬에서 엽니다.'
+                      }
+                      onClick={async () => {
+                        if (operation.current) return;
+                        if (!(await project.createSceneFromResult(result.id))) return;
+                        setSinglePlan(undefined);
+                        setQueuePlan(undefined);
+                        setSidebarOpen(false);
+                        setMobilePane('input');
+                        setMessage('');
+                      }}
+                    >
+                      이 컷의 입력으로 새 씬
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={locked}

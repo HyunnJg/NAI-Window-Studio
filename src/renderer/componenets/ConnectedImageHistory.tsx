@@ -17,7 +17,7 @@ interface ThumbnailProps {
   selectedURL: string;
   load: () => ReturnType<GenerationClient['image']>;
   queue: ThumbnailQueue;
-  onSelect: () => void;
+  onSelect: (pointer: boolean) => void;
   actionLabel: string;
   disabled: boolean;
 }
@@ -93,7 +93,7 @@ function Thumbnail({
       data-image-id={image.id}
       data-restore-result={actionLabel ? image.id : undefined}
       disabled={disabled}
-      onClick={onSelect}
+      onClick={(e) => onSelect(e.detail > 0)}
     >
       {(editingPicks || marked) && (
         <span
@@ -295,11 +295,6 @@ export default function ConnectedImageHistory({
       setSaving(false);
     }
   };
-  const select = (id: string) => {
-    if (selecting) void changePicks([id], !picks?.has(id));
-    else onSelect(id);
-  };
-
   const getLoader = (id: string) => {
     let loader = loaders.get(id);
     if (!loader) {
@@ -344,19 +339,13 @@ export default function ConnectedImageHistory({
             role="group"
             aria-label="큰 화면 컷 선별"
             onKeyDown={(e) => {
-              if (
-                e.altKey ||
-                e.ctrlKey ||
-                e.metaKey ||
-                e.shiftKey ||
-                e.nativeEvent.isComposing
-              )
-                return;
-              if (e.key === 'ArrowLeft') move(-1);
-              else if (e.key === 'ArrowRight') move(1);
-              else if (e.key.toLowerCase() === 'p') {
+              if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+              if (e.code === 'KeyP' || e.key.toLowerCase() === 'p') {
                 if (!e.repeat) toggleCurrent();
-              } else return;
+              } else if (e.nativeEvent.isComposing) return;
+              else if (e.key === 'ArrowLeft') move(-1);
+              else if (e.key === 'ArrowRight') move(1);
+              else return;
               e.preventDefault();
             }}
           >
@@ -514,28 +503,34 @@ export default function ConnectedImageHistory({
           <p className="connected-history-empty">선별한 결과가 없습니다.</p>
         )}
         {projectId &&
-          [...visible]
-            .reverse()
-            .map((image) => (
-              <Thumbnail
-                key={`${projectId}:${image.id}`}
-                image={image}
-                number={images.indexOf(image) + 1}
-                selected={selected === image.id}
-                selectedURL={selectedURL}
-                load={getLoader(image.id)}
-                queue={queue}
-                marked={picks?.has(image.id)}
-                editingPicks={selecting}
-                onSelect={() => select(image.id)}
-                actionLabel={actionLabel}
-                disabled={
-                  disabled ||
-                  saving ||
-                  (selecting && (writing || !picks || !!pickError))
+          [...visible].reverse().map((image) => (
+            <Thumbnail
+              key={`${projectId}:${image.id}`}
+              image={image}
+              number={images.indexOf(image) + 1}
+              selected={selected === image.id}
+              selectedURL={selectedURL}
+              load={getLoader(image.id)}
+              queue={queue}
+              marked={picks?.has(image.id)}
+              editingPicks={selecting}
+              onSelect={(pointer) => {
+                if (selecting) {
+                  void changePicks([image.id], !picks?.has(image.id));
+                } else {
+                  onSelect(image.id);
+                  if (pointer)
+                    reviewControls.current?.focus({ preventScroll: true });
                 }
-              />
-            ))}
+              }}
+              actionLabel={actionLabel}
+              disabled={
+                disabled ||
+                saving ||
+                (selecting && (writing || !picks || !!pickError))
+              }
+            />
+          ))}
       </div>
     </>
   );
