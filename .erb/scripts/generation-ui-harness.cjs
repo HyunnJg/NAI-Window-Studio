@@ -713,19 +713,27 @@ app.on('web-contents-created', (_event, contents) => {
           assert.deepEqual(displayed, [220, 40, 25 * (saved.images.indexOf(image) + 1), 255]);
         };
         const pair = saved.images.filter((image) => image.sceneId === sceneId);
+        const key = (selector, value) => evaluate(`(() => {
+          const target = document.querySelector(${JSON.stringify(selector)});
+          target.focus();
+          return target.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(value)}, bubbles: true, cancelable: true }));
+        })()`);
         assert.equal(pair.length, 2);
         await click(next); // Enter the filtered list from a different scene.
         await expectCanvas(pair[0], false);
         assert.ok(await evaluate(`document.querySelector('${first}').disabled`));
-        await click(pick);
+        assert.equal(await key('#live-prompt', 'p'), true);
+        assert.equal(await key('#live-prompt', 'ArrowRight'), true);
+        await expectCanvas(pair[0], false);
+        assert.equal(await key(controls, 'p'), false);
         await expectCanvas(pair[0], true);
-        await click(next);
+        assert.equal(await key(controls, 'ArrowRight'), false);
         await expectCanvas(pair[1], false);
         assert.ok(await evaluate(`document.querySelector('${next}').disabled`));
         await click(pick);
         await expectCanvas(pair[1], true);
         await click('#gallery-only-picked');
-        await click(first);
+        assert.equal(await key(controls, 'ArrowLeft'), false);
         await expectCanvas(pair[0], true);
         const destination = path.join(path.dirname(profile), 'canvas-picks.zip');
         const { dialog } = require('electron');

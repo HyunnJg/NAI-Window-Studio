@@ -1,7 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('crypto');
-const { buildRecipeScenes } = require('../renderer/generation/sceneRecipe');
+const {
+  buildRecipeScenes,
+  matchRecipeScenes,
+} = require('../renderer/generation/sceneRecipe');
 const { importPieces, expandDraft } = require('../workspacePromptPieces');
 const { MODELS, draftSize, resolveSize } = require('../workspaceCatalog');
 const { bindBasicGeneration } = require('../main/nai/workspaceBinding');
@@ -9,10 +12,71 @@ const {
   createConnectedWorkspaceState,
 } = require('../renderer/generation/connectedDraft');
 const base = createConnectedWorkspaceState().scenes[0];
+require.extensions['.css'] = () => {};
+test('recipe review reuses identical scenes once each and preserves queue order', () => {
+  const scene = (id, prompt = 'same') => ({
+    ...base,
+    id,
+    draft: { ...base.draft, prompt },
+  });
+  const existing = [scene('first'), scene('second')];
+  const candidates = [scene('a'), scene('b', 'edited'), scene('c'), scene('d')];
+  const { ids, additions } = matchRecipeScenes(existing, candidates);
+  assert.deepEqual(ids, ['first', 'b', 'second', 'd']);
+  assert.deepEqual(
+    additions.map((s) => s.id),
+    ['b', 'd'],
+  );
+  assert.deepEqual(matchRecipeScenes([...existing, ...additions], candidates), {
+    ids,
+    additions: [],
+  });
+});
+test('a full project can review a reused scene and blocks a new scene before saving', (t) => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const Panel = require('../renderer/componenets/SceneRecipePanel').default;
+  const { blankRecipe } = require('../renderer/generation/sceneRecipe');
+  const { PROJECT_LIMITS } = require('../workspaceProject');
+  const [match] = buildRecipeScenes(blankRecipe(), base, [], 1, randomUUID);
+  const sources = Array.from({ length: PROJECT_LIMITS.scenes }, (_, i) => ({
+    ...base,
+    id: String(i),
+  }));
+  const panel = () =>
+    React.createElement(Panel, {
+      base,
+      sources: [...sources],
+      presets: [],
+      canPrepare: true,
+      repeats: 2,
+    });
+  let renderer;
+  act(() => {
+    renderer = create(panel());
+  });
+  t.after(() => act(() => renderer.unmount()));
+  act(() =>
+    renderer.root
+      .findByProps({ 'data-testid': 'scene-recipe' })
+      .props.onToggle({ currentTarget: { open: true } }),
+  );
+  const button = () =>
+    renderer.root.findByProps({ 'data-testid': 'prepare-recipe' });
+  assert.equal(button().props.disabled, true);
+  assert.match(
+    renderer.root
+      .findByProps({ 'data-testid': 'recipe-scene-counts' })
+      .children.join(''),
+    /남은 씬 자리는 0개/,
+  );
+  sources[1] = match;
+  act(() => renderer.update(panel()));
+  assert.equal(button().props.disabled, false);
+});
 test('built-in emotions add editable cuts to a fresh workspace, and only to the chosen actor when present', (t) => {
   const React = require('react');
   const { act, create } = require('react-test-renderer');
-  require.extensions['.css'] = () => {};
   const Panel = require('../renderer/componenets/SceneRecipePanel').default;
   const {
     createEmptyWorkspace,
@@ -60,6 +124,11 @@ test('built-in emotions add editable cuts to a fresh workspace, and only to the 
       );
     });
     t.after(() => act(() => renderer.unmount()));
+    act(() =>
+      renderer.root
+        .findByProps({ 'data-testid': 'scene-recipe' })
+        .props.onToggle({ currentTarget: { open: true } }),
+    );
     const picker = renderer.root
       .findAllByType('details')
       .find(

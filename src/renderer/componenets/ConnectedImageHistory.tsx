@@ -310,6 +310,27 @@ export default function ConnectedImageHistory({
   };
   const showPickControls =
     images.length > 0 || (projectId && queueSceneIds.length > 0);
+  const reviewControls = useRef<HTMLDivElement>(null);
+  const canPick =
+    position >= 0 &&
+    canvasReady &&
+    !!picks &&
+    !writing &&
+    !saving &&
+    !pickError;
+  const move = (offset: number) => {
+    const image = visible[position + offset];
+    if (image) {
+      reviewControls.current?.focus({ preventScroll: true });
+      onSelect(image.id);
+    }
+  };
+  const toggleCurrent = () => {
+    if (!selected || !canPick) return;
+    reviewControls.current?.focus({ preventScroll: true });
+    onSelect(selected);
+    void changePicks([selected], !picks?.has(selected));
+  };
   return (
     <>
       {canvasHost &&
@@ -318,13 +339,32 @@ export default function ConnectedImageHistory({
         createPortal(
           <div
             className="canvas-review-controls"
+            ref={reviewControls}
+            tabIndex={0}
             role="group"
             aria-label="큰 화면 컷 선별"
+            onKeyDown={(e) => {
+              if (
+                e.altKey ||
+                e.ctrlKey ||
+                e.metaKey ||
+                e.shiftKey ||
+                e.nativeEvent.isComposing
+              )
+                return;
+              if (e.key === 'ArrowLeft') move(-1);
+              else if (e.key === 'ArrowRight') move(1);
+              else if (e.key.toLowerCase() === 'p') {
+                if (!e.repeat) toggleCurrent();
+              } else return;
+              e.preventDefault();
+            }}
           >
             <button
               type="button"
               disabled={position <= 0}
-              onClick={() => onSelect(visible[position - 1].id)}
+              aria-keyshortcuts="ArrowLeft"
+              onClick={() => move(-1)}
             >
               이전 컷
             </button>
@@ -336,28 +376,21 @@ export default function ConnectedImageHistory({
             <button
               type="button"
               disabled={position + 1 >= visible.length}
-              onClick={() => onSelect(visible[position + 1].id)}
+              aria-keyshortcuts="ArrowRight"
+              onClick={() => move(1)}
             >
               {position < 0 ? '목록 첫 컷 보기' : '다음 컷'}
             </button>
             <button
               type="button"
               aria-pressed={!!picks?.has(selected)}
-              disabled={
-                position < 0 ||
-                !canvasReady ||
-                !picks ||
-                writing ||
-                saving ||
-                !!pickError
-              }
-              onClick={() => {
-                onSelect(selected);
-                void changePicks([selected], !picks?.has(selected));
-              }}
+              aria-keyshortcuts="P"
+              disabled={!canPick}
+              onClick={toggleCurrent}
             >
               {picks?.has(selected) ? '현재 컷 선별 해제' : '현재 컷 선별'}
             </button>
+            <small>← → 이동 · P 선별</small>
             {pickError && (
               <small role="alert">
                 {pickError}{' '}
