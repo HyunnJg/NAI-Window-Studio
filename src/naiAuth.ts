@@ -38,4 +38,4 @@ export interface NaiAuthClient {
 }
 
 export type ImageBalanceResult =
-  { ok: true; balance: number } | { ok: false; code: NaiErrorCode };
+  { ok: true; balance: number } | { ok: false; code: NaiErrorCode | 'BALANCE_ACCESS_DENIED' };

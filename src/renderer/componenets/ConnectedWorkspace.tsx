@@ -1773,7 +1773,7 @@ export default function ConnectedWorkspace({
               >
                 <h3>사용량 확인</h3>
                 {!runtimeOptions.offline && window.electron?.naiAuth && (
-                  <ImageAnlasBalance key={singlePlan.ticket} client={window.electron.naiAuth} />
+                  <ImageAnlasBalance key={singlePlan.ticket} client={window.electron.naiAuth} onOpenAuth={onOpenAuth} />
                 )}
                 {requiresAnlasWarning(singlePlan) && (
                   <p>{ANLAS_STEP_WARNING}</p>
@@ -1829,7 +1829,7 @@ export default function ConnectedWorkspace({
                   간격 {queuePlan.intervalSeconds}초
                 </h3>
                 {!runtimeOptions.offline && window.electron?.naiAuth && (
-                  <ImageAnlasBalance key={queuePlan.ticket} client={window.electron.naiAuth} />
+                  <ImageAnlasBalance key={queuePlan.ticket} client={window.electron.naiAuth} onOpenAuth={onOpenAuth} />
                 )}
                 {queuePlan.settings.map((settings) => (
                   <p key={JSON.stringify(settings)}>
