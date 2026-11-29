@@ -19,6 +19,7 @@ export const PROJECT_FORMAT = 'sdstudio-workspace';
 export const PROJECT_LIMITS = {
   jsonBytes: 2 * 1024 * 1024,
   scenes: 60,
+  sceneNameLength: 120,
   characters: 32,
   results: 120,
   totalPNGBytes: 256 * 1024 * 1024,
@@ -470,7 +471,7 @@ export function validateProjectContent(value: unknown): ProjectContent {
     localId(s.id);
     projectCheck(!ids.has(s.id));
     ids.add(s.id);
-    string(s.name, 120);
+    string(s.name, PROJECT_LIMITS.sceneNameLength);
     textLength += draft(s.draft);
     projectCheck(textLength <= PROJECT_LIMITS.jsonBytes, 'PROJECT_LIMIT');
   }
