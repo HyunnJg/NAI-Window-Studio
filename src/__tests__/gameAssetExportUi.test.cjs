@@ -233,7 +233,9 @@ test('missing cuts use reviewed presets, keep export aliases and generate only m
   let recipe;
   const actor = (id, name) => ({ id, name, kind: 'character', prompt: id, negativePrompt: '', deleted: false });
   const presets = [actor('mina', 'Mina'), actor('other', 'Other'), { ...actor('old', 'Hero'), deleted: true }];
-  await g.rerender({ presets, onDraft: value => { recipe = value; } });
+  const { createConnectedWorkspaceState } = require('../renderer/generation/connectedDraft');
+  const base = createConnectedWorkspaceState('v5').scenes[0];
+  await g.rerender({ recipeBase: base, presets, onDraft: value => { recipe = value; } });
   g.enterSelect();
   await g.click('gallery-game-assets');
   ['Mina', 'Mina', 'Hero'].forEach((id, i) => g.change('game-asset-character-' + (i + 1), id));
@@ -242,6 +244,13 @@ test('missing cuts use reviewed presets, keep export aliases and generate only m
     act(() => checkbox.props.onChange({ target: { checked: true } }));
   }
   const button = () => g.byId('copy-missing-recipe');
+  const source = () => g.renderer.root.findByProps({ className: 'recipe-source-summary' });
+  assert.equal(source().findByType('strong').children[0], base.name);
+  const edited = { ...base, name: 'Evening', draft: { ...base.draft, resolution: '640x896',
+    model: 'nai-diffusion-5-curated', reference: { id: 'a' }, additionalReferences: [{ id: 'b' }] } };
+  await g.rerender({ recipeBase: edited });
+  assert.equal(source().findByType('strong').children[0], 'Evening');
+  assert.match(source().children.filter(c => typeof c === 'string').join(''), /V5 Curated · 640×896 · 씬 참조 2장/);
   act(() => g.renderer.root.findByProps({ className: 'missing-expression-draft' })
     .props.onToggle({ currentTarget: { open: true } }));
   assert.equal(button().props.disabled, true);
@@ -252,13 +261,23 @@ test('missing cuts use reviewed presets, keep export aliases and generate only m
   assert.equal(button().props.disabled, true);
   assert.deepEqual(g.calls, []);
   const { buildRecipeScenes } = require('../renderer/generation/sceneRecipe');
-  const { createConnectedWorkspaceState } = require('../renderer/generation/connectedDraft');
-  const base = createConnectedWorkspaceState('v5').scenes[0];
-  const scenes = buildRecipeScenes(recipe, base, presets, 2, () => 'test-id');
+  const scenes = buildRecipeScenes(recipe, base, presets, 2, require('node:crypto').randomUUID);
   assert.deepEqual(scenes.map(s => [s.name, s.draft.characters[0].prompt]), [
     ['보충 촬영 · Mina · 슬픔', 'mina\n\nsad, tears'],
     ['보충 촬영 · Hero · 기쁨', 'other\n\nhappy, smile'],
   ]);
+  const { initialGameAssetRows, missingGameAssetEmotions } = require('../gameAssetExport');
+  const newRows = initialGameAssetRows(
+    scenes.map((scene, i) => ({ id: 'result-' + i, sceneId: scene.id, draft: scene.draft })),
+    scenes,
+  );
+  const picked = [{ characterId: 'Mina', expressionId: 'happy' }, { characterId: 'Hero', expressionId: '슬픔' }];
+  const check = () => missingGameAssetEmotions(picked, ['기쁨', '슬픔']).map(row => row.missing);
+  assert.deepEqual(check(), [['슬픔'], ['기쁨']]);
+  picked.push(newRows[0]);
+  assert.deepEqual(check(), [[], ['기쁨']]);
+  picked.push(newRows[1]);
+  assert.deepEqual(check(), [[], []]);
 });
 
 test('case-only character differences are advisory and retain the entered IDs on save', async (t) => {

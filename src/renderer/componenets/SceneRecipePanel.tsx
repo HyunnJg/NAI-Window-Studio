@@ -4,6 +4,7 @@ import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { PROJECT_LIMITS } from '../../workspaceProject';
 import RecipeAssistant from './RecipeAssistant';
+import RecipeSourceSummary from './RecipeSourceSummary';
 import { characterLimit } from '../../workspaceCatalog';
 import {
   sceneReferences,
@@ -629,6 +630,9 @@ export default function SceneRecipePanel({
         >
           조합 저장
         </button>
+        {recipe.situations.some((row) => row.assetCharacterId) && (
+          <RecipeSourceSummary scene={base} />
+        )}
         <p>
           {count}씬 × {repeats}회 · {count * repeats}장
           {!missingReference &&

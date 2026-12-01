@@ -9,6 +9,7 @@ import {
 import type { GameAssetRow } from '../../gameAssetExport';
 import type { PromptPreset } from '../../promptLibrary';
 import type { SceneRecipe } from '../generation/sceneRecipe';
+import type { WorkspaceScene } from '../preview/workspaceDraft';
 import MissingExpressionDraft from './MissingExpressionDraft';
 import { emotionCuts } from '../../workspaceEmotionCuts';
 import type { ProjectImage } from '../../workspaceProject';
@@ -73,6 +74,7 @@ function AssetPreview({
 }
 
 interface Props {
+  recipeBase?: WorkspaceScene;
   presets: PromptPreset[];
   onDraft?: (draft: SceneRecipe) => void;
   images: ProjectImage[];
@@ -101,6 +103,7 @@ function firstCharacterCaseMismatch(rows: GameAssetRow[]) {
 }
 
 export default function GameAssetExportEditor({
+  recipeBase,
   presets,
   onDraft,
   images,
@@ -278,8 +281,9 @@ export default function GameAssetExportEditor({
               )}
             </ul>
           )}
-          {onDraft && (
+          {onDraft && recipeBase && (
             <MissingExpressionDraft
+              base={recipeBase}
               coverage={coverage}
               presets={presets}
               onDraft={onDraft}
