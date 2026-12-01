@@ -8,6 +8,7 @@ const JSZip = require('jszip');
 const register = require('../main/projects/resultExport').default;
 const { png } = require('./fixtures/nai/png.cjs');
 const { ProjectError } = require('../workspaceProject');
+const { gameAssetFilename } = require('../gameAssetExport');
 
 async function fixture(t) {
   const directory = await fs.mkdtemp(
@@ -20,6 +21,8 @@ async function fixture(t) {
   const data = [Buffer.from(png(1, 1)), Buffer.from(png(2, 1))];
   const images = data.map((bytes) => ({
     id: randomUUID(),
+    sceneId: randomUUID(),
+    model: 'nai-diffusion-4-5-full',
     seed: 7,
     pngBytes: bytes.length,
     sha256: createHash('sha256').update(bytes).digest('hex'),
@@ -56,7 +59,7 @@ async function fixture(t) {
     directory,
     profile,
     project,
-    save: (ids = images.map((i) => i.id)) => invoke({}, id, ids),
+    save: (ids = images.map((i) => i.id), options) => invoke({}, id, ids, options),
   };
 }
 
@@ -81,6 +84,187 @@ test('PNG and same-seed ZIP exports preserve original bytes in project order', a
     assert.ok(entry.name.endsWith(f.images[index].id + '.png'));
     assert.deepEqual(await entry.async('nodebuffer'), f.data[index]);
   }
+});
+
+function gameOptions(images) {
+  return {
+    format: 'game-assets',
+    rows: images.map((image, index) => ({
+      imageId: image.id,
+      characterId: index ? 'rhea' : 'marin',
+      expressionId: index ? 'happy' : 'sad',
+      variant: 1,
+    })),
+  };
+}
+
+test('game export always saves a ZIP with mapped originals and a minimal JSON, CSV and coverage report', async (t) => {
+  const f = await fixture(t);
+  const [generated, legacy] = f.images;
+  generated.seed = 0;
+  generated.draft = { prompt: 'private prompt fixture' };
+  legacy.origin = 'v3-pick';
+  legacy.filename = 'private-file.png';
+  legacy.sourceScene = 'private scene fixture';
+  delete legacy.seed;
+  delete legacy.model;
+
+  const saved = path.join(f.directory, 'game.zip');
+  f.state.choose = async (name, extension) => {
+    assert.equal(extension, 'zip');
+    assert.match(name, /^sdstudio-game-assets-.+\.zip$/);
+    return saved;
+  };
+  const options = gameOptions(f.images);
+  const ids = f.images.map((i) => i.id);
+  assert.deepEqual(
+    await f.save([ids[0]], { ...options, rows: [options.rows[0]] }),
+    { ok: true, value: true },
+  );
+  const single = await JSZip.loadAsync(await fs.readFile(saved));
+  assert.equal(Object.keys(single.files).length, 4);
+  const { assets: first } = JSON.parse(
+    await single.file('assets.json').async('string'),
+  );
+  assert.equal(first[0].seed, 0);
+  assert.deepEqual(
+    await single.file(first[0].file).async('nodebuffer'),
+    f.data[0],
+  );
+
+  assert.deepEqual(
+    await f.save([...ids].reverse(), {
+      ...options,
+      rows: [...options.rows].reverse(),
+    }),
+    { ok: true, value: true },
+  );
+  const zip = await JSZip.loadAsync(await fs.readFile(saved), {
+    checkCRC32: true,
+  });
+  const data = JSON.parse(await zip.file('assets.json').async('string'));
+  assert.equal(data.format, 'sdstudio-game-assets');
+  assert.equal(data.version, 1);
+  assert.deepEqual(
+    data.assets.map((a) => a.imageId),
+    ids,
+  );
+  assert.equal(Object.keys(zip.files).length, 5);
+  for (const [i, row] of options.rows.entries()) {
+    const image = f.images[i];
+    const file = gameAssetFilename(row);
+    assert.deepEqual(data.assets[i], {
+      file,
+      characterId: row.characterId,
+      expressionId: row.expressionId,
+      variant: row.variant,
+      imageId: image.id,
+      sceneId: image.sceneId,
+      origin: i ? 'v3-pick' : 'generated',
+      seed: i ? null : 0,
+      model: i ? null : generated.model,
+      sha256: image.sha256,
+      pngBytes: image.pngBytes,
+    });
+    assert.deepEqual(await zip.file(file).async('nodebuffer'), f.data[i]);
+  }
+  const csv = await zip.file('assets.csv').async('nodebuffer');
+  assert.deepEqual(csv.subarray(0, 3), Buffer.from([0xef, 0xbb, 0xbf]));
+  const [header, row1, row2] = csv.subarray(3).toString('utf8').split('\r\n');
+  assert.equal(header, Object.keys(data.assets[0]).join(','));
+  assert.ok(row1.includes('"generated","0","nai-diffusion-4-5-full"'));
+  assert.ok(row2.includes('"v3-pick","",""'));
+  const report = await zip.file('ASSETS.md').async('text');
+  assert.match(report, /marin \| sad \(1\) \| happy/);
+  assert.match(report, /rhea \| happy \(1\) \| sad/);
+  assert.doesNotMatch(
+    JSON.stringify(data) + csv.toString() + report,
+    /private/,
+  );
+});
+
+test('game options reject malformed rows, paths and selections before choosing a destination', async (t) => {
+  const f = await fixture(t);
+  const ids = f.images.map((i) => i.id);
+  const options = gameOptions(f.images);
+  let prompts = 0;
+  f.state.choose = async () => {
+    prompts++;
+  };
+  const [row1, row2] = options.rows;
+  for (const invalid of [
+    null,
+    false,
+    {},
+    [],
+    { ...options, format: 'custom' },
+    { ...options, extra: 1 },
+    { ...options, rows: null },
+    { ...options, rows: [null, row2] },
+    { ...options, rows: [row1] },
+    { ...options, rows: [row1, row1] },
+    { ...options, rows: [row1, { ...row2, imageId: randomUUID() }] },
+    { ...options, rows: [row1, { ...row2, characterId: '../escape' }] },
+    { ...options, rows: [row1, { ...row2, seed: 123 }] },
+    { ...options, rows: [row1, { ...row1, imageId: row2.imageId }] },
+  ]) {
+    assert.deepEqual(await f.save(ids, invalid), {
+      ok: false,
+      code: 'PROJECT_INPUT',
+    });
+  }
+  assert.equal(prompts, 0);
+  assert.deepEqual(await f.save(ids, options), { ok: true, value: false });
+  assert.deepEqual(f.state.reads, []);
+
+  f.state.choose = async () => {
+    f.project.trashedImageIds = [ids[0]];
+    return path.join(f.directory, 'invalid.zip');
+  };
+  assert.deepEqual(await f.save(ids, options), {
+    ok: false,
+    code: 'PROJECT_NOT_FOUND',
+  });
+  assert.deepEqual(f.state.reads, []);
+  assert.deepEqual(await fs.readdir(f.directory), ['profile']);
+});
+
+test('game export revalidates options, protects spreadsheet cells and leaves a prior ZIP intact on read failure', async (t) => {
+  const f = await fixture(t);
+  const ids = f.images.map((i) => i.id);
+  const opts = gameOptions(f.images);
+  const dest = path.join(f.directory, 'previous.zip');
+  f.state.choose = async () => {
+    opts.rows.pop();
+    return dest;
+  };
+  assert.deepEqual(await f.save(ids, opts), {
+    ok: false,
+    code: 'PROJECT_INPUT',
+  });
+  assert.deepEqual(f.state.reads, []);
+  f.state.choose = async () => dest;
+  f.images[0].model = '=test("quoted", 1)';
+  assert.deepEqual(await f.save(ids, gameOptions(f.images)), {
+    ok: true,
+    value: true,
+  });
+  const prior = await fs.readFile(dest);
+  const zip = await JSZip.loadAsync(prior);
+  const csv = await zip.file('assets.csv').async('string');
+  assert.ok(csv.includes(`"'=test(""quoted"", 1)"`));
+  const manifest = JSON.parse(await zip.file('assets.json').async('string'));
+  assert.equal(manifest.assets[0].model, f.images[0].model);
+  f.state.corrupt = f.images[1].sha256;
+  assert.deepEqual(await f.save(ids, gameOptions(f.images)), {
+    ok: false,
+    code: 'PROJECT_CORRUPT',
+  });
+  assert.deepEqual(await fs.readFile(dest), prior);
+  assert.deepEqual((await fs.readdir(f.directory)).sort(), [
+    'previous.zip',
+    'profile',
+  ]);
 });
 
 test('mixed V3 picks and generated results export without a fabricated seed', async (t) => {

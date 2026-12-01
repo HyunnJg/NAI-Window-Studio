@@ -208,8 +208,8 @@ const electronHandler = {
         ids,
         picked,
       ),
-    exportResults: (id, ids) =>
-      ipcRenderer.invoke('workspace-project-export-results', id, ids),
+    exportResults: (id, ids, options) =>
+      ipcRenderer.invoke('workspace-project-export-results', id, ids, options),
     restartStorage: () =>
       ipcRenderer.invoke('workspace-project-restart-storage'),
     list: () => ipcRenderer.invoke('workspace-project-list'),

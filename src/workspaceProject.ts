@@ -1,5 +1,6 @@
 import { V5_SIZES } from './workspaceGenerationSettings';
 import { validPieces } from './workspacePromptPieces';
+import type { GameAssetRow } from './gameAssetExport';
 import { MODELS, resolveSize, allowedSize } from './workspaceCatalog';
 /* eslint no-restricted-syntax: off -- Bounded ordered schema validation exits on the first invalid record. */
 // Independent of V3 Session.version. Only allowlisted workspace content is persisted.
@@ -151,7 +152,11 @@ export interface ProjectClient {
     ids: string[],
     picked: boolean,
   ): Promise<ProjectReply<string[]>>;
-  exportResults(id: string, imageIds: string[]): Promise<ProjectReply<boolean>>;
+  exportResults(
+    id: string,
+    imageIds: string[],
+    options?: { format: 'game-assets'; rows: GameAssetRow[] },
+  ): Promise<ProjectReply<boolean>>;
   restartStorage(): Promise<ProjectReply<void>>;
   list(): Promise<ProjectReply<ProjectListing[]>>;
   listTrash(): Promise<ProjectReply<ProjectListing[]>>;

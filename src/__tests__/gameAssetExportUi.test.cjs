@@ -1,0 +1,274 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const React = require('react');
+const { act, create } = require('react-test-renderer');
+const History =
+  require('../renderer/componenets/ConnectedImageHistory').default;
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+async function gallery(t) {
+  const images = ['one', 'two', 'other-scene', 'unpicked'].map((id, i) => ({
+    id,
+    origin: 'v3-pick',
+    sceneId: i === 2 ? 's2' : 's1',
+    filename: `cut-${i + 1}.png`,
+    sourceScene: '이전 씬',
+  }));
+  let picked = images.slice(0, 3).map((image) => image.id);
+  const calls = [],
+    replies = [];
+  const props = {
+    client: {},
+    projectId: 'p1',
+    revision: 'r1',
+    selected: 'two',
+    selectedURL: '',
+    onSelect() {},
+    images,
+    scenes: [
+      { id: 's1', name: '기쁨' },
+      { id: 's2', name: '슬픔' },
+    ],
+    projects: {
+      resultPicks: async () => ({ ok: true, value: picked }),
+      setResultPicks: async (_p, _r, ids, enabled) => {
+        picked = enabled
+          ? [...new Set([...picked, ...ids])]
+          : picked.filter((id) => !ids.includes(id));
+        return { ok: true, value: picked };
+      },
+      exportResults: async (...args) => {
+        calls.push(args);
+        return replies.shift() ?? { ok: true, value: true };
+      },
+    },
+  };
+  let renderer;
+  await act(async () => {
+    renderer = create(React.createElement(History, props), {
+      createNodeMock: () => ({ showModal() {}, close() {} }),
+    });
+    await tick();
+  });
+  t.after(() => act(() => renderer.unmount()));
+  const byId = (id) => renderer.root.findByProps({ 'data-testid': id });
+  const click = (id) =>
+    act(async () => {
+      await byId(id).props.onClick();
+      await tick();
+    });
+  const change = (id, value) =>
+    act(() => byId(id).props.onChange({ target: { value } }));
+  const enterSelect = () =>
+    act(() =>
+      renderer.root
+        .findAllByType('button')
+        .find((b) =>
+          b.children.some(
+            (c) => typeof c === 'string' && c.startsWith('선별 ('),
+          ),
+        )
+        .props.onClick(),
+    );
+  const filter = (id) =>
+    act(() =>
+      renderer.root
+        .findByProps({ 'aria-label': '선별할 씬' })
+        .props.onChange({ target: { value: id } }),
+    );
+  const rerender = async (extra) => {
+    await act(async () => {
+      Object.assign(props, extra);
+      renderer.update(React.createElement(History, props));
+      await tick();
+    });
+  };
+  return {
+    renderer,
+    props,
+    calls,
+    replies,
+    byId,
+    click,
+    change,
+    enterSelect,
+    filter,
+    rerender,
+  };
+}
+
+test('game ZIP is optional; editable filenames use only picked cuts in the current scene', async (t) => {
+  const g = await gallery(t);
+  assert.equal(
+    g.renderer.root.findAllByProps({ 'data-testid': 'gallery-game-assets' })
+      .length,
+    0,
+  );
+  await g.click('gallery-save');
+  assert.deepEqual(g.calls.shift(), ['p1', ['two']]);
+  g.enterSelect();
+  g.filter('s1');
+  await g.click('gallery-save');
+  assert.deepEqual(g.calls.shift(), ['p1', ['one', 'two']]);
+  await g.click('gallery-game-assets');
+  assert.equal(g.renderer.root.findAllByType('tr').length, 3);
+  assert.equal(g.byId('game-asset-save').props.disabled, true);
+  g.change('game-asset-character-1', 'Alice');
+  g.change('game-asset-bulk-character', 'Mina');
+  await g.click('game-asset-fill-character');
+  assert.equal(g.byId('game-asset-character-1').props.value, 'Alice');
+  assert.equal(g.byId('game-asset-character-2').props.value, 'Mina');
+  g.change('game-asset-character-1', 'Mina');
+  g.change('game-asset-variant-2', '1');
+  assert.match(JSON.stringify(g.renderer.toJSON()), /중복/);
+  await g.click('game-asset-save');
+  assert.equal(g.calls.length, 0);
+  g.change('game-asset-variant-2', '2');
+  g.change('game-asset-expression-2', 'happy');
+  assert.equal(
+    g.byId('game-asset-filename-2').children[0],
+    'Mina_happy_02.png',
+  );
+  g.replies.push({ ok: true, value: false }, { ok: false, code: 'PROJECT_IO' });
+  await g.click('game-asset-save');
+  assert.ok(g.byId('game-asset-editor'));
+  assert.equal(g.byId('game-asset-expression-2').props.value, 'happy');
+  await g.click('game-asset-save');
+  assert.match(JSON.stringify(g.renderer.toJSON()), /저장 위치/);
+  assert.equal(g.byId('game-asset-expression-2').props.value, 'happy');
+  await g.click('game-asset-save');
+  assert.equal(
+    g.renderer.root.findAllByProps({ 'data-testid': 'game-asset-editor' })
+      .length,
+    0,
+  );
+  assert.deepEqual(g.calls.at(-1), [
+    'p1',
+    ['one', 'two'],
+    {
+      format: 'game-assets',
+      rows: [
+        {
+          imageId: 'one',
+          characterId: 'Mina',
+          expressionId: '기쁨',
+          variant: 1,
+        },
+        {
+          imageId: 'two',
+          characterId: 'Mina',
+          expressionId: 'happy',
+          variant: 2,
+        },
+      ],
+    },
+  ]);
+});
+
+test('changed picks, visible images, scene filters or projects cannot retarget an open editor', async (t) => {
+  const g = await gallery(t);
+  g.enterSelect();
+  g.filter('s1');
+  await g.click('gallery-game-assets');
+  g.change('game-asset-bulk-character', 'Mina');
+  await g.click('game-asset-fill-character');
+  g.filter('s2');
+  assert.equal(g.byId('game-asset-save').props.disabled, true);
+  await g.click('game-asset-save');
+  assert.equal(g.calls.length, 0);
+  g.filter('s1');
+  await act(async () => {
+    g.renderer.root
+      .findByProps({ 'data-image-id': 'two' })
+      .props.onClick({ detail: 0 });
+    await tick();
+  });
+  assert.equal(g.byId('game-asset-save').props.disabled, true);
+  await g.click('game-asset-close');
+  await g.click('gallery-game-assets');
+  g.change('game-asset-character-1', 'Mina');
+  assert.equal(g.byId('game-asset-save').props.disabled, false);
+  await g.rerender({
+    images: g.props.images.filter((image) => image.id !== 'one'),
+  });
+  assert.equal(g.byId('game-asset-save').props.disabled, true);
+  await g.click('game-asset-save');
+  assert.equal(g.calls.length, 0);
+  await g.rerender({ projectId: 'p2' });
+  assert.equal(
+    g.renderer.root.findAllByProps({ 'data-testid': 'game-asset-editor' })
+      .length,
+    0,
+  );
+});
+
+test('row previews load on demand, reuse the selected canvas and ignore superseded reads', async (t) => {
+  const g = await gallery(t);
+  const reads = [];
+  const images = g.props.images.map((image) => ({
+    ...image,
+    origin: undefined,
+    seed: 7,
+    draft: { characters: [] },
+  }));
+  await g.rerender({
+    images,
+    canvasReady: true,
+    selected: 'two',
+    selectedURL: 'blob:existing-canvas',
+    client: {
+      image: (project, id) =>
+        new Promise((resolve) => reads.push({ project, id, resolve })),
+    },
+  });
+  g.enterSelect();
+  g.filter('s1');
+  await g.click('gallery-game-assets');
+  g.change('game-asset-character-1', 'Mina');
+  assert.equal(reads.length, 0);
+  await g.click('game-asset-preview-1');
+  assert.deepEqual([reads[0].project, reads[0].id], ['p1', 'one']);
+  await g.click('game-asset-preview-2');
+  assert.equal(
+    g.byId('game-asset-preview-image').props.src,
+    'blob:existing-canvas',
+  );
+  await act(async () => {
+    reads[0].resolve({ ok: true, value: Uint8Array.of(1) });
+    await tick();
+  });
+  assert.equal(
+    g.byId('game-asset-preview-image').props['data-asset-id'],
+    'two',
+  );
+  assert.equal(reads.length, 1);
+  await g.click('game-asset-preview-1');
+  await act(async () => {
+    reads[1].resolve({ ok: true, value: Uint8Array.of(8, 7) });
+    await tick();
+  });
+  const url = g.byId('game-asset-preview-image').props.src;
+  assert.deepEqual(
+    new Uint8Array(await (await fetch(url)).arrayBuffer()),
+    Uint8Array.of(8, 7),
+  );
+  await g.click('game-asset-preview-1');
+  await assert.rejects(() => fetch(url));
+  await g.click('game-asset-preview-1');
+  await act(async () => {
+    reads[2].resolve({ ok: false, code: 'PROJECT_NOT_FOUND' });
+    await tick();
+  });
+  assert.match(
+    JSON.stringify(g.renderer.toJSON()),
+    /미리보기를 열 수 없습니다/,
+  );
+  assert.equal(g.byId('game-asset-character-1').props.value, 'Mina');
+  assert.equal(
+    g.renderer.root.findAllByProps({
+      'data-testid': 'game-asset-preview-image',
+    }).length,
+    0,
+  );
+  assert.equal(g.calls.length, 0);
+});

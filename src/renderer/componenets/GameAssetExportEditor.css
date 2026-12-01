@@ -1,0 +1,120 @@
+.game-asset-editor {
+  width: min(1000px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 18px;
+  overflow-y: auto;
+  border: 1px solid var(--pw-line);
+  border-radius: 12px;
+  background: var(--pw-panel);
+  color: var(--pw-text);
+}
+.game-asset-editor::backdrop {
+  background: rgb(6 11 16 / 78%);
+}
+.game-asset-editor header,
+.game-asset-editor footer,
+.game-asset-bulk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.game-asset-editor header,
+.game-asset-editor footer {
+  justify-content: space-between;
+}
+.game-asset-editor h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.game-asset-editor > p,
+.game-asset-editor th small {
+  color: var(--pw-muted);
+}
+.game-asset-editor th button {
+  margin-top: 5px;
+  font-size: 12px;
+}
+.game-asset-row-preview {
+  display: block;
+  width: 144px;
+  height: 144px;
+  margin-top: 6px;
+  border: 1px solid var(--pw-line);
+  border-radius: 4px;
+  background: repeating-conic-gradient(
+      var(--pw-input) 0 25%,
+      var(--pw-panel) 0 50%
+    )
+    0 0 / 16px 16px;
+  object-fit: contain;
+}
+.game-asset-editor fieldset {
+  min-width: 0;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+.game-asset-bulk {
+  margin-bottom: 12px;
+}
+.game-asset-editor input,
+.game-asset-editor button {
+  padding: 6px 8px;
+  border: 1px solid var(--pw-line);
+  border-radius: 5px;
+  background: var(--pw-input);
+  color: var(--pw-text);
+}
+.game-asset-table {
+  max-height: 55vh;
+  overflow: auto;
+}
+.game-asset-editor table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 13px;
+}
+.game-asset-editor th,
+.game-asset-editor td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--pw-line);
+  overflow-wrap: anywhere;
+}
+.game-asset-editor th {
+  font-weight: 600;
+}
+.game-asset-editor th small {
+  display: block;
+  margin-top: 3px;
+  font-weight: normal;
+}
+.game-asset-editor thead th {
+  position: sticky;
+  top: 0;
+  background: var(--pw-panel);
+}
+.game-asset-editor td input {
+  width: 100%;
+  min-width: 80px;
+}
+.game-asset-editor td input[type='number'] {
+  width: 70px;
+  min-width: 0;
+}
+.game-asset-editor footer button {
+  margin-left: auto;
+  padding-inline: 20px;
+  background: var(--pw-accent);
+  color: var(--pw-bg);
+  font-weight: 700;
+}
+.game-asset-editor p[role='alert'] {
+  flex: 1 1 260px;
+  margin: 0;
+  color: color-mix(in srgb, #d96e64 65%, var(--pw-text));
+}
