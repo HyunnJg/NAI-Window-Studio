@@ -83,6 +83,18 @@ interface Props {
   onClose: () => void;
 }
 
+function firstCharacterCaseMismatch(rows: GameAssetRow[]) {
+  const spellings = new Map<string, string>();
+  for (const row of rows) {
+    const id = row.characterId.normalize('NFC');
+    const key = id.toLowerCase();
+    const previous = spellings.get(key);
+    if (previous !== undefined && previous !== id) return [previous, id];
+    spellings.set(key, id);
+  }
+  return undefined;
+}
+
 export default function GameAssetExportEditor({
   images,
   scenes,
@@ -120,6 +132,7 @@ export default function GameAssetExportEditor({
   const problem = stale
     ? '선별 목록이나 씬 범위가 바뀌었습니다. 닫고 내보낼 컷을 다시 확인해 주세요.'
     : validation;
+  const caseMismatch = !problem && firstCharacterCaseMismatch(rows);
 
   useEffect(() => {
     const modal = dialog.current;
@@ -208,13 +221,20 @@ export default function GameAssetExportEditor({
             </button>
           </div>
         )}
+        {caseMismatch && (
+          <p role="status">
+            인물 ID ‘{caseMismatch[0]}’와 ‘{caseMismatch[1]}’는 대소문자가 달라
+            각각 집계됩니다. 같은 인물이면 표기를 맞춰 주세요.
+          </p>
+        )}
         <details className="game-asset-coverage">
           <summary>
             목표 표정 점검{expected.length > 0 && ` (${expected.length}개)`}
           </summary>
           <p>
-            이번 ZIP의 인물마다 필요한 표정을 고르세요. 한글·영문 기본 ID로
-            확인한 결과가 수량표에도 담깁니다.
+            이번 ZIP에 한 장 이상 담긴 인물마다 필요한 표정을 고르세요.
+            슬픔은 ‘슬픔’ 또는 ‘sad’로 집계합니다. ‘custom_sad’처럼 직접 지은
+            ID는 해당 감정으로 집계하지 않습니다.
           </p>
           <div className="game-asset-bulk">
             {emotionCuts.map(({ name }) => (

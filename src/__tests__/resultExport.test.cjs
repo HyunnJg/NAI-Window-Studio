@@ -268,6 +268,7 @@ test('optional targets reveal an expression absent from every character without 
   const checked = await read();
   const report = await checked.file('ASSETS.md').async('string');
   assert.ok(report.includes('| marin | 분노 |'));
+  assert.ok(report.includes('이번 ZIP에 한 장 이상 담긴 인물만 점검'));
   assert.ok(report.includes('| rhea | 분노 |'));
   for (const name of Object.keys(original.files).filter((name) => name !== 'ASSETS.md'))
     assert.deepEqual(await checked.file(name).async('nodebuffer'), await original.file(name).async('nodebuffer'));
