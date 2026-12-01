@@ -86,7 +86,7 @@ test('transforms only on command and exports or reuses the chosen background res
     6,
   );
   choose('배경 제거');
-  const measurements = /512×512 실측 20 Anlas · 832×1216 실측 65 Anlas/;
+  const measurements = /512×512 \(0\.26 MP\) 실측 20 Anlas · 832×1216 \(1\.01 MP\) 실측 65 Anlas/;
   assert.match(JSON.stringify(renderer.toJSON()), measurements);
   assert.equal(requests.length, 0);
   await act(async () => {
@@ -273,7 +273,8 @@ test('large remote transforms review the current source and options; one million
   await click('director-transform');
   assert.ok(byId('director-review'));
   assert.match(JSON.stringify(renderer.toJSON()), /큰 그림.png/);
-  assert.match(JSON.stringify(renderer.toJSON()), /512×512 실측 0 Anlas/);
+  assert.ok(byId('director-review').findAllByType('p')[0].children.includes('1.001'));
+  assert.match(JSON.stringify(renderer.toJSON()), /960×1024 \(0\.98 MP\)에서 각각 실측 0 Anlas/);
   assert.doesNotMatch(JSON.stringify(renderer.toJSON()), /65 Anlas/);
   act(() =>
     renderer.root
