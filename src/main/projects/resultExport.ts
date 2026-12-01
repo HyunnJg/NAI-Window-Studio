@@ -14,6 +14,8 @@ import type { ProjectImage, ProjectReply } from '../../workspaceProject';
 import type { GameAssetRow } from '../../gameAssetExport';
 import {
   gameAssetFilename,
+  missingGameAssetEmotions,
+  validExpectedEmotions,
   validateGameAssetRows,
 } from '../../gameAssetExport';
 import type { ProjectService } from './projectService';
@@ -24,24 +26,27 @@ type Destination = (
   extension: string,
 ) => Promise<string | undefined>;
 
-function gameRows(
-  options: unknown,
-  imageIds: string[],
-): GameAssetRow[] | undefined {
+function gameOptions(options: unknown, imageIds: string[]) {
   if (options === undefined) return undefined;
   projectCheck(
     options && typeof options === 'object' && !Array.isArray(options),
   );
   const input = options as Record<string, unknown>;
   projectCheck(
-    Object.keys(input).length === 2 &&
+    Object.keys(input).every((key) =>
+      ['format', 'rows', 'expectedEmotions'].includes(key),
+    ) &&
       Object.hasOwn(input, 'format') &&
       Object.hasOwn(input, 'rows') &&
       input.format === 'game-assets' &&
       Array.isArray(input.rows),
   );
   projectCheck(validateGameAssetRows(input.rows, imageIds) === undefined);
-  return input.rows;
+  const expected = Object.hasOwn(input, 'expectedEmotions')
+    ? input.expectedEmotions
+    : [];
+  projectCheck(validExpectedEmotions(expected));
+  return { rows: input.rows as GameAssetRow[], expected };
 }
 
 function assetRecord(image: ProjectImage, row: GameAssetRow) {
@@ -72,7 +77,11 @@ function csvField(value: string | number | null): string {
   return '"' + cell.replace(/"/g, '""') + '"';
 }
 
-function addAssetLists(archive: JSZip, assets: AssetRecord[]) {
+function addAssetLists(
+  archive: JSZip,
+  assets: AssetRecord[],
+  expected: string[],
+) {
   archive.file(
     'assets.json',
     JSON.stringify(
@@ -117,6 +126,24 @@ function addAssetLists(archive: JSZip, assets: AssetRecord[]) {
       `| ${character} | ${present.join(', ')} | ${examples}${rest} |`,
     );
   }
+  if (expected.length) {
+    report.push(
+      '',
+      '## 목표 표정 점검',
+      '',
+      '이번 ZIP에 한 장 이상 담긴 인물만 점검합니다. 표정은 한글·영문 기본 ID로 확인합니다.',
+      '',
+      `선택한 표정: ${expected.join(', ')}`,
+      '',
+      '| 캐릭터 | 빠진 목표 표정 |',
+      '| --- | --- |',
+    );
+    for (const { character, missing } of missingGameAssetEmotions(
+      assets,
+      expected,
+    ))
+      report.push(`| ${character} | ${missing.join(', ') || '없음'} |`);
+  }
   archive.file('ASSETS.md', report.join('\n') + '\n');
 }
 
@@ -158,24 +185,24 @@ export default function registerResultExport(
               (i) => selected.has(i.id) && !hidden.has(i.id),
             );
             projectCheck(visible.length === ids.length, 'PROJECT_NOT_FOUND');
-            const rows = gameRows(
+            const game = gameOptions(
               options,
               visible.map((image) => image.id),
             );
-            return { images: visible, rows };
+            return { images: visible, game };
           };
           const preview = await selection();
-          const single = !preview.rows && preview.images.length === 1;
+          const single = !preview.game && preview.images.length === 1;
           const ext = single ? 'png' : 'zip';
           const filename = single
             ? `sdstudio-${preview.images[0].origin ? 'v3' : preview.images[0].seed}-${preview.images[0].id.slice(0, 8)}.png`
-            : `sdstudio-${preview.rows ? 'game-assets-' : ''}${id.slice(0, 8)}-${preview.images.length}.zip`;
+            : `sdstudio-${preview.game ? 'game-assets-' : ''}${id.slice(0, 8)}-${preview.images.length}.zip`;
           guard();
           const destination = await choose(filename, ext);
           guard();
           if (!destination) return { ok: true, value: false };
           projectCheck(path.extname(destination).toLowerCase() === `.${ext}`);
-          const { images, rows } = await selection();
+          const { images, game } = await selection();
           guard();
           const directory = await fs.realpath(path.dirname(destination));
           const relative = path.relative(await fs.realpath(profile), directory);
@@ -206,8 +233,8 @@ export default function registerResultExport(
               });
             } else {
               const archive = new JSZip();
-              const byId = new Map(rows?.map((row) => [row.imageId, row]));
-              const assets = rows
+              const byId = new Map(game?.rows.map((row) => [row.imageId, row]));
+              const assets = game
                 ? images.map((image) => assetRecord(image, byId.get(image.id)!))
                 : undefined;
               images.forEach((image, index) => {
@@ -221,7 +248,7 @@ export default function registerResultExport(
                   Readable.from(original()),
                 );
               });
-              if (assets) addAssetLists(archive, assets);
+              if (assets && game) addAssetLists(archive, assets, game.expected);
               await pipeline(
                 archive.generateNodeStream({
                   streamFiles: true,

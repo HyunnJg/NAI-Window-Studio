@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import {
   gameAssetFilename,
   initialGameAssetRows,
+  missingGameAssetEmotions,
   suggestedExpressionId,
   validateGameAssetRows,
 } from '../../gameAssetExport';
 import type { GameAssetRow } from '../../gameAssetExport';
+import { emotionCuts } from '../../workspaceEmotionCuts';
 import type { ProjectImage } from '../../workspaceProject';
 import type { GenerationClient } from '../../workspaceGeneration';
 
@@ -77,8 +79,20 @@ interface Props {
   busy: boolean;
   stale: boolean;
   error: string;
-  onSave: (rows: GameAssetRow[]) => void;
+  onSave: (rows: GameAssetRow[], expected: string[]) => void;
   onClose: () => void;
+}
+
+function firstCharacterCaseMismatch(rows: GameAssetRow[]) {
+  const spellings = new Map<string, string>();
+  for (const row of rows) {
+    const id = row.characterId.normalize('NFC');
+    const key = id.toLowerCase();
+    const previous = spellings.get(key);
+    if (previous !== undefined && previous !== id) return [previous, id];
+    spellings.set(key, id);
+  }
+  return undefined;
 }
 
 export default function GameAssetExportEditor({
@@ -99,6 +113,7 @@ export default function GameAssetExportEditor({
     initialGameAssetRows(images, scenes),
   );
   const [language, setLanguage] = useState<'ko' | 'en'>('ko');
+  const [expected, setExpected] = useState<string[]>([]);
   const [expressionEdits, setExpressionEdits] = useState<
     Record<string, string>
   >({});
@@ -117,6 +132,7 @@ export default function GameAssetExportEditor({
   const problem = stale
     ? '선별 목록이나 씬 범위가 바뀌었습니다. 닫고 내보낼 컷을 다시 확인해 주세요.'
     : validation;
+  const caseMismatch = !problem && firstCharacterCaseMismatch(rows);
 
   useEffect(() => {
     const modal = dialog.current;
@@ -205,6 +221,55 @@ export default function GameAssetExportEditor({
             </button>
           </div>
         )}
+        {caseMismatch && (
+          <p role="status">
+            인물 ID ‘{caseMismatch[0]}’와 ‘{caseMismatch[1]}’는 대소문자가 달라
+            각각 집계됩니다. 같은 인물이면 표기를 맞춰 주세요.
+          </p>
+        )}
+        <details className="game-asset-coverage">
+          <summary>
+            목표 표정 점검{expected.length > 0 && ` (${expected.length}개)`}
+          </summary>
+          <p>
+            이번 ZIP에 한 장 이상 담긴 인물마다 필요한 표정을 고르세요.
+            슬픔은 ‘슬픔’ 또는 ‘sad’로 집계합니다. ‘custom_sad’처럼 직접 지은
+            ID는 해당 감정으로 집계하지 않습니다.
+          </p>
+          <div className="game-asset-bulk">
+            {emotionCuts.map(({ name }) => (
+              <label key={name}>
+                <input
+                  type="checkbox"
+                  checked={expected.includes(name)}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setExpected((current) =>
+                      checked
+                        ? [...current, name]
+                        : current.filter((item) => item !== name),
+                    );
+                  }}
+                />{' '}
+                {name}
+              </label>
+            ))}
+          </div>
+          {!!expected.length && !problem && (
+            <ul aria-label="인물별 빠진 목표 표정">
+              {missingGameAssetEmotions(rows, expected).map(
+                ({ character, missing }) => (
+                  <li key={character}>
+                    {character} ·{' '}
+                    {missing.length
+                      ? `누락: ${missing.join(', ')}`
+                      : '모두 포함'}
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
+        </details>
         <div className="game-asset-table">
           <table aria-label="게임 자산 파일명 편집">
             <thead>
@@ -310,7 +375,7 @@ export default function GameAssetExportEditor({
           data-testid="game-asset-save"
           disabled={busy || !!problem}
           onClick={() => {
-            if (!busy && !problem) onSave(rows);
+            if (!busy && !problem) onSave(rows, expected);
           }}
         >
           {busy ? '저장 중…' : 'ZIP 저장'}

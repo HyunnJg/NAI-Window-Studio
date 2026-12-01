@@ -59,6 +59,12 @@
 .game-asset-bulk {
   margin-bottom: 12px;
 }
+.game-asset-coverage {
+  margin-bottom: 12px;
+}
+.game-asset-coverage summary {
+  cursor: pointer;
+}
 .game-asset-editor input,
 .game-asset-editor select,
 .game-asset-editor button {
