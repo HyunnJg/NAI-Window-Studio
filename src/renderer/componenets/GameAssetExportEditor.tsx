@@ -7,6 +7,9 @@ import {
   validateGameAssetRows,
 } from '../../gameAssetExport';
 import type { GameAssetRow } from '../../gameAssetExport';
+import type { PromptPreset } from '../../promptLibrary';
+import type { SceneRecipe } from '../generation/sceneRecipe';
+import MissingExpressionDraft from './MissingExpressionDraft';
 import { emotionCuts } from '../../workspaceEmotionCuts';
 import type { ProjectImage } from '../../workspaceProject';
 import type { GenerationClient } from '../../workspaceGeneration';
@@ -70,6 +73,8 @@ function AssetPreview({
 }
 
 interface Props {
+  presets: PromptPreset[];
+  onDraft?: (draft: SceneRecipe) => void;
   images: ProjectImage[];
   scenes: { id: string; name: string }[];
   numbers: number[];
@@ -96,6 +101,8 @@ function firstCharacterCaseMismatch(rows: GameAssetRow[]) {
 }
 
 export default function GameAssetExportEditor({
+  presets,
+  onDraft,
   images,
   scenes,
   numbers,
@@ -133,6 +140,8 @@ export default function GameAssetExportEditor({
     ? '선별 목록이나 씬 범위가 바뀌었습니다. 닫고 내보낼 컷을 다시 확인해 주세요.'
     : validation;
   const caseMismatch = !problem && firstCharacterCaseMismatch(rows);
+  const coverage =
+    expected.length && !problem ? missingGameAssetEmotions(rows, expected) : [];
 
   useEffect(() => {
     const modal = dialog.current;
@@ -257,7 +266,7 @@ export default function GameAssetExportEditor({
           </div>
           {!!expected.length && !problem && (
             <ul aria-label="인물별 빠진 목표 표정">
-              {missingGameAssetEmotions(rows, expected).map(
+              {coverage.map(
                 ({ character, missing }) => (
                   <li key={character}>
                     {character} ·{' '}
@@ -268,6 +277,13 @@ export default function GameAssetExportEditor({
                 ),
               )}
             </ul>
+          )}
+          {onDraft && (
+            <MissingExpressionDraft
+              coverage={coverage}
+              presets={presets}
+              onDraft={onDraft}
+            />
           )}
         </details>
         <div className="game-asset-table">

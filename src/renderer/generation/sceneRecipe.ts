@@ -1,4 +1,5 @@
 import { characterLimit } from '../../workspaceCatalog';
+import { validAssetId } from '../../gameAssetExport';
 import type { PromptPreset } from '../../promptLibrary';
 import type { SuggestedCut } from '../../recipeAssistant';
 import type { WorkspaceDraft, WorkspaceScene } from '../preview/workspaceDraft';
@@ -16,6 +17,7 @@ export interface SceneRecipe {
     setting: string;
     emotion: string;
     characterId?: string;
+    assetCharacterId?: string;
     cutMode?: 'append' | 'replace';
     img2imgStrength?: string;
     included?: boolean;
@@ -118,6 +120,7 @@ export function validRecipe(r: SceneRecipe) {
         text(s.name, 120) &&
         text(s.setting, 4096) &&
         text(s.emotion, 4096) &&
+        (s.assetCharacterId === undefined || (!!s.characterId && validAssetId(s.assetCharacterId))) &&
         (s.included === undefined || typeof s.included === 'boolean') &&
         (s.cutMode === undefined ||
           s.cutMode === 'append' ||
@@ -282,7 +285,7 @@ export function buildRecipeScenes(
     }
     const name = [
       recipe.name || base.name,
-      character?.name,
+      row.assetCharacterId ?? character?.name,
       row.name || String(index + 1),
     ]
       .filter(Boolean)

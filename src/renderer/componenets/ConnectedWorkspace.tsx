@@ -55,6 +55,7 @@ import WorkspaceProjectControls from './WorkspaceProjectControls';
 import ImageAnlasBalance from './ImageAnlasBalance';
 import SceneRecipePanel from './SceneRecipePanel';
 import { matchRecipeScenes } from '../generation/sceneRecipe';
+import type { SceneRecipe } from '../generation/sceneRecipe';
 import ConnectedQueueControls from './ConnectedQueueControls';
 import ConnectedCharacters from './ConnectedCharacters';
 import ConnectedImageHistory from './ConnectedImageHistory';
@@ -291,6 +292,7 @@ export default function ConnectedWorkspace({
   const [maskImages, setMaskImages] = useState<MaskImages>();
   const [imageChoice, setImageChoice] = useState<File>();
   const [presets, setPresets] = useState<PromptPreset[]>([]);
+  const copyRecipe = useRef<(draft: SceneRecipe) => void>(null);
   const [presetUndo, setPresetUndo] = useState<{
     scene: string;
     epoch: number;
@@ -2100,6 +2102,7 @@ export default function ConnectedWorkspace({
             )}
             <SceneRecipePanel
               key={view.inputEpoch}
+              draftReceiver={copyRecipe}
               presets={presets}
               base={recipeSources.find((s) => s.id === state.selectedSceneId)!}
               repeats={Number(repeats)}
@@ -2198,6 +2201,8 @@ export default function ConnectedWorkspace({
             <div className="connected-sidebar-panel">
               <ConnectedImageHistory
                 key={view.id}
+                presets={presets}
+                onDraft={locked ? undefined : draft => copyRecipe.current?.(draft)}
                 queueSceneIds={availableSceneIds}
                 onPrepareMissing={
                   locked ||

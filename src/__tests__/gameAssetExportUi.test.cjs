@@ -228,6 +228,39 @@ test('target check follows edited export IDs and survives a cancelled save', asy
   assert.equal(Object.hasOwn(g.calls[1][2], 'expectedEmotions'), false);
 });
 
+test('missing cuts use reviewed presets, keep export aliases and generate only missing pairs', async (t) => {
+  const g = await gallery(t);
+  let recipe;
+  const actor = (id, name) => ({ id, name, kind: 'character', prompt: id, negativePrompt: '', deleted: false });
+  const presets = [actor('mina', 'Mina'), actor('other', 'Other'), { ...actor('old', 'Hero'), deleted: true }];
+  await g.rerender({ presets, onDraft: value => { recipe = value; } });
+  g.enterSelect();
+  await g.click('gallery-game-assets');
+  ['Mina', 'Mina', 'Hero'].forEach((id, i) => g.change('game-asset-character-' + (i + 1), id));
+  for (const name of ['기쁨', '슬픔']) {
+    const checkbox = g.renderer.root.findAllByType('label').find(node => node.children.includes(name)).findByType('input');
+    act(() => checkbox.props.onChange({ target: { checked: true } }));
+  }
+  const button = () => g.byId('copy-missing-recipe');
+  act(() => g.renderer.root.findByProps({ className: 'missing-expression-draft' })
+    .props.onToggle({ currentTarget: { open: true } }));
+  assert.equal(button().props.disabled, true);
+  const select = g.renderer.root.findAllByType('label').find(label => label.children.includes('Hero')).findByType('select');
+  act(() => select.props.onChange({ target: { value: 'other' } }));
+  assert.equal(button().props.disabled, false);
+  await g.click('copy-missing-recipe');
+  assert.equal(button().props.disabled, true);
+  assert.deepEqual(g.calls, []);
+  const { buildRecipeScenes } = require('../renderer/generation/sceneRecipe');
+  const { createConnectedWorkspaceState } = require('../renderer/generation/connectedDraft');
+  const base = createConnectedWorkspaceState('v5').scenes[0];
+  const scenes = buildRecipeScenes(recipe, base, presets, 2, () => 'test-id');
+  assert.deepEqual(scenes.map(s => [s.name, s.draft.characters[0].prompt]), [
+    ['보충 촬영 · Mina · 슬픔', 'mina\n\nsad, tears'],
+    ['보충 촬영 · Hero · 기쁨', 'other\n\nhappy, smile'],
+  ]);
+});
+
 test('case-only character differences are advisory and retain the entered IDs on save', async (t) => {
   const g = await gallery(t);
   g.enterSelect();

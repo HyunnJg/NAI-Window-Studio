@@ -48,7 +48,7 @@ export function suggestedExpressionId(name: string, language: 'ko' | 'en') {
   return (language === 'ko' ? emotion?.name : emotion?.assetId) ?? '';
 }
 
-function validAssetId(value: unknown): value is string {
+export function validAssetId(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 96) return false;
   const id = value.normalize('NFC');
   return (
