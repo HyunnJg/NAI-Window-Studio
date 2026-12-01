@@ -15,6 +15,7 @@ import type { GameAssetRow } from '../../gameAssetExport';
 import {
   gameAssetFilename,
   missingGameAssetEmotions,
+  suggestedExpressionId,
   validExpectedEmotions,
   validateGameAssetRows,
 } from '../../gameAssetExport';
@@ -82,10 +83,21 @@ function addAssetLists(
   assets: AssetRecord[],
   expected: string[],
 ) {
+  const coverage = expected.length ? missingGameAssetEmotions(assets, expected) : undefined;
+  const targetCoverage = coverage && {
+    scope: 'exported-characters',
+    expectedExpressionIds: expected.map((name) => suggestedExpressionId(name, 'en')),
+    missing: coverage.flatMap(({ character, missing }) =>
+      missing.map((name) => ({
+        characterId: character,
+        expressionId: suggestedExpressionId(name, 'en'),
+      })),
+    ),
+  };
   archive.file(
     'assets.json',
     JSON.stringify(
-      { format: 'sdstudio-game-assets', version: 1, assets },
+      { format: 'sdstudio-game-assets', version: 1, assets, targetCoverage },
       null,
       2,
     ) + '\n',
@@ -126,7 +138,7 @@ function addAssetLists(
       `| ${character} | ${present.join(', ')} | ${examples}${rest} |`,
     );
   }
-  if (expected.length) {
+  if (coverage) {
     report.push(
       '',
       '## 목표 표정 점검',
@@ -138,10 +150,7 @@ function addAssetLists(
       '| 캐릭터 | 빠진 목표 표정 |',
       '| --- | --- |',
     );
-    for (const { character, missing } of missingGameAssetEmotions(
-      assets,
-      expected,
-    ))
+    for (const { character, missing } of coverage)
       report.push(`| ${character} | ${missing.join(', ') || '없음'} |`);
   }
   archive.file('ASSETS.md', report.join('\n') + '\n');
