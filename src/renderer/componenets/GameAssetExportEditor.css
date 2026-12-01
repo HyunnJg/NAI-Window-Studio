@@ -65,6 +65,14 @@
 .game-asset-coverage summary {
   cursor: pointer;
 }
+.missing-expression-draft label {
+  display: grid;
+  gap: 4px;
+  margin-block: 8px;
+}
+.missing-expression-draft select {
+  max-width: 100%;
+}
 .game-asset-editor input,
 .game-asset-editor select,
 .game-asset-editor button {

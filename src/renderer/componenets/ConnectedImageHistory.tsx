@@ -6,6 +6,8 @@ import type { GenerationClient } from '../../workspaceGeneration';
 import { projectErrorMessage } from '../projects/projectController';
 import type { ProjectClient, ProjectImage } from '../../workspaceProject';
 import type { GameAssetRow } from '../../gameAssetExport';
+import type { PromptPreset } from '../../promptLibrary';
+import type { SceneRecipe } from '../generation/sceneRecipe';
 import GameAssetExportEditor from './GameAssetExportEditor';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { scenesWithoutPicks } from '../generation/generationPresentation';
@@ -130,6 +132,8 @@ function Thumbnail({
   );
 }
 interface Props {
+  presets?: PromptPreset[];
+  onDraft?: (draft: SceneRecipe) => void;
   client: GenerationClient;
   canvasHost?: HTMLDivElement | null;
   canvasReady?: boolean;
@@ -150,6 +154,8 @@ interface Props {
   disabled?: boolean;
 }
 export default function ConnectedImageHistory({
+  presets = [],
+  onDraft = undefined,
   client,
   projectId,
   images,
@@ -573,6 +579,8 @@ export default function ConnectedImageHistory({
       )}
       {assetDraft && assetDraft.scope === scope && (
         <GameAssetExportEditor
+          presets={presets}
+          onDraft={onDraft}
           images={assetDraft.images}
           selected={selected}
           selectedURL={canvasReady ? selectedURL : ''}

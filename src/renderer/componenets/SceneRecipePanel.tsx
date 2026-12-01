@@ -1,6 +1,7 @@
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { createPortal } from 'react-dom';
-import { useMemo, useRef, useState } from 'react';
+import { useImperativeHandle, useMemo, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import { PROJECT_LIMITS } from '../../workspaceProject';
 import RecipeAssistant from './RecipeAssistant';
 import { characterLimit } from '../../workspaceCatalog';
@@ -40,6 +41,7 @@ function readRecipes(): SceneRecipe[] {
 }
 
 export default function SceneRecipePanel({
+  draftReceiver,
   presets,
   base,
   repeats,
@@ -53,6 +55,7 @@ export default function SceneRecipePanel({
   canPrepare,
   onCreate,
 }: {
+  draftReceiver: Ref<(draft: SceneRecipe) => void>;
   presets: PromptPreset[];
   base: WorkspaceScene;
   sources: WorkspaceScene[];
@@ -77,6 +80,7 @@ export default function SceneRecipePanel({
     after: SceneRecipe;
     beforeRepeats: number;
     afterRepeats: number;
+    beforeStorageName?: string;
   }>();
   const [storageName, setStorageName] = useState('');
   const [saved, setSaved] = useState<SceneRecipe[]>(() => {
@@ -87,6 +91,27 @@ export default function SceneRecipePanel({
     }
   });
   const [error, setError] = useState('');
+  useImperativeHandle(draftReceiver, () => (next: SceneRecipe) => {
+    setApplied({
+      before: recipe,
+      after: next,
+      beforeRepeats: repeats,
+      afterRepeats: 1,
+      beforeStorageName: storageName,
+    });
+    setRecipe(next);
+    setEmotions([]);
+    setLoaded((n) => n + 1);
+    setError('');
+    setStorageName('');
+    setDeleteName('');
+    onRepeats(1);
+    onReveal();
+    if (panel.current) {
+      panel.current.open = true;
+      panel.current.scrollIntoView({ block: 'nearest' });
+    }
+  });
   const edit = (data: Partial<SceneRecipe>) => {
     setRecipe({ ...recipe, ...data });
     setError('');
@@ -287,7 +312,7 @@ export default function SceneRecipePanel({
                       referenceByCharacter: refs,
                       situations: recipe.situations.map((row) =>
                         row.characterId === p.id && !ids.includes(p.id)
-                          ? { ...row, characterId: '' }
+                          ? { ...row, characterId: '', assetCharacterId: undefined }
                           : row,
                       ),
                     });
@@ -426,19 +451,22 @@ export default function SceneRecipePanel({
             type="button"
             onClick={() => {
               setRecipe(applied.before);
+              if (applied.beforeStorageName !== undefined)
+                setStorageName(applied.beforeStorageName);
               if (repeats === applied.afterRepeats)
                 onRepeats(applied.beforeRepeats);
               setApplied(undefined);
               setError('');
             }}
           >
-            방금 추가한 컷 되돌리기
+            {applied.beforeStorageName !== undefined ? '이전 조합으로 되돌리기' : '방금 추가한 컷 되돌리기'}
           </button>
         )}
         {recipe.situations.map((row, i) => (
           // Rows are controlled inputs with no component-local state.
           // eslint-disable-next-line react/no-array-index-key
           <fieldset key={i}>
+            {row.assetCharacterId && <small>게임 자산 인물 ID · {row.assetCharacterId}</small>}
             <legend>
               {row.cutMode ? '캐릭터 컷' : '상황'} {i + 1}
             </legend>
@@ -540,7 +568,7 @@ export default function SceneRecipePanel({
                   onChange={(e) =>
                     edit({
                       situations: recipe.situations.map((r, j) =>
-                        i === j ? { ...r, characterId: e.target.value } : r,
+                        i === j ? { ...r, characterId: e.target.value, assetCharacterId: undefined } : r,
                       ),
                     })
                   }

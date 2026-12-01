@@ -4,6 +4,18 @@ Windows x64 rc.4의 대응 소스 ZIP에는 앱 소스, 데스크톱 빌드용 �
 
 rc.4 앱 소스 ZIP에는 데스크톱 빌드에 필요한 `externals/capacitor-background-mode` 서브모듈이 포함돼 있다. 별도 Python 로컬 AI 빌드용 `src/localai/BiRefNet` 서브모듈은 Windows 설치본과 대응 소스 ZIP에서 제외했다. 구 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 현재 작업실의 **이미지 도구 → 배경 제거**는 NovelAI에서 처리한다. [rc.4가 지정한 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
 
+## 게임 자산 ZIP의 assets.json
+
+`format`은 `sdstudio-game-assets`, `version`은 `1`이다. `assets`는 PNG 한 장당 한 행이다. `file`은 ZIP 안의 파일명, `characterId`·`expressionId`·`variant`는 사용자가 정한 인물·표정·변형 번호다. `imageId`·`sceneId`는 원본 식별자이고, `origin`·`seed`·`model`은 출처와 생성 정보다. V3 선별 컷의 시드와 모델은 `null`이다. `sha256`과 `pngBytes`로 원본 바이트를 확인할 수 있다.
+
+목표를 선택한 내보내기에는 `targetCoverage`가 추가된다. `scope` 값 `exported-characters`는 이번 ZIP에 한 장 이상 담긴 인물을 뜻한다. `expectedExpressionIds`는 선택한 목표, `missing`은 빠진 `{characterId, expressionId}` 쌍이다. 필드가 없는 ZIP은 목표 점검 여부를 알 수 없고, 필드 안의 `missing: []`는 이번 범위에서 모든 목표를 채웠다는 뜻이다.
+
+목표 표정은 다음 영문 ID로 기록한다. 파일별 표정과 대조할 때에는 한글 기본명과 영문 ID(대소문자 무관)를 같은 감정으로 센다. 직접 지은 `custom_sad`는 독립된 표정이고, 인물 ID의 대소문자도 구분한다.
+
+| 기쁨 | 슬픔 | 분노 | 공포 | 놀람 | 혐오 | 신뢰 | 기대 | 당황 | 질투 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| happy | sad | angry | scared | surprised | disgusted | trusting | expectant | embarrassed | jealous |
+
 ## 데스크톱 아이콘 재생성
 
 벡터 원본은 `assets/desktop-icon.svg`다. 저장소 루트에서 프로젝트의 sharp로 PNG 10종을 만들고 512px 사본을 창 아이콘으로 사용한다. 아래 코드는 PowerShell에서 실행한다.
