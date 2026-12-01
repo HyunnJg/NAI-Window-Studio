@@ -296,7 +296,7 @@ export default function ConnectedImageHistory({
   };
   const saveLabel =
     saveIds.length > 1 ? `ZIP 저장 (${saveIds.length}장)` : 'PNG 저장';
-  const save = async (rows?: GameAssetRow[]) => {
+  const save = async (rows?: GameAssetRow[], expectedEmotions: string[] = []) => {
     if (
       !projects ||
       !projectId ||
@@ -314,6 +314,7 @@ export default function ConnectedImageHistory({
         ? await projects.exportResults(projectId, saveIds, {
             format: 'game-assets',
             rows,
+            ...(expectedEmotions.length ? { expectedEmotions } : {}),
           })
         : await projects.exportResults(projectId, saveIds);
       if (!reply.ok) {

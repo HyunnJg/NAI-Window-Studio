@@ -155,7 +155,7 @@ export interface ProjectClient {
   exportResults(
     id: string,
     imageIds: string[],
-    options?: { format: 'game-assets'; rows: GameAssetRow[] },
+    options?: { format: 'game-assets'; rows: GameAssetRow[]; expectedEmotions?: string[] },
   ): Promise<ProjectReply<boolean>>;
   restartStorage(): Promise<ProjectReply<void>>;
   list(): Promise<ProjectReply<ProjectListing[]>>;

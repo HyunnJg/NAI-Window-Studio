@@ -12,6 +12,37 @@ export interface GameAssetRow {
 const fields = ['imageId', 'characterId', 'expressionId', 'variant'];
 const emotionByName = new Map(emotionCuts.map((cut) => [cut.name, cut]));
 
+export function validExpectedEmotions(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= emotionCuts.length &&
+    new Set(value).size === value.length &&
+    Array.from(value).every((name) => emotionByName.has(name))
+  );
+}
+
+export function missingGameAssetEmotions(
+  rows: Pick<GameAssetRow, 'characterId' | 'expressionId'>[],
+  expected: string[],
+) {
+  const targets = emotionCuts.filter((cut) => expected.includes(cut.name));
+  const characters = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const character = row.characterId.normalize('NFC');
+    const present = characters.get(character) ?? new Set<string>();
+    present.add(row.expressionId.normalize('NFC').toLowerCase());
+    characters.set(character, present);
+  }
+  return Array.from(characters, ([character, present]) => ({
+    character,
+    missing: targets
+      .filter(
+        ({ name, assetId }) => !present.has(name) && !present.has(assetId),
+      )
+      .map((cut) => cut.name),
+  }));
+}
+
 export function suggestedExpressionId(name: string, language: 'ko' | 'en') {
   const emotion = emotionByName.get(name.normalize('NFC'));
   return (language === 'ko' ? emotion?.name : emotion?.assetId) ?? '';

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import {
   gameAssetFilename,
   initialGameAssetRows,
+  missingGameAssetEmotions,
   suggestedExpressionId,
   validateGameAssetRows,
 } from '../../gameAssetExport';
 import type { GameAssetRow } from '../../gameAssetExport';
+import { emotionCuts } from '../../workspaceEmotionCuts';
 import type { ProjectImage } from '../../workspaceProject';
 import type { GenerationClient } from '../../workspaceGeneration';
 
@@ -77,7 +79,7 @@ interface Props {
   busy: boolean;
   stale: boolean;
   error: string;
-  onSave: (rows: GameAssetRow[]) => void;
+  onSave: (rows: GameAssetRow[], expected: string[]) => void;
   onClose: () => void;
 }
 
@@ -99,6 +101,7 @@ export default function GameAssetExportEditor({
     initialGameAssetRows(images, scenes),
   );
   const [language, setLanguage] = useState<'ko' | 'en'>('ko');
+  const [expected, setExpected] = useState<string[]>([]);
   const [expressionEdits, setExpressionEdits] = useState<
     Record<string, string>
   >({});
@@ -205,6 +208,48 @@ export default function GameAssetExportEditor({
             </button>
           </div>
         )}
+        <details className="game-asset-coverage">
+          <summary>
+            목표 표정 점검{expected.length > 0 && ` (${expected.length}개)`}
+          </summary>
+          <p>
+            이번 ZIP의 인물마다 필요한 표정을 고르세요. 한글·영문 기본 ID로
+            확인한 결과가 수량표에도 담깁니다.
+          </p>
+          <div className="game-asset-bulk">
+            {emotionCuts.map(({ name }) => (
+              <label key={name}>
+                <input
+                  type="checkbox"
+                  checked={expected.includes(name)}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setExpected((current) =>
+                      checked
+                        ? [...current, name]
+                        : current.filter((item) => item !== name),
+                    );
+                  }}
+                />{' '}
+                {name}
+              </label>
+            ))}
+          </div>
+          {!!expected.length && !problem && (
+            <ul aria-label="인물별 빠진 목표 표정">
+              {missingGameAssetEmotions(rows, expected).map(
+                ({ character, missing }) => (
+                  <li key={character}>
+                    {character} ·{' '}
+                    {missing.length
+                      ? `누락: ${missing.join(', ')}`
+                      : '모두 포함'}
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
+        </details>
         <div className="game-asset-table">
           <table aria-label="게임 자산 파일명 편집">
             <thead>
@@ -310,7 +355,7 @@ export default function GameAssetExportEditor({
           data-testid="game-asset-save"
           disabled={busy || !!problem}
           onClick={() => {
-            if (!busy && !problem) onSave(rows);
+            if (!busy && !problem) onSave(rows, expected);
           }}
         >
           {busy ? '저장 중…' : 'ZIP 저장'}

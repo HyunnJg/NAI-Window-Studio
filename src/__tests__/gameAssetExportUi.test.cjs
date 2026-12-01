@@ -198,6 +198,36 @@ test('expression language changes only suggestions and preserves manual edits th
   );
 });
 
+test('target check follows edited export IDs and survives a cancelled save', async (t) => {
+  const g = await gallery(t);
+  g.enterSelect();
+  await g.click('gallery-game-assets');
+  g.change('game-asset-bulk-character', 'Mina');
+  await g.click('game-asset-fill-character');
+  const label = g.renderer.root
+    .findAllByType('label')
+    .find((node) => node.children.includes('분노'));
+  act(() =>
+    label.findByType('input').props.onChange({ target: { checked: true } }),
+  );
+  const summary = () =>
+    g.renderer.root.findByProps({ 'aria-label': '인물별 빠진 목표 표정' });
+  assert.ok(
+    summary().findByType('li').children.join('').includes('누락: 분노'),
+  );
+  g.change('game-asset-expression-2', 'angry');
+  assert.ok(summary().findByType('li').children.join('').includes('모두 포함'));
+  g.replies.push({ ok: true, value: false });
+  await g.click('game-asset-save');
+  assert.deepEqual(g.calls[0][2].expectedEmotions, ['분노']);
+  assert.equal(label.findByType('input').props.checked, true);
+  act(() =>
+    label.findByType('input').props.onChange({ target: { checked: false } }),
+  );
+  await g.click('game-asset-save');
+  assert.equal(Object.hasOwn(g.calls[1][2], 'expectedEmotions'), false);
+});
+
 test('changed picks, visible images, scene filters or projects cannot retarget an open editor', async (t) => {
   const g = await gallery(t);
   g.enterSelect();

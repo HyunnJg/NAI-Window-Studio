@@ -4,6 +4,8 @@
 
 ## 공개 배포 및 다음 사용성 점검
 
+**rc.4 이후 개발 변경.** 게임 자산 ZIP에서 ‘목표 표정 점검’을 펼쳐 필요한 기본 감정을 고를 수 있다. Windows 오프라인 작업실에서 가상 인물 세 명의 선별 컷 10장을 저장해 셋 모두에게 빠진 슬픔이 화면과 ZIP 수량표에 표시되는지 확인했다. 원본 PNG 해시와 선별 상태도 일치했다. 관련 회귀 검사 22건 및 프로덕션 빌드 통과. 실제 제작에서 누락 확인에 걸리는 시간은 미측정이다. [결정 기록](DECISIONS.md#d-108-게임-자산-zip에서-이번에-필요한-표정을-확인한다)
+
 **Windows x64 3.1.12-rc.4 공개.** #92를 `7cb3324`로 병합했다. 공개 태그와 대응 소스는 설치본을 검증한 앱 커밋 `d84d25e`를 가리킨다. 첨부물은 미서명 설치본, 대응 소스 ZIP, `SHA256SUMS.txt`다. 공개 rc.3에서 만든 한글 프로젝트의 씬 두 개, 선택 씬, 시드 0, 참조 미리보기와 프리셋이 덮어 설치 후 복원됐다. rc.2에서 rc.4로 직접 올리는 경로는 미검증이다. [rc.4 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.4) · [Windows 설치 검사](https://github.com/HyunnJg/SDStudio/actions/runs/46646684969/job/142645016602)
 
 배포 후보 `d84d25e`에서 `desktop (ubuntu-24.04)`, `desktop (windows-2025)`, `released-project-upgrade` 검사가 모두 통과했다. 덮어 설치에 사용한 파일과 공개 설치본의 SHA-256은 `820c1ea7d2a4f0fbfad6f8c6ba9888a530f6c2c71a996952b86bb5411397ec0a`로 일치한다. [후보 검사 3종](https://github.com/HyunnJg/SDStudio/actions/runs/46646684969) · [공개 체크섬](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.12-rc.4/SHA256SUMS.txt)

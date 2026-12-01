@@ -218,6 +218,7 @@ test('game options reject malformed rows, paths and selections before choosing a
   };
   const [row1, row2] = options.rows;
   for (const invalid of [
+    ...[null, '기쁨', ['unknown'], ['슬픔', '슬픔'], [1]].map((expectedEmotions) => ({ ...options, expectedEmotions })),
     null,
     false,
     {},
@@ -252,6 +253,24 @@ test('game options reject malformed rows, paths and selections before choosing a
   });
   assert.deepEqual(f.state.reads, []);
   assert.deepEqual(await fs.readdir(f.directory), ['profile']);
+});
+
+test('optional targets reveal an expression absent from every character without changing PNGs or manifests', async (t) => {
+  const f = await fixture(t);
+  const opts = gameOptions(f.images);
+  opts.rows[0].expressionId = '기쁨'.normalize('NFD');
+  opts.rows[1].expressionId = 'Happy';
+  const read = async () => JSZip.loadAsync(await fs.readFile(path.join(f.directory, 'export.zip')));
+  assert.equal((await f.save(undefined, opts)).ok, true);
+  const original = await read();
+  assert.doesNotMatch(await original.file('ASSETS.md').async('string'), /목표 표정 점검/);
+  assert.equal((await f.save(undefined, { ...opts, expectedEmotions: ['기쁨', '분노'] })).ok, true);
+  const checked = await read();
+  const report = await checked.file('ASSETS.md').async('string');
+  assert.ok(report.includes('| marin | 분노 |'));
+  assert.ok(report.includes('| rhea | 분노 |'));
+  for (const name of Object.keys(original.files).filter((name) => name !== 'ASSETS.md'))
+    assert.deepEqual(await checked.file(name).async('nodebuffer'), await original.file(name).async('nodebuffer'));
 });
 
 test('game export revalidates options, protects spreadsheet cells and leaves a prior ZIP intact on read failure', async (t) => {
