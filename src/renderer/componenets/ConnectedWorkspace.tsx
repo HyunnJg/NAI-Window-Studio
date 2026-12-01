@@ -158,6 +158,7 @@ export default function ConnectedWorkspace({
     [state.scenes, state.selectedSceneId, state.draft],
   );
   const operation = useRef(false);
+  const recipeBase = recipeSources.find((s) => s.id === state.selectedSceneId)!;
   const generationEpoch = useRef(0);
   const [phase, setPhase] = useState('');
   const [singlePlan, setSinglePlan] = useState<GenerationPlan>();
@@ -2104,7 +2105,7 @@ export default function ConnectedWorkspace({
               key={view.inputEpoch}
               draftReceiver={copyRecipe}
               presets={presets}
-              base={recipeSources.find((s) => s.id === state.selectedSceneId)!}
+              base={recipeBase}
               repeats={Number(repeats)}
               vibeOpen={vibeOpen}
               onVibeClose={() => setVibeOpen(false)}
@@ -2201,6 +2202,7 @@ export default function ConnectedWorkspace({
             <div className="connected-sidebar-panel">
               <ConnectedImageHistory
                 key={view.id}
+                recipeBase={recipeBase}
                 presets={presets}
                 onDraft={locked ? undefined : draft => copyRecipe.current?.(draft)}
                 queueSceneIds={availableSceneIds}

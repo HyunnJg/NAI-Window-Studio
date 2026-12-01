@@ -8,6 +8,7 @@ import type { ProjectClient, ProjectImage } from '../../workspaceProject';
 import type { GameAssetRow } from '../../gameAssetExport';
 import type { PromptPreset } from '../../promptLibrary';
 import type { SceneRecipe } from '../generation/sceneRecipe';
+import type { WorkspaceScene } from '../preview/workspaceDraft';
 import GameAssetExportEditor from './GameAssetExportEditor';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { scenesWithoutPicks } from '../generation/generationPresentation';
@@ -132,6 +133,7 @@ function Thumbnail({
   );
 }
 interface Props {
+  recipeBase?: WorkspaceScene;
   presets?: PromptPreset[];
   onDraft?: (draft: SceneRecipe) => void;
   client: GenerationClient;
@@ -154,6 +156,7 @@ interface Props {
   disabled?: boolean;
 }
 export default function ConnectedImageHistory({
+  recipeBase = undefined,
   presets = [],
   onDraft = undefined,
   client,
@@ -579,6 +582,7 @@ export default function ConnectedImageHistory({
       )}
       {assetDraft && assetDraft.scope === scope && (
         <GameAssetExportEditor
+          recipeBase={recipeBase}
           presets={presets}
           onDraft={onDraft}
           images={assetDraft.images}
