@@ -1168,14 +1168,6 @@ export default function ConnectedWorkspace({
               >
                 V3 자료 가져오기
               </button>
-              <button
-                type="button"
-                onClick={() => onOpenLegacy('session')}
-                disabled={locked}
-                data-testid="open-legacy"
-              >
-                구 V3 작업실 열기
-              </button>
             </div>
           </details>
         </nav>
@@ -2330,6 +2322,7 @@ export default function ConnectedWorkspace({
             legacySession?.name,
           ])}
           session={legacySession}
+          onOpenEditor={() => onOpenLegacy('session')}
           pieces={state.draft.pieces ?? []}
           onPieces={(pieces) => patch({ pieces })}
           onImage={receiveImage}

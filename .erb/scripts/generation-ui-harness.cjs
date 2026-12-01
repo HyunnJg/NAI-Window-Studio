@@ -1220,7 +1220,10 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./prompt-library-ui-probe.cjs')({ contents, evaluate, click, fill, until, checks });
         assert.equal(requests, 0, 'offline library never sends a generation request');
         const draftBeforeLegacy = await evaluate("document.querySelector('#live-prompt').value");
-        await click('[data-testid=open-legacy]');
+        if (!(await evaluate("document.querySelector('.connected-menu').open")))
+          await click('.connected-menu summary');
+        await click('[data-testid=open-legacy-import]');
+        await click('dialog[open] [data-testid=open-legacy]');
         await until(()=>evaluate("!!document.querySelector('[data-testid=open-preview]')"));
         assert.equal(await evaluate("document.querySelector('[data-testid=open-preview]').textContent"), '작업실로 돌아가기');
         if (await evaluate('!!window.curSession')) {

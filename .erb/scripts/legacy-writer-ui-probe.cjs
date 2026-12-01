@@ -77,7 +77,9 @@ module.exports = async ({
       evaluate(`!!document.querySelector(${JSON.stringify(selector)})`),
     );
   assert.equal(fs.existsSync(path.join(root,'vibes','dummy')), false);
-  await click('[data-testid=open-legacy]');
+  await click('.connected-menu summary');
+  await click('[data-testid=open-legacy-import]');
+  await click('dialog[open] [data-testid=open-legacy]');
   await ready('button.icon-button.nback-sky.mx-1');
   const balanceShows = (value) => until(() => evaluate(
     `document.querySelector('[data-testid=legacy-anlas]')?.textContent === ${JSON.stringify(value)}`,
