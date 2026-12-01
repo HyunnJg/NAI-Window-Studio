@@ -13,7 +13,11 @@ module.exports = async ({
   await evaluate(
     "window.__legacyChunks=[];new MutationObserver(rows=>rows.forEach(r=>r.addedNodes.forEach(n=>{if(n.tagName==='SCRIPT' && n.src)window.__legacyChunks.push(n.src)}))).observe(document.head,{childList:true})",
   );
-  await click('[data-testid=open-legacy]');
+  assert.equal(await evaluate("!!document.querySelector('.connected-menu [data-testid=open-legacy]')"), false);
+  await click('.connected-menu summary');
+  await click('[data-testid=open-legacy-import]');
+  assert.equal(await evaluate('window.__legacyChunks.length'), 0);
+  await click('dialog[open] [data-testid=open-legacy]');
   await until(() =>
     evaluate("!!document.querySelector('[data-testid=open-preview]')"),
   );
