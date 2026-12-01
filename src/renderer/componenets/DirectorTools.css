@@ -149,6 +149,28 @@
   background: color-mix(in srgb, var(--pw-accent) 88%, var(--pw-text));
   color: var(--pw-bg);
 }
+.director-review h3,
+.director-review p {
+  margin: 0 0 4px;
+}
+.director-review {
+  flex: 1 1 340px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.director-review p:last-child,
+.director-tools p[role='status'] {
+  color: var(--pw-muted);
+}
+.director-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.director-actions .director-secondary {
+  background: var(--pw-input);
+  color: var(--pw-text);
+}
 .director-tools p[role='alert'] {
   margin: 8px 0 0;
   color: color-mix(in srgb, #d96e64 65%, var(--pw-text));

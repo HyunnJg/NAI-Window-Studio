@@ -86,12 +86,27 @@ test('transforms only on command and exports or reuses the chosen background res
     6,
   );
   choose('배경 제거');
-  assert.match(JSON.stringify(renderer.toJSON()), /512×512 실측 20 Anlas/);
+  const measurements = /512×512 실측 20 Anlas · 832×1216 실측 65 Anlas/;
+  assert.match(JSON.stringify(renderer.toJSON()), measurements);
   assert.equal(requests.length, 0);
   await act(async () => {
     await byId('director-transform').props.onClick();
   });
+  assert.equal(requests.length, 0);
+  assert.ok(byId('director-review'));
+  assert.match(JSON.stringify(renderer.toJSON()), measurements);
+  assert.match(JSON.stringify(renderer.toJSON()), /정확한 차감액/);
+  act(() => byId('director-review-back').props.onClick());
+  assert.equal(requests.length, 0);
+  await act(async () => {
+    await byId('director-transform').props.onClick();
+  });
+  await act(async () => {
+    await byId('director-confirm-send').props.onClick();
+  });
+  assert.match(requests[0].requestId, /^[0-9a-f-]{36}$/);
   assert.deepEqual(requests[0], {
+    requestId: requests[0].requestId,
     tool: 'bg-removal',
     image: new Uint8Array(bytes),
   });
@@ -210,4 +225,232 @@ test('JPEG, lossy/lossless/extended WebP are size checked and normalized to a si
     () => prepareDirectorInput(new Blob(['unsupported'])),
     /PNG, JPEG 또는 WebP/,
   );
+});
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+function installBridge(t, transform, cancel = async () => true) {
+  const original = global.window;
+  global.window = { electron: { directorTools: { transform, cancel } } };
+  t.after(() => {
+    global.window = original;
+  });
+}
+
+test('large remote transforms review the current source and options; one million pixels uses one action', async (t) => {
+  const requests = [];
+  installBridge(t, async (request) => {
+    requests.push(request);
+    return { ok: false, code: 'DIRECTOR_INVALID_REQUEST' };
+  });
+  const file = async (name, width, height) =>
+    new File(
+      [
+        await sharp({
+          create: { width, height, channels: 3, background: '#fff' },
+        })
+          .png()
+          .toBuffer(),
+      ],
+      name,
+      { type: 'image/png' },
+    );
+  const source = await file('큰 그림.png', 1001, 1000);
+  const { renderer, byId, choose } = await openDialog(t, { source });
+  choose('채색');
+  const click = (id) =>
+    act(async () => {
+      await byId(id).props.onClick();
+    });
+  const reviewCount = () =>
+    renderer.root.findAllByProps({ 'data-testid': 'director-review' }).length;
+  await click('director-transform');
+  assert.ok(byId('director-review'));
+  assert.match(JSON.stringify(renderer.toJSON()), /큰 그림.png/);
+  assert.match(JSON.stringify(renderer.toJSON()), /512×512 실측 0 Anlas/);
+  assert.doesNotMatch(JSON.stringify(renderer.toJSON()), /65 Anlas/);
+  act(() =>
+    renderer.root
+      .findByProps({ id: 'director-prompt' })
+      .props.onChange({ target: { value: 'blue eyes' } }),
+  );
+  assert.equal(reviewCount(), 0);
+  await click('director-transform');
+  choose('스케치');
+  assert.equal(reviewCount(), 0);
+  await click('director-transform');
+  const smaller = await file('작은 그림.png', 1000, 1000);
+  await act(async () => {
+    renderer.update(
+      React.createElement(DirectorTools, {
+        source: smaller,
+        offline: false,
+        onClose() {},
+        onUse() {},
+      }),
+    );
+    await tick();
+  });
+  assert.equal(reviewCount(), 0);
+  assert.equal(requests.length, 0);
+  act(() => byId('director-input-image').props.onLoad());
+  await click('director-transform');
+  assert.equal(requests.length, 1);
+  assert.match(JSON.stringify(renderer.toJSON()), /이미지 크기와 도구 옵션/);
+});
+
+test('cancel addresses the in-flight request, permits retry and ignores its late result', async (t) => {
+  const requests = [],
+    cancels = [];
+  installBridge(
+    t,
+    (request) => {
+      const response = deferred();
+      requests.push({ request, response });
+      return response.promise;
+    },
+    async (id) => {
+      cancels.push(id);
+      return true;
+    },
+  );
+  const { renderer, byId, choose } = await openDialog(t);
+  choose('배경 제거');
+  await act(async () => {
+    await byId('director-transform').props.onClick();
+  });
+  let first;
+  await act(async () => {
+    const confirm = byId('director-confirm-send').props.onClick;
+    first = confirm();
+    await confirm();
+    await tick();
+  });
+  assert.equal(requests.length, 1);
+  act(() => byId('director-cancel').props.onClick());
+  assert.deepEqual(cancels, [requests[0].request.requestId]);
+  assert.match(JSON.stringify(renderer.toJSON()), /이미 전송한 요청은 Anlas/);
+  await act(async () => {
+    await byId('director-transform').props.onClick();
+  });
+  assert.ok(byId('director-review'));
+  let retry;
+  await act(async () => {
+    retry = byId('director-confirm-send').props.onClick();
+    await tick();
+  });
+  assert.notEqual(requests[1].request.requestId, requests[0].request.requestId);
+  await act(async () => {
+    requests[0].response.resolve({ ok: true, images: [new Uint8Array([1])] });
+    await first;
+  });
+  assert.ok(byId('director-cancel'));
+  assert.equal(
+    renderer.root.findAllByProps({ 'data-testid': 'director-output-image' })
+      .length,
+    0,
+  );
+  act(() => renderer.unmount());
+  assert.deepEqual(
+    cancels,
+    requests.map(({ request }) => request.requestId),
+  );
+  await act(async () => {
+    requests[1].response.resolve({ ok: false, code: 'CANCELLED' });
+    await retry;
+  });
+});
+
+test('cancelling during input preparation prevents remote dispatch and cancellation IPC', async (t) => {
+  const calls = [];
+  installBridge(
+    t,
+    async (request) => {
+      calls.push(request);
+    },
+    async (id) => {
+      calls.push(id);
+    },
+  );
+  const bytes = await fixture().png().toBuffer();
+  const source = new Blob([bytes]);
+  const gate = deferred();
+  source.arrayBuffer = () => gate.promise;
+  const { renderer, byId, choose } = await openDialog(t, { source });
+  choose('선화');
+  let run;
+  await act(async () => {
+    run = byId('director-transform').props.onClick();
+    await tick();
+  });
+  act(() => byId('director-cancel').props.onClick());
+  await act(async () => {
+    gate.resolve(bytes.buffer);
+    await run;
+  });
+  assert.deepEqual(calls, []);
+  assert.match(
+    JSON.stringify(byId('director-status').children),
+    /중단했습니다/,
+  );
+  assert.equal(renderer.root.findAllByProps({ role: 'alert' }).length, 0);
+  assert.equal(byId('director-transform').props.disabled, false);
+});
+
+test('pixel snap cancellation signals the local operation without a server call', async (t) => {
+  const calls = [];
+  installBridge(
+    t,
+    async (request) => {
+      calls.push(request);
+    },
+    async (id) => {
+      calls.push(id);
+    },
+  );
+  const original = global.document;
+  global.document = {
+    createElement: () => ({
+      getContext: () => ({
+        drawImage() {},
+        getImageData() {
+          return {};
+        },
+      }),
+    }),
+  };
+  t.after(() => {
+    global.document = original;
+  });
+  let signal;
+  const gate = deferred();
+  t.mock.method(
+    require('../renderer/generation/pixelSnap'),
+    'pixelSnap',
+    (_source, _options, s) => {
+      signal = s;
+      return gate.promise;
+    },
+  );
+  const { renderer, byId } = await openDialog(t);
+  let run;
+  await act(async () => {
+    run = byId('director-transform').props.onClick();
+    await tick();
+  });
+  assert.equal(signal.aborted, false);
+  act(() => byId('director-cancel').props.onClick());
+  assert.equal(signal.aborted, true);
+  await act(async () => {
+    gate.resolve({});
+    await run;
+  });
+  assert.deepEqual(calls, []);
+  assert.equal(renderer.root.findAllByProps({ role: 'alert' }).length, 0);
 });

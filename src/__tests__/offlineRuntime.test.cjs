@@ -276,6 +276,15 @@ test('main network and session inventory changes require an explicit offline rev
             /\bnet\.\w+$/.test(expression)
           )
             findings.push(relative + ':' + expression);
+          else if (
+            ts.isPropertyAccessExpression(node.expression) &&
+            node.expression.name.text === 'fetch'
+          ) {
+            // Keep injected fetches attributed to the IPC registration that receives them.
+            const caller = ts.findAncestor(node.parent, ts.isCallExpression);
+            const owner = caller ? caller.expression.getText(source) + ':' : '';
+            findings.push(relative + ':' + owner + expression);
+          }
           if (
             expression === 'require' &&
             node.arguments[0] &&
@@ -298,13 +307,14 @@ test('main network and session inventory changes require an explicit offline rev
     }
   }
   scan(root);
-  // Gemini checks before key access and again before fetch. LocalAI also guards its entry IPCs.
   // This inventory is a review tripwire, not a network sandbox or data-flow proof.
   assert.deepEqual(findings.sort(), [
     'geminiCuts.ts:fetch',
     'localai.ts:fetch',
     'localai.ts:fetch',
     'main.ts:net.createServer',
+    'main.ts:registerDirectorTools:session.defaultSession.fetch',
+    'main.ts:registerImageBalance:session.defaultSession.fetch',
     'main.ts:require:net',
     'nai/electronTransport.ts:net.request',
     'nai/electronTransport.ts:session:session',
