@@ -1,10 +1,12 @@
 /* eslint react/require-default-props: ["error", {"functions": "defaultArguments"}] */
 /* eslint no-void: off -- Local image loading effects handle fixed UI failures. */
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import type { GenerationClient } from '../../workspaceGeneration';
 import { projectErrorMessage } from '../projects/projectController';
 import type { ProjectClient, ProjectImage } from '../../workspaceProject';
+import type { GameAssetRow } from '../../gameAssetExport';
+import GameAssetExportEditor from './GameAssetExportEditor';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { scenesWithoutPicks } from '../generation/generationPresentation';
 
@@ -175,6 +177,11 @@ export default function ConnectedImageHistory({
     [client, projectId],
   );
   const { queue, loaders } = scope;
+  const readAssetPreview = useCallback(
+    (id: string, signal: AbortSignal) =>
+      scope.queue.read(() => scope.client.image(scope.projectId!, id), signal),
+    [scope],
+  );
   const [selecting, setSelecting] = useState(false);
   const [scene, setScene] = useState('');
   const [onlyPicked, setOnlyPicked] = useState(false);
@@ -183,7 +190,19 @@ export default function ConnectedImageHistory({
   const [reload, setReload] = useState(0);
   const [writing, setWriting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savePending = useRef(false);
+  const [assetDraft, setAssetDraft] = useState<{
+    scope: typeof scope;
+    selection: string;
+    images: ProjectImage[];
+    scenes: { id: string; name: string }[];
+    numbers: number[];
+  }>();
   const [exportError, setExportError] = useState('');
+  useEffect(() => {
+    setAssetDraft(undefined);
+    setExportError('');
+  }, [scope]);
   useEffect(() => {
     if (!projectId || !projects) return undefined;
     let alive = true;
@@ -229,7 +248,14 @@ export default function ConnectedImageHistory({
     ? scoped.filter((image) => picks?.has(image.id))
     : scoped;
   const position = visible.findIndex((image) => image.id === selected);
-  const ids = scoped.filter((i) => picks?.has(i.id)).map((i) => i.id);
+  const pickedImages = scoped.filter((i) => picks?.has(i.id));
+  const ids = pickedImages.map((i) => i.id);
+  const assetSelection = JSON.stringify([selecting, scene, onlyPicked, ids]);
+  const assetStale =
+    assetDraft?.scope !== scope ||
+    assetDraft.selection !== assetSelection ||
+    !picks ||
+    !!pickError;
   const saveIds = selecting
     ? ids
     : images.filter((i) => i.id === selected).map((i) => i.id);
@@ -270,12 +296,26 @@ export default function ConnectedImageHistory({
   };
   const saveLabel =
     saveIds.length > 1 ? `ZIP 저장 (${saveIds.length}장)` : 'PNG 저장';
-  const save = async () => {
-    if (!projects || !projectId || saving || !saveIds.length) return;
+  const save = async (rows?: GameAssetRow[]) => {
+    if (
+      !projects ||
+      !projectId ||
+      savePending.current ||
+      writing ||
+      !saveIds.length ||
+      (rows && assetStale)
+    )
+      return;
+    savePending.current = true;
     setSaving(true);
     setExportError('');
     try {
-      const reply = await projects.exportResults(projectId, saveIds);
+      const reply = rows
+        ? await projects.exportResults(projectId, saveIds, {
+            format: 'game-assets',
+            rows,
+          })
+        : await projects.exportResults(projectId, saveIds);
       if (!reply.ok) {
         const errors = {
           PROJECT_BUSY: '다른 저장이 끝나면 다시 시도해 주세요.',
@@ -288,10 +328,15 @@ export default function ConnectedImageHistory({
           errors[reply.code as keyof typeof errors] ??
             projectErrorMessage(reply.code),
         );
+      } else if (rows && reply.value) {
+        setAssetDraft((current) =>
+          current === assetDraft ? undefined : current,
+        );
       }
     } catch {
       setExportError('결과 파일을 저장하지 못했습니다.');
     } finally {
+      savePending.current = false;
       setSaving(false);
     }
   };
@@ -480,10 +525,38 @@ export default function ConnectedImageHistory({
             disabled={
               saving || writing || !saveIds.length || (selecting && !!pickError)
             }
-            onClick={save}
+            onClick={() => save()}
           >
             {saving ? '저장 중…' : saveLabel}
           </button>
+          {selecting && (
+            <button
+              type="button"
+              data-testid="gallery-game-assets"
+              disabled={
+                !projectId ||
+                !picks ||
+                !ids.length ||
+                saving ||
+                writing ||
+                !!pickError
+              }
+              onClick={() => {
+                setExportError('');
+                setAssetDraft({
+                  scope,
+                  selection: assetSelection,
+                  images: pickedImages,
+                  scenes,
+                  numbers: pickedImages.map(
+                    (image) => images.indexOf(image) + 1,
+                  ),
+                });
+              }}
+            >
+              게임 자산 ZIP
+            </button>
+          )}
           {pickError && (
             <small role="alert">
               {pickError}{' '}
@@ -492,8 +565,28 @@ export default function ConnectedImageHistory({
               </button>
             </small>
           )}
-          {exportError && <small role="alert">{exportError}</small>}
+          {exportError && !assetDraft && (
+            <small role="alert">{exportError}</small>
+          )}
         </div>
+      )}
+      {assetDraft && assetDraft.scope === scope && (
+        <GameAssetExportEditor
+          images={assetDraft.images}
+          selected={selected}
+          selectedURL={canvasReady ? selectedURL : ''}
+          readPreview={readAssetPreview}
+          scenes={assetDraft.scenes}
+          numbers={assetDraft.numbers}
+          stale={assetStale}
+          busy={saving || writing}
+          error={exportError}
+          onClose={() => {
+            setAssetDraft(undefined);
+            setExportError('');
+          }}
+          onSave={save}
+        />
       )}
       <div className="connected-history" aria-label="저장된 결과 목록">
         {!images.length && (

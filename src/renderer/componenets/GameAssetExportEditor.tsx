@@ -1,0 +1,289 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  gameAssetFilename,
+  initialGameAssetRows,
+  validateGameAssetRows,
+} from '../../gameAssetExport';
+import type { GameAssetRow } from '../../gameAssetExport';
+import type { ProjectImage } from '../../workspaceProject';
+import type { GenerationClient } from '../../workspaceGeneration';
+
+type ReadPreview = (
+  id: string,
+  signal: AbortSignal,
+) => ReturnType<GenerationClient['image']>;
+
+function AssetPreview({
+  id,
+  number,
+  existingURL,
+  read,
+}: {
+  id: string;
+  number: number;
+  existingURL: string;
+  read: ReadPreview;
+}) {
+  const [url, setURL] = useState(existingURL);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (existingURL) return undefined;
+    const controller = new AbortController();
+    let objectURL = '';
+    async function load() {
+      try {
+        const reply = await read(id, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!reply.ok) {
+          setFailed(true);
+          return;
+        }
+        objectURL = URL.createObjectURL(
+          new Blob([Uint8Array.from(reply.value)], { type: 'image/png' }),
+        );
+        setURL(objectURL);
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
+    }
+    load();
+    return () => {
+      controller.abort();
+      if (objectURL) URL.revokeObjectURL(objectURL);
+    };
+  }, [id, existingURL, read]);
+  if (failed) return <small role="status">미리보기를 열 수 없습니다.</small>;
+  if (!url) return <small role="status">컷을 불러오는 중…</small>;
+  return (
+    <img
+      className="game-asset-row-preview"
+      data-testid="game-asset-preview-image"
+      data-asset-id={id}
+      src={url}
+      alt={`결과 ${number} 원본`}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+interface Props {
+  images: ProjectImage[];
+  scenes: { id: string; name: string }[];
+  numbers: number[];
+  selected: string;
+  selectedURL: string;
+  readPreview: ReadPreview;
+  busy: boolean;
+  stale: boolean;
+  error: string;
+  onSave: (rows: GameAssetRow[]) => void;
+  onClose: () => void;
+}
+
+export default function GameAssetExportEditor({
+  images,
+  scenes,
+  numbers,
+  selected,
+  selectedURL,
+  readPreview,
+  busy,
+  stale,
+  error,
+  onSave,
+  onClose,
+}: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [rows, setRows] = useState(() => initialGameAssetRows(images, scenes));
+  const [character, setCharacter] = useState('');
+  const [previewId, setPreviewId] = useState('');
+  const validation = validateGameAssetRows(
+    rows,
+    images.map((image) => image.id),
+  );
+  const problem = stale
+    ? '선별 목록이나 씬 범위가 바뀌었습니다. 닫고 내보낼 컷을 다시 확인해 주세요.'
+    : validation;
+
+  useEffect(() => {
+    const modal = dialog.current;
+    modal?.showModal();
+    return () => {
+      modal?.close();
+    };
+  }, []);
+
+  const edit = (index: number, values: Partial<GameAssetRow>) => {
+    setRows((current) =>
+      current.map((row, i) => (i === index ? { ...row, ...values } : row)),
+    );
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      className="game-asset-editor"
+      data-testid="game-asset-editor"
+      aria-labelledby="game-asset-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+    >
+      <header>
+        <h2 id="game-asset-title">게임 자산 ZIP</h2>
+        <button
+          type="button"
+          data-testid="game-asset-close"
+          disabled={busy}
+          onClick={onClose}
+        >
+          닫기
+        </button>
+      </header>
+      <p>
+        선별한 PNG {images.length}장, 자산 목록(JSON·CSV), 인물별 표정 수량표를
+        함께 저장합니다.
+      </p>
+      <fieldset disabled={busy || stale}>
+        {rows.length > 1 && (
+          <div className="game-asset-bulk">
+            <label htmlFor="game-asset-character">
+              공통 인물 ID{' '}
+              <input
+                id="game-asset-character"
+                data-testid="game-asset-bulk-character"
+                value={character}
+                onChange={(e) => setCharacter(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              data-testid="game-asset-fill-character"
+              disabled={
+                !character.trim() || rows.every((row) => row.characterId.trim())
+              }
+              onClick={() =>
+                setRows((current) =>
+                  current.map((row) =>
+                    row.characterId.trim()
+                      ? row
+                      : { ...row, characterId: character.trim() },
+                  ),
+                )
+              }
+            >
+              빈 인물 ID 채우기
+            </button>
+          </div>
+        )}
+        <div className="game-asset-table">
+          <table aria-label="게임 자산 파일명 편집">
+            <thead>
+              <tr>
+                <th scope="col">선별 컷</th>
+                <th scope="col">인물 ID</th>
+                <th scope="col">표정 ID</th>
+                <th scope="col">번호</th>
+                <th scope="col">PNG 파일명</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => {
+                const image = images[i];
+                const currentURL = selected === row.imageId ? selectedURL : '';
+                const previewOpen = !stale && previewId === row.imageId;
+                const name =
+                  scenes.find((scene) => scene.id === image.sceneId)?.name ??
+                  (image.origin ? image.sourceScene : image.sceneId);
+                return (
+                  <tr key={row.imageId} data-asset-id={row.imageId}>
+                    <th scope="row">
+                      {name}
+                      <small>
+                        결과 {numbers[i]} ·{' '}
+                        {image.origin ? image.filename : `시드 ${image.seed}`}
+                      </small>
+                      <button
+                        type="button"
+                        data-testid={`game-asset-preview-${i + 1}`}
+                        aria-expanded={previewOpen}
+                        aria-label={`결과 ${numbers[i]} 미리보기`}
+                        onClick={() =>
+                          setPreviewId(previewOpen ? '' : row.imageId)
+                        }
+                      >
+                        {previewOpen ? '미리보기 접기' : '미리보기'}
+                      </button>
+                      {previewOpen && (
+                        <AssetPreview
+                          key={currentURL}
+                          id={row.imageId}
+                          number={numbers[i]}
+                          existingURL={currentURL}
+                          read={readPreview}
+                        />
+                      )}
+                    </th>
+                    <td>
+                      <input
+                        aria-label={`결과 ${numbers[i]} 인물 ID`}
+                        data-testid={`game-asset-character-${i + 1}`}
+                        value={row.characterId}
+                        onChange={(e) =>
+                          edit(i, { characterId: e.target.value })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={`결과 ${numbers[i]} 표정 ID`}
+                        data-testid={`game-asset-expression-${i + 1}`}
+                        value={row.expressionId}
+                        onChange={(e) =>
+                          edit(i, { expressionId: e.target.value })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={`결과 ${numbers[i]} 번호`}
+                        data-testid={`game-asset-variant-${i + 1}`}
+                        type="number"
+                        min={1}
+                        max={999}
+                        step={1}
+                        value={row.variant || ''}
+                        onChange={(e) =>
+                          edit(i, { variant: Number(e.target.value) })
+                        }
+                      />
+                    </td>
+                    <td data-testid={`game-asset-filename-${i + 1}`}>
+                      {row.characterId && row.expressionId && row.variant > 0
+                        ? gameAssetFilename(row)
+                        : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </fieldset>
+      <footer>
+        {(problem || error) && <p role="alert">{problem || error}</p>}
+        <button
+          type="button"
+          data-testid="game-asset-save"
+          disabled={busy || !!problem}
+          onClick={() => {
+            if (!busy && !problem) onSave(rows);
+          }}
+        >
+          {busy ? '저장 중…' : 'ZIP 저장'}
+        </button>
+      </footer>
+    </dialog>
+  );
+}

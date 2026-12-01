@@ -10,7 +10,12 @@ import {
   projectCheck,
   projectId,
 } from '../../workspaceProject';
-import type { ProjectReply } from '../../workspaceProject';
+import type { ProjectImage, ProjectReply } from '../../workspaceProject';
+import type { GameAssetRow } from '../../gameAssetExport';
+import {
+  gameAssetFilename,
+  validateGameAssetRows,
+} from '../../gameAssetExport';
 import type { ProjectService } from './projectService';
 
 type Images = Pick<ProjectService, 'readManifest' | 'readPNG'>;
@@ -18,6 +23,102 @@ type Destination = (
   filename: string,
   extension: string,
 ) => Promise<string | undefined>;
+
+function gameRows(
+  options: unknown,
+  imageIds: string[],
+): GameAssetRow[] | undefined {
+  if (options === undefined) return undefined;
+  projectCheck(
+    options && typeof options === 'object' && !Array.isArray(options),
+  );
+  const input = options as Record<string, unknown>;
+  projectCheck(
+    Object.keys(input).length === 2 &&
+      Object.hasOwn(input, 'format') &&
+      Object.hasOwn(input, 'rows') &&
+      input.format === 'game-assets' &&
+      Array.isArray(input.rows),
+  );
+  projectCheck(validateGameAssetRows(input.rows, imageIds) === undefined);
+  return input.rows;
+}
+
+function assetRecord(image: ProjectImage, row: GameAssetRow) {
+  return {
+    file: gameAssetFilename(row),
+    characterId: row.characterId,
+    expressionId: row.expressionId,
+    variant: row.variant,
+    imageId: image.id,
+    sceneId: image.sceneId,
+    origin: image.origin ?? 'generated',
+    seed: image.origin ? null : image.seed,
+    model: image.origin ? null : image.model,
+    sha256: image.sha256,
+    pngBytes: image.pngBytes,
+  };
+}
+type AssetRecord = ReturnType<typeof assetRecord>;
+
+function csvField(value: string | number | null): string {
+  let cell = String(value ?? '');
+  if (
+    typeof value === 'string' &&
+    (/^\s*[=+@-]/u.test(cell) || /^[\t\r\n]/.test(cell))
+  ) {
+    cell = "'" + cell;
+  }
+  return '"' + cell.replace(/"/g, '""') + '"';
+}
+
+function addAssetLists(archive: JSZip, assets: AssetRecord[]) {
+  archive.file(
+    'assets.json',
+    JSON.stringify(
+      { format: 'sdstudio-game-assets', version: 1, assets },
+      null,
+      2,
+    ) + '\n',
+  );
+  const csv = [
+    Object.keys(assets[0]).join(','),
+    ...assets.map((asset) => Object.values(asset).map(csvField).join(',')),
+  ];
+  archive.file('assets.csv', '\uFEFF' + csv.join('\r\n') + '\r\n');
+
+  const expressions = new Set(assets.map((asset) => asset.expressionId));
+  const characters = new Map<string, Map<string, number>>();
+  for (const { characterId, expressionId } of assets) {
+    const counts = characters.get(characterId) ?? new Map<string, number>();
+    counts.set(expressionId, (counts.get(expressionId) ?? 0) + 1);
+    characters.set(characterId, counts);
+  }
+  const report = [
+    '# 게임용 이미지 목록',
+    '',
+    `PNG ${assets.length}장 · 캐릭터 ${characters.size}명 · 표정 ${expressions.size}개`,
+    '',
+    '다른 캐릭터에서만 보이는 표정은 이번 ZIP에 포함된 결과를 기준으로 집계했습니다.',
+    '',
+    '| 캐릭터 | 포함된 표정 (장수) | 이번 ZIP에서 다른 캐릭터에만 있는 표정 |',
+    '| --- | --- | --- |',
+  ];
+  for (const [character, counts] of characters) {
+    const present = [...counts].map(
+      ([expression, count]) => `${expression} (${count})`,
+    );
+    const missing = [...expressions].filter(
+      (expression) => !counts.has(expression),
+    );
+    const examples = missing.slice(0, 8).join(', ') || '없음';
+    const rest = missing.length > 8 ? ` 외 ${missing.length - 8}개` : '';
+    report.push(
+      `| ${character} | ${present.join(', ')} | ${examples}${rest} |`,
+    );
+  }
+  archive.file('ASSETS.md', report.join('\n') + '\n');
+}
 
 export default function registerResultExport(
   ipc: Pick<IpcMain, 'handle'>,
@@ -29,7 +130,12 @@ export default function registerResultExport(
   let exporting = false;
   ipc.handle(
     'workspace-project-export-results',
-    async (event, id, ids): Promise<ProjectReply<boolean>> => {
+    async (
+      event,
+      id,
+      ids,
+      options?: unknown,
+    ): Promise<ProjectReply<boolean>> => {
       const guard = () => projectCheck(trusted(event), 'PROJECT_UNTRUSTED');
       try {
         guard();
@@ -52,20 +158,25 @@ export default function registerResultExport(
               (i) => selected.has(i.id) && !hidden.has(i.id),
             );
             projectCheck(visible.length === ids.length, 'PROJECT_NOT_FOUND');
-            return visible;
+            const rows = gameRows(
+              options,
+              visible.map((image) => image.id),
+            );
+            return { images: visible, rows };
           };
           const preview = await selection();
-          const single = preview.length === 1;
+          const single = !preview.rows && preview.images.length === 1;
           const ext = single ? 'png' : 'zip';
           const filename = single
-            ? `sdstudio-${preview[0].origin ? 'v3' : preview[0].seed}-${preview[0].id.slice(0, 8)}.png`
-            : `sdstudio-${id.slice(0, 8)}-${preview.length}.zip`;
+            ? `sdstudio-${preview.images[0].origin ? 'v3' : preview.images[0].seed}-${preview.images[0].id.slice(0, 8)}.png`
+            : `sdstudio-${preview.rows ? 'game-assets-' : ''}${id.slice(0, 8)}-${preview.images.length}.zip`;
           guard();
           const destination = await choose(filename, ext);
           guard();
           if (!destination) return { ok: true, value: false };
           projectCheck(path.extname(destination).toLowerCase() === `.${ext}`);
-          const images = await selection();
+          const { images, rows } = await selection();
+          guard();
           const directory = await fs.realpath(path.dirname(destination));
           const relative = path.relative(await fs.realpath(profile), directory);
           projectCheck(
@@ -95,16 +206,22 @@ export default function registerResultExport(
               });
             } else {
               const archive = new JSZip();
+              const byId = new Map(rows?.map((row) => [row.imageId, row]));
+              const assets = rows
+                ? images.map((image) => assetRecord(image, byId.get(image.id)!))
+                : undefined;
               images.forEach((image, index) => {
                 async function* original() {
                   yield await read(image);
                 }
                 const number = String(index + 1).padStart(3, '0');
                 archive.file(
-                  `${number}-${image.origin ? 'v3' : image.seed}-${image.id}.png`,
+                  assets?.[index].file ??
+                    `${number}-${image.origin ? 'v3' : image.seed}-${image.id}.png`,
                   Readable.from(original()),
                 );
               });
+              if (assets) addAssetLists(archive, assets);
               await pipeline(
                 archive.generateNodeStream({
                   streamFiles: true,
