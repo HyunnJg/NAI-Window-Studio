@@ -23,6 +23,40 @@ test('pixel snap resolves a regular RGBA grid and restores it at input size with
 test('pixel snap keeps a partial first cell in a cropped grid', async () => {
   const input = raster(30, 32, (x, y) => checker(Math.floor((x + 2) / 4), Math.floor(y / 4)));
   assert.deepEqual(await pixelSnap(input, options), raster(8, 8, checker));
+  assert.deepEqual(await pixelSnap(input, { ...options, upscale: true }), input);
+});
+
+test('sparse artwork recovers its grid and removes moderate per-pixel grain', async () => {
+  const original = raster(64, 56, (x, y) => {
+    if (x >= 18 && x < 25 && y >= 11 && y < 37) return y % 9 < 3 ? [195, 99, 87, 255] : [225, 212, 169, 255];
+    if (y < 33 && x >= 38 && x < 48 && y >= 10 && y < 18) return [241, 216, 169, 255];
+    if (y > 35 && (y % 5 === 0) && (x + 2 * y) % 21 < 5) return [211, 220, 191, 255];
+    return y < 19 ? [99, 133, 162, 255] : y < 34 ? [202, 182, 156, 255] : [73, 128, 141, 255];
+  });
+  let seed = 8;
+  const noisy = raster(256, 224, (x, y) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const noise = (seed >>> 27) - 16;
+    const p = 4 * (Math.floor(y / 4) * 64 + Math.floor(x / 4));
+    return [original.data[p] + noise, original.data[p + 1] + noise, original.data[p + 2] + noise, 255];
+  });
+  const result = await pixelSnap(noisy, options);
+  assert.equal(result.width, 64);
+  assert.equal(result.height, 56);
+  const squaredError = result.data.reduce((sum, value, i) => sum + (value - original.data[i]) ** 2, 0);
+  assert.ok(Math.sqrt(squaredError / (64 * 56 * 3)) < 3);
+});
+
+test('transparent source colors do not tint a partially covered cell', async () => {
+  const noisy = raster(48, 48, (x, y) => {
+    if (x % 4 === 1 && y % 4 === 1) return [0, 255, 0, 0];
+    return checker(Math.floor(x / 4), Math.floor(y / 4));
+  });
+  const expected = raster(12, 12, (x, y) => {
+    const [r, g, b, alpha] = checker(x, y);
+    return [r, g, b, alpha * 15 / 16];
+  });
+  assert.deepEqual(await pixelSnap(noisy, options), expected);
 });
 
 test('pixel snap can retain finer detail inside coarse grid cells', async () => {

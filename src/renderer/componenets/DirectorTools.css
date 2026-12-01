@@ -96,6 +96,9 @@
   min-height: 0;
   object-fit: contain;
 }
+.director-pixel-output {
+  image-rendering: pixelated;
+}
 .director-image span {
   padding: 8px;
   text-align: center;

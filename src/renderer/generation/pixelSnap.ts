@@ -106,16 +106,39 @@ function gridAxis(edges: Float64Array, avoidRefining: boolean) {
   return { step, phase };
 }
 
-function centers(length: number, { step, phase }: ReturnType<typeof gridAxis>) {
-  const result = [];
-  let start = 0;
+// Sparse drawings often skip many cell boundaries. Find the largest integer
+// grid shared by their strong outlines, above the background grain.
+function sparseGridAxis(edges: Float64Array) {
+  const sorted = edges.slice(1).sort();
+  const median = sorted[sorted.length >> 1];
+  const deviations = sorted.map(value => Math.abs(value - median)).sort();
+  const threshold = median + Math.max(3 * deviations[deviations.length >> 1], median * 0.25);
+  const peaks: number[] = [];
+  for (let i = 1; i < edges.length; i++) {
+    if (edges[i] > threshold && edges[i] > edges[i - 1] && edges[i] >= (edges[i + 1] ?? 0)) peaks.push(i);
+  }
+  for (let step = Math.min(32, Math.floor(edges.length / 4)); step >= 2; step--) {
+    const counts = new Uint16Array(step);
+    for (const peak of peaks) counts[peak % step]++;
+    const support = Math.max(...counts);
+    if (support >= Math.max(5, Math.ceil(12 / Math.log2(step)), peaks.length * 0.9)) {
+      return { step, phase: counts.indexOf(support) };
+    }
+  }
+  return { step: 1, phase: 0 };
+}
+
+function cellBoundaries(edges: Float64Array, avoidRefining: boolean) {
+  const length = edges.length;
+  let grid = gridAxis(edges, avoidRefining);
+  if (grid.step === 1 && length >= 8) grid = sparseGridAxis(edges);
+  const { step, phase } = grid;
+  const result = [0];
   for (let edge = phase; edge < length; edge += step) {
     const end = Math.round(edge);
-    if (end <= start || end >= length) continue;
-    result.push(Math.floor((start + end) / 2));
-    start = end;
+    if (end > result[result.length - 1] && end < length) result.push(end);
   }
-  result.push(Math.floor((start + length) / 2));
+  result.push(length);
   return result;
 }
 
@@ -231,32 +254,47 @@ export async function pixelSnap(source: Raster, options: PixelSnapOptions, signa
       }, 0));
     }
   };
-  const xs = centers(width, gridAxis(await edgeProfile(source, true, checkpoint), options.avoidOverRefining));
-  const ys = centers(height, gridAxis(await edgeProfile(source, false, checkpoint), options.avoidOverRefining));
-  const snapped = new Uint8ClampedArray(xs.length * ys.length * 4);
-  const sourceWords = data.byteOffset % 4 === 0 ? new Uint32Array(data.buffer, data.byteOffset, data.length / 4) : undefined;
-  const words = new Uint32Array(snapped.buffer);
-  let target = 0;
-  for (const y of ys) {
+  const xs = cellBoundaries(await edgeProfile(source, true, checkpoint), options.avoidOverRefining);
+  const ys = cellBoundaries(await edgeProfile(source, false, checkpoint), options.avoidOverRefining);
+  const columns = xs.length - 1, rows = ys.length - 1;
+  const nativeSize = columns === width && rows === height;
+  const snapped = nativeSize ? new Uint8ClampedArray(data) : new Uint8ClampedArray(columns * rows * 4);
+  for (let row = 0; !nativeSize && row < rows; row++) {
     await checkpoint();
-    for (const x of xs) {
-      const pixel = y * width + x;
-      if (sourceWords) words[target] = sourceWords[pixel];
-      else snapped.set(data.subarray(pixel * 4, pixel * 4 + 4), target * 4);
-      target++;
+    for (let col = 0; col < columns; col++) {
+      let r = 0, g = 0, b = 0, alpha = 0;
+      for (let y = ys[row]; y < ys[row + 1]; y++) {
+        for (let x = xs[col]; x < xs[col + 1]; x++) {
+          const p = 4 * (y * width + x);
+          const a = data[p + 3];
+          alpha += a;
+          r += data[p] * a;
+          g += data[p + 1] * a;
+          b += data[p + 2] * a;
+        }
+      }
+      const p = 4 * (row * columns + col);
+      if (alpha) {
+        snapped[p] = r / alpha;
+        snapped[p + 1] = g / alpha;
+        snapped[p + 2] = b / alpha;
+      }
+      snapped[p + 3] = alpha / ((xs[col + 1] - xs[col]) * (ys[row + 1] - ys[row]));
     }
   }
   if (options.palette === 'auto') await applyPalette(snapped, await automaticPalette(snapped, checkpoint), checkpoint);
   if (options.palette === 'custom') await applyPalette(snapped, palette!.map(c =>
     [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5), 16)]), checkpoint);
-  if (!options.upscale || (xs.length === width && ys.length === height)) {
-    return { width: xs.length, height: ys.length, data: snapped };
+  if (!options.upscale || nativeSize) {
+    return { width: columns, height: rows, data: snapped };
   }
+  const words = new Uint32Array(snapped.buffer);
   const out = new Uint32Array(width * height);
-  for (let y = 0; y < height; y++) {
+  for (let row = 0; row < rows; row++) {
     await checkpoint();
-    const row = Math.floor(y * ys.length / height) * xs.length;
-    for (let x = 0; x < width; x++) out[y * width + x] = words[row + Math.floor(x * xs.length / width)];
+    const start = ys[row] * width;
+    for (let col = 0; col < columns; col++) out.fill(words[row * columns + col], start + xs[col], start + xs[col + 1]);
+    for (let y = ys[row] + 1; y < ys[row + 1]; y++) out.copyWithin(y * width, start, start + width);
   }
   return { width, height, data: new Uint8ClampedArray(out.buffer) };
 }

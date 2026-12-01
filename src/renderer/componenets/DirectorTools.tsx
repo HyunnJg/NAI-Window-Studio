@@ -309,6 +309,7 @@ export default function DirectorTools({
             {outputURL ? (
               <img
                 src={outputURL}
+                className={result?.tool === 'pixel-snap' ? 'director-pixel-output' : undefined}
                 data-testid="director-output-image"
                 alt="선택한 변환 결과"
                 onLoad={(e) =>
