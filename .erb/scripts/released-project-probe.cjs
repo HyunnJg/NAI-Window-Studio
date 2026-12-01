@@ -6,8 +6,10 @@ const { setTimeout: delay } = require('node:timers/promises');
 module.exports = async function verifyReleasedProject(evaluate, mode) {
   const seed = mode === 'seed-release';
   const version = await evaluate("window.electron.ipcRenderer.invoke('get-version')");
-  assert.equal(version, seed ? '3.1.12-rc.2' : require('../../package.json').version);
-  const evidence = path.join(process.env.RUNNER_TEMP, 'rc2-project-snapshot.json');
+  const baselineVersion = process.env.SDSTUDIO_TEST_RELEASE_VERSION;
+  assert.ok(baselineVersion, 'Missing published baseline version');
+  assert.equal(version, seed ? baselineVersion : require('../../package.json').version);
+  const evidence = path.join(process.env.RUNNER_TEMP, 'released-project-snapshot.json');
   if (seed) {
     const snapshot = await evaluate(`(async () => {
       const { projects, generation, promptLibrary } = window.electron;
@@ -60,5 +62,5 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
   assert.deepEqual(project.value.project, expected.project);
   const library = await evaluate('window.electron.promptLibrary.read()');
   assert.deepEqual(library.value, expected.library);
-  console.log(version + ' opened the rc.2 project from the project list; scene data, preset, fixed seed 0 and reference preview verified');
+  console.log(version + ' opened the ' + baselineVersion + ' project from the project list; scene data, preset, fixed seed 0 and reference preview verified');
 };

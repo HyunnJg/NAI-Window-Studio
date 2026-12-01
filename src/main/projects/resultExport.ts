@@ -47,8 +47,8 @@ function gameRows(
 function assetRecord(image: ProjectImage, row: GameAssetRow) {
   return {
     file: gameAssetFilename(row),
-    characterId: row.characterId,
-    expressionId: row.expressionId,
+    characterId: row.characterId.normalize('NFC'),
+    expressionId: row.expressionId.normalize('NFC'),
     variant: row.variant,
     imageId: image.id,
     sceneId: image.sceneId,

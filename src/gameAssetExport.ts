@@ -10,7 +10,12 @@ export interface GameAssetRow {
 }
 
 const fields = ['imageId', 'characterId', 'expressionId', 'variant'];
-const emotionNames = new Set(emotionCuts.map((cut) => cut.name));
+const emotionByName = new Map(emotionCuts.map((cut) => [cut.name, cut]));
+
+export function suggestedExpressionId(name: string, language: 'ko' | 'en') {
+  const emotion = emotionByName.get(name.normalize('NFC'));
+  return (language === 'ko' ? emotion?.name : emotion?.assetId) ?? '';
+}
 
 function validAssetId(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 96) return false;
@@ -22,7 +27,9 @@ function validAssetId(value: unknown): value is string {
 }
 
 export function gameAssetFilename(row: GameAssetRow): string {
-  return `${row.characterId}_${row.expressionId}_${String(row.variant).padStart(2, '0')}.png`;
+  return `${row.characterId}_${row.expressionId}_${String(row.variant).padStart(2, '0')}.png`.normalize(
+    'NFC',
+  );
 }
 
 export function validateGameAssetRows(
@@ -72,7 +79,7 @@ export function validateGameAssetRows(
     const filename = gameAssetFilename(row);
     if (new TextEncoder().encode(filename).length > 255)
       return `${label}의 파일 이름을 줄여 주세요.`;
-    const key = filename.normalize('NFC').toLowerCase();
+    const key = filename.toLowerCase();
     if (filenames.has(key))
       return `${label}의 파일 이름이 중복됩니다. ID나 변형 번호를 바꿔 주세요.`;
     filenames.add(key);
@@ -90,9 +97,9 @@ export function initialGameAssetRows(
     const title =
       names.get(image.sceneId) ??
       (image.origin === 'v3-pick' ? image.sourceScene : '');
-    const segments = title.split(' · ');
+    const segments = title.normalize('NFC').split(' · ');
     const cutName = segments.at(-1) ?? '';
-    const expressionId = emotionNames.has(cutName) ? cutName : '';
+    const expressionId = suggestedExpressionId(cutName, 'ko');
     // Recipe scenes with a character preset are named "recipe · character · cut".
     // A card ID is an internal key. Only suggest the readable name for one actor.
     const oneActor =
@@ -107,9 +114,7 @@ export function initialGameAssetRows(
       validAssetId(segments[1])
         ? segments[1]
         : '';
-    const pair = JSON.stringify([characterId, expressionId])
-      .normalize('NFC')
-      .toLowerCase();
+    const pair = JSON.stringify([characterId, expressionId]).toLowerCase();
     const variant = (variants.get(pair) ?? 0) + 1;
     variants.set(pair, variant);
     return { imageId: image.id, characterId, expressionId, variant };

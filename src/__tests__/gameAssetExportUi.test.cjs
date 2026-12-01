@@ -165,6 +165,39 @@ test('game ZIP is optional; editable filenames use only picked cuts in the curre
   ]);
 });
 
+test('expression language changes only suggestions and preserves manual edits through cancel and export', async (t) => {
+  const g = await gallery(t);
+  g.enterSelect();
+  await g.click('gallery-game-assets');
+  g.change('game-asset-bulk-character', 'Danbi');
+  await g.click('game-asset-fill-character');
+  g.change('game-asset-expression-1', '기쁨');
+  g.change('game-asset-expression-3', '');
+  g.change('game-asset-expression-language', 'en');
+  assert.equal(
+    g.byId('game-asset-filename-1').children[0],
+    'Danbi_기쁨_01.png',
+  );
+  assert.equal(
+    g.byId('game-asset-filename-2').children[0],
+    'Danbi_happy_02.png',
+  );
+  assert.equal(g.byId('game-asset-expression-3').props.value, '');
+  assert.equal(g.byId('game-asset-save').props.disabled, true);
+  g.change('game-asset-expression-3', 'custom');
+  g.change('game-asset-expression-language', 'ko');
+  assert.equal(g.byId('game-asset-expression-2').props.value, '기쁨');
+  g.change('game-asset-expression-language', 'en');
+  g.replies.push({ ok: true, value: false });
+  await g.click('game-asset-save');
+  assert.equal(g.byId('game-asset-expression-language').props.value, 'en');
+  await g.click('game-asset-save');
+  assert.deepEqual(
+    g.calls.at(-1)[2].rows.map((row) => row.expressionId),
+    ['기쁨', 'happy', 'custom'],
+  );
+});
+
 test('changed picks, visible images, scene filters or projects cannot retarget an open editor', async (t) => {
   const g = await gallery(t);
   g.enterSelect();
