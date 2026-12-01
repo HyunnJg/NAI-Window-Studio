@@ -1,6 +1,6 @@
 # 개발 시작과 검증 기록
 
-Windows x64 rc.3는 rc.2와 같은 외부 구성요소를 사용한다. rc.3 릴리스의 대응 소스 ZIP에는 데스크톱 빌드용 서브모듈도 들어 있다. 외부 구성요소별 빌드 방법은 두 버전 모두 [대응 소스 및 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)를 참고한다.
+Windows x64 rc.4의 대응 소스 ZIP에는 앱 소스, 데스크톱 빌드용 서브모듈과 외부 구성요소의 빌드 자료가 들어 있다. ZIP 안의 `README.ko.md`에서 빌드 절차를 확인할 수 있다. rc.2부터 rc.4까지 외부 구성요소 버전이 같으므로 구성요소별 빌드 방법도 같다. [rc.4 대응 소스 ZIP](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.12-rc.4/SDStudio-corresponding-sources-3.1.12-rc.4-win-x64.zip) · [외부 구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
 
 ## 데스크톱 아이콘 재생성
 
