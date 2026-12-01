@@ -40,7 +40,9 @@ function transmissionNotice(tool: Tool, offline: boolean) {
   if (offline) return '서버 변환은 온라인 모드에서 사용할 수 있습니다.';
   const measured =
     tool === 'bg-removal'
-      ? '512×512 실측 20 Anlas · 832×1216 실측 65 Anlas'
+      ? '512×512 (0.26 MP) 실측 20 Anlas · 832×1216 (1.01 MP) 실측 65 Anlas'
+      : tool === 'lineart' || tool === 'colorize'
+      ? '512×512 (0.26 MP)와 960×1024 (0.98 MP)에서 각각 실측 0 Anlas'
       : '512×512 실측 0 Anlas';
   return `이미지를 NovelAI에 전송합니다. ${measured}. 이번 요청의 정확한 차감액은 전송 전에 알 수 없습니다.`;
 }
@@ -586,7 +588,7 @@ export default function DirectorTools({
             </h3>
             <p>
               <strong>{tools[tool]}</strong> · {inputName} · {preview.width} ×{' '}
-              {preview.height}px
+              {preview.height}px · {(preview.width * preview.height / 1_000_000).toLocaleString('ko-KR', { maximumSignificantDigits: 4 })} MP
             </p>
             <p>{transmissionNotice(tool, offline)}</p>
           </section>
