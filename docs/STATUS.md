@@ -6,6 +6,8 @@
 
 **Windows x64 3.1.12-rc.4 공개.** #92를 `7cb3324`로 병합했다. 공개 태그와 대응 소스는 설치본을 검증한 앱 커밋 `d84d25e`를 가리킨다. 첨부물은 미서명 설치본, 대응 소스 ZIP, `SHA256SUMS.txt`다. 공개 rc.3에서 만든 한글 프로젝트의 씬 두 개, 선택 씬, 시드 0, 참조 미리보기와 프리셋이 덮어 설치 후 복원됐다. rc.2에서 rc.4로 직접 올리는 경로는 미검증이다. [rc.4 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.4) · [Windows 설치 검사](https://github.com/HyunnJg/SDStudio/actions/runs/46646684969/job/142645016602)
 
+배포 후보 `d84d25e`에서 `desktop (ubuntu-24.04)`, `desktop (windows-2025)`, `released-project-upgrade` 검사가 모두 통과했다. 덮어 설치에 사용한 파일과 공개 설치본의 SHA-256은 `820c1ea7d2a4f0fbfad6f8c6ba9888a530f6c2c71a996952b86bb5411397ec0a`로 일치한다. [후보 검사 3종](https://github.com/HyunnJg/SDStudio/actions/runs/46646684969) · [공개 체크섬](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.12-rc.4/SHA256SUMS.txt)
+
 rc.4 작업실에서 가상 인물 3명의 선별 컷 10장을 게임 자산 ZIP으로 저장했다. 영문 전환 한 번으로 추천 표정 9개가 바뀌고 직접 입력한 표정과 변형 번호가 유지됐다. 빈 Unity 프로젝트에서 대응표의 이름으로 10장을 불러와 원본 크기와 해시를 확인했다. 다음 사용성 점검은 실제 제작에서 제안된 ID를 고치는 횟수와 개명 시간이다. [작업실·Unity 검증](https://github.com/HyunnJg/SDStudio/pull/92)
 
 **#87 · 게임 자산 ZIP.** #86을 `33f0618`로 병합했다. 개발 버전에서는 선별한 결과를 `인물ID_표정ID_01.png` 형식과 JSON·CSV 대응표로 저장할 수 있다. Windows 오프라인 앱에서 가상 인물 세 명의 선별 컷 10장과 대응표를 대조했다. 저장 대화상자를 취소해도 편집값이 남고, 기존 ZIP·게임용 ZIP에서 추출한 원본 PNG가 모두 일치했다. 다음 사용성 점검은 실제 표정 세트에서 제안된 ID를 얼마나 고치는지와 파일 개명 시간을 비교하는 것이다. [결정과 이슈 우선순위](DECISIONS.md#d-106-선별-컷을-게임용-파일명과-대응표로-내보낸다)
