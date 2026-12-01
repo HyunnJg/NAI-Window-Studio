@@ -15,10 +15,15 @@ function Install-PerUser([string]$setup) {
     return $apps[0].FullName
 }
 
-$baseline = Join-Path $env:RUNNER_TEMP 'SDStudio-Setup-3.1.12-rc.2-win-x64.exe'
-Invoke-WebRequest -Uri 'https://github.com/HyunnJg/SDStudio/releases/download/v3.1.12-rc.2/SDStudio-Setup-3.1.12-rc.2-win-x64.exe' -OutFile $baseline
-if ((Get-FileHash -LiteralPath $baseline).Hash -ne '6e7ec0c818491ac74a861db80a9955993ba02c941a090617aa6f6ee5add06abc') {
-    throw 'Published rc.2 installer checksum mismatch'
+$baselineVersion = '3.1.12-rc.3'
+$candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
+if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
+$env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
+$assetName = "SDStudio-Setup-$baselineVersion-win-x64.exe"
+$baseline = Join-Path $env:RUNNER_TEMP $assetName
+Invoke-WebRequest -Uri "https://github.com/HyunnJg/SDStudio/releases/download/v$baselineVersion/$assetName" -OutFile $baseline
+if ((Get-FileHash -LiteralPath $baseline).Hash -ne '041c50b71c9ed800e7e4b8178c036e856b9a2f0d6c4fe30ed7b2edeed617f387') {
+    throw "Published $baselineVersion installer checksum mismatch"
 }
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
