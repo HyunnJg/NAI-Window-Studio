@@ -19,6 +19,7 @@ import { PROVIDERS } from '../recipeAssistant';
 import type { Provider } from '../recipeAssistant';
 import registerGeminiCuts from './geminiCuts';
 import { registerNaiAuth, registerImageBalance, isTrustedAuthFrame } from './nai/authIpc';
+import { registerDirectorTools } from './nai/directorToolsIpc';
 import { GenerationJournal } from './nai/generationJournal';
 import { WorkspaceGeneration } from './nai/workspaceGeneration';
 import { registerGeneration } from './nai/generationIpc';
@@ -996,6 +997,8 @@ if (!gotTheLock) {
       const offline = () => runtimeOptions.offline;
       registerNaiAuth(ipcMain, tokenStore, offline, trustedFrame);
       registerImageBalance(ipcMain, tokenStore, offline, trustedFrame,
+        (url, options) => session.defaultSession.fetch(url, options));
+      registerDirectorTools(ipcMain, tokenStore, offline, trustedFrame,
         (url, options) => session.defaultSession.fetch(url, options));
       const keys = new Map<Provider, NaiTokenStore>();
       for (const provider of PROVIDERS) {

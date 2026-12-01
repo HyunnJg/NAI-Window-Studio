@@ -28,9 +28,9 @@ function checkExtra(bytes: Buffer, start: number, length: number): void {
   }
 }
 
-// A deliberately narrow ZIP profile: one PNG, STORE/DEFLATE, no ZIP64,
+// A deliberately narrow ZIP profile: PNGs, STORE/DEFLATE, no ZIP64,
 // encryption, split volumes, prefixes, extra entries or filesystem extraction.
-function entry(bytes: Buffer) {
+function entries(bytes: Buffer, maxImages: number) {
   let end = -1;
   for (
     let i = bytes.length - 22;
@@ -50,17 +50,35 @@ function entry(bytes: Buffer) {
     bytes.readUInt16LE(end + 4) === 0 && bytes.readUInt16LE(end + 6) === 0,
     'zip-volume',
   );
-  check(
-    bytes.readUInt16LE(end + 8) === 1 && bytes.readUInt16LE(end + 10) === 1,
-    'zip-entry-count',
-  );
+  const count = bytes.readUInt16LE(end + 10);
+  check(count >= 1 && count <= maxImages && bytes.readUInt16LE(end + 8) === count, 'zip-entry-count');
   const length = bytes.readUInt32LE(end + 12);
   const start = bytes.readUInt32LE(end + 16);
   check(
     start + length === end && length >= 46 && start + 46 <= end,
     'zip-central',
   );
-  check(bytes.readUInt32LE(start) === 0x02014b50, 'zip-central');
+  let central = start;
+  const headers = [];
+  for (let i = 0; i < count; i++) {
+    check(central + 46 <= end && bytes.readUInt32LE(central) === 0x02014b50, 'zip-central');
+    const headerLength = 46 + bytes.readUInt16LE(central + 28) + bytes.readUInt16LE(central + 30) + bytes.readUInt16LE(central + 32);
+    check(central + headerLength <= end, 'zip-central');
+    headers.push({ start: central, local: bytes.readUInt32LE(central + 42) });
+    central += headerLength;
+  }
+  check(central === end, 'zip-central');
+  const offsets = headers.map(h => h.local).sort((a, b) => a - b);
+  check(offsets[0] === 0 && new Set(offsets).size === count, 'zip-prefix');
+  offsets.push(start);
+  return headers.map(h => {
+    const next = offsets[offsets.indexOf(h.local) + 1];
+    check(h.local + 30 <= next && next <= start, 'zip-local');
+    return readEntry(bytes, h.start, bytes.subarray(h.local, next));
+  });
+}
+
+function readEntry(bytes: Buffer, start: number, local: Buffer) {
   const flags = bytes.readUInt16LE(start + 8);
   const method = bytes.readUInt16LE(start + 10);
   const crc = bytes.readUInt32LE(start + 16);
@@ -68,21 +86,15 @@ function entry(bytes: Buffer) {
   const size = bytes.readUInt32LE(start + 24);
   const nameLength = bytes.readUInt16LE(start + 28);
   const extraLength = bytes.readUInt16LE(start + 30);
-  const commentLength = bytes.readUInt16LE(start + 32);
   // UTF-8, data descriptors and DEFLATE compression hints only.
   check((flags & ~0x080e) === 0, 'zip-flags');
   check(method === 0 || method === 8, 'zip-method');
   check(method !== 0 || (flags & 6) === 0, 'zip-flags');
   check(bytes.readUInt16LE(start + 34) === 0, 'zip-volume'); // same volume
-  check(bytes.readUInt32LE(start + 42) === 0, 'zip-prefix'); // no prefixed/self-extracting data
   check(
     ((bytes.readUInt32LE(start + 38) >>> 16) & 0xf000) !== 0xa000,
     'zip-symlink',
   ); // no symlink
-  check(
-    46 + nameLength + extraLength + commentLength === length,
-    'zip-central',
-  );
   check(
     size > 0 &&
       size !== 0xffffffff &&
@@ -107,42 +119,42 @@ function entry(bytes: Buffer) {
       text.split('/').every((p) => p !== '' && p !== '.' && p !== '..'),
     'zip-name',
   );
-  check(bytes.readUInt32LE(0) === 0x04034b50, 'zip-local');
+  check(local.readUInt32LE(0) === 0x04034b50, 'zip-local');
   check(
-    bytes.readUInt16LE(6) === flags && bytes.readUInt16LE(8) === method,
+    local.readUInt16LE(6) === flags && local.readUInt16LE(8) === method,
     'zip-local',
   );
-  const localName = bytes.readUInt16LE(26);
-  const localExtra = bytes.readUInt16LE(28);
+  const localName = local.readUInt16LE(26);
+  const localExtra = local.readUInt16LE(28);
   const payloadStart = 30 + localName + localExtra;
-  check(localName === nameLength && payloadStart <= start, 'zip-local');
+  check(localName === nameLength && payloadStart <= local.length, 'zip-local');
   check(
-    bytes.subarray(30, 30 + localName).equals(Uint8Array.from(name)),
+    local.subarray(30, 30 + localName).equals(Uint8Array.from(name)),
     'zip-local',
   );
-  check(payloadStart + compressed <= start, 'zip-local');
-  checkExtra(bytes, 30 + localName, localExtra);
+  check(payloadStart + compressed <= local.length, 'zip-local');
+  checkExtra(local, 30 + localName, localExtra);
   if (!(flags & 8)) {
     check(
-      bytes.readUInt32LE(14) === crc &&
-        bytes.readUInt32LE(18) === compressed &&
-        bytes.readUInt32LE(22) === size,
+      local.readUInt32LE(14) === crc &&
+        local.readUInt32LE(18) === compressed &&
+        local.readUInt32LE(22) === size,
       'zip-local',
     );
-    check(payloadStart + compressed === start, 'zip-local');
+    check(payloadStart + compressed === local.length, 'zip-local');
   } else {
     // Streaming ZIPs may put CRC/sizes in a signed or unsigned data descriptor.
     let descriptor = payloadStart + compressed;
     if (
-      descriptor + 16 === start &&
-      bytes.readUInt32LE(descriptor) === 0x08074b50
+      descriptor + 16 === local.length &&
+      local.readUInt32LE(descriptor) === 0x08074b50
     )
       descriptor += 4;
-    check(descriptor + 12 === start, 'zip-descriptor');
+    check(descriptor + 12 === local.length, 'zip-descriptor');
     check(
-      bytes.readUInt32LE(descriptor) === crc &&
-        bytes.readUInt32LE(descriptor + 4) === compressed &&
-        bytes.readUInt32LE(descriptor + 8) === size,
+      local.readUInt32LE(descriptor) === crc &&
+        local.readUInt32LE(descriptor + 4) === compressed &&
+        local.readUInt32LE(descriptor + 8) === size,
       'zip-descriptor',
     );
     [
@@ -151,15 +163,15 @@ function entry(bytes: Buffer) {
       [22, size],
     ].forEach(([offset, value]) => {
       check(
-        bytes.readUInt32LE(offset) === 0 ||
-          bytes.readUInt32LE(offset) === value,
+        local.readUInt32LE(offset) === 0 ||
+          local.readUInt32LE(offset) === value,
         'zip-local',
       );
     });
   }
   if (method === 0) check(compressed === size, 'zip-size');
   return {
-    payload: bytes.subarray(payloadStart, payloadStart + compressed),
+    payload: local.subarray(payloadStart, payloadStart + compressed),
     method,
     size,
     crc,
@@ -257,6 +269,13 @@ export async function readNaiImageResponse(
   signal?: AbortSignal,
   timeoutMs = 10000,
 ): Promise<Uint8Array> {
+  const [image] = await readNaiImageArchive(input, 1, signal, timeoutMs);
+  return image;
+}
+
+export async function readNaiImageArchive(
+  input: Uint8Array, maxImages: 1 | 3, signal?: AbortSignal, timeoutMs = 10000,
+): Promise<Uint8Array[]> {
   const deadline = performance.now() + timeoutMs;
   const guard = () => {
     if (signal?.aborted)
@@ -282,111 +301,15 @@ export async function readNaiImageResponse(
       );
     // Snapshot caller-owned memory before asynchronous decompression.
     const archive = Buffer.from(input);
-    const image = entry(archive);
-    guard();
-    let bytes: Buffer;
-    if (image.method === 0) bytes = image.payload;
-    else
-      bytes = await new Promise<Buffer>((resolve, reject) => {
-        const inflater = createInflateRaw({ chunkSize: 16384 });
-        const chunks: Uint8Array[] = [];
-        let total = 0;
-        let settled = false;
-        let timer: ReturnType<typeof setTimeout>;
-        let abort: () => void;
-        const finish = (error?: NaiError) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          signal?.removeEventListener('abort', abort);
-          if (error) {
-            chunks.length = 0;
-            inflater.destroy();
-            reject(error);
-          } else resolve(Buffer.concat(chunks, total));
-        };
-        abort = () =>
-          finish(
-            new NaiError('CANCELLED', false, undefined, 'response-cancelled'),
-          );
-        timer = setTimeout(
-          () =>
-            finish(
-              new NaiError('TIMEOUT', false, undefined, 'response-deadline'),
-            ),
-          Math.max(1, deadline - performance.now()),
-        );
-        signal?.addEventListener('abort', abort, { once: true });
-        inflater.on('error', () =>
-          finish(
-            new NaiError(
-              'INVALID_IMAGE_RESPONSE',
-              false,
-              undefined,
-              'zip-inflate',
-            ),
-          ),
-        );
-        inflater.on('data', (chunk: Buffer) => {
-          if (settled) return;
-          try {
-            guard();
-            total += chunk.length;
-            if (total > IMAGE_RESPONSE_LIMITS.pngBytes)
-              throw new NaiError(
-                'RESPONSE_TOO_LARGE',
-                false,
-                undefined,
-                'response-expanded-limit',
-              );
-            if (total > image.size) invalid('zip-expanded-size');
-            chunks.push(
-              new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength),
-            );
-          } catch (error) {
-            finish(
-              error instanceof NaiError
-                ? error
-                : new NaiError(
-                    'INVALID_IMAGE_RESPONSE',
-                    false,
-                    undefined,
-                    'response-internal',
-                  ),
-            );
-          }
-        });
-        inflater.on('end', () => {
-          if (total !== image.size)
-            finish(
-              new NaiError(
-                'INVALID_IMAGE_RESPONSE',
-                false,
-                undefined,
-                'zip-expanded-size',
-              ),
-            );
-          else if (inflater.bytesWritten !== image.payload.length)
-            finish(
-              new NaiError(
-                'INVALID_IMAGE_RESPONSE',
-                false,
-                undefined,
-                'zip-deflate-trailing',
-              ),
-            );
-          else finish();
-        });
-        inflater.end(image.payload);
-      });
-    guard();
-    check(bytes.length === image.size, 'zip-expanded-size');
-    check(crc32(bytes) === image.crc, 'zip-crc');
-    checkPNG(bytes);
-    guard();
-    return image.method === 0
-      ? Uint8Array.from(bytes)
-      : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength); // Original PNG bytes, including metadata/alpha. Never re-encode.
+    const items = entries(archive, maxImages);
+    if (items.reduce((sum, image) => sum + image.size, 0) > IMAGE_RESPONSE_LIMITS.zipBytes)
+      throw new NaiError('RESPONSE_TOO_LARGE', false, undefined, 'response-expanded-limit');
+    const results = [];
+    for (const image of items) {
+      guard();
+      results.push(await decodeEntry(image, guard, deadline, signal));
+    }
+    return results;
   } catch (error) {
     throw error instanceof NaiError
       ? error
@@ -397,4 +320,112 @@ export async function readNaiImageResponse(
           'response-internal',
         );
   }
+}
+
+async function decodeEntry(
+  image: ReturnType<typeof readEntry>, guard: () => void, deadline: number, signal?: AbortSignal,
+) {
+  let bytes: Buffer;
+  if (image.method === 0) bytes = image.payload;
+  else
+    bytes = await new Promise<Buffer>((resolve, reject) => {
+      const inflater = createInflateRaw({ chunkSize: 16384 });
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout>;
+      let abort: () => void;
+      const finish = (error?: NaiError) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+        if (error) {
+          chunks.length = 0;
+          inflater.destroy();
+          reject(error);
+        } else resolve(Buffer.concat(chunks, total));
+      };
+      abort = () =>
+        finish(
+          new NaiError('CANCELLED', false, undefined, 'response-cancelled'),
+        );
+      timer = setTimeout(
+        () =>
+          finish(
+            new NaiError('TIMEOUT', false, undefined, 'response-deadline'),
+          ),
+        Math.max(1, deadline - performance.now()),
+      );
+      signal?.addEventListener('abort', abort, { once: true });
+      inflater.on('error', () =>
+        finish(
+          new NaiError(
+            'INVALID_IMAGE_RESPONSE',
+            false,
+            undefined,
+            'zip-inflate',
+          ),
+        ),
+      );
+      inflater.on('data', (chunk: Buffer) => {
+        if (settled) return;
+        try {
+          guard();
+          total += chunk.length;
+          if (total > IMAGE_RESPONSE_LIMITS.pngBytes)
+            throw new NaiError(
+              'RESPONSE_TOO_LARGE',
+              false,
+              undefined,
+              'response-expanded-limit',
+            );
+          if (total > image.size) invalid('zip-expanded-size');
+          chunks.push(
+            new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength),
+          );
+        } catch (error) {
+          finish(
+            error instanceof NaiError
+              ? error
+              : new NaiError(
+                  'INVALID_IMAGE_RESPONSE',
+                  false,
+                  undefined,
+                  'response-internal',
+                ),
+          );
+        }
+      });
+      inflater.on('end', () => {
+        if (total !== image.size)
+          finish(
+            new NaiError(
+              'INVALID_IMAGE_RESPONSE',
+              false,
+              undefined,
+              'zip-expanded-size',
+            ),
+          );
+        else if (inflater.bytesWritten !== image.payload.length)
+          finish(
+            new NaiError(
+              'INVALID_IMAGE_RESPONSE',
+              false,
+              undefined,
+              'zip-deflate-trailing',
+            ),
+          );
+        else finish();
+      });
+      inflater.end(image.payload);
+    });
+  guard();
+  check(bytes.length === image.size, 'zip-expanded-size');
+  check(crc32(bytes) === image.crc, 'zip-crc');
+  checkPNG(bytes);
+  guard();
+  return image.method === 0
+    ? Uint8Array.from(bytes)
+    : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength); // Original PNG bytes, including metadata/alpha. Never re-encode.
 }
