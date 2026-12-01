@@ -11,6 +11,7 @@ interface Props {
   onInpaint: () => void;
   onVariation: () => void;
   onMetadata: () => void;
+  onDirectorTools: () => void;
   onReference: () => void;
   onClose: () => void;
 }
@@ -23,6 +24,7 @@ export default function WorkspaceImageChoice({
   onInpaint,
   onVariation,
   onMetadata,
+  onDirectorTools,
   onReference,
   onClose,
 }: Props) {
@@ -49,6 +51,10 @@ export default function WorkspaceImageChoice({
       </header>
       <p className="workspace-image-filename">{file.name}</p>
       <div className="workspace-image-options">
+        <button type="button" data-testid="image-director-tools" onClick={onDirectorTools}>
+          <strong>이미지 도구</strong>
+          <small>배경 제거, 선화, 픽셀 정리 등으로 변환합니다.</small>
+        </button>
         <button
           type="button"
           data-testid="image-use-metadata"

@@ -63,6 +63,7 @@ import PromptLibrary from './PromptLibrary';
 import WorkspaceMaskEditor from './WorkspaceMaskEditor';
 import type { MaskImages } from './WorkspaceMaskEditor';
 import WorkspaceImageChoice from './WorkspaceImageChoice';
+import DirectorTools from './DirectorTools';
 import WorkspaceResultTrash from './WorkspaceResultTrash';
 import {
   matchingPreset,
@@ -244,7 +245,9 @@ export default function ConnectedWorkspace({
     projectId: string;
     id: string;
     url: string;
+    blob: Blob;
   }>();
+  const [directorSource, setDirectorSource] = useState<Blob>();
   const [decodedURL, setDecodedURL] = useState('');
   const imageURL =
     preview && preview.projectId === view.id && preview.id === selected
@@ -337,6 +340,7 @@ export default function ConnectedWorkspace({
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     setMaskImages(undefined);
+    setDirectorSource(undefined);
     setImportFile(undefined);
     setResultTrashOpen(false);
     setImageChoice(undefined);
@@ -463,10 +467,9 @@ export default function ConnectedWorkspace({
         .then((reply) => {
           if (!alive) return undefined;
           const bytes = unwrap(reply);
-          url = URL.createObjectURL(
-            new Blob([Uint8Array.from(bytes)], { type: 'image/png' }),
-          );
-          setPreview({ projectId, id: selected, url });
+          const blob = new Blob([Uint8Array.from(bytes)], { type: 'image/png' });
+          url = URL.createObjectURL(blob);
+          setPreview({ projectId, id: selected, url, blob });
           return undefined;
         })
         .catch((error) => {
@@ -1684,6 +1687,14 @@ export default function ConnectedWorkspace({
                   )}
                   <button
                     type="button"
+                    data-testid="result-director-tools"
+                    disabled={locked || !imageURL || decodedURL !== imageURL}
+                    onClick={() => setDirectorSource(preview?.blob)}
+                  >
+                    이미지 도구
+                  </button>
+                  <button
+                    type="button"
                     disabled={locked}
                     data-testid="result-use-metadata"
                     onClick={() => reuseResultImage('metadata')}
@@ -2244,6 +2255,10 @@ export default function ConnectedWorkspace({
       {imageChoice && (
         <WorkspaceImageChoice
           file={imageChoice}
+          onDirectorTools={() => {
+            setDirectorSource(imageChoice);
+            setImageChoice(undefined);
+          }}
           canInpaint={canInpaint}
           onInpaint={() => {
             setImageChoice(undefined);
@@ -2265,6 +2280,17 @@ export default function ConnectedWorkspace({
             const file = imageChoice;
             setImageChoice(undefined);
             void attachImage(file, 'reference');
+          }}
+        />
+      )}
+      {directorSource && (
+        <DirectorTools
+          source={directorSource}
+          offline={runtimeOptions.offline}
+          onClose={() => setDirectorSource(undefined)}
+          onUse={(file) => {
+            setDirectorSource(undefined);
+            receiveImage(file);
           }}
         />
       )}

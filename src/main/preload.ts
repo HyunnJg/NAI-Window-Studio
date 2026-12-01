@@ -3,6 +3,7 @@
 import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron';
 import { isProvider } from '../recipeAssistant';
 import type { ImageBalanceResult, NaiAuthResult } from '../naiAuth';
+import type { DirectorReply, DirectorRequest } from '../directorTools';
 import type { CutRequest, CutResult, Provider } from '../recipeAssistant';
 import type { GenerationClient } from '../workspaceGeneration';
 import type { ProjectClient } from '../workspaceProject';
@@ -109,6 +110,10 @@ const electronHandler = {
       ipcRenderer.invoke('network-mode-reset'),
     restart: (): Promise<NetworkModeResult> =>
       ipcRenderer.invoke('network-mode-restart'),
+  },
+  directorTools: {
+    transform: (input: DirectorRequest): Promise<DirectorReply> =>
+      ipcRenderer.invoke('nai-director-transform', input),
   },
   naiAuth: {
     balance: (): Promise<ImageBalanceResult> => ipcRenderer.invoke('nai-image-balance'),
