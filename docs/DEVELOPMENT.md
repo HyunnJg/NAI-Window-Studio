@@ -1,6 +1,8 @@
 # 개발 시작과 검증 기록
 
-Windows x64 rc.3는 rc.2와 같은 외부 구성요소를 사용한다. rc.3 릴리스의 대응 소스 ZIP에는 데스크톱 빌드용 서브모듈도 들어 있다. 외부 구성요소별 빌드 방법은 두 버전 모두 [대응 소스 및 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)를 참고한다.
+Windows x64 rc.4의 대응 소스 ZIP에는 앱 소스, 데스크톱 빌드용 서브모듈과 외부 구성요소의 빌드 자료가 들어 있다. ZIP 안의 `README.ko.md`에서 빌드 절차를 확인할 수 있다. rc.2부터 rc.4까지 외부 구성요소 버전이 같으므로 구성요소별 빌드 방법도 같다. [rc.4 대응 소스 ZIP](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.12-rc.4/SDStudio-corresponding-sources-3.1.12-rc.4-win-x64.zip) · [외부 구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
+
+rc.4 앱 소스 ZIP에는 데스크톱 빌드에 필요한 `externals/capacitor-background-mode` 서브모듈이 포함돼 있다. 별도 Python 로컬 AI 빌드용 `src/localai/BiRefNet` 서브모듈은 Windows 설치본과 대응 소스 ZIP에서 제외했다. 구 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 현재 작업실의 **이미지 도구 → 배경 제거**는 NovelAI에서 처리한다. [rc.4가 지정한 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
 
 ## 데스크톱 아이콘 재생성
 
