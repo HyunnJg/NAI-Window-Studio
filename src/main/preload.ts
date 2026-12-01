@@ -114,6 +114,8 @@ const electronHandler = {
   directorTools: {
     transform: (input: DirectorRequest): Promise<DirectorReply> =>
       ipcRenderer.invoke('nai-director-transform', input),
+    cancel: (requestId: string): Promise<boolean> =>
+      ipcRenderer.invoke('nai-director-cancel', requestId),
   },
   naiAuth: {
     balance: (): Promise<ImageBalanceResult> => ipcRenderer.invoke('nai-image-balance'),

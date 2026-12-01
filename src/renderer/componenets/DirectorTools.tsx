@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DIRECTOR_EMOTIONS, DIRECTOR_PROMPT_LIMIT } from '../../directorTools';
 import type { DirectorTool } from '../../directorTools';
 import { pixelSnap, PIXEL_SNAP_MAX_SIDE } from '../generation/pixelSnap';
@@ -7,6 +7,16 @@ import './DirectorTools.css';
 
 type Tool = DirectorTool | 'pixel-snap';
 type Palette = 'off' | 'auto' | 'custom';
+interface ActiveTransform {
+  id: string;
+  controller: AbortController;
+  dispatched: boolean;
+}
+function stopTransform(request: ActiveTransform) {
+  request.controller.abort();
+  if (request.dispatched)
+    window.electron.directorTools.cancel(request.id).catch(() => false);
+}
 const tools: Record<Tool, string> = {
   'bg-removal': '배경 제거',
   lineart: '선화',
@@ -28,9 +38,11 @@ const emotionLevels = [
 function transmissionNotice(tool: Tool, offline: boolean) {
   if (tool === 'pixel-snap') return '기기에서 처리 · 0 Anlas';
   if (offline) return '서버 변환은 온라인 모드에서 사용할 수 있습니다.';
-  if (tool === 'bg-removal')
-    return '이미지를 NovelAI에 전송합니다. 512×512 실측 20 Anlas · 실제 비용은 계정과 크기에 따라 달라질 수 있습니다.';
-  return '변환 시 이미지를 NovelAI에 전송합니다. Anlas가 차감될 수 있습니다.';
+  const measured =
+    tool === 'bg-removal'
+      ? '512×512 실측 20 Anlas · 832×1216 실측 65 Anlas'
+      : '512×512 실측 0 Anlas';
+  return `이미지를 NovelAI에 전송합니다. ${measured}. 이번 요청의 정확한 차감액은 전송 전에 알 수 없습니다.`;
 }
 
 function failureMessage(code: string) {
@@ -43,6 +55,10 @@ function failureMessage(code: string) {
       return '다른 변환이 끝난 뒤 다시 시도해 주세요.';
     case 'INVALID_INPUT':
       return '입력 PNG의 크기와 선택한 옵션을 확인해 주세요.';
+    case 'DIRECTOR_INVALID_REQUEST':
+      return 'NovelAI가 입력을 받지 않았습니다. 이미지 크기와 도구 옵션을 확인해 주세요.';
+    case 'CANCELLED':
+      return '응답 대기가 중단됐습니다. 이미 전송한 요청은 Anlas가 차감될 수 있습니다.';
     case 'DIRECTOR_ACCESS_DENIED':
       return 'NovelAI가 접근을 거부했습니다. API 토큰과 계정 권한을 확인해 주세요.';
     case 'DIRECTOR_PAYMENT_REQUIRED':
@@ -66,6 +82,7 @@ function failureMessage(code: string) {
 async function snapImage(
   img: HTMLImageElement,
   options: Parameters<typeof pixelSnap>[1],
+  signal: AbortSignal,
 ) {
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
@@ -76,7 +93,9 @@ async function snapImage(
   const result = await pixelSnap(
     ctx.getImageData(0, 0, canvas.width, canvas.height),
     options,
+    signal,
   );
+  signal.throwIfAborted();
   canvas.width = result.width;
   canvas.height = result.height;
   const pixels = ctx.createImageData(result.width, result.height);
@@ -100,7 +119,8 @@ export default function DirectorTools({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const image = useRef<HTMLImageElement>(null);
-  const pending = useRef(false);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const pending = useRef<ActiveTransform>();
   const [tool, setTool] = useState<Tool>('pixel-snap');
   const [prompt, setPrompt] = useState('');
   const [emotion, setEmotion] = useState<string>('neutral');
@@ -112,6 +132,7 @@ export default function DirectorTools({
   const [workingSource, setWorkingSource] = useState<Blob>();
   const input = workingSource ?? source;
   const [preview, setPreview] = useState<{
+    source: Blob;
     url: string;
     png: Blob;
     width: number;
@@ -120,6 +141,12 @@ export default function DirectorTools({
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const plan = useMemo(
+    () => ({ input, tool, prompt, emotion, defry, offline }),
+    [input, tool, prompt, emotion, defry, offline],
+  );
+  const [review, setReview] = useState<typeof plan>();
   const [result, setResult] = useState<{ tool: Tool; images: Blob[] }>();
   const [index, setIndex] = useState(0);
   const [outputs, setOutputs] = useState<{ url: string; blob: Blob }[]>([]);
@@ -137,10 +164,22 @@ export default function DirectorTools({
     customPalette.length <= 64 &&
     customPalette.every((color) => /^#[0-9a-f]{6}$/i.test(color));
   const local = tool === 'pixel-snap';
+  const needsReview =
+    !local &&
+    preview &&
+    (tool === 'bg-removal' || preview.width * preview.height > 1_000_000);
+  const reviewing = needsReview && review === plan;
+  const inputName =
+    typeof File !== 'undefined' && input instanceof File
+      ? input.name
+      : '작업실 이미지';
   const tooWide =
     local &&
     preview &&
     Math.max(preview.width, preview.height) > PIXEL_SNAP_MAX_SIDE;
+  useEffect(() => {
+    if (reviewing) reviewHeading.current?.focus?.();
+  }, [reviewing]);
 
   useEffect(() => {
     const modal = dialog.current;
@@ -155,12 +194,15 @@ export default function DirectorTools({
     setPreview(undefined);
     setReady(false);
     setError('');
+    setStatus('');
+    setReview(undefined);
+    setBusy(false);
     async function load() {
       try {
         const prepared = await prepareDirectorInput(input);
         if (active) {
           url = URL.createObjectURL(prepared.png);
-          setPreview({ url, ...prepared });
+          setPreview({ source: input, url, ...prepared });
         }
       } catch (e) {
         if (active)
@@ -170,6 +212,9 @@ export default function DirectorTools({
     load();
     return () => {
       active = false;
+      const request = pending.current;
+      pending.current = undefined;
+      if (request) stopTransform(request);
       if (url) URL.revokeObjectURL(url);
     };
   }, [input]);
@@ -184,37 +229,60 @@ export default function DirectorTools({
     };
   }, [result]);
 
-  async function transform() {
+  async function transform(confirmed = false) {
     if (
       !ready ||
       !preview ||
+      preview.source !== input ||
       pending.current ||
       (local ? (palette === 'custom' && !validPalette) || tooWide : offline)
     )
       return;
-    pending.current = true;
+    if (needsReview && !(confirmed && reviewing)) {
+      setReview(plan);
+      setError('');
+      setStatus('');
+      return;
+    }
+    const request: ActiveTransform = {
+      id: crypto.randomUUID(),
+      controller: new AbortController(),
+      dispatched: false,
+    };
+    pending.current = request;
+    setReview(undefined);
     setBusy(true);
     setError('');
+    setStatus('');
     try {
       let images: Blob[];
       if (tool === 'pixel-snap') {
         images = [
-          await snapImage(image.current!, {
-            palette,
-            customPalette,
-            avoidOverRefining,
-            upscale,
-          }),
+          await snapImage(
+            image.current!,
+            {
+              palette,
+              customPalette,
+              avoidOverRefining,
+              upscale,
+            },
+            request.controller.signal,
+          ),
         ];
       } else {
+        const inputBytes = new Uint8Array(await preview.png.arrayBuffer());
+        request.controller.signal.throwIfAborted();
+        request.dispatched = true;
         const reply = await window.electron.directorTools.transform({
           tool,
-          image: new Uint8Array(await preview.png.arrayBuffer()),
+          requestId: request.id,
+          image: inputBytes,
           ...(tool === 'emotion' || tool === 'colorize'
             ? { prompt, defry }
             : {}),
           ...(tool === 'emotion' ? { emotion } : {}),
         });
+        request.controller.signal.throwIfAborted();
         if (!reply.ok) {
           setError(failureMessage(reply.code));
           return;
@@ -223,18 +291,36 @@ export default function DirectorTools({
           (bytes) => new Blob([new Uint8Array(bytes)], { type: 'image/png' }),
         );
       }
+      request.controller.signal.throwIfAborted();
       setIndex(0);
       setResult({ tool, images });
     } catch {
-      setError(
-        local
-          ? '이 이미지의 픽셀 격자를 처리할 수 없습니다.'
-          : failureMessage('NETWORK'),
-      );
+      if (!request.controller.signal.aborted) {
+        setError(
+          local
+            ? '이 이미지의 픽셀 격자를 처리할 수 없습니다.'
+            : failureMessage('NETWORK'),
+        );
+      }
     } finally {
-      pending.current = false;
-      setBusy(false);
+      if (pending.current === request) {
+        pending.current = undefined;
+        setBusy(false);
+      }
     }
+  }
+
+  function cancel() {
+    const request = pending.current;
+    if (!request) return;
+    pending.current = undefined;
+    stopTransform(request);
+    setBusy(false);
+    setStatus(
+      request.dispatched
+        ? '응답 대기를 중단했습니다. 이미 전송한 요청은 Anlas가 차감될 수 있습니다.'
+        : '변환을 중단했습니다.',
+    );
   }
 
   function replaceInput(blob?: Blob) {
@@ -252,7 +338,8 @@ export default function DirectorTools({
       data-testid="director-tools"
       onCancel={(e) => {
         e.preventDefault();
-        if (!pending.current) onClose();
+        if (reviewing) setReview(undefined);
+        else if (!pending.current) onClose();
       }}
     >
       <header>
@@ -309,7 +396,11 @@ export default function DirectorTools({
             {outputURL ? (
               <img
                 src={outputURL}
-                className={result?.tool === 'pixel-snap' ? 'director-pixel-output' : undefined}
+                className={
+                  result?.tool === 'pixel-snap'
+                    ? 'director-pixel-output'
+                    : undefined
+                }
                 data-testid="director-output-image"
                 alt="선택한 변환 결과"
                 onLoad={(e) =>
@@ -383,6 +474,7 @@ export default function DirectorTools({
               aria-pressed={key === tool}
               onClick={() => {
                 setTool(key);
+                setStatus('');
                 if (ready) setError('');
               }}
             >
@@ -483,21 +575,81 @@ export default function DirectorTools({
         )}
       </fieldset>
       <footer>
-        <small>{transmissionNotice(tool, offline)}</small>
-        <button
-          type="button"
-          data-testid="director-transform"
-          disabled={
-            !ready ||
-            busy ||
-            !!tooWide ||
-            (local ? palette === 'custom' && !validPalette : offline)
-          }
-          onClick={transform}
-        >
-          {busy ? '변환 중…' : '변환'}
-        </button>
+        {reviewing && preview ? (
+          <section
+            className="director-review"
+            data-testid="director-review"
+            aria-label="전송 전 확인"
+          >
+            <h3 tabIndex={-1} ref={reviewHeading}>
+              전송 전 확인
+            </h3>
+            <p>
+              <strong>{tools[tool]}</strong> · {inputName} · {preview.width} ×{' '}
+              {preview.height}px
+            </p>
+            <p>{transmissionNotice(tool, offline)}</p>
+          </section>
+        ) : (
+          <small>
+            {busy && !local
+              ? '전송 후 대기를 중단해도 Anlas가 차감될 수 있습니다.'
+              : transmissionNotice(tool, offline)}
+          </small>
+        )}
+        {reviewing && (
+          <div className="director-actions">
+            <button
+              type="button"
+              className="director-secondary"
+              data-testid="director-review-back"
+              onClick={() => setReview(undefined)}
+            >
+              돌아가기
+            </button>
+            <button
+              type="button"
+              data-testid="director-confirm-send"
+              onClick={() => transform(true)}
+            >
+              NovelAI에 전송
+            </button>
+          </div>
+        )}
+        {busy && (
+          <div className="director-actions">
+            <span role="status">변환 중…</span>
+            <button
+              type="button"
+              className="director-secondary"
+              data-testid="director-cancel"
+              onClick={cancel}
+            >
+              변환 중단
+            </button>
+          </div>
+        )}
+        {!reviewing && !busy && (
+          <button
+            type="button"
+            data-testid="director-transform"
+            disabled={
+              !ready ||
+              busy ||
+              !!tooWide ||
+              (local ? palette === 'custom' && !validPalette : offline)
+            }
+            onClick={() => transform()}
+          >
+            {needsReview ? '전송 전 확인' : '변환'}
+          </button>
+        )}
       </footer>
+      {status && (
+        <p role="status" data-testid="director-status">
+          {status}
+        </p>
+      )}
       {(error || tooWide) && (
         <p role="alert">
           {error || '픽셀 스냅은 긴 변 8192px 이하의 이미지를 지원합니다.'}
