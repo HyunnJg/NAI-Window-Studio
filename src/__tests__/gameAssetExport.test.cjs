@@ -3,6 +3,7 @@ const test = require('node:test');
 const {
   gameAssetFilename,
   initialGameAssetRows,
+  suggestedExpressionId,
   validateGameAssetRows,
 } = require('../gameAssetExport');
 
@@ -77,8 +78,11 @@ test('unsafe path components, reserved names, overlong names and invalid variant
     );
   const long = '각'.normalize('NFD').repeat(32);
   assert.equal(
-    typeof validateGameAssetRows([{ ...row, characterId: long }], ['a']),
-    'string',
+    validateGameAssetRows(
+      [{ ...row, characterId: long, expressionId: long }],
+      ['a'],
+    ),
+    undefined,
   );
 });
 
@@ -104,9 +108,49 @@ test('collisions are checked on the full normalized filename, including undersco
     );
     assert.equal(
       gameAssetFilename(rows[1]),
-      second.characterId + '_' + second.expressionId + '_01.png',
+      (second.characterId + '_' + second.expressionId + '_01.png').normalize(
+        'NFC',
+      ),
     );
   }
+});
+
+test('built-in expressions have stable English export IDs independent of prompt tags', () => {
+  const { emotionCuts } = require('../workspaceEmotionCuts');
+  assert.deepEqual(
+    emotionCuts.map(({ name }) =>
+      suggestedExpressionId(name.normalize('NFD'), 'en'),
+    ),
+    [
+      'happy',
+      'sad',
+      'angry',
+      'scared',
+      'surprised',
+      'disgusted',
+      'trusting',
+      'expectant',
+      'embarrassed',
+      'jealous',
+    ],
+  );
+  assert.equal(suggestedExpressionId('사용자 표정', 'en'), '');
+  const [row] = initialGameAssetRows(
+    [
+      {
+        id: 'test',
+        sceneId: 'scene',
+        draft: { characters: [{ enabled: true, prompt: 'actor' }] },
+      },
+    ],
+    [{ id: 'scene', name: '초상 · 여름 · 신뢰'.normalize('NFD') }],
+  );
+  assert.deepEqual(row, {
+    imageId: 'test',
+    characterId: '여름',
+    expressionId: '신뢰',
+    variant: 1,
+  });
 });
 
 test('recipe scene labels suggest asset IDs; prompts, missing names, multiple actors and imported filenames do not supply identities', () => {

@@ -183,6 +183,31 @@ test('game export always saves a ZIP with mapped originals and a minimal JSON, C
   );
 });
 
+test('composed and decomposed Korean IDs share one spelling in ZIP entries, both manifests and the report', async (t) => {
+  const f = await fixture(t);
+  const opts = gameOptions(f.images);
+  opts.rows.forEach((row, index) => {
+    row.characterId = index ? '단비' : '단비'.normalize('NFD');
+    row.expressionId = index ? '기쁨'.normalize('NFD') : '기쁨';
+    row.variant = index + 1;
+  });
+  assert.deepEqual(await f.save(undefined, opts), { ok: true, value: true });
+  const zip = await JSZip.loadAsync(await fs.readFile(path.join(f.directory, 'export.zip')));
+  const manifest = JSON.parse(await zip.file('assets.json').async('string'));
+  const csv = await zip.file('assets.csv').async('string');
+  for (const [index, asset] of manifest.assets.entries()) {
+    const filename = `단비_기쁨_0${index + 1}.png`;
+    assert.equal(asset.file, filename);
+    assert.equal(asset.characterId, '단비');
+    assert.equal(asset.expressionId, '기쁨');
+    assert.ok(csv.includes(`"${filename}","단비","기쁨"`));
+    assert.deepEqual(await zip.file(filename).async('nodebuffer'), f.data[index]);
+  }
+  const report = await zip.file('ASSETS.md').async('string');
+  assert.match(report, /캐릭터 1명 · 표정 1개/);
+  assert.match(report, /단비 \| 기쁨 \(2\) \| 없음/);
+});
+
 test('game options reject malformed rows, paths and selections before choosing a destination', async (t) => {
   const f = await fixture(t);
   const ids = f.images.map((i) => i.id);

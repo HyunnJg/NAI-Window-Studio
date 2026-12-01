@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   gameAssetFilename,
   initialGameAssetRows,
+  suggestedExpressionId,
   validateGameAssetRows,
 } from '../../gameAssetExport';
 import type { GameAssetRow } from '../../gameAssetExport';
@@ -94,7 +95,19 @@ export default function GameAssetExportEditor({
   onClose,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [rows, setRows] = useState(() => initialGameAssetRows(images, scenes));
+  const [drafts, setDrafts] = useState(() =>
+    initialGameAssetRows(images, scenes),
+  );
+  const [language, setLanguage] = useState<'ko' | 'en'>('ko');
+  const [expressionEdits, setExpressionEdits] = useState<
+    Record<string, string>
+  >({});
+  const rows = drafts.map((row) => ({
+    ...row,
+    expressionId:
+      expressionEdits[row.imageId] ??
+      suggestedExpressionId(row.expressionId, language),
+  }));
   const [character, setCharacter] = useState('');
   const [previewId, setPreviewId] = useState('');
   const validation = validateGameAssetRows(
@@ -114,7 +127,7 @@ export default function GameAssetExportEditor({
   }, []);
 
   const edit = (index: number, values: Partial<GameAssetRow>) => {
-    setRows((current) =>
+    setDrafts((current) =>
       current.map((row, i) => (i === index ? { ...row, ...values } : row)),
     );
   };
@@ -146,6 +159,21 @@ export default function GameAssetExportEditor({
         함께 저장합니다.
       </p>
       <fieldset disabled={busy || stale}>
+        {drafts.some((row) => row.expressionId) && (
+          <label className="game-asset-bulk">
+            추천 표정 ID
+            <select
+              data-testid="game-asset-expression-language"
+              value={language}
+              onChange={(e) =>
+                setLanguage(e.target.value === 'en' ? 'en' : 'ko')
+              }
+            >
+              <option value="ko">한글 (기쁨)</option>
+              <option value="en">영문 (happy)</option>
+            </select>
+          </label>
+        )}
         {rows.length > 1 && (
           <div className="game-asset-bulk">
             <label htmlFor="game-asset-character">
@@ -164,7 +192,7 @@ export default function GameAssetExportEditor({
                 !character.trim() || rows.every((row) => row.characterId.trim())
               }
               onClick={() =>
-                setRows((current) =>
+                setDrafts((current) =>
                   current.map((row) =>
                     row.characterId.trim()
                       ? row
@@ -240,9 +268,13 @@ export default function GameAssetExportEditor({
                         aria-label={`결과 ${numbers[i]} 표정 ID`}
                         data-testid={`game-asset-expression-${i + 1}`}
                         value={row.expressionId}
-                        onChange={(e) =>
-                          edit(i, { expressionId: e.target.value })
-                        }
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setExpressionEdits((current) => ({
+                            ...current,
+                            [row.imageId]: value,
+                          }));
+                        }}
                       />
                     </td>
                     <td>
