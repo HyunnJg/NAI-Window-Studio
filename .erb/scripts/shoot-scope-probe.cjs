@@ -20,12 +20,13 @@ module.exports = async ({
     await click('[data-testid=transparent-background]');
     await fill('#live-interval', '0');
     await fill('#live-repeats', '2');
-    await click('[data-testid=scene-recipe] summary');
+    await click('[data-testid=manage-recipe]');
     await click('[data-testid=emotion-cuts] summary');
     for (const name of ['기쁨', '슬픔', '질투']) {
       await evaluate(`[...document.querySelectorAll('[data-testid=emotion-cuts] label')].find(label => label.textContent.includes(${JSON.stringify(name)})).querySelector('input').click()`);
     }
     await click('[data-testid=emotion-cuts] button');
+    await click('[data-testid=library-close]');
     await click('[data-testid=prepare-recipe]');
     await until(() =>
       evaluate("!!document.querySelector('[data-testid=send-live-queue]')"),

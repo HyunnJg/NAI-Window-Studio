@@ -51,10 +51,6 @@ export type ProjectErrorCode =
   | 'PROJECT_LIMIT'
   | 'PROJECT_REFERENCE_COUNT'
   | 'PROJECT_IMAGE_TOO_LARGE'
-  | 'PROJECT_LEGACY_SCENE'
-  | 'PROJECT_LEGACY_PIECE'
-  | 'PROJECT_LEGACY_PICK'
-  | 'PROJECT_LEGACY_MASK'
   | 'PROJECT_UNTRUSTED';
 export class ProjectError extends Error {
   constructor(readonly code: ProjectErrorCode) {
@@ -130,21 +126,7 @@ export interface ProjectListing {
 }
 export type ProjectReply<T> =
   { ok: true; value: T } | { ok: false; code: ProjectErrorCode };
-export interface LegacyScenePage {
-  number: number;
-  total: number;
-}
 export interface ProjectClient {
-  copyLegacyScene(
-    name: string,
-    key: string,
-    withPicks: boolean,
-    page?: LegacyScenePage,
-  ): Promise<ProjectReply<ProjectSnapshot>>;
-  copyLegacyMasks(
-    name: string,
-    selected?: string[],
-  ): Promise<ProjectReply<ProjectSnapshot | { failedScene: string }>>;
   resultPicks(id: string): Promise<ProjectReply<string[]>>;
   setResultPicks(
     id: string,

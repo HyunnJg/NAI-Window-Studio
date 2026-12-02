@@ -49,6 +49,8 @@ function readRecipes(): SceneRecipe[] {
 }
 
 export default function SceneRecipePanel({
+  manage,
+  onManage,
   draftReceiver,
   presets,
   base,
@@ -64,6 +66,8 @@ export default function SceneRecipePanel({
   canPrepare,
   onCreate,
 }: {
+  manage: HTMLElement | null;
+  onManage: () => void;
   draftReceiver: Ref<(draft: SceneRecipe) => void>;
   presets: PromptPreset[];
   base: WorkspaceScene;
@@ -82,8 +86,7 @@ export default function SceneRecipePanel({
   const [recipe, setRecipe] = useState(blankRecipe);
   const [emotions, setEmotions] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(0);
-  const panel = useRef<HTMLDetailsElement>(null);
-  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLElement>(null);
   const [deleteName, setDeleteName] = useState('');
   const [applied, setApplied] = useState<{
     before: SceneRecipe;
@@ -117,10 +120,7 @@ export default function SceneRecipePanel({
     setDeleteName('');
     onRepeats(1);
     onReveal();
-    if (panel.current) {
-      panel.current.open = true;
-      panel.current.scrollIntoView({ block: 'nearest' });
-    }
+    panel.current?.scrollIntoView({ block: 'nearest' });
   });
   const edit = (data: Partial<SceneRecipe>) => {
     setRecipe({ ...recipe, ...data });
@@ -164,7 +164,7 @@ export default function SceneRecipePanel({
   const jobs = recipeJobs(recipe);
   const count = jobs.length;
   const preview = useMemo(() => {
-    if (!open || !count || count > 60) return undefined;
+    if (!count || count > 60) return undefined;
     try {
       const scenes = buildRecipeScenes(
         recipe,
@@ -179,7 +179,7 @@ export default function SceneRecipePanel({
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [open, count, recipe, base, presets, sources]);
+  }, [count, recipe, base, presets, sources]);
   const remaining = PROJECT_LIMITS.scenes - sources.length;
   const exceedsCapacity =
     preview?.added !== undefined && preview.added > remaining;
@@ -211,37 +211,63 @@ export default function SceneRecipePanel({
       setError('조합을 저장할 수 없습니다.');
     }
   };
-  return (
-    <details
-      ref={panel}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="workspace-saved-presets"
-      data-testid="scene-recipe"
+  const recipeSelector = (
+    <label>
+      저장한 조합
+      <select
+        value={saved.includes(recipe) ? storageName : ''}
+        onChange={(e) => {
+          const r = saved.find((s) => s.name === e.target.value);
+          setRecipe(r ?? blankRecipe());
+          setStorageName(r?.name ?? '');
+          setDeleteName('');
+          setEmotions([]);
+          setApplied(undefined);
+          setLoaded((n) => n + 1);
+          setError('');
+        }}
+      >
+        <option value="" disabled>
+          {recipe.name ? `편집 중 · ${recipe.name}` : '현재 조합'}
+        </option>
+        <option value=" ">새 조합</option>
+        {saved.map((r) => (
+          <option key={r.name}>{r.name}</option>
+        ))}
+      </select>
+    </label>
+  );
+  const undo = applied && applied.after === recipe && (
+    <button
+      type="button"
+      onClick={() => {
+        setRecipe(applied.before);
+        if (applied.beforeStorageName !== undefined)
+          setStorageName(applied.beforeStorageName);
+        if (repeats === applied.afterRepeats) onRepeats(applied.beforeRepeats);
+        setApplied(undefined);
+        setError('');
+      }}
     >
-      <summary>조합으로 예약</summary>
+      {applied.beforeStorageName !== undefined
+        ? '이전 조합으로 되돌리기'
+        : '방금 추가한 컷 되돌리기'}
+    </button>
+  );
+  const includedCuts = recipe.situations.filter(
+    (row) => row.included !== false,
+  );
+  const cutNames = includedCuts
+    .slice(0, 3)
+    .map((row) => row.name || '이름 없는 컷');
+  const editor = manage && (
+    <section
+      className="workspace-saved-presets"
+      data-testid="scene-recipe-editor"
+      aria-label="조합 편집"
+    >
       <fieldset disabled={disabled}>
-        <label>
-          저장한 조합
-          <select
-            value=""
-            onChange={(e) => {
-              const r = saved.find((s) => s.name === e.target.value);
-              setRecipe(r ?? blankRecipe());
-              setStorageName(r?.name ?? '');
-              setDeleteName('');
-              setLoaded((n) => n + 1);
-              setError('');
-            }}
-          >
-            <option value="" disabled>
-              조합 불러오기
-            </option>
-            <option value=" ">새 조합</option>
-            {saved.map((r) => (
-              <option key={r.name}>{r.name}</option>
-            ))}
-          </select>
-        </label>
+        {recipeSelector}
         {storageName && (
           <button
             type="button"
@@ -322,7 +348,11 @@ export default function SceneRecipePanel({
                       referenceByCharacter: refs,
                       situations: recipe.situations.map((row) =>
                         row.characterId === p.id && !ids.includes(p.id)
-                          ? { ...row, characterId: '', assetCharacterId: undefined }
+                          ? {
+                              ...row,
+                              characterId: '',
+                              assetCharacterId: undefined,
+                            }
                           : row,
                       ),
                     });
@@ -334,7 +364,8 @@ export default function SceneRecipePanel({
         </fieldset>
         {recipe.characterIds.length > 0 && references.size > 0 && (
           <p>
-            인물별 카드는 첫 참조를 대신합니다. 두 번째부터는 중복 없이 이어 씁니다.
+            인물별 카드는 첫 참조를 대신합니다. 두 번째부터는 중복 없이 이어
+            씁니다.
           </p>
         )}
         {(references.size > 0 ||
@@ -462,27 +493,13 @@ export default function SceneRecipePanel({
               </select>
             </label>
           )}
-        {applied && applied.after === recipe && (
-          <button
-            type="button"
-            onClick={() => {
-              setRecipe(applied.before);
-              if (applied.beforeStorageName !== undefined)
-                setStorageName(applied.beforeStorageName);
-              if (repeats === applied.afterRepeats)
-                onRepeats(applied.beforeRepeats);
-              setApplied(undefined);
-              setError('');
-            }}
-          >
-            {applied.beforeStorageName !== undefined ? '이전 조합으로 되돌리기' : '방금 추가한 컷 되돌리기'}
-          </button>
-        )}
         {recipe.situations.map((row, i) => (
           // Rows are controlled inputs with no component-local state.
           // eslint-disable-next-line react/no-array-index-key
           <fieldset key={i}>
-            {row.assetCharacterId && <small>게임 자산 인물 ID · {row.assetCharacterId}</small>}
+            {row.assetCharacterId && (
+              <small>게임 자산 인물 ID · {row.assetCharacterId}</small>
+            )}
             <legend>
               {row.cutMode ? '캐릭터 컷' : '상황'} {i + 1}
             </legend>
@@ -584,7 +601,13 @@ export default function SceneRecipePanel({
                   onChange={(e) =>
                     edit({
                       situations: recipe.situations.map((r, j) =>
-                        i === j ? { ...r, characterId: e.target.value, assetCharacterId: undefined } : r,
+                        i === j
+                          ? {
+                              ...r,
+                              characterId: e.target.value,
+                              assetCharacterId: undefined,
+                            }
+                          : r,
                       ),
                     })
                   }
@@ -645,9 +668,32 @@ export default function SceneRecipePanel({
         >
           조합 저장
         </button>
-        {recipe.situations.some((row) => row.assetCharacterId) && (
-          <RecipeSourceSummary label={baseLabel} draft={base.draft} />
-        )}
+        {undo}
+        {error && <p role="alert">{error}</p>}
+      </fieldset>
+    </section>
+  );
+  return (
+    <section
+      ref={panel}
+      className="workspace-saved-presets"
+      data-testid="scene-recipe"
+      aria-label="조합으로 예약"
+    >
+      <h3>조합으로 예약</h3>
+      <fieldset disabled={disabled}>
+        {recipeSelector}
+        <RecipeSourceSummary label={baseLabel} draft={base.draft} />
+        <p>
+          포함한 컷 {includedCuts.length}개
+          {!recipeHasPlaceholder(recipe.situations) &&
+            cutNames.length > 0 &&
+            ` · ${cutNames.join(', ')}${includedCuts.length > cutNames.length ? ' 외' : ''}`}
+        </p>
+        <button type="button" data-testid="manage-recipe" onClick={onManage}>
+          조합 편집
+        </button>
+        {undo}
         <p>
           {count}씬 × {repeats}회 · {count * repeats}장
           {!missingReference &&
@@ -698,8 +744,9 @@ export default function SceneRecipePanel({
         >
           {count * repeats}장 예약 검토
         </button>
-        {error && <p role="alert">{error}</p>}
+        {!manage && error && <p role="alert">{error}</p>}
       </fieldset>
+      {manage && createPortal(editor, manage)}
       {vibeOpen &&
         createPortal(
           <RecipeAssistant
@@ -735,13 +782,12 @@ export default function SceneRecipePanel({
               });
               setRecipe(next);
               setError('');
-              if (panel.current) panel.current.open = true;
               onReveal();
               if (plan.repeats) onRepeats(plan.repeats);
             }}
           />,
           document.querySelector('.connected-workspace') ?? document.body,
         )}
-    </details>
+    </section>
   );
 }

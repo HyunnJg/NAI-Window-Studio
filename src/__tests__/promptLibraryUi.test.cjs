@@ -9,13 +9,14 @@ const {
   createConnectedWorkspaceState,
 } = require('../renderer/generation/connectedDraft');
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-async function fixture(t, overrides = {}) {
+async function fixture(t, overrides = {}, props = {}) {
   const draft = createConnectedWorkspaceState().draft;
   let snapshot = { revision: '0'.repeat(64), entries: [] },
     saves = 0,
     applied = [],
     closed = 0;
   const guards = [];
+  const leaveRef = React.createRef();
   const client = {
     read: async () => ({ ok: true, value: snapshot }),
     save: async (_rev, content, id) => {
@@ -43,14 +44,10 @@ async function fixture(t, overrides = {}) {
         kind: 'main',
         locked: false,
         onApply: (value) => applied.push(value),
-        onClose: () => closed++,
+        leaveRef,
         onGuard: (value) => guards.push(value),
-        onLegacy() {},
+        ...props,
       }),
-      {
-        createNodeMock: (e) =>
-          e.type === 'dialog' ? { showModal() {} } : null,
-      },
     );
     await tick();
   });
@@ -58,6 +55,8 @@ async function fixture(t, overrides = {}) {
   return {
     renderer,
     guards,
+    leaveRef,
+    requestClose: () => leaveRef.current(() => closed++),
     get saves() {
       return saves;
     },
@@ -77,7 +76,15 @@ test('saving a library preset never applies it or generates; application remains
       .props.onChange({ target: { value: 'synthetic' } }),
   );
   assert.equal(f.guards.at(-1), true);
-  assert.ok(JSON.stringify(f.renderer.root.findByProps({'data-testid':'library-save-state'}).toJSON?.() ?? f.renderer.root.findByProps({'data-testid':'library-save-state'}).props.children).includes('편집 중'));
+  assert.ok(
+    JSON.stringify(
+      f.renderer.root
+        .findByProps({ 'data-testid': 'library-save-state' })
+        .toJSON?.() ??
+        f.renderer.root.findByProps({ 'data-testid': 'library-save-state' })
+          .props.children,
+    ).includes('편집 중'),
+  );
   await act(async () => {
     f.renderer.root
       .findByProps({ 'data-testid': 'library-save' })
@@ -85,10 +92,24 @@ test('saving a library preset never applies it or generates; application remains
     await tick();
   });
   assert.equal(f.saves, 1);
-  assert.ok(JSON.stringify(f.renderer.root.findByProps({'data-testid':'library-save-state'}).props.children).includes('저장됨'));
-  assert.equal(f.renderer.root.findAllByProps({'role':'status'}).some(n=>String(n.props.children).includes('저장했습니다')),false);
+  assert.ok(
+    JSON.stringify(
+      f.renderer.root.findByProps({ 'data-testid': 'library-save-state' }).props
+        .children,
+    ).includes('저장됨'),
+  );
+  assert.equal(
+    f.renderer.root
+      .findAllByProps({ role: 'status' })
+      .some((n) => String(n.props.children).includes('저장했습니다')),
+    false,
+  );
   assert.equal(f.applied.length, 0);
   assert.equal(f.guards.at(-1), false);
+  assert.equal(
+    f.renderer.root.findAllByProps({ 'data-testid': 'library-save' }).length,
+    0,
+  );
   act(() =>
     f.renderer.root
       .findByProps({ 'data-testid': 'library-apply' })
@@ -106,6 +127,11 @@ test('dirty library close asks inside the dialog and append leaves preset applic
   );
   act(() =>
     f.renderer.root
+      .findByProps({ 'data-testid': 'library-show-apply' })
+      .props.onClick(),
+  );
+  act(() =>
+    f.renderer.root
       .findByProps({ 'data-testid': 'library-mode' })
       .props.onChange({ target: { value: 'append' } }),
   );
@@ -114,11 +140,14 @@ test('dirty library close asks inside the dialog and append leaves preset applic
       .props.checked,
     false,
   );
+  act(() => f.requestClose());
   act(() =>
     f.renderer.root
-      .findByProps({ 'data-testid': 'library-close' })
+      .findByProps({ 'data-testid': 'library-keep-editing' })
       .props.onClick(),
   );
+  assert.equal(f.closed, 0);
+  act(() => f.requestClose());
   assert.equal(f.closed, 0);
   act(() =>
     f.renderer.root
@@ -130,6 +159,8 @@ test('dirty library close asks inside the dialog and append leaves preset applic
 });
 test('a library read completing after unmount does not resurrect UI state or its close guard', async () => {
   let resolve, renderer;
+  const leaveRef = React.createRef();
+  let closed = 0;
   const guards = [];
   await act(async () => {
     renderer = create(
@@ -144,14 +175,15 @@ test('a library read completing after unmount does not resurrect UI state or its
         kind: 'main',
         locked: false,
         onApply() {},
-        onClose() {},
-        onLegacy() {},
+        leaveRef,
         onGuard: (v) => guards.push(v),
       }),
-      { createNodeMock: () => ({ showModal() {} }) },
     );
   });
+  act(() => leaveRef.current(() => closed++));
+  assert.equal(closed, 0);
   act(() => renderer.unmount());
+  assert.equal(leaveRef.current, null);
   await act(async () => {
     resolve({ ok: true, value: { revision: '0'.repeat(64), entries: [] } });
     await tick();
@@ -211,12 +243,110 @@ test('23 positive cards show a local warning before generation and preserve ever
 });
 
 test('failed library save retains editing state and exposes error without a saved marker or application', async (t) => {
-  const f=await fixture(t, {save:async()=>({ok:false,code:'LIBRARY_IO'})});
-  act(()=>f.renderer.root.findByProps({'data-testid':'library-name'}).props.onChange({target:{value:'unsaved synthetic'}}));
-  await act(async()=>{f.renderer.root.findByProps({'data-testid':'library-save'}).props.onClick();await tick();});
-  assert.ok(f.renderer.root.findByProps({'data-testid':'library-save-state'}).props.children.includes('편집 중'));
-  assert.ok(f.renderer.root.findByProps({'data-testid':'library-status'}).props.children.length>0);
-  assert.equal(f.renderer.root.findByProps({'data-testid':'library-name'}).props.value,'unsaved synthetic');
-  assert.equal(f.applied.length,0);
-  assert.equal(f.guards.at(-1),true);
+  const f = await fixture(t, {
+    save: async () => ({ ok: false, code: 'LIBRARY_IO' }),
+  });
+  act(() =>
+    f.renderer.root
+      .findByProps({ 'data-testid': 'library-name' })
+      .props.onChange({ target: { value: 'unsaved synthetic' } }),
+  );
+  await act(async () => {
+    f.renderer.root
+      .findByProps({ 'data-testid': 'library-save' })
+      .props.onClick();
+    await tick();
+  });
+  assert.ok(
+    f.renderer.root
+      .findByProps({ 'data-testid': 'library-save-state' })
+      .props.children.includes('편집 중'),
+  );
+  assert.ok(
+    f.renderer.root.findByProps({ 'data-testid': 'library-status' }).props
+      .children.length > 0,
+  );
+  assert.equal(
+    f.renderer.root.findByProps({ 'data-testid': 'library-name' }).props.value,
+    'unsaved synthetic',
+  );
+  assert.equal(f.applied.length, 0);
+  assert.equal(f.guards.at(-1), true);
+});
+
+test('selecting a saved character preset opens application options and keeps the requested character as the target', async (t) => {
+  const draft = createConnectedWorkspaceState().draft;
+  draft.characters = ['left', 'right'].map((id) => ({
+    id,
+    enabled: true,
+    prompt: id,
+    negativePrompt: '',
+    cell: { row: 2, column: 2 },
+  }));
+  const entry = {
+    id: '11111111-1111-1111-1111-111111111111',
+    kind: 'character',
+    name: 'Blue coat',
+    prompt: 'blue coat',
+    negativePrompt: 'hat',
+    deleted: false,
+  };
+  const f = await fixture(
+    t,
+    {
+      read: async () => ({
+        ok: true,
+        value: { revision: '0'.repeat(64), entries: [entry] },
+      }),
+    },
+    { kind: 'character', characterId: 'right', draft },
+  );
+  const byId = (name) => f.renderer.root.findByProps({ 'data-testid': name });
+  act(() =>
+    f.renderer.root
+      .findByProps({ 'aria-label': '프리셋 검색' })
+      .props.onChange({ target: { value: '  bLuE  ' } }),
+  );
+  act(() =>
+    f.renderer.root
+      .findByProps({ 'data-library-entry': entry.id })
+      .props.onClick(),
+  );
+  assert.equal(f.applied.length, 0);
+  assert.equal(f.saves, 0);
+  assert.equal(byId('library-character-target').props.value, 'right');
+  assert.equal(
+    f.renderer.root.findAllByProps({ 'data-testid': 'library-save' }).length,
+    0,
+  );
+  act(() => byId('library-apply').props.onClick());
+  assert.deepEqual(
+    f.applied[0].characters.map((c) => [c.id, c.prompt]),
+    [
+      ['left', 'left'],
+      ['right', 'blue coat'],
+    ],
+  );
+  assert.deepEqual(
+    draft.characters.map((c) => c.prompt),
+    ['left', 'right'],
+  );
+  act(() => byId('library-edit').props.onClick());
+  assert.equal(
+    f.renderer.root.findAllByProps({ 'data-testid': 'library-apply' }).length,
+    0,
+  );
+  act(() =>
+    byId('library-name').props.onChange({ target: { value: 'New name' } }),
+  );
+  act(() =>
+    f.renderer.root
+      .findByProps({ 'aria-label': '프리셋 종류' })
+      .props.onChange({ target: { value: 'main' } }),
+  );
+  assert.equal(byId('library-name').props.value, 'New name');
+  act(() => byId('library-discard-edit').props.onClick());
+  assert.equal(byId('library-name').props.value, '');
+  assert.equal(f.saves, 0);
+  assert.equal(f.applied.length, 1);
 });

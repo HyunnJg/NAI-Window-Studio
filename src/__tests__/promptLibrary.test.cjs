@@ -10,7 +10,6 @@ const {
   validatePreset,
   applyPromptPreset,
   presetFromDraft,
-  legacyPresetCandidates,
   LIBRARY_LIMITS,
 } = require('../promptLibrary');
 const {
@@ -60,20 +59,6 @@ test('an empty library is local and main/character entries reopen with stable UU
   assert.equal(new Set(b.entries.map((p) => p.id)).size, 2);
   if (process.platform !== 'win32')
     assert.equal(fs.statSync(f.file).mode & 0o777, 0o600);
-});
-test('bulk import preserves distinct same-name presets, skips identical entries and commits all valid candidates together', async (t) => {
-  const {store} = fixture(t);
-  const before = await store.read();
-  const changed = {...main(),prompt:'new'};
-  const values = [main(),character,changed,main()];
-  const first = await store.importPresets(before.revision, values);
-  assert.equal(first.entries.length,3);
-  assert.deepEqual(await store.importPresets(first.revision,values),first);
-  await assert.rejects(store.importPresets(before.revision,values),{code:'LIBRARY_CONFLICT'});
-  assert.throws(()=>store.importPresets(first.revision,[main('new'),{...character,seed:0}]),{code:'LIBRARY_INPUT'});
-  const overCapacity = Array.from({length:LIBRARY_LIMITS.entries},(_,i)=>main(`preset-${i}`));
-  await assert.rejects(store.importPresets(first.revision,overCapacity),{code:'LIBRARY_LIMIT'});
-  assert.deepEqual(await store.read(),first);
 });
 test('serialized concurrent edits and stale revisions cannot silently overwrite another preset', async (t) => {
   const f = fixture(t),
@@ -177,6 +162,7 @@ test('library IPC rejects untrusted frames and hides raw exceptions while stayin
     f.store,
     () => trusted,
   );
+  assert.equal(handles.has('prompt-library-import'), false);
   for (const fn of handles.values())
     assert.deepEqual(await fn({}), { ok: false, code: 'LIBRARY_UNTRUSTED' });
   trusted = true;
@@ -318,55 +304,6 @@ test('PNG-derived captions with disabled automatic presets remain single in the 
   assert.equal(
     rebound.request.parameters.negative_prompt,
     bound.request.parameters.negative_prompt,
-  );
-});
-test('legacy session import reads only known text fields and leaves input bytes/data untouched', () => {
-  const session = {
-    version: 1,
-    presets: {
-      SDImageGen: [
-        {
-          name: 'old',
-          frontPrompt: 'front',
-          backPrompt: 'back',
-          uc: 'bad',
-          sampling: 'unverified',
-          model: 'v3',
-        },
-      ],
-      Other: [{ name: 'ignore', frontPrompt: 'x', backPrompt: '', uc: '' }],
-    },
-    scenes: { scene: { prompt: 'not imported' } },
-  };
-  const before = JSON.stringify(session),
-    values = legacyPresetCandidates(session);
-  assert.deepEqual(values, [
-    { ...main('old'), prompt: 'front\nback', negativePrompt: 'bad' },
-  ]);
-  assert.equal(JSON.stringify(session), before);
-  assert.throws(() => legacyPresetCandidates({ presets: [] }), {
-    code: 'LIBRARY_INPUT',
-  });
-});
-
-test('legacy Easy shared character and background/global negative become distinct candidates', () => {
-  const values = legacyPresetCandidates({
-    presets: {},
-    presetShareds: {
-      SDImageGenEasy: {
-        characterPrompt: 'person',
-        backgroundPrompt: 'garden',
-        uc: 'global bad',
-        seed: 123,
-      },
-    },
-  });
-  assert.deepEqual(
-    values.map((p) => [p.kind, p.prompt, p.negativePrompt]),
-    [
-      ['character', 'person', ''],
-      ['main', 'garden', 'global bad'],
-    ],
   );
 });
 test('library capacity includes trash and can be freed by explicit permanent removal', async (t) => {

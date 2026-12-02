@@ -5,7 +5,7 @@ const { spawn } = require('node:child_process');
 const WebSocket = require('ws');
 if (!process.argv[2])
   throw Error(
-    'Usage: npm run smoke:package -- /absolute/linux-unpacked [real|auth|projects|worker|crash|unresponsive|generation|generation-queue|generation-errors|generation-characters|generation-reference|generation-img2img|generation-trash]',
+    'Usage: npm run smoke:package -- /absolute/linux-unpacked [real|auth|projects|worker|crash|unresponsive|generation|generation-empty|generation-queue|generation-errors|generation-characters|generation-reference|generation-img2img|generation-trash]',
   );
 const directory = fs.realpathSync(process.argv[2]);
 const resilience = ['worker', 'crash', 'unresponsive'].includes(process.argv[3])
@@ -14,34 +14,21 @@ const resilience = ['worker', 'crash', 'unresponsive'].includes(process.argv[3])
 const generationTrashMode = process.argv[3] === 'generation-trash';
 const generationReferenceMode = process.argv[3] === 'generation-reference';
 const generationCharacterMode = process.argv[3] === 'generation-characters';
-const generationErrorMode = process.argv[3] === 'generation-errors';
-const generationQueueMode = process.argv[3] === 'generation-queue';
 const generationCases = new Map([
-  ['generation', { requests: 3, checks: 33 }],
-  ['generation-queue', { requests: 13, checks: 10 }],
-  ['generation-errors', { requests: 4, checks: 8 }],
-  ['generation-characters', { requests: 3, checks: 8 }],
-  ['generation-img2img', { requests: 2, checks: 7 }],
-  ['generation-reference', { requests: 3, checks: 10 }],
-  ['generation-trash', { requests: 2, checks: 14 }],
+  ['generation', { phase: 'create', requests: 3, checks: 33 }],
+  ['generation-empty', { phase: 'empty', requests: 3, checks: 5 }],
+  ['generation-queue', { phase: 'queue', requests: 13, checks: 10 }],
+  ['generation-errors', { phase: 'queue-errors', requests: 4, checks: 8 }],
+  ['generation-characters', { phase: 'characters', requests: 3, checks: 8 }],
+  ['generation-img2img', { phase: 'img2img', requests: 2, checks: 7 }],
+  ['generation-reference', { phase: 'reference', requests: 3, checks: 10 }],
+  ['generation-trash', { phase: 'trash', requests: 2, checks: 14 }],
 ]);
 const generationCase = generationCases.get(process.argv[3]);
 const generationMode = !!generationCase;
 const projectMode = process.argv[3] === 'projects';
 const authMode = process.argv[3] === 'auth';
-const mock = [
-  'real',
-  'auth',
-  'generation',
-  'generation-queue',
-  'generation-errors',
-  'generation-characters',
-  'generation-img2img',
-  'generation-reference',
-  'generation-trash',
-].includes(process.argv[3])
-  ? '0'
-  : '1';
+const mock = generationMode || authMode || process.argv[3] === 'real' ? '0' : '1';
 const headless = process.env.SDSTUDIO_SMOKE_HEADLESS === '1';
 if (process.platform !== 'linux' || (!headless && !process.env.DISPLAY))
   throw Error('Packaged smoke requires a Linux X11 DISPLAY');
@@ -73,13 +60,7 @@ const childEnv = {
   SDSTUDIO_TRASH_SMOKE: generationTrashMode ? '1' : '0',
   SDSTUDIO_REFERENCE_SMOKE: generationReferenceMode ? '1' : '0',
   SDSTUDIO_CHARACTER_SMOKE: generationCharacterMode ? '1' : '0',
-  SDSTUDIO_GENERATION_PHASE: process.argv[3] === 'generation-img2img' ? 'img2img' : generationTrashMode ? 'trash' : generationReferenceMode ? 'reference' : generationCharacterMode
-    ? 'characters'
-    : generationErrorMode
-      ? 'queue-errors'
-      : generationQueueMode
-        ? 'queue'
-        : 'create',
+  SDSTUDIO_GENERATION_PHASE: generationCase?.phase ?? 'create',
   SDSTUDIO_SMOKE_RESILIENCE: resilience,
 };
 if (authMode) delete childEnv.SDSTUDIO_USER_DATA_DIR;

@@ -12,6 +12,8 @@ function queuePNG(number) {
   return require('electron').nativeImage.createFromBitmap(pixels, { width: 2, height: 1 }).toPNG();
 }
 const phase = process.env.SDSTUDIO_GENERATION_PHASE;
+if (process.env.SDSTUDIO_SMOKE_APP_DATA)
+  app.setPath('appData', process.env.SDSTUDIO_SMOKE_APP_DATA);
 if (phase === 'recipe') {
   global.fetch = async (url, options) => {
     assert.equal(new URL(url).origin, 'https://generativelanguage.googleapis.com');
@@ -37,46 +39,6 @@ if (phase === 'recipe') {
   };
 }
 const profile = process.env.SDSTUDIO_USER_DATA_DIR;
-if (phase === 'inpaint') {
-  const root = path.join(profile, 'SDStudio', 'projects');
-  fs.mkdirSync(root, { recursive:true });
-  const image = require('electron').nativeImage.createFromBitmap(Buffer.alloc(64 * 64 * 4, 255), {width:64, height:64}).toPNG();
-  const vibes = path.join(profile, 'SDStudio', 'vibes', 'MaskCopy');
-  fs.mkdirSync(vibes,{recursive:true});
-  fs.writeFileSync(path.join(vibes,'source.png'),image);
-  fs.writeFileSync(path.join(vibes,'mask.png'),image);
-  const outputs = path.join(profile, 'SDStudio', 'outs', 'MaskCopy', 'Garden');
-  fs.mkdirSync(outputs, { recursive:true });
-  const {fixture} = require('../../src/__tests__/fixtures/nai/metadataPNG.cjs');
-  const picked = fixture({Comment:{prompt:'imported sky',uc:'mist',seed:7}}, {width:64,height:64}).bytes;
-  fs.writeFileSync(path.join(outputs, 'picked.png'), picked);
-  fs.writeFileSync(path.join(outputs, 'second.png'), image);
-  fs.writeFileSync(path.join(outputs, 'alternate.png'), image);
-  fs.writeFileSync(path.join(root, 'MaskCopy.json'), JSON.stringify({
-    version:1, name:'MaskCopy', presets:{SDImageGen:[{type:'SDImageGen',name:'Palette',frontPrompt:'blue sky',backPrompt:'day',uc:'fog'}]}, presetShareds:{}, library:{},
-    scenes:{Garden:{name:'Garden',type:'scene',resolution:'portrait',slots:Array.from({length:3}, (_,s)=>Array.from({length:5}, (_,n)=>({prompt:`slot${s}-${n}`}))),mains:['picked.png','second.png'],
-      imageMap:['picked.png','alternate.png','../invalid.png'],game:[{path:'alternate.png',rank:1},{path:'picked.png',rank:1}],
-      round:{players:['alternate.png','picked.png','second.png','pending.png'],winMask:[false,true,false,false],curPlayer:2}}},
-    inpaints:{Missing:{type:'inpaint',workflowType:'SDInpaint',name:'Missing',resolution:'square',mains:[],imageMap:[],preset:{type:'SDInpaint',image:'source.png',mask:'missing.png'}},Retouch:{type:'inpaint',workflowType:'SDInpaint',name:'Retouch',resolution:'square',mains:[],imageMap:[],
-      preset:{type:'SDInpaint',name:'Retouch',prompt:'copied sky',image:'source.png',mask:'mask.png'}}},
-  }));
-}
-if (phase === 'recipe') {
-  const legacy = path.join(profile, 'SDStudio');
-  const name = 'Bridge';
-  const scene = { type: 'scene', name: 'Test', resolution: 'portrait', slots: [], main: 'favorite.png', imageMap: ['favorite.png'] };
-  const inpaint = { type: 'inpaint', workflowType: 'SDInpaint', name: 'Retouch', resolution: 'portrait', mains: [], imageMap: ['output.png'] };
-  const fixture = { name, presets: {}, presetShareds: {}, scenes: { Test: scene }, inpaints: { Retouch: inpaint }, library: { Sky: { version: 1, name: 'Sky', pieces: [{ name:'weather', prompt:'rain' }] } } };
-  for (const [file, content] of [
-    ['projects/Bridge.json', JSON.stringify(fixture)],
-    ['outs/Bridge/Test/favorite.png', expectedPNG],
-    ['inpaints/Bridge/Retouch/output.png', expectedPNG],
-  ]) {
-    const target = path.join(legacy, file);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, content);
-  }
-}
 const checks = [],
   remote = [],
   errors = [];
@@ -172,6 +134,20 @@ const server = http.createServer(async (request, response) => {
   assert.equal(parsed.parameters.width, 832);
   assert.equal(parsed.parameters.height, 1216);
   assert.equal(parsed.parameters.n_samples, 1);
+  if (phase === 'empty') {
+    assert.equal(parsed.input, '');
+    assert.deepEqual(parsed.parameters.v4_prompt.caption, { base_caption: '', char_captions: [] });
+    assert.equal(parsed.parameters.negative_prompt, number === 2 ? 'synthetic blur' : '');
+    assert.equal(parsed.action, number === 3 ? 'img2img' : 'generate');
+    if (number === 3) {
+      assert.equal(parsed.parameters.strength, 0.375);
+      assert.equal(parsed.parameters.noise, 0.137);
+      assert.ok(Buffer.from(parsed.parameters.image, 'base64').subarray(0, 8).equals(expectedPNG.subarray(0, 8)));
+    }
+    response.writeHead(200, { 'Content-Type': 'application/zip' });
+    response.end(await payload);
+    return;
+  }
   if (phase === 'img2img') {
     assert.equal(parsed.action, 'img2img');
     assert.equal(parsed.parameters.strength, 0.4);
@@ -338,7 +314,11 @@ app.on('web-contents-created', (_event, contents) => {
       await until(() =>
         evaluate("!!document.querySelector('[data-testid=connected-workspace]')"),
       );
-      checks.push('new workspace is the default startup without a legacy screen detour');
+      await click('[data-testid=open-api-settings]');
+      await until(() => evaluate("!!document.querySelector('[data-testid=nai-auth-dialog][open] header button:enabled')"));
+      await click('[data-testid=nai-auth-dialog] header button');
+      await until(() => evaluate("!document.querySelector('[data-testid=nai-auth-dialog]')"));
+      checks.push('new workspace opens and closes API settings from its toolbar');
       assert.deepEqual(await evaluate("[document.querySelector('#live-scene').length, document.querySelector('#live-prompt').value]"), [1, '']);
       if (['queue', 'queue-errors'].includes(phase)) {
         const seed = await evaluate(`window.electron.projects.create({
@@ -368,6 +348,55 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./runtime-ui-probe.cjs')(contents, profile);
       if (phase === 'scope-start' || phase === 'scope-open') {
         await require('./shoot-scope-probe.cjs')({phase,evaluate,click,fill,until,checks,requests:()=>requests});
+      } else if (phase === 'empty') {
+        assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token',false)")).ok);
+        await evaluate(`(() => {
+          for (const id of ['live-quality', 'live-uc-preset']) {
+            const select = document.getElementById(id);
+            select.value = 'none';
+            select.dispatchEvent(new Event('change', { bubbles:true }));
+          }
+        })()`);
+        async function saved(count) {
+          await until(async () => {
+            if (requests !== count) return false;
+            return evaluate(`(async () => {
+              const project = (await window.electron.projects.list()).value[0];
+              return project && (await window.electron.projects.open(project.id)).value?.project.images.length === ${count}
+                && document.querySelector('[data-testid=prepare-generation]').matches(':enabled');
+            })()`);
+          });
+        }
+        await click('[data-testid=prepare-generation]');
+        await saved(1);
+        checks.push('single generation saves an image with both text fields empty');
+        await click('.connected-prompt-tabs button:last-child');
+        await fill('#live-negative', 'synthetic blur');
+        await fill('#live-interval', '0');
+        await fill('#live-repeats', '1');
+        if (!(await evaluate("document.querySelector('[data-queue-scene]').checked")))
+          await click('[data-queue-scene]');
+        await click('[data-testid=prepare-live-queue]');
+        await until(() => evaluate("!!document.querySelector('[data-testid=send-live-queue]:enabled')"));
+        assert.equal(requests, 1);
+        await click('[data-testid=send-live-queue]');
+        await saved(2);
+        checks.push('negative-only queue review sends nothing until confirmed, then saves the result');
+        await fill('#live-negative', '');
+        await evaluate(`(() => {
+          const files = new DataTransfer();
+          files.items.add(new File([new Uint8Array(${JSON.stringify([...expectedPNG])})], 'synthetic.png', {type:'image/png'}));
+          const picker = document.querySelector('[data-testid=metadata-file]');
+          picker.files = files.files;
+          picker.dispatchEvent(new Event('change', { bubbles:true }));
+        })()`);
+        await click('[data-testid=image-use-variation]');
+        await until(() => evaluate("document.querySelector('[data-testid=reference-panel] img')?.naturalWidth === 832"));
+        await fill('[aria-label="변형 강도 수치"]', '0.375');
+        await fill('[aria-label="노이즈 수치"]', '0.137');
+        await click('[data-testid=prepare-generation]');
+        await saved(3);
+        checks.push('image-only generation sends the chosen strength and noise with its PNG');
       } else if (phase === 'inpaint') {
         await require('./inpaint-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,requestCount:()=>requests});
       } else if (phase === 'recipe') {
@@ -656,6 +685,7 @@ app.on('web-contents-created', (_event, contents) => {
         await click('[data-testid=send-live-queue]');
         await until(() => evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('다음 생성')"));
         // Inspect an earlier result while the remaining requests are running.
+        assert.equal(await evaluate("document.querySelector('.workspace-results-tray').open"), true);
         await until(() => evaluate("document.querySelectorAll('[data-image-id]').length >= 2"));
         const inspectedId = await evaluate("document.querySelector('[data-image-id]:last-child').dataset.imageId");
         const atPin = await evaluate(`(() => {
@@ -1162,7 +1192,7 @@ app.on('web-contents-created', (_event, contents) => {
             (await contents.capturePage()).toPNG(),
           );
         win.setMinimumSize(360, 500);
-        win.setSize(390, 844);
+        win.setContentSize(390, 844);
         await until(() => evaluate('innerWidth===390'));
         assert.equal(
           await evaluate('document.documentElement.scrollWidth<=innerWidth'),
@@ -1176,9 +1206,7 @@ app.on('web-contents-created', (_event, contents) => {
         checks.push(
           '390px character editor and controls have no horizontal overflow',
         );
-        await evaluate(
-          "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='테마 전환').click()",
-        );
+        await click('[data-testid=toggle-workspace-theme]');
         await pause();
         assert.equal(
           await evaluate('document.documentElement.scrollWidth<=innerWidth'),
@@ -1220,16 +1248,6 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(requests,0,'offline metadata import is local and never sends');
         await require('./prompt-library-ui-probe.cjs')({ contents, evaluate, click, fill, until, checks });
         assert.equal(requests, 0, 'offline library never sends a generation request');
-        const draftBeforeLegacy = await evaluate("document.querySelector('#live-prompt').value");
-        if (!(await evaluate("document.querySelector('.connected-menu').open")))
-          await click('.connected-menu summary');
-        await click('[data-testid=open-legacy-import]');
-        assert.equal(await evaluate("!!document.querySelector('[data-testid=open-legacy]')"), false);
-        await click('dialog[open] header button');
-        await until(()=>evaluate("!!document.querySelector('#live-prompt')"));
-        assert.equal(await evaluate("document.querySelector('#live-prompt').value"),draftBeforeLegacy);
-        checks.push('V3 import returns to the same workspace draft without generation');
-
       } else if (phase === 'reopen') {
         const library = await evaluate('window.electron.promptLibrary.read()');
         if (process.env.SDSTUDIO_LIBRARY_REOPEN === '1') { assert.equal(library.ok, true); assert.equal(library.value.entries.length, 3); checks.push('new PID reopens the persisted prompt library without a generation request'); }
@@ -1329,9 +1347,7 @@ app.on('web-contents-created', (_event, contents) => {
                 "document.querySelector('[data-testid=connected-workspace]').classList.contains('pw-light')",
               )) !== light
             )
-              await evaluate(
-                "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='테마 전환').click()",
-              );
+              await click('[data-testid=toggle-workspace-theme]');
             await pause();
             const colors = await evaluate(
               `(()=>{const b=document.querySelector('[data-testid=prepare-generation]');const s=getComputedStyle(b);return {background:s.backgroundColor,color:s.color,disabled:b.matches(':disabled')};})()`,
@@ -1528,6 +1544,10 @@ app.on('web-contents-created', (_event, contents) => {
         checks.push(
           'post-response storage fault retains result; explicit new-project save preserves original lock/PNG and adds the received PNG without a fourth request',
         );
+        await until(() => evaluate("!!document.querySelector('[data-testid=result-create-scene]:enabled')"));
+        await click('[data-testid=result-create-scene]');
+        await until(() => evaluate("document.querySelector('#live-scene').length === 2 && !document.querySelector('#live-steps').matches(':disabled')"));
+        await fill('#live-steps', '23');
         assert.equal(await evaluate("!document.querySelector('#live-queue-details').hidden"), true);
         await evaluate(
           "document.querySelectorAll('[data-queue-scene]').forEach(c=>{if(!c.checked)c.click()})",
@@ -1578,7 +1598,11 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./png-metadata-ui-probe.cjs')({contents,evaluate,click,until,checks});
         await require('./prompt-library-ui-probe.cjs')({ contents, evaluate, click, fill, until, checks });
         assert.equal(requests,3,'metadata and library actions send no generation request');
-        assert.ok((await evaluate('window.__flowMessages')).every(message=>!/(입력을 저장|요청을 준비|PNG 원본을 저장|저장했습니다|적용했습니다|예약을 준비)/.test(message)));
+        const messages = await evaluate('window.__flowMessages');
+        const intermediate = messages.filter(message =>
+          !message.startsWith('새 씬을 저장했습니다. 시드 ') &&
+          /(입력을 저장|요청을 준비|PNG 원본을 저장|저장했습니다|적용했습니다|예약을 준비)/.test(message));
+        assert.deepEqual(intermediate, []);
         checks.push('generation feedback contains terminal outcome/errors only; local library/metadata applications do not narrate intermediate successes');
         const window = BrowserWindow.fromWebContents(contents);
         if (process.env.SDSTUDIO_GENERATION_SCREENSHOT)
@@ -1587,7 +1611,7 @@ app.on('web-contents-created', (_event, contents) => {
             (await contents.capturePage()).toPNG(),
           );
         window.setMinimumSize(360, 500); // Test-only layout probe; normal V3 window minimum remains 1024px.
-        window.setSize(390, 844);
+        window.setContentSize(390, 844);
         await until(() => evaluate('innerWidth===390'));
         assert.equal(
           await evaluate('document.documentElement.scrollWidth<=innerWidth'),

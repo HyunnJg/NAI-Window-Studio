@@ -3,8 +3,6 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 const Reference = require('../renderer/componenets/ConnectedReference').default;
-const Library = require('../renderer/componenets/PromptLibrary').default;
-const { createConnectedWorkspaceState } = require('../renderer/generation/connectedDraft');
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const reference = { id: '11111111-1111-4111-8111-111111111111', uploadHash: 'a'.repeat(64), sourceHash: 'b'.repeat(64), sourceBytes: 80, uploadBytes: 90, width: 832, height: 1216, role: 'character', strength: 1, preferSameOutfit: true };
 async function panel(t, extra = {}) {
@@ -92,16 +90,4 @@ test('a full four-card scene shows the per-card price and keeps variation availa
   t.after(() => act(() => chooser.unmount()));
   assert.equal(chooser.root.findByProps({'data-testid':'image-use-reference'}).props.disabled, true);
   assert.equal(chooser.root.findByProps({'data-testid':'image-use-variation'}).props.disabled, false);
-});
-test('legacy mixed import shows valid candidates and skipped count instead of losing the whole file', async (t) => {
-  const draft = createConnectedWorkspaceState().draft;
-  let renderer;
-  await act(async () => { renderer = create(React.createElement(Library, { client: { read: async () => ({ ok: true, value: { revision: 'a'.repeat(64), entries: [] } }) }, draft, kind: 'main', locked: false, onApply() {}, onClose() {}, onGuard() {}, onLegacy() {} }), { createNodeMock: () => ({ showModal() {} }) }); await tick(); });
-  t.after(() => act(() => renderer.unmount()));
-  const valid = { name: 'Synthetic import', frontPrompt: '<hair>, {red|blue}', backPrompt: '', uc: '' };
-  const encoded = Buffer.from(JSON.stringify({ presets: { SDImageGen: [valid, { ...valid, name: '' }] } }));
-  await act(async () => { renderer.root.findByProps({ 'aria-label': '기존 V3 세션 JSON' }).props.onChange({ target: { files: [{ size: encoded.length, arrayBuffer: async () => encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength) }], value: '' } }); await tick(); });
-  const text = JSON.stringify(renderer.toJSON());
-  assert.ok(text.includes('1개는 이름·길이·텍스트 형식 문제로 제외')); assert.ok(text.includes('Synthetic import'));
-  assert.ok(text.includes('V3 조각은 작업실에서 모음 JSON을 가져오세요'));
 });

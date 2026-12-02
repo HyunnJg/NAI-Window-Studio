@@ -31,10 +31,6 @@ export class LibraryError extends Error {
 export type LibraryReply =
   { ok: true; value: LibrarySnapshot } | { ok: false; code: LibraryCode };
 export interface LibraryClient {
-  importPresets: (
-    revision: string,
-    values: PresetContent[],
-  ) => Promise<LibraryReply>;
   read: () => Promise<LibraryReply>;
   save: (
     revision: string,
@@ -109,6 +105,16 @@ export function validatePreset(
   }
   return structuredClone(value) as PresetContent | PromptPreset;
 }
+export const presetContent = (p: PresetContent): PresetContent => ({
+  kind: p.kind,
+  name: p.name,
+  prompt: p.prompt,
+  negativePrompt: p.negativePrompt,
+  ...(p.kind === 'main'
+    ? { qualityTags: p.qualityTags, ucPreset: p.ucPreset }
+    : {}),
+});
+
 export function presetFromDraft(
   draft: WorkspaceDraft,
   kind: PresetKind,
@@ -190,109 +196,4 @@ export function applyPromptPreset(
       c.negativePrompt = text(c.negativePrompt, preset.negativePrompt);
   }
   return next;
-}
-
-// Explicit, local legacy JSON import. Only known text fields are read; no paths or old workflows run.
-export interface LegacyPresetImport {
-  candidates: PresetContent[];
-  skipped: number;
-}
-export function inspectLegacyPresets(value: unknown): LegacyPresetImport {
-  libraryCheck(value && typeof value === 'object' && !Array.isArray(value));
-  const root = value as {
-    presets?: Record<string, unknown>;
-    presetShareds?: Record<string, unknown>;
-  };
-  libraryCheck(
-    root.presets &&
-      typeof root.presets === 'object' &&
-      !Array.isArray(root.presets),
-  );
-  const candidates: PresetContent[] = [];
-  let skipped = 0;
-  const add = (item: PresetContent) => {
-    try {
-      validatePreset(item);
-    } catch {
-      skipped += 1;
-      return;
-    }
-    candidates.push(item);
-    libraryCheck(candidates.length <= LIBRARY_LIMITS.entries, 'LIBRARY_LIMIT');
-  };
-  const { presets } = root;
-  ['SDImageGen', 'SDImageGenEasy'].forEach((kind) => {
-    const entries = presets[kind];
-    if (!Array.isArray(entries)) return;
-    libraryCheck(entries.length <= LIBRARY_LIMITS.entries, 'LIBRARY_LIMIT');
-    entries.forEach((candidate) => {
-      if (!candidate || typeof candidate !== 'object') {
-        skipped += 1;
-        return;
-      }
-      const p = candidate as Record<string, unknown>;
-      if (
-        ![p.name, p.frontPrompt, p.backPrompt, p.uc].every(
-          (v) => typeof v === 'string',
-        )
-      ) {
-        skipped += 1;
-        return;
-      }
-      const item: PresetContent = {
-        kind: 'main',
-        name: p.name as string,
-        prompt: [p.frontPrompt, p.backPrompt]
-          .filter((v) => v !== '')
-          .join('\n'),
-        negativePrompt: p.uc as string,
-        qualityTags: 'none',
-        ucPreset: 'none',
-      };
-      add(item);
-      libraryCheck(
-        candidates.length <= LIBRARY_LIMITS.entries,
-        'LIBRARY_LIMIT',
-      );
-    });
-  });
-  const shared = root.presetShareds?.SDImageGenEasy;
-  if (shared && typeof shared === 'object' && !Array.isArray(shared)) {
-    const source = shared as Record<string, unknown>;
-    if (
-      typeof source.characterPrompt === 'string' &&
-      source.characterPrompt.length
-    ) {
-      const p: PresetContent = {
-        kind: 'character',
-        name: 'V3 캐릭터 태그',
-        prompt: source.characterPrompt,
-        negativePrompt: '',
-      };
-      add(p);
-    }
-    if (
-      typeof source.backgroundPrompt === 'string' &&
-      typeof source.uc === 'string' &&
-      (source.backgroundPrompt.length || source.uc.length)
-    ) {
-      const p: PresetContent = {
-        kind: 'main',
-        name: 'V3 배경·공통 부정',
-        prompt: source.backgroundPrompt,
-        negativePrompt: source.uc,
-        qualityTags: 'none',
-        ucPreset: 'none',
-      };
-      add(p);
-    }
-    libraryCheck(candidates.length <= LIBRARY_LIMITS.entries, 'LIBRARY_LIMIT');
-  }
-  return { candidates, skipped };
-}
-export function legacyPresetCandidates(value: unknown): PresetContent[] {
-  return inspectLegacyPresets(value).candidates;
-}
-export function hasLegacyPromptSyntax(p: PresetContent): boolean {
-  return [p.prompt, p.negativePrompt].some((text) => /<[^>]+>|\|/.test(text));
 }

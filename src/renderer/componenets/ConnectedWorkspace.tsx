@@ -9,9 +9,10 @@ import {
   Dispatch,
   SetStateAction,
 } from 'react';
-import LegacyWorkspaceImport from './LegacyWorkspaceImport';
+import WorkspaceManager from './WorkspaceManager';
+import type { ManagementTab } from './WorkspaceManager';
+import type { PresetLibraryLeave } from './PromptLibrary';
 import WorkspaceSplitter from './WorkspaceSplitter';
-import type { Session } from '../models/types';
 import PromptPiecePanel from './PromptPiecePanel';
 import ModelSizeControls from './ModelSizeControls';
 import {
@@ -90,9 +91,9 @@ import type {
 } from '../../workspaceReference';
 import { hasActiveCharacterPrompt } from '../../workspaceCharacterInput';
 
+import { applyPromptPreset, presetContent } from '../../promptLibrary';
 import type {
   PresetKind,
-  LegacyPresetImport,
   PromptPreset,
   LibrarySnapshot,
 } from '../../promptLibrary';
@@ -112,7 +113,6 @@ function unwrap<T>(reply: GenerationReply<T>): T {
   return reply.value;
 }
 interface Props {
-  legacySession: Session | undefined;
   state: WorkspaceState;
   setState: Dispatch<SetStateAction<WorkspaceState>>;
   project: ProjectController;
@@ -134,7 +134,6 @@ function referenceSummary(ref: NonNullable<GenerationPlan['reference']>) {
 }
 
 export default function ConnectedWorkspace({
-  legacySession,
   state,
   setState,
   project,
@@ -292,11 +291,17 @@ export default function ConnectedWorkspace({
     };
   }, []);
   const [libraryRequest, setLibraryRequest] = useState<{
-    legacy?: LegacyPresetImport;
+    tab?: ManagementTab;
     kind: PresetKind;
     characterId?: string;
     initialId?: string;
   }>();
+  const presetLeave = useRef<PresetLibraryLeave | null>(null);
+  const [recipeHost, setRecipeHost] = useState<HTMLDivElement | null>(null);
+  const leaveManager = (next: () => void) => {
+    if (presetLeave.current) presetLeave.current(next);
+    else next();
+  };
   const [maskImages, setMaskImages] = useState<MaskImages>();
   const [imageChoice, setImageChoice] = useState<File>();
   const [presets, setPresets] = useState<PromptPreset[]>([]);
@@ -358,11 +363,9 @@ export default function ConnectedWorkspace({
   }, [view.id, state.selectedSceneId, state.draft.family]);
   const [promptTab, setPromptTab] = useState<'prompt' | 'negative'>('prompt');
   const [vibeOpen, setVibeOpen] = useState(false);
-  const [legacyImport, setLegacyImport] = useState(false);
   const [removeId, setRemoveId] = useState('');
   useEffect(() => {
     setVibeOpen(false);
-    setLegacyImport(false);
     setRemoveId('');
   }, [state.selectedSceneId, view.inputEpoch]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -1042,6 +1045,103 @@ export default function ConnectedWorkspace({
       if (mounted.current) setPhase('');
     }
   };
+  const applyPresetDraft = (
+    draft: WorkspaceDraft,
+    characterId?: string,
+    preset?: PresetUse,
+  ) => {
+    if (locked) return;
+    setPresetUndo(
+      preset
+        ? {
+            scene: state.selectedSceneId,
+            epoch: view.inputEpoch,
+            before: structuredClone(state.draft),
+            after: JSON.stringify(draft),
+            name: preset.name,
+          }
+        : undefined,
+    );
+    setSinglePlan(undefined);
+    setQueuePlan(undefined);
+    setState((previous) => ({
+      ...previous,
+      draft,
+      selectedCharacter:
+        characterId ??
+        (draft.characters.some((c) => c.id === previous.selectedCharacter)
+          ? previous.selectedCharacter
+          : (draft.characters[0]?.id ?? '')),
+    }));
+    if (preset)
+      setUses((previous) => [
+        ...previous.filter(
+          (item) =>
+            !(
+              item.sceneId === state.selectedSceneId &&
+              item.projectId === view.id &&
+              item.kind === preset.kind &&
+              item.characterId === characterId
+            ),
+        ),
+        {
+          ...preset,
+          characterId,
+          sceneId: state.selectedSceneId,
+          projectId: view.id,
+          fingerprint: presetTextKey(draft, characterId),
+          inputEpoch: view.inputEpoch,
+        },
+      ]);
+    else
+      setUses((previous) =>
+        previous.filter(
+          (item) =>
+            item.sceneId !== state.selectedSceneId || item.projectId !== view.id,
+        ),
+      );
+    setMessage('');
+  };
+  const quickPresetSelect = (kind: PresetKind, characterId?: string) => {
+    const entries = presets.filter(
+      (preset) => preset.kind === kind && !preset.deleted,
+    );
+    if (!entries.length) return null;
+    const label =
+      kind === 'main' ? '메인 프리셋 바로 적용' : '이 캐릭터에 프리셋 바로 적용';
+    return (
+      <select
+        aria-label={label}
+        value=""
+        disabled={locked}
+        onChange={(event) => {
+          const preset = entries.find((entry) => entry.id === event.target.value);
+          if (!preset) return;
+          const next = applyPromptPreset(state.draft, presetContent(preset), {
+            mode: 'replace',
+            prompt: true,
+            negative: true,
+            presets: state.draft.family === 'v5',
+            characterId,
+          });
+          applyPresetDraft(next, characterId, {
+            id: preset.id,
+            kind,
+            name: preset.name,
+            mode: 'replace',
+            characterId,
+          });
+        }}
+      >
+        <option value="">{label}</option>
+        {entries.map((preset) => (
+          <option key={preset.id} value={preset.id}>
+            {preset.name}
+          </option>
+        ))}
+      </select>
+    );
+  };
   const activeUse = (kind: PresetKind, characterId?: string) =>
     uses.find(
       (item) =>
@@ -1141,7 +1241,11 @@ export default function ConnectedWorkspace({
             disabled={locked}
             onClick={() => setLibraryRequest({ kind: 'main' })}
           >
-            프롬프트 라이브러리
+            프리셋
+          </button>
+          <button type="button" data-testid="open-wildcards" disabled={locked}
+            onClick={() => setLibraryRequest({ tab: 'wildcards', kind: 'main' })}>
+            와일드카드
           </button>
           <button
             type="button"
@@ -1159,27 +1263,12 @@ export default function ConnectedWorkspace({
             aria-controls="connected-sidebar"
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
-            결과·씬
+            자동화
           </button>
-          <details className="connected-menu">
-            <summary>메뉴</summary>
-            <div>
-              <button type="button" onClick={onOpenAuth}>
-                API 토큰·연결 모드
-              </button>
-              <button type="button" onClick={onToggleTheme}>
-                테마 전환
-              </button>
-              <button
-                type="button"
-                disabled={locked}
-                data-testid="open-legacy-import"
-                onClick={() => setLegacyImport(true)}
-              >
-                V3 자료 가져오기
-              </button>
-            </div>
-          </details>
+          <button type="button" data-testid="toggle-workspace-theme" onClick={onToggleTheme}>
+            {darkMode ? '밝은 테마' : '어두운 테마'}
+          </button>
+          <button type="button" data-testid="open-api-settings" onClick={onOpenAuth}>API 관리</button>
         </nav>
       </header>
       <WorkspaceProjectControls
@@ -1286,6 +1375,7 @@ export default function ConnectedWorkspace({
                   presetUndo.epoch === view.inputEpoch &&
                   presetUndo.after === JSON.stringify(state.draft) && (
                     <button
+                      data-testid="undo-scene-preset"
                       type="button"
                       onClick={() => {
                         const { before } = presetUndo;
@@ -1407,6 +1497,7 @@ export default function ConnectedWorkspace({
                 </button>
               )}
               <div className="connected-metadata-entry">
+                {quickPresetSelect('main')}
                 <button
                   type="button"
                   disabled={locked}
@@ -1454,7 +1545,7 @@ export default function ConnectedWorkspace({
               </label>
               <textarea
                 id="live-prompt"
-                placeholder="프롬프트를 입력하세요. 표정 세트는 ‘조합으로 예약’에서 고를 수 있습니다."
+                placeholder="프롬프트 (선택 사항)"
                 data-testid="live-prompt"
                 rows={11}
                 hidden={promptTab !== 'prompt'}
@@ -1504,23 +1595,11 @@ export default function ConnectedWorkspace({
                 value={state.draft.negativePrompt}
                 onChange={(e) => patch({ negativePrompt: e.target.value })}
               />
-              <PromptPiecePanel
-                key={`${view.inputEpoch}:${state.selectedSceneId}`}
-                pieces={state.draft.pieces ?? []}
-                disabled={locked}
-                onChange={(pieces) => patch({ pieces })}
-                onInsert={(piece) => {
-                  const key =
-                    promptTab === 'negative' ? 'negativePrompt' : 'prompt';
-                  patch({
-                    [key]: [state.draft[key], piece].filter(Boolean).join(', '),
-                  });
-                }}
-              />
               <ConnectedCharacters
                 key={`${view.id ?? 'draft'}:${state.selectedSceneId}:${characterEpoch}`}
                 draft={state.draft}
                 onChange={patch}
+                quickPreset={id => quickPresetSelect('character', id)}
                 presetLabels={characterLabels}
                 presetCount={
                   presets.filter((p) => !p.deleted && p.kind === 'character')
@@ -1720,7 +1799,7 @@ export default function ConnectedWorkspace({
                     data-testid="result-use-variation"
                     onClick={() => reuseResultImage('img2img')}
                   >
-                    이 그림으로 변형
+                    이 컷 변형
                   </button>
                   <button
                     type="button"
@@ -2027,9 +2106,9 @@ export default function ConnectedWorkspace({
               <div className="connected-empty">
                 <strong>다음 장면을 만들어 보세요</strong>
                 <span>
-                  왼쪽에서 프롬프트를 쓰고 생성하세요.
+                  왼쪽에서 생성 설정을 고르세요.
                   <br />
-                  저장된 이미지는 오른쪽 결과에서 다시 볼 수 있습니다.
+                  생성한 이미지는 아래 결과 목록에서 다시 볼 수 있습니다.
                   <br />
                   이미지를 끌어놓으면 입력 정보를 가져올 수 있습니다.
                 </span>
@@ -2056,18 +2135,60 @@ export default function ConnectedWorkspace({
               </p>
             </div>
           )}
+            <details className="workspace-results-tray" open>
+            <summary className="connected-history-heading">
+              <strong>결과 목록</strong>
+              <span>
+                {images.length}
+                {view.trashedImages.length > 0 &&
+                  ` · 휴지통 ${view.trashedImages.length}`}
+                {images.length + view.trashedImages.length >=
+                  PROJECT_LIMITS.results - 10 && ` / ${PROJECT_LIMITS.results}`}
+                {view.remainingBytes <= 40 * 1024 * 1024 &&
+                  ` · 보관 여유 ${Math.floor(view.remainingBytes / (1024 * 1024))} MiB`}
+              </span>
+            </summary>
+            <div className="workspace-result-scroll">
+              <ConnectedImageHistory
+                key={view.id}
+                recipeBase={{ label: selectedSceneLabel, draft: recipeBase.draft }}
+                presets={presets}
+                onDraft={locked ? undefined : draft => copyRecipe.current?.(draft)}
+                queueSceneIds={availableSceneIds}
+                onPrepareMissing={
+                  locked ||
+                  interruption ||
+                  runtimeOptions.offline ||
+                  !intervalValid
+                    ? undefined
+                    : (ids) => void prepareQueue(false, ids)
+                }
+                projects={projects}
+                revision={view.revision}
+                scenes={state.scenes}
+                client={client}
+                projectId={view.id}
+                images={images}
+                selected={selected}
+                canvasHost={canvasHost}
+                canvasReady={!!imageURL && decodedURL === imageURL}
+                selectedURL={imageURL}
+                onSelect={showResult}
+              />
+            </div>
+          </details>
         </section>
         <aside
           id="connected-sidebar"
           className={`connected-sidebar ${sidebarOpen ? 'is-open' : ''}`}
-          aria-label="결과와 씬·대기열"
+          aria-label="생성 자동화"
         >
           <div className="connected-sidebar-heading">
-            <strong>씬·반복</strong>
+            <strong>자동화</strong>
             <button
               type="button"
               className="connected-sidebar-toggle"
-              aria-label="결과·씬 패널 닫기"
+              aria-label="자동화 패널 닫기"
               onClick={() => setSidebarOpen(false)}
             >
               닫기
@@ -2077,41 +2198,10 @@ export default function ConnectedWorkspace({
             className="connected-sidebar-scroll"
             data-testid="sidebar-scroll"
           >
-            {presets.some((preset) => !preset.deleted) && (
-              <section
-                className="workspace-saved-presets"
-                aria-label="저장한 프리셋"
-              >
-                <h3>저장한 프리셋</h3>
-                <ul>
-                  {presets
-                    .filter((preset) => !preset.deleted)
-                    .slice()
-                    .reverse()
-                    .map((preset) => (
-                      <li key={preset.id}>
-                        <button
-                          type="button"
-                          disabled={locked}
-                          onClick={() =>
-                            setLibraryRequest({
-                              kind: preset.kind,
-                              initialId: preset.id,
-                            })
-                          }
-                        >
-                          <span>{preset.name}</span>
-                          <small>
-                            {preset.kind === 'main' ? '메인' : '캐릭터'}
-                          </small>
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              </section>
-            )}
             <SceneRecipePanel
               key={view.inputEpoch}
+              manage={recipeHost}
+              onManage={() => setLibraryRequest({ tab: 'recipes', kind: 'main' })}
               draftReceiver={copyRecipe}
               presets={presets}
               base={recipeBase}
@@ -2197,46 +2287,6 @@ export default function ConnectedWorkspace({
               hasResult={(id) => images.some((image) => image.id === id)}
               onResult={showResult}
             />
-            <header className="connected-history-heading">
-              <strong>결과</strong>
-              <span>
-                {images.length}
-                {view.trashedImages.length > 0 &&
-                  ` · 휴지통 ${view.trashedImages.length}`}
-                {images.length + view.trashedImages.length >=
-                  PROJECT_LIMITS.results - 10 && ` / ${PROJECT_LIMITS.results}`}
-                {view.remainingBytes <= 40 * 1024 * 1024 &&
-                  ` · 보관 여유 ${Math.floor(view.remainingBytes / (1024 * 1024))} MiB`}
-              </span>
-            </header>
-            <div className="connected-sidebar-panel">
-              <ConnectedImageHistory
-                key={view.id}
-                recipeBase={{ label: selectedSceneLabel, draft: recipeBase.draft }}
-                presets={presets}
-                onDraft={locked ? undefined : draft => copyRecipe.current?.(draft)}
-                queueSceneIds={availableSceneIds}
-                onPrepareMissing={
-                  locked ||
-                  interruption ||
-                  runtimeOptions.offline ||
-                  !intervalValid
-                    ? undefined
-                    : (ids) => void prepareQueue(false, ids)
-                }
-                projects={projects}
-                revision={view.revision}
-                scenes={state.scenes}
-                client={client}
-                projectId={view.id}
-                images={images}
-                selected={selected}
-                canvasHost={canvasHost}
-                canvasReady={!!imageURL && decodedURL === imageURL}
-                selectedURL={imageURL}
-                onSelect={showResult}
-              />
-            </div>
           </div>
         </aside>
       </main>
@@ -2331,107 +2381,50 @@ export default function ConnectedWorkspace({
           setMessage('');
         }}
       />
-      {legacyImport && (
-        <LegacyWorkspaceImport
-          key={JSON.stringify([
-            view.inputEpoch,
-            state.selectedSceneId,
-            legacySession?.name,
-          ])}
-          session={legacySession}
-          pieces={state.draft.pieces ?? []}
-          onPieces={(pieces) => patch({ pieces })}
-          onImage={receiveImage}
-          onPresets={(legacy) => {
-            setLegacyImport(false);
-            setLibraryRequest({ kind: 'main', legacy });
-          }}
-          onCopyScene={(name, key, withPicks, page) => {
-            setLegacyImport(false);
-            void project.copyLegacyScene(name, key, withPicks, page);
-          }}
-          onCopyMasks={(name, selectedMasks) => {
-            setLegacyImport(false);
-            void project.copyLegacyMasks(name, selectedMasks);
-          }}
-          disabled={locked}
-          onClose={() => setLegacyImport(false)}
-        />
-      )}
       {libraryRequest && (
-        <PromptLibrary
-          key={`${view.id ?? 'draft'}:${state.selectedSceneId}`}
-          client={window.electron.promptLibrary}
-          draft={state.draft}
-          kind={libraryRequest.kind}
-          characterId={libraryRequest.characterId}
-          locked={locked}
-          onGuard={(blocked) => {
-            setLibraryBlocking(blocked);
-            onBusyChange(busy || blocked);
-          }}
-          onClose={() => setLibraryRequest(undefined)}
-          onLegacy={() => setLegacyImport(true)}
-          initialId={libraryRequest.initialId}
-          legacy={libraryRequest.legacy}
-          onLibraryChange={acceptLibrary}
-          onApply={(draft, characterId, preset) => {
-            if (locked) return;
-            setPresetUndo(
-              preset
-                ? {
-                    scene: state.selectedSceneId,
-                    epoch: view.inputEpoch,
-                    before: structuredClone(state.draft),
-                    after: JSON.stringify(draft),
-                    name: preset.name,
-                  }
-                : undefined,
-            );
-            setSinglePlan(undefined);
-            setQueuePlan(undefined);
-            setState((previous) => ({
-              ...previous,
-              draft,
-              selectedCharacter:
-                characterId ??
-                (draft.characters.some(
-                  (c) => c.id === previous.selectedCharacter,
-                )
-                  ? previous.selectedCharacter
-                  : (draft.characters[0]?.id ?? '')),
-            }));
-            if (preset)
-              setUses((previous) => [
-                ...previous.filter(
-                  (item) =>
-                    !(
-                      item.sceneId === state.selectedSceneId &&
-                      item.projectId === view.id &&
-                      item.kind === preset.kind &&
-                      item.characterId === characterId
-                    ),
-                ),
-                {
-                  ...preset,
-                  characterId,
-                  sceneId: state.selectedSceneId,
-                  projectId: view.id,
-                  fingerprint: presetTextKey(draft, characterId),
-                  inputEpoch: view.inputEpoch,
-                },
-              ]);
-            else
-              setUses((previous) =>
-                previous.filter(
-                  (item) =>
-                    item.sceneId !== state.selectedSceneId ||
-                    item.projectId !== view.id,
-                ),
-              );
-            setMessage('');
-          }}
-        />
+        <WorkspaceManager
+          tab={libraryRequest.tab ?? 'presets'}
+          onTab={(tab) =>
+            leaveManager(() => setLibraryRequest({ ...libraryRequest, tab }))
+          }
+          onClose={() => leaveManager(() => setLibraryRequest(undefined))}
+        >
+          {libraryRequest.tab === 'recipes' ? (
+            <div ref={setRecipeHost} />
+          ) : libraryRequest.tab === 'wildcards' ? (
+            <PromptPiecePanel
+              key={`${view.inputEpoch}:${state.selectedSceneId}`}
+              sceneLabel={selectedSceneLabel}
+              pieces={state.draft.pieces ?? []}
+              disabled={locked}
+              onChange={(pieces) => patch({ pieces })}
+              onInsert={(piece) => {
+                const key =
+                  promptTab === 'negative' ? 'negativePrompt' : 'prompt';
+                patch({
+                  [key]: [state.draft[key], piece].filter(Boolean).join(', '),
+                });
+              }}
+            />
+          ) : (
+            <PromptLibrary
+              key={`${view.id ?? 'draft'}:${state.selectedSceneId}`}
+              client={window.electron.promptLibrary}
+              draft={state.draft}
+              kind={libraryRequest.kind}
+              characterId={libraryRequest.characterId}
+              locked={locked}
+              onGuard={(blocked) => {
+                setLibraryBlocking(blocked);
+                onBusyChange(busy || blocked);
+              }}
+              leaveRef={presetLeave}
+              initialId={libraryRequest.initialId}
+              onLibraryChange={acceptLibrary}
+              onApply={applyPresetDraft}
+            />
+          )}
+        </WorkspaceManager>
       )}
       {resultTrashOpen && (
         <WorkspaceResultTrash

@@ -26,6 +26,11 @@ test('first reference shows workspace scene and card positions while selection f
   const React = require('react');
   const { act, create } = require('react-test-renderer');
   const Panel = require('../renderer/componenets/SceneRecipePanel').default;
+  const manage = {};
+  t.mock.method(require('react-dom'), 'createPortal', (editor, host) => {
+    assert.equal(host, manage);
+    return editor;
+  });
   const card = { id: 'face', role: 'character', strength: 1 };
   const outfit = { ...card, id: 'outfit' };
   const copiedFace = { ...card, preferSameOutfit: true };
@@ -47,8 +52,9 @@ test('first reference shows workspace scene and card positions while selection f
   };
   const draftReceiver = React.createRef();
   let renderer, prepared;
-  const render = (sources) =>
+  const render = (sources, host = manage) =>
     React.createElement(Panel, {
+      manage: host,
       base: first,
       baseLabel: sceneOptionLabels(sources)[sources.indexOf(first)],
       sources,
@@ -67,9 +73,6 @@ test('first reference shows workspace scene and card positions while selection f
   });
   t.after(() => act(() => renderer.unmount()));
   act(() => {
-    renderer.root
-      .findByProps({ 'data-testid': 'scene-recipe' })
-      .props.onToggle({ currentTarget: { open: true } });
     draftReceiver.current({
       name: '보충 촬영',
       styleId: '',
@@ -104,6 +107,12 @@ test('first reference shows workspace scene and card positions while selection f
   assert.equal(picker().props.value, 'last/face');
   assert.equal(sourceName(), '정원 (씬 3)');
   assert.equal(label('last/face'), '정원 (씬 1) · 참조 2 · 캐릭터 · 강도 1');
+  act(() => renderer.update(render([last, middle, first], null)));
+  assert.equal(renderer.root.findAllByProps({ 'data-testid': 'save-recipe' }).length, 0);
+  act(() => renderer.update(render([last, middle, first])));
+  assert.equal(picker().props.value, 'last/face');
+  act(() => renderer.update(render([last, middle, first], null)));
+
   act(() =>
     renderer.root
       .findByProps({ 'data-testid': 'prepare-recipe' })
@@ -131,6 +140,86 @@ test('recipe review reuses identical scenes once each and preserves queue order'
     additions: [],
   });
 });
+test('saved recipes load in the sidebar and are edited only in the manager', (t) => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const Panel = require('../renderer/componenets/SceneRecipePanel').default;
+  const legacy = {
+    name: '기존 조합', styleId: '', characterIds: [],
+    situations: [{ name: '일출', setting: 'sunrise', emotion: '' }],
+  };
+  const values = new Map([['sdstudio.scene-recipes.v1', JSON.stringify([legacy])]]);
+  const originalStorage = Object.getOwnPropertyDescriptor(global, 'localStorage');
+  Object.defineProperty(global, 'localStorage', { configurable: true, value: {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  } });
+  t.after(() => {
+    if (originalStorage) Object.defineProperty(global, 'localStorage', originalStorage);
+    else delete global.localStorage;
+  });
+  const host = {};
+  t.mock.method(require('react-dom'), 'createPortal', (editor, target) => {
+    assert.equal(target, host);
+    return editor;
+  });
+  let renderer, prepared;
+  const render = (manage) => React.createElement(Panel, {
+    manage, base, baseLabel: base.name, sources: [base], presets: [], canPrepare: true, repeats: 1,
+    onManage: () => renderer.update(render(host)),
+    onCreate: (rows) => { prepared = rows; },
+  });
+  act(() => { renderer = create(render(null)); });
+  t.after(() => act(() => renderer.unmount()));
+  const byId = (id) => renderer.root.findByProps({ 'data-testid': id });
+  const editor = () => byId('scene-recipe-editor');
+  assert.equal(renderer.root.findAllByType('input').length, 0);
+  act(() => renderer.root.findByType('select').props.onChange({ target: { value: legacy.name } }));
+  act(() => byId('prepare-recipe').props.onClick());
+  assert.match(prepared[0].draft.prompt, /sunrise/);
+  act(() => byId('manage-recipe').props.onClick());
+  const name = () => editor().findAllByType('input')[0];
+  act(() => name().props.onChange({ target: { value: '아침 촬영' } }));
+  act(() => renderer.update(render(null)));
+  act(() => byId('prepare-recipe').props.onClick());
+  assert.match(prepared[0].name, /아침 촬영/);
+  act(() => byId('manage-recipe').props.onClick());
+  assert.equal(name().props.value, '아침 촬영');
+  act(() => byId('save-recipe').props.onClick());
+  const storedNames = () => JSON.parse(values.get('sdstudio.scene-recipes.v2')).map((r) => r.name);
+  assert.deepEqual(storedNames(), [legacy.name, '아침 촬영']);
+  act(() => byId('delete-recipe').props.onClick());
+  const confirm = editor().findByProps({ 'aria-label': '조합 삭제 확인' });
+  act(() => confirm.findAllByType('button')[1].props.onClick());
+  assert.deepEqual(storedNames(), [legacy.name]);
+  assert.deepEqual(JSON.parse(values.get('sdstudio.scene-recipes.v1')), [legacy]);
+});
+
+test('the current scene piece editor inserts existing names and saves wildcard candidates', (t) => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const Panel = require('../renderer/componenets/PromptPiecePanel').default;
+  const pieces = [{ key: 'art.weather', text: 'clear', multi: true }];
+  let renderer, inserted, updated;
+  act(() => {
+    renderer = create(React.createElement(Panel, {
+      sceneLabel: '정원', pieces, disabled: false,
+      onInsert: (text) => { inserted = text; },
+      onChange: (next) => { updated = next; },
+    }));
+  });
+  t.after(() => act(() => renderer.unmount()));
+  const { root } = renderer;
+  assert.match(root.findByType('h3').children.join(''), /현재 씬 · 정원/);
+  assert.equal(root.findAllByType('details').length, 0);
+  assert.equal(root.findAllByProps({ type: 'file' }).length, 0);
+  act(() => root.findAllByType('button')[0].props.onClick());
+  assert.equal(inserted, '<art.weather>');
+  act(() => root.findByType('select').props.onChange({ target: { value: 'art.weather' } }));
+  act(() => root.findByType('textarea').props.onChange({ target: { value: '{rain|snow}\n\nclear' } }));
+  act(() => root.findByProps({ 'data-testid': 'save-scene-piece' }).props.onClick());
+  assert.deepEqual(updated, [{ key: 'art.weather', text: '{rain|snow}\nclear', multi: true }]);
+});
 test('a full project can review a reused scene and blocks a new scene before saving', (t) => {
   const React = require('react');
   const { act, create } = require('react-test-renderer');
@@ -155,11 +244,6 @@ test('a full project can review a reused scene and blocks a new scene before sav
     renderer = create(panel());
   });
   t.after(() => act(() => renderer.unmount()));
-  act(() =>
-    renderer.root
-      .findByProps({ 'data-testid': 'scene-recipe' })
-      .props.onToggle({ currentTarget: { open: true } }),
-  );
   const button = () =>
     renderer.root.findByProps({ 'data-testid': 'prepare-recipe' });
   assert.equal(button().props.disabled, true);
@@ -180,6 +264,8 @@ test('built-in emotions add editable cuts to a fresh workspace, and only to the 
   const {
     createEmptyWorkspace,
   } = require('../renderer/generation/connectedDraft');
+  const manage = {};
+  t.mock.method(require('react-dom'), 'createPortal', (editor) => editor);
   const { scenes, draft } = createEmptyWorkspace();
   assert.equal(scenes.length, 1);
   assert.equal(draft.prompt, '');
@@ -211,6 +297,7 @@ test('built-in emotions add editable cuts to a fresh workspace, and only to the 
     act(() => {
       renderer = create(
         React.createElement(Panel, {
+          manage,
           presets: [],
           sources: [scene],
           base: scene,
@@ -223,11 +310,6 @@ test('built-in emotions add editable cuts to a fresh workspace, and only to the 
       );
     });
     t.after(() => act(() => renderer.unmount()));
-    act(() =>
-      renderer.root
-        .findByProps({ 'data-testid': 'scene-recipe' })
-        .props.onToggle({ currentTarget: { open: true } }),
-    );
     const picker = renderer.root
       .findAllByType('details')
       .find(

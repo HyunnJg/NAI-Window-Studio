@@ -52,8 +52,7 @@ function Thumbnail({
       {
         root:
           button.current.closest('dialog') ??
-          button.current.closest('.connected-sidebar-scroll') ??
-          button.current.closest('.connected-sidebar-panel'),
+          button.current.closest('.workspace-result-scroll'),
         rootMargin: '80px',
       },
     );

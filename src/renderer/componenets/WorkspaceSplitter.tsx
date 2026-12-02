@@ -59,7 +59,7 @@ export default function WorkspaceSplitter({
       type="button"
       className={`workspace-splitter ${side}`}
       aria-label={
-        side === 'left' ? '입력 패널 너비 조절' : '결과 패널 너비 조절'
+        side === 'left' ? '입력 패널 너비 조절' : '자동화 패널 너비 조절'
       }
       title="끌거나 방향키로 너비 조절 · 두 번 클릭하면 기본 너비"
       onPointerDown={(event) => {
