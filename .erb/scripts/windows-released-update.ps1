@@ -36,6 +36,9 @@ $legacyRoot = Join-Path $env:APPDATA 'SDStudio-HyunnJg/SDStudio'
 $legacyFiles = @(
     (Join-Path $legacyRoot 'projects/ReleaseFixture.json')
     (Join-Path $legacyRoot 'outs/ReleaseFixture/기쁨/pick.png')
+    (Join-Path $legacyRoot 'outs/ReleaseFixture/저녁/dusk.png')
+    (Join-Path $legacyRoot 'vibes/ReleaseFixture/source.png')
+    (Join-Path $legacyRoot 'vibes/ReleaseFixture/mask.png')
 )
 $originals = Get-FileHash -Algorithm SHA256 -LiteralPath $legacyFiles
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
@@ -56,5 +59,5 @@ foreach ($original in $originals) {
         throw "Legacy fixture changed during update: $($original.Path)"
     }
 }
-Write-Output 'Verified original V3 session JSON and PNG after updating and reopening the workspace.'
+Write-Output 'Verified V3 session with prompt library, picked and unpicked PNGs, inpainting source and mask after updating and reopening the workspace.'
 Write-Output "Verified installer SHA-256 $((Get-FileHash -LiteralPath $candidate[0].FullName).Hash)"
