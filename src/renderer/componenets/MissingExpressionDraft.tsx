@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { PromptPreset } from '../../promptLibrary';
 import { emotionCuts } from '../../workspaceEmotionCuts';
 import type { SceneRecipe } from '../generation/sceneRecipe';
-import type { WorkspaceScene } from '../preview/workspaceDraft';
+import type { RecipeSource } from './RecipeSourceSummary';
 import RecipeSourceSummary from './RecipeSourceSummary';
 
 export default function MissingExpressionDraft({
@@ -11,7 +11,7 @@ export default function MissingExpressionDraft({
   presets,
   onDraft,
 }: {
-  base: WorkspaceScene;
+  base: RecipeSource;
   coverage: { character: string; missing: string[] }[];
   presets: PromptPreset[];
   onDraft: (draft: SceneRecipe) => void;
@@ -50,7 +50,7 @@ export default function MissingExpressionDraft({
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary>보충 촬영 초안 · {count}컷</summary>
-      <RecipeSourceSummary scene={base} />
+      <RecipeSourceSummary {...base} />
       <p>
         각 인물에 사용할 캐릭터 프리셋을 확인하세요. 누락 표정당 한 컷을
         준비하며, 인물별 참조는 조합에서 바꿀 수 있습니다.

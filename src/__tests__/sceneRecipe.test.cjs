@@ -49,7 +49,8 @@ test('first reference shows workspace scene and card positions while selection f
   let renderer, prepared;
   const render = (sources) =>
     React.createElement(Panel, {
-      base: middle,
+      base: first,
+      baseLabel: sceneOptionLabels(sources)[sources.indexOf(first)],
       sources,
       presets: [actor],
       canPrepare: true,
@@ -74,7 +75,7 @@ test('first reference shows workspace scene and card positions while selection f
       styleId: '',
       characterIds: ['a'],
       referenceByCharacter: { a: 'face' },
-      situations: [{ name: '기쁨', setting: '', emotion: 'smile' }],
+      situations: [{ name: '기쁨', setting: '', emotion: 'smile', characterId: 'a', assetCharacterId: '단비' }],
     });
   });
   const options = () =>
@@ -89,6 +90,9 @@ test('first reference shows workspace scene and card positions while selection f
   assert.equal(label('middle/face'), '실내 · 참조 1 · 캐릭터 · 강도 1');
   assert.equal(label('last/face'), '정원 (씬 3) · 참조 1 · 캐릭터 · 강도 1');
   assert.equal(label('last/outfit'), '정원 (씬 3) · 참조 2 · 캐릭터 · 강도 1');
+  const sourceName = () => renderer.root.findByProps({ className: 'recipe-source-summary' })
+    .findByType('strong').children[0];
+  assert.equal(sourceName(), '정원 (씬 1)');
 
   const picker = () => options().get('last/face').parent;
   act(() => picker().props.onChange({ target: { value: 'last/face' } }));
@@ -98,6 +102,7 @@ test('first reference shows workspace scene and card positions while selection f
     ),
   );
   assert.equal(picker().props.value, 'last/face');
+  assert.equal(sourceName(), '정원 (씬 3)');
   assert.equal(label('last/face'), '정원 (씬 1) · 참조 2 · 캐릭터 · 강도 1');
   act(() =>
     renderer.root

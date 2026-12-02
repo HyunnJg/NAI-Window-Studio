@@ -162,7 +162,11 @@ export default function ConnectedWorkspace({
     [state.scenes, state.selectedSceneId, state.draft],
   );
   const operation = useRef(false);
-  const recipeBase = recipeSources.find((s) => s.id === state.selectedSceneId)!;
+  const selectedIndex = recipeSources.findIndex(
+    (s) => s.id === state.selectedSceneId,
+  );
+  const recipeBase = recipeSources[selectedIndex];
+  const selectedSceneLabel = sceneLabels[selectedIndex];
   const generationEpoch = useRef(0);
   const [phase, setPhase] = useState('');
   const [singlePlan, setSinglePlan] = useState<GenerationPlan>();
@@ -1235,8 +1239,8 @@ export default function ConnectedWorkspace({
                 {removeId === state.selectedSceneId && (
                   <div>
                     <p>
-                      ‘{state.scenes.find((s) => s.id === removeId)?.name}’을
-                      편집 목록에서 제거할까요? 생성한 결과는 보관됩니다.
+                      ‘{selectedSceneLabel}’ 씬을 편집 목록에서 제거할까요?
+                      생성한 결과는 보관됩니다.
                     </p>
                     <button type="button" onClick={() => setRemoveId('')}>
                       취소
@@ -2110,6 +2114,7 @@ export default function ConnectedWorkspace({
               draftReceiver={copyRecipe}
               presets={presets}
               base={recipeBase}
+              baseLabel={selectedSceneLabel}
               repeats={Number(repeats)}
               vibeOpen={vibeOpen}
               onVibeClose={() => setVibeOpen(false)}
@@ -2206,7 +2211,7 @@ export default function ConnectedWorkspace({
             <div className="connected-sidebar-panel">
               <ConnectedImageHistory
                 key={view.id}
-                recipeBase={recipeBase}
+                recipeBase={{ label: selectedSceneLabel, draft: recipeBase.draft }}
                 presets={presets}
                 onDraft={locked ? undefined : draft => copyRecipe.current?.(draft)}
                 queueSceneIds={availableSceneIds}
