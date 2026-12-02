@@ -5,6 +5,9 @@ const fs = require('node:fs'),
 const { app, session } = require('electron');
 const root = process.env.SDSTUDIO_MODE_SMOKE_ROOT;
 if (!root) throw Error('Disposable network-mode test root required');
+if (process.platform === 'win32') {
+  app.setPath('appData', path.join(root, 'app-data'));
+}
 require('ts-node/register/transpile-only');
 const journal = path.join(root, 'journey.json');
 const state = fs.existsSync(journal)
@@ -26,26 +29,23 @@ const done = (error) => {
   save();
   app.exit(error ? 1 : 0);
 };
+function verifySavedProject() {
+  const manifest = path.join(app.getPath('userData'), 'projects-v1', state.projectId, 'project.json');
+  assert.equal(JSON.parse(fs.readFileSync(manifest)).scenes[0].draft.prompt, 'saved-before-relaunch');
+}
 app.requestSingleInstanceLock = () => true;
 const relaunch = app.relaunch.bind(app);
 app.relaunch = (options) => {
   assert.equal(options, undefined);
-  const file = path.join(
-    app.getPath('userData'),
-    'SDStudio/projects/restart-fixture.json',
-  );
-  assert.equal(
-    JSON.parse(fs.readFileSync(file)).scenes.default.meta.restartFixture,
-    'saved-before-relaunch',
-  );
+  verifySavedProject();
   state.relaunchCalls++;
-  state.checks.push('native relaunch requested only after V3 fixture save');
+  state.checks.push('native relaunch requested after the workspace project was saved');
   save();
   // Preserve the same test-only inspector flags for the next native process.
   return relaunch({
     args: [
       `--inspect-brk=127.0.0.1:${process.env.SDSTUDIO_MODE_INSPECTOR_PORT}`,
-      '--ozone-platform=x11',
+      ...(process.platform !== 'win32' ? ['--ozone-platform=x11'] : []),
       '--disable-gpu',
       '--password-store=basic',
       ...(process.argv.includes('--no-sandbox') ? ['--no-sandbox'] : []),
@@ -87,7 +87,8 @@ app.on('web-contents-created', (_event, contents) => {
           if (await evaluate(code)) return;
           await new Promise((resolve) => setTimeout(resolve, 25));
         }
-        throw Error('Timeout: ' + code);
+        const labels = await evaluate("['nai-auth-status','nai-auth-error','network-mode-error'].map(id=>document.querySelector('[data-testid='+id+']')?.textContent).filter(Boolean).join(' / ')");
+        throw Error('Timeout: ' + code + ' (' + labels + ')');
       };
       const click = async (selector) => {
         await evaluate(
@@ -95,7 +96,7 @@ app.on('web-contents-created', (_event, contents) => {
         );
         await new Promise((resolve) => setTimeout(resolve, 30));
       };
-      await until(`!!document.querySelector('[data-testid=open-nai-auth]')`);
+      await until(`!!document.querySelector('[data-testid=open-api-settings]')`);
       for (const name of [
         'SDSTUDIO_OFFLINE',
         'SDSTUDIO_MOCK_BACKEND',
@@ -109,7 +110,15 @@ app.on('web-contents-created', (_event, contents) => {
         path.join(root, 'app-data/SDStudio-HyunnJg'),
       );
       state.profile = app.getPath('userData');
-      await click('[data-testid=open-nai-auth]');
+      if (phase === 0) {
+        const edit = value => evaluate(`(() => {const field=document.querySelector('#live-prompt');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,${JSON.stringify(value)});field.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+        await edit('before edit');
+        await click('[data-testid=project-save]');
+        await until("document.querySelector('[data-testid=project-save]:enabled') && window.electron.projects.list().then(r=>r.ok && r.value.length===1)");
+        state.projectId = (await evaluate('window.electron.projects.list()')).value[0].id;
+        await edit('saved-before-relaunch');
+      }
+      await click('[data-testid=open-api-settings]');
       await until(
         `!!document.querySelector('dialog[open]') && !document.querySelector('[data-testid=network-mode-save]').matches(':disabled')`,
       );
@@ -132,7 +141,7 @@ app.on('web-contents-created', (_event, contents) => {
         const future = '{"version":99,"mode":"online"}';
         fs.writeFileSync(pref, future);
         await click('[aria-label="토큰 설정 닫기"]');
-        await click('[data-testid=open-nai-auth]');
+        await click('[data-testid=open-api-settings]');
         await until(
           `!!document.querySelector('[data-testid=network-mode-reset]')`,
         );
@@ -175,55 +184,19 @@ app.on('web-contents-created', (_event, contents) => {
         state.checks.push(
           'cancelled restart leaves the process and running mode unchanged',
         );
-        // A save failure must not schedule a native relaunch.
-        await evaluate(
-          `window.__modeSave=window.sessionService.saveAll;window.sessionService.saveAll=async()=>{throw Error('synthetic save failure')};void 0`,
-        );
+        const dir = path.join(app.getPath('userData'), 'projects-v1', state.projectId);
+        const lock = path.join(dir, 'write.lock');
+        fs.writeFileSync(lock, 'synthetic lock', {flag:'wx'});
         await click('[data-testid=network-mode-restart]');
         await click('[data-testid=network-mode-confirm]');
-        await until(
-          `document.querySelector('[data-testid=network-mode-error]')?.textContent.includes('저장')`,
-        );
+        await until("document.querySelector('[data-testid=project-confirm]')?.open");
+        await click('[data-testid=project-confirm-save]');
+        await until("document.querySelector('[data-testid=project-confirm]')?.innerText.includes('잠금')");
         assert.equal(state.relaunchCalls, 0);
-        await evaluate(
-          'window.sessionService.saveAll=window.__modeSave;void 0',
-        );
-        state.checks.push(
-          'V3 save failure blocks relaunch without discarding the selected next mode',
-        );
-        // Stop/empty queue can still have a pending async run; use a synthetic promise, no backend call.
-        await evaluate(
-          `window.__modeRun=window.taskQueueService.runInternal;window.taskQueueService.runInternal=()=>new Promise(resolve=>{window.__releaseModeRun=resolve});window.taskQueueService.run();window.taskQueueService.stop()`,
-        );
-        assert.equal(await evaluate('window.taskQueueService.isEmpty()'), true);
-        assert.equal(
-          await evaluate('window.taskQueueService.hasActiveRun()'),
-          true,
-        );
-        await click('[data-testid=network-mode-restart]');
-        await click('[data-testid=network-mode-confirm]');
-        await until(
-          `document.querySelector('[data-testid=network-mode-error]')?.textContent.includes('저장·복사 또는 취소')`,
-        );
-        assert.equal(state.relaunchCalls, 0);
-        await evaluate(
-          'window.__releaseModeRun();window.taskQueueService.runInternal=window.__modeRun;void 0',
-        );
-        await until('!window.taskQueueService.hasActiveRun()');
-        state.checks.push(
-          'stopped and cleared asynchronous V3 run blocks restart until its promise completes',
-        );
-        await evaluate(
-          `(async()=>{window.sessionService.running=false;await window.sessionService.add('restart-fixture');window.sessionService.getFast('restart-fixture').scenes.get('default').meta.set('restartFixture','saved-before-relaunch')})()`,
-        );
-        const fixture = path.join(
-          app.getPath('userData'),
-          'SDStudio/projects/restart-fixture.json',
-        );
-        assert.equal(
-          fs.readFileSync(fixture, 'utf8').includes('saved-before-relaunch'),
-          false,
-        );
+        assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'project.json'))).scenes[0].draft.prompt, 'before edit');
+        fs.unlinkSync(lock);
+        await click('[data-testid=project-confirm-cancel]');
+        state.checks.push('a failed project save and explicit cancel both preserve the draft and prevent relaunch');
         if (process.env.SDSTUDIO_MODE_SCREENSHOT)
           fs.writeFileSync(
             process.env.SDSTUDIO_MODE_SCREENSHOT,
@@ -233,6 +206,8 @@ app.on('web-contents-created', (_event, contents) => {
         save();
         await click('[data-testid=network-mode-restart]');
         await click('[data-testid=network-mode-confirm]');
+        await until("document.querySelector('[data-testid=project-confirm]')?.open");
+        await click('[data-testid=project-confirm-save]');
       } else if (phase === 1) {
         assert.equal(state.relaunchCalls, 1);
         assert.equal(current.status.current, 'online');
@@ -244,6 +219,7 @@ app.on('web-contents-created', (_event, contents) => {
         await until(
           `!document.querySelector('[data-testid=nai-auth-save]').matches(':disabled')`,
         );
+        await click('#nai-session');
         await evaluate(
           `document.querySelector('#nai-token-input').value='synthetic-mode-token'`,
         );
@@ -296,18 +272,8 @@ app.on('web-contents-created', (_event, contents) => {
         state.checks.push(
           'second native restart restores offline auth and all five dangerous IPC guards',
         );
-        assert.equal(
-          JSON.parse(
-            fs.readFileSync(
-              path.join(
-                app.getPath('userData'),
-                'SDStudio/projects/restart-fixture.json',
-              ),
-            ),
-          ).scenes.default.meta.restartFixture,
-          'saved-before-relaunch',
-        );
-        state.checks.push('V3 fixture survives both native restarts');
+        verifySavedProject();
+        state.checks.push('workspace project survives both native restarts');
         assert.deepEqual(state.externalRequests, []);
         assert.deepEqual(state.rendererErrors, []);
         done();

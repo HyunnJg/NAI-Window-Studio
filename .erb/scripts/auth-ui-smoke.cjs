@@ -24,7 +24,7 @@ module.exports = async function (contents, offline) {
       `document.querySelector('#nai-token-input').value=${JSON.stringify(value)}`,
     );
   };
-  await click('[data-testid=open-nai-auth]');
+  await click('[data-testid=open-api-settings]');
   await until(`!!document.querySelector('dialog[open]')`);
   if (offline) {
     assert.equal(
@@ -79,13 +79,6 @@ module.exports = async function (contents, offline) {
       '',
     );
     assert.equal(fs.existsSync(realFile), false);
-    assert.match(
-      await evaluate(`document.body.textContent`),
-      /V3 로그인 안 됨/,
-    );
-    checks.push(
-      'new API token does not claim V3 login or prompt a password login',
-    );
     assert.match(
       await evaluate(
         `document.querySelector('[data-testid=nai-auth-status]').textContent`,
@@ -179,7 +172,7 @@ module.exports = async function (contents, offline) {
   await fill('synthetic-unsaved');
   await click('[aria-label="토큰 설정 닫기"]');
   await until(`!document.querySelector('dialog[open]')`);
-  await click('[data-testid=open-nai-auth]');
+  await click('[data-testid=open-api-settings]');
   await until(`!!document.querySelector('dialog[open]')`);
   assert.equal(
     await evaluate(`document.querySelector('#nai-token-input').value`),
@@ -194,35 +187,14 @@ module.exports = async function (contents, offline) {
   await until(`!document.querySelector('dialog[open]')`);
   assert.equal(
     await evaluate(`document.activeElement.dataset.testid`),
-    'open-nai-auth',
+    'open-api-settings',
   );
   checks.push(
     'close clears unsaved input; modal traps focus and Escape restores the opener',
   );
-  if (!offline) {
-    await click('[data-testid=open-config]');
-    await until(
-      `!!document.querySelector('[data-testid=legacy-login-notice]')`,
-    );
-    assert.match(
-      await evaluate(
-        `document.querySelector('[data-testid=legacy-login-notice]').textContent`,
-      ),
-      /평문/,
-    );
-    assert.match(
-      await evaluate(
-        `document.querySelector('[data-testid=legacy-login-notice]').textContent`,
-      ),
-      /이메일·비밀번호/,
-    );
-    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
-    contents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
-    await until(`!document.querySelector('[data-testid=legacy-login-notice]')`);
-    checks.push(
-      'legacy V3 login clearly discloses password use and plaintext token storage',
-    );
-  }
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=open-config], [data-testid=legacy-login-notice]')"), false);
+  checks.push('the workspace has one API settings entry and no V3 login screen');
+
   return {
     checks,
     offline,

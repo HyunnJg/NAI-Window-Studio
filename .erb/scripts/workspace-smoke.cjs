@@ -41,25 +41,14 @@ module.exports = async function exerciseWorkspace(contents) {
     await new Promise((resolve) => setTimeout(resolve, 40));
   };
   await until(`!!document.querySelector('[data-testid="preview-workspace"]')`);
-  await evaluate(
-    "window.taskQueueService.dispatchEvent(new Event('ip-check-fail'))",
-  );
-  await until("!!document.querySelector('.confirm-window')");
-  assert.ok(
-    await evaluate(
-      "document.querySelector('.confirm-window').getBoundingClientRect().top >= 0",
-    ),
-  );
-  await click('.confirm-window button');
-  await until("!document.querySelector('.confirm-window')");
-  checks.push('global service dialog remains visible in the new workspace');
+  assert.equal(await evaluate("!!window.sessionService || !!window.taskQueueService || !!document.querySelector('[data-testid=open-legacy]')"), false);
+  checks.push('preview starts without a V3 session, queue, or editor');
   assert.equal(
     await evaluate(
       "document.querySelector('[data-testid=toggle-queue]').getAttribute('aria-expanded')",
     ),
     'false',
   );
-  const legacy = await evaluate('JSON.stringify(window.curSession.toJSON())');
   await fill('[aria-label="모델 입력 형식"]', 'v5');
   await until(
     'document.querySelector(".pw-character-heading").innerText.includes("22")',
@@ -132,33 +121,6 @@ module.exports = async function exerciseWorkspace(contents) {
   await until(
     `document.querySelectorAll('.pw-history-strip button').length === 2 && !document.querySelector('[role="alert"]')`,
   );
-  assert.equal(
-    await evaluate('JSON.stringify(window.curSession.toJSON())'),
-    legacy,
-  );
-  checks.push('legacy session unchanged by modern draft');
-  await click('[data-testid="open-legacy"]');
-  await until(
-    `!document.querySelector('[data-testid="preview-workspace"]') && !!document.querySelector('[data-testid="open-preview"]')`,
-  );
-  await click('[data-testid="open-preview"]');
-  await until(`!!document.querySelector('[data-testid="preview-workspace"]')`);
-  assert.equal(
-    await evaluate(
-      `document.querySelector('[data-testid="base-prompt"]').value`,
-    ),
-    'two travelers, a quiet garden, afternoon light',
-  );
-  assert.equal(
-    await evaluate(
-      `document.querySelectorAll('.pw-history-strip button').length`,
-    ),
-    2,
-  );
-  checks.push('V3 view round trip preserves draft and results');
-  const legacyAfterLegacyView = await evaluate(
-    'JSON.stringify(window.curSession.toJSON())',
-  );
   // Theme, scenes and queue remain synthetic; no account or disk backend is involved.
   const darkBefore = await evaluate(
     "!document.querySelector('.preview-workspace').classList.contains('pw-light')",
@@ -214,11 +176,7 @@ module.exports = async function exerciseWorkspace(contents) {
   checks.push(
     'three scenes twice reserve six jobs and stop after the active example',
   );
-  // Continue across a view switch: the queue belongs to App, not a disposable editor panel.
   await click('[data-testid="start-queue"]');
-  await click('[data-testid="open-legacy"]');
-  await until("!!document.querySelector('[data-testid=open-preview]')");
-  await click('[data-testid="open-preview"]');
   await until(
     "document.querySelectorAll('.pw-queue-jobs [data-status=done]').length===6",
   );
@@ -235,13 +193,7 @@ module.exports = async function exerciseWorkspace(contents) {
       await evaluate("document.querySelector('.pw-result-caption').innerText")
     ).includes(seeds[0]),
   );
-  assert.equal(
-    await evaluate('JSON.stringify(window.curSession.toJSON())'),
-    legacyAfterLegacyView,
-  );
-  checks.push(
-    'resume across V3 view, six distinct recorded seeds, and open an earlier result',
-  );
+  checks.push('resumed preview queue produces six distinct seeds and reopens an earlier result');
   await fill('[aria-label="모델 입력 형식"]', 'v5');
   for (let n = 0; n < 5; n++) {
     await click('[aria-label="캐릭터 추가"]');
@@ -342,7 +294,8 @@ module.exports = async function exerciseWorkspace(contents) {
     await click('[aria-label="테마 전환"]');
   }
   const window = BrowserWindow.fromWebContents(contents);
-  window.setSize(390, 844);
+  window.setMinimumSize(360, 500);
+  window.setContentSize(390, 844);
   await until('innerWidth === 390');
   assert.equal(
     await evaluate(

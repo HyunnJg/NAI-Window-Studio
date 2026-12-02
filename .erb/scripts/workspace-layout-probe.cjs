@@ -238,6 +238,7 @@ exports.checkGallery = async ({
     await evaluate(
       'document.querySelector(\'[aria-label="자동화 패널 닫기"]\').click()',
     );
+    assert.equal(await evaluate(`document.querySelector('[data-image-id="${fixture.images[0].id}"]').getAttribute('aria-pressed')`), 'true');
     checks.push(
       '390px editor/canvas switch and sidebar drawer retain reachable fixed Generate with no horizontal overflow',
     );

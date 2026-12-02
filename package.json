@@ -42,6 +42,7 @@
     "build": "concurrently \"npm run build:main\" \"npm run build:renderer\" && npm run licenses:bundle",
     "build:dll": "cross-env NODE_ENV=development TS_NODE_TRANSPILE_ONLY=true webpack --config ./.erb/configs/webpack.config.renderer.dev.dll.ts",
     "build:main": "cross-env NODE_ENV=production TS_NODE_TRANSPILE_ONLY=true webpack --config ./.erb/configs/webpack.config.main.prod.ts",
+    "build:mobile": "cross-env SDSTUDIO_RENDERER_TARGET=mobile npm run build:renderer",
     "build:renderer": "cross-env NODE_ENV=production TS_NODE_TRANSPILE_ONLY=true webpack --config ./.erb/configs/webpack.config.renderer.prod.ts",
     "preinstall": "node .erb/scripts/check-toolchain.cjs",
     "postinstall": "node .erb/scripts/setup-desktop.cjs",

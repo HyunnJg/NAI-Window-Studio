@@ -441,30 +441,6 @@
   font-size: 11px;
   font-weight: 400;
 }
-.pw-legacy-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  border: 1px solid #35434e;
-  border-radius: 6px;
-  padding: 13px;
-  margin-top: 10px;
-}
-.pw-legacy-summary strong {
-  font-size: 12px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-.pw-legacy-summary > span:not(.pw-small-label) {
-  color: var(--pw-muted);
-  font-size: 11px;
-}
-.pw-legacy-summary button {
-  font-size: 10px;
-  text-align: left;
-  color: var(--pw-accent);
-  margin-top: 3px;
-}
 .pw-review-options {
   margin-top: 22px;
   font-size: 10px;

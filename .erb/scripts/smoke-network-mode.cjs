@@ -8,9 +8,10 @@ const { spawn } = require('node:child_process'),
   http = require('node:http'),
   net = require('node:net'),
   WebSocket = require('ws');
-if (process.platform !== 'linux' || !process.env.DISPLAY || !process.argv[2])
+const windows = process.platform === 'win32';
+if ((!windows && (process.platform !== 'linux' || !process.env.DISPLAY)) || !process.argv[2])
   throw Error(
-    'Usage: npm run smoke:network-mode -- /absolute/linux-unpacked (Linux X11)',
+    'Usage: npm run smoke:network-mode -- <unpacked directory> (Windows or Linux X11)',
   );
 const directory = fs.realpathSync(process.argv[2]),
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'sdstudio-mode-journey-')),
@@ -25,7 +26,7 @@ fs.writeFileSync(
   JSON.stringify({ version: 1, mode: 'offline' }),
 );
 const sentinels = [];
-for (const folder of ['SDStudio', 'sdstudio']) {
+for (const folder of windows ? ['SDStudio'] : ['SDStudio', 'sdstudio']) {
   const file = path.join(appData, folder, 'TOKEN.txt');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, 'synthetic-original');
@@ -66,10 +67,10 @@ function awaitPort() {
   ])
     delete env[key];
   const child = spawn(
-    path.join(directory, require('../../package.json').build.executableName),
+    path.join(directory, require('../../package.json').build.executableName + (windows ? '.exe' : '')),
     [
       `--inspect-brk=127.0.0.1:${selectedPort}`,
-      '--ozone-platform=x11',
+      ...(!windows ? ['--ozone-platform=x11'] : []),
       '--disable-gpu',
       '--password-store=basic',
     ],
