@@ -1,5 +1,5 @@
 # Interact only with controls belonging to the candidate NSIS installer on a disposable runner.
-param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$InstallDirectory)
+param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$InstallDirectory, [switch]$PreviewFirstInstall)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') { throw 'Requires a disposable Windows runner' }
 Add-Type -TypeDefinition @'
@@ -29,22 +29,28 @@ public static class Wizard {
     }
 }
 '@
-$process = Start-Process -FilePath $Setup -ArgumentList '/currentuser' -PassThru
+$process = Start-Process -FilePath $Setup -PassThru
 $deadline = [datetime]::UtcNow.AddMinutes(4)
 $sawDirectory = $false
 $sawFinish = $false
+$sawScope = $false
 try {
     while (!$process.HasExited -and [datetime]::UtcNow -lt $deadline) {
         Start-Sleep -Milliseconds 300
         $process.Refresh()
         if ($process.HasExited -or $process.MainWindowHandle -eq [IntPtr]::Zero) { continue }
         $advance = [IntPtr]::Zero
+        $currentUser = [IntPtr]::Zero
+        $allUsersVisible = $false
         foreach ($control in [Wizard]::Controls($process.MainWindowHandle)) {
+            $label = [Wizard]::Text($control).Replace('&', '')
+            if ($label -match '^(Anyone who uses this computer|이 컴퓨터를 사용하는 모든 사람)') { $allUsersVisible = $true }
             if (![Wizard]::IsWindowEnabled($control)) { continue }
+            if ($label -match '^(Only for me|me 전용)') { $currentUser = $control }
             $id = [Wizard]::GetDlgCtrlID($control)
             if ($id -eq 1019 -and [Wizard]::Text($control).TrimEnd('\') -eq $InstallDirectory.TrimEnd('\')) { $sawDirectory = $true }
             if ($id -eq 1) { $advance = $control }
-            if ([Wizard]::Text($control).Replace('&','') -match '^(Run |.*실행\s*$)') {
+            if ($label -match '^(Run |.*실행\s*$)') {
                 # BM_GETCHECK, BM_CLICK: leave the app closed until the project upgrade probe opens it.
                 if ([Wizard]::SendMessage($control, 0xf0, 0, 0).ToInt32() -eq 1) {
                     [void][Wizard]::SendMessage($control, 0xf5, 0, 0)
@@ -52,9 +58,20 @@ try {
             }
         }
         if ($advance -eq [IntPtr]::Zero) { continue }
+        if ($currentUser -ne [IntPtr]::Zero -and $allUsersVisible) {
+            $sawScope = $true
+            if ([Wizard]::SendMessage($currentUser, 0xf0, 0, 0).ToInt32() -ne 1) {
+                [void][Wizard]::SendMessage($currentUser, 0xf5, 0, 0)
+            }
+        }
         $step = [Wizard]::Text($advance).Replace('&', '').Trim()
         if ($step -notmatch '^(Next\s*>?|Install|Finish|다음\s*>?|설치|마침)$') { continue }
         if ($step -match '^(Install|설치)$' -and !$sawDirectory) { throw 'Install offered before displaying the existing installation path' }
+        if ($PreviewFirstInstall -and $step -match '^(Install|설치)$') {
+            if (!$sawScope) { throw 'First install did not show the current-user and all-users choices' }
+            Write-Output 'Verified both first-install scopes and the current-user destination without installing.'
+            return
+        }
         $sawFinish = $step -match '^(Finish|마침)$'
         [void][Wizard]::PostMessage($advance, 0xf5, 0, 0)
         if ($sawFinish) { break }
@@ -63,5 +80,5 @@ try {
     if (!$process.WaitForExit(30000) -or $process.ExitCode -ne 0) { throw 'Installer did not exit successfully after Finish' }
     Write-Output 'Verified the existing destination field and the completed installation page.'
 } finally {
-    if (!$process.HasExited) { $process.Kill() }
+    if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }
 }

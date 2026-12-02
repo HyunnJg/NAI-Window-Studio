@@ -27,6 +27,9 @@ if ((Get-FileHash -LiteralPath $baseline).Hash -ne '820c1ea7d2a4f0fbfad6f8c6ba98
 }
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
+$defaultDirectory = Join-Path $env:LOCALAPPDATA 'Programs/sdstudio-hyunnjg'
+if (Test-Path -LiteralPath $defaultDirectory) { throw 'First-install preview requires a clean installation directory' }
+& ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory $defaultDirectory -PreviewFirstInstall
 $before = Install-PerUser $baseline
 node .erb/scripts/installed-update-probe.cjs $before seed-release
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
