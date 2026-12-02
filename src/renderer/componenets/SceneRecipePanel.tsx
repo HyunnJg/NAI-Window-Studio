@@ -323,6 +323,12 @@ export default function SceneRecipePanel({
               </label>
             ))}
         </fieldset>
+        {recipe.characterIds.length > 0 && references.size > 0 && (
+          <p>
+            인물별로 고른 카드가 첫 참조가 됩니다. 기준 씬의 추가 참조는 순서대로
+            함께 쓰고, 첫 자리로 옮긴 카드는 한 번만 적용합니다.
+          </p>
+        )}
         {(references.size > 0 ||
           Object.keys(recipe.referenceByCharacter ?? {}).length > 0) &&
           recipe.characterIds.map((id) => (
