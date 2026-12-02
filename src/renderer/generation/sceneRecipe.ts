@@ -145,17 +145,31 @@ export function recipeJobs(recipe: SceneRecipe) {
 }
 
 export type RecipeReferenceChoice = {
-  sceneName: string;
+  sceneLabel: string;
   cardNumber: number;
   card: WorkspaceReference;
 };
 
+export function sceneOptionLabels(scenes: WorkspaceScene[]) {
+  const counts = new Map<string, number>();
+  for (const { name } of scenes) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const numbered = (name: string, index: number) => `${name} (씬 ${index + 1})`;
+  const labels = scenes.map(({ name }, index) =>
+    counts.get(name) === 1 ? name : numbered(name, index),
+  );
+  // A literal scene name can match another scene's generated label.
+  if (new Set(labels).size < labels.length)
+    return scenes.map(({ name }, index) => numbered(name, index));
+  return labels;
+}
+
 export function recipeReferenceChoices(scenes: WorkspaceScene[]) {
   const choices = new Map<string, RecipeReferenceChoice>();
-  scenes.forEach((s) =>
+  const labels = sceneOptionLabels(scenes);
+  scenes.forEach((s, sceneIndex) =>
     sceneReferences(s.draft).forEach((card, index) => {
       choices.set(`${s.id}/${card.id}`, {
-        sceneName: s.name,
+        sceneLabel: labels[sceneIndex],
         cardNumber: index + 1,
         card,
       });

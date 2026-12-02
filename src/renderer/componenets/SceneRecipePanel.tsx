@@ -33,8 +33,8 @@ import {
 
 function referenceLabel(choice: RecipeReferenceChoice | undefined) {
   if (!choice) return '찾을 수 없는 참조';
-  const { sceneName, cardNumber, card } = choice;
-  return `${sceneName} · 참조 ${cardNumber} · ${REFERENCE_ROLES[card.role]} · 강도 ${card.strength}`;
+  const { sceneLabel, cardNumber, card } = choice;
+  return `${sceneLabel} · 참조 ${cardNumber} · ${REFERENCE_ROLES[card.role]} · 강도 ${card.strength}`;
 }
 
 const storageKey = 'sdstudio.scene-recipes.v2';

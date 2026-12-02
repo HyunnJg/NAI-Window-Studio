@@ -54,7 +54,7 @@ import { runtimeOptions } from '../runtime';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
 import ImageAnlasBalance from './ImageAnlasBalance';
 import SceneRecipePanel from './SceneRecipePanel';
-import { matchRecipeScenes } from '../generation/sceneRecipe';
+import { matchRecipeScenes, sceneOptionLabels } from '../generation/sceneRecipe';
 import type { SceneRecipe } from '../generation/sceneRecipe';
 import ConnectedQueueControls from './ConnectedQueueControls';
 import ConnectedCharacters from './ConnectedCharacters';
@@ -148,6 +148,10 @@ export default function ConnectedWorkspace({
   const client: GenerationClient = window.electron.generation;
   const { projects }: { projects: ProjectClient } = window.electron;
   const view = useSyncExternalStore(project.subscribe, project.getSnapshot);
+  const sceneLabels = useMemo(
+    () => sceneOptionLabels(state.scenes),
+    [state.scenes],
+  );
   const recipeSources = useMemo(
     () =>
       state.scenes.map((scene) =>
@@ -1199,9 +1203,9 @@ export default function ConnectedWorkspace({
                     setSidebarOpen(false);
                   }}
                 >
-                  {state.scenes.map((scene) => (
+                  {state.scenes.map((scene, index) => (
                     <option key={scene.id} value={scene.id}>
-                      {scene.name}
+                      {sceneLabels[index]}
                     </option>
                   ))}
                 </select>
