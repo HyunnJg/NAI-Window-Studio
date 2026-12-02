@@ -28,7 +28,14 @@ import {
   recipeReferences,
   resolveCutActor,
   SceneRecipe,
+  type RecipeReferenceChoice,
 } from '../generation/sceneRecipe';
+
+function referenceLabel(choice: RecipeReferenceChoice | undefined) {
+  if (!choice) return '찾을 수 없는 참조';
+  const { sceneName, cardNumber, card } = choice;
+  return `${sceneName} · 참조 ${cardNumber} · ${REFERENCE_ROLES[card.role]} · 강도 ${card.strength}`;
+}
 
 const storageKey = 'sdstudio.scene-recipes.v2';
 const legacyKey = 'sdstudio.scene-recipes.v1';
@@ -325,8 +332,7 @@ export default function SceneRecipePanel({
         </fieldset>
         {recipe.characterIds.length > 0 && references.size > 0 && (
           <p>
-            인물별로 고른 카드가 첫 참조가 됩니다. 기준 씬의 추가 참조는 순서대로
-            함께 쓰고, 첫 자리로 옮긴 카드는 한 번만 적용합니다.
+            인물별 카드는 첫 참조를 대신합니다. 두 번째부터는 중복 없이 이어 씁니다.
           </p>
         )}
         {(references.size > 0 ||
@@ -351,16 +357,17 @@ export default function SceneRecipePanel({
                   recipe.referenceByCharacter[id] !== 'none' &&
                   !references.has(recipe.referenceByCharacter[id]) && (
                     <option value={recipe.referenceByCharacter[id]}>
-                      {[...references.values()].find(
-                        ({ card }) =>
-                          card.id === recipe.referenceByCharacter?.[id],
-                      )?.sceneName ?? '찾을 수 없는 참조'}
+                      {referenceLabel(
+                        [...references.values()].find(
+                          ({ card }) =>
+                            card.id === recipe.referenceByCharacter?.[id],
+                        ),
+                      )}
                     </option>
                   )}
-                {[...references].map(([ref, { sceneName, card }]) => (
+                {[...references].map(([ref, choice]) => (
                   <option value={ref} key={ref}>
-                    {sceneName} · {REFERENCE_ROLES[card.role]} · 강도{' '}
-                    {card.strength}
+                    {referenceLabel(choice)}
                   </option>
                 ))}
               </select>

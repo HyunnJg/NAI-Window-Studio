@@ -144,14 +144,21 @@ export function recipeJobs(recipe: SceneRecipe) {
   );
 }
 
+export type RecipeReferenceChoice = {
+  sceneName: string;
+  cardNumber: number;
+  card: WorkspaceReference;
+};
+
 export function recipeReferenceChoices(scenes: WorkspaceScene[]) {
-  const choices = new Map<
-    string,
-    { sceneName: string; card: WorkspaceReference }
-  >();
+  const choices = new Map<string, RecipeReferenceChoice>();
   scenes.forEach((s) =>
-    sceneReferences(s.draft).forEach((card) => {
-      choices.set(`${s.id}/${card.id}`, { sceneName: s.name, card });
+    sceneReferences(s.draft).forEach((card, index) => {
+      choices.set(`${s.id}/${card.id}`, {
+        sceneName: s.name,
+        cardNumber: index + 1,
+        card,
+      });
     }),
   );
   return choices;
