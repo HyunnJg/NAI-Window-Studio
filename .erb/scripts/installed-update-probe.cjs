@@ -74,7 +74,8 @@ async function main() {
   assert.equal(process.env.RUNNER_OS, 'Windows');
   const [exe, mode] = process.argv.slice(2);
   const child = spawn(exe, ['--remote-debugging-port=19242', '--disable-gpu'], {
-    env: { ...process.env, SDSTUDIO_OFFLINE: '1' },
+    // Queue review requires online mode. The fresh runner has no token and the probe cancels before sending.
+    env: { ...process.env, SDSTUDIO_OFFLINE: mode === 'open-release' ? '0' : '1' },
     stdio: 'ignore',
   });
   const closed = once(child, 'exit');

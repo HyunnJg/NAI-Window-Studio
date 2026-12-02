@@ -86,6 +86,6 @@ jobs:
         with:
           name: windows-x64-installer
           path: release/build/candidate
-      - name: Install the published rc.3, save a project and reopen it after the update
+      - name: Upgrade a published rc.4 project and review its missing expression
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1

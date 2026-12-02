@@ -15,14 +15,14 @@ function Install-PerUser([string]$setup) {
     return $apps[0].FullName
 }
 
-$baselineVersion = '3.1.12-rc.3'
+$baselineVersion = '3.1.12-rc.4'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $assetName = "SDStudio-Setup-$baselineVersion-win-x64.exe"
 $baseline = Join-Path $env:RUNNER_TEMP $assetName
 Invoke-WebRequest -Uri "https://github.com/HyunnJg/SDStudio/releases/download/v$baselineVersion/$assetName" -OutFile $baseline
-if ((Get-FileHash -LiteralPath $baseline).Hash -ne '041c50b71c9ed800e7e4b8178c036e856b9a2f0d6c4fe30ed7b2edeed617f387') {
+if ((Get-FileHash -LiteralPath $baseline).Hash -ne '820c1ea7d2a4f0fbfad6f8c6ba9888a530f6c2c71a996952b86bb5411397ec0a') {
     throw "Published $baselineVersion installer checksum mismatch"
 }
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)

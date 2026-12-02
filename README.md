@@ -15,7 +15,7 @@ NovelAI로 여러 씬을 반복 생성하고, 마음에 드는 컷을 선별해 
 
 **선별 → 게임 자산 ZIP**에서 인물·표정별 파일명을 정할 수 있습니다. **추천 표정 ID**에서 영문을 고르면 `단비_기쁨_01.png`가 `단비_happy_01.png`로 바뀝니다. 직접 입력한 표정 ID는 유지됩니다. ZIP에는 원본 PNG, 파일명과 시드·모델을 연결한 JSON·CSV, 인물별 표정 수량표(`ASSETS.md`)가 함께 담깁니다.
 
-개발 버전에서 **목표 표정 점검**으로 필요한 표정을 고르면 `assets.json`의 `targetCoverage`에 선택한 영문 표정 ID와 빠진 인물·표정 쌍이 담깁니다. 예를 들어 단비의 슬픔 컷이 빠지면 `missing`에 `{"characterId":"단비","expressionId":"sad"}`가 들어갑니다. 이번 ZIP에 한 장 이상 포함된 인물만 집계하며, 선택한 목표를 모두 채웠을 때는 `missing`이 빈 배열입니다.
+**목표 표정 점검**으로 필요한 표정을 고르면 `assets.json`의 `targetCoverage`에 선택한 영문 표정 ID와 빠진 인물·표정 쌍이 담깁니다. 예를 들어 단비의 슬픔 컷이 빠지면 `missing`에 `{"characterId":"단비","expressionId":"sad"}`가 들어갑니다. 이번 ZIP에 한 장 이상 포함된 인물만 집계하며, 선택한 목표를 모두 채웠을 때는 `missing`이 빈 배열입니다.
 
 같은 화면의 **보충 촬영 초안**에서 인물별 캐릭터 프리셋을 확인하고 **조합으로 초안 복사**를 누르면, 빠진 표정당 한 컷씩 준비합니다. ZIP을 저장하거나 창을 닫은 뒤 **조합으로 예약**에서 내용과 장수를 조정할 수 있습니다. [게임 자산 목록의 필드와 표정 ID](docs/DEVELOPMENT.md#게임-자산-zip의-assetsjson)
 
@@ -25,15 +25,15 @@ NovelAI로 여러 씬을 반복 생성하고, 마음에 드는 컷을 선별해 
 
 ## 설치와 개발
 
-개발 버전에서 예전 세션을 쓰려면 **메뉴 → V3 자료 가져오기**를 여세요. 미선별 결과와 대진표는 같은 창의 **원래 V3 편집기 열기**에서 확인할 수 있습니다.
+예전 세션을 쓰려면 **메뉴 → V3 자료 가져오기**를 여세요. 미선별 결과와 대진표는 같은 창의 **원래 V3 편집기 열기**에서 확인할 수 있습니다.
 
-Windows x64 공개 프리릴리스는 `3.1.12-rc.4`입니다. 설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.12-rc.4 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.4)
+Windows x64 공개 프리릴리스는 `3.1.12-rc.5`입니다. 설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.12-rc.5 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.5)
 
 다운로드한 폴더에서 아래 PowerShell 명령을 실행하고, 출력된 해시가 `SHA256SUMS.txt`의 같은 파일명 옆 값과 일치하는지 확인하세요.
 
 ```powershell
-Get-FileHash .\SDStudio-Setup-3.1.12-rc.4-win-x64.exe -Algorithm SHA256
-Get-FileHash .\SDStudio-corresponding-sources-3.1.12-rc.4-win-x64.zip -Algorithm SHA256
+Get-FileHash .\SDStudio-Setup-3.1.12-rc.5-win-x64.exe -Algorithm SHA256
+Get-FileHash .\SDStudio-corresponding-sources-3.1.12-rc.5-win-x64.zip -Algorithm SHA256
 ```
 
 내장 태그 자동완성은 영문 태그를 기준으로 합니다. 씬과 프리셋에는 한글을 입력하고 저장할 수 있습니다. [소스에서 실행하거나 설치 파일 만들기](docs/DEVELOPMENT.md)
