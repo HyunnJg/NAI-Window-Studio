@@ -203,14 +203,19 @@ test('inline syntax is rejected in every prompt field, including disabled charac
     }
 });
 
-test('a base-free character draft is allowed but an empty positive request is rejected', () => {
+test('character-only, negative-only and all-empty drafts preserve their preview fields', () => {
   const input = draft();
   input.prompt = '';
   assert.equal(project(input).input, '');
   input.characters.forEach((character) => {
     character.enabled = false;
   });
-  assert.throws(() => project(input), /base prompt or active character/);
+  const negativeOnly = project(input);
+  assert.equal(negativeOnly.input, '');
+  assert.deepEqual(negativeOnly.parameters.v4_prompt.caption.char_captions, []);
+  assert.equal(negativeOnly.parameters.negative_prompt, input.negativePrompt);
+  input.negativePrompt = '';
+  assert.equal(project(input).parameters.negative_prompt, '');
   input.prompt = 'landscape';
   assert.equal(project(input).input, 'landscape');
 });

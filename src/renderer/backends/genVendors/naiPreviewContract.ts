@@ -38,7 +38,6 @@ export type PreviewErrorCode =
   | 'INVALID_NUMBER'
   | 'DUPLICATE_CHARACTER_ID'
   | 'INLINE_SYNTAX'
-  | 'EMPTY_PROMPT'
   | 'CHARACTER_LIMIT'
   | 'EMPTY_CHARACTER_PROMPT'
   | 'MISSING_POSITION'
@@ -133,11 +132,6 @@ export function buildPreviewImageRequest(
     throw new PreviewContractError(
       'INLINE_SYNTAX',
       'Inline character syntax is not supported by the preview draft',
-    );
-  if (!draft.prompt.trim() && characters.length === 0)
-    throw new PreviewContractError(
-      'EMPTY_PROMPT',
-      'A base prompt or active character prompt is required',
     );
   if (characters.length > previewCharacterLimits[draft.family])
     throw new PreviewContractError(

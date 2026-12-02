@@ -308,9 +308,11 @@ for (const [role, same, expected] of [
   ['character-style', false, 'character&style_anyoutfit'], ['character-style', true, 'character&style'],
 ]) test(`V5 reference wire: ${role}, preferSameOutfit=${same}`, async (t) => {
   const f = await fixture(t), scene = structuredClone(f.content.scenes[0]);
+  Object.assign(scene.draft, { prompt: '', negativePrompt: '', qualityTags: 'none', ucPreset: 'none' });
   scene.draft.reference = { ...f.reference, role, preferSameOutfit: same, strength: 3.5 };
   const bytes = f.store.referenceBytes(f.current.project.id, scene.draft.reference);
   const b = bindBasicGeneration(scene, () => 12345, {reference:bytes});
+  assert.equal(b.request.input, '');
   assert.equal(referenceDescription(scene.draft.reference), expected);
   assert.equal(b.bindingId, 'nai-v5-reference-v1');
   assert.deepEqual(b.request.parameters.director_reference_descriptions, [{ caption: { base_caption: expected, char_captions: [] }, legacy_uc: false }]);
@@ -475,6 +477,28 @@ async function variationFixture(t) {
   const saved = f.store.save(id, f.current.revision, f.content);
   return { ...f, id, scene, asset, saved };
 }
+
+test('an image alone supports single and queue generation with precise variation settings', async (t) => {
+  const f = await variationFixture(t);
+  const draft = f.scene.draft;
+  Object.assign(draft, { prompt: '', negativePrompt: '', qualityTags: 'none', ucPreset: 'none' });
+  Object.assign(draft.img2img, { strength: 0.375, noise: 0 });
+  const saved = f.store.save(f.id, f.saved.revision, f.content);
+  const single = await f.service.prepare(f.id, saved.revision, f.scene.id);
+  const first = await f.service.run(single.ticket, true);
+  const queue = await f.service.prepareQueue(f.id, first.snapshot.revision, [f.scene.id], 1, 0);
+  await f.service.runQueue(queue.ticket, true);
+  assert.equal(f.bodies.length, 2);
+  for (const bytes of f.bodies) {
+    const request = JSON.parse(Buffer.from(bytes));
+    assert.equal(request.input, '');
+    assert.equal(request.parameters.negative_prompt, '');
+    assert.equal(request.action, 'img2img');
+    assert.equal(request.parameters.strength, 0.375);
+    assert.equal(request.parameters.noise, 0);
+    assert.equal(hash(Buffer.from(request.parameters.image, 'base64')), f.asset.uploadHash);
+  }
+});
 
 test('V5 variation binds only the target-size derivative, preserves source and appends an independently recoverable v7 result', async t => {
   const f = await variationFixture(t);

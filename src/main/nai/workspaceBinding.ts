@@ -119,8 +119,6 @@ export function bindBasicGeneration(
         (d.ucPreset !== undefined && d.ucPreset !== 'none'))
   )
     throw new Error('UNSUPPORTED_DRAFT');
-  if (!d.prompt.trim() && (!v5 || characters.length === 0))
-    throw new Error('INVALID_INPUT');
   const quality = d.qualityTags ?? 'none';
   const uc = d.ucPreset ?? 'none';
   if (

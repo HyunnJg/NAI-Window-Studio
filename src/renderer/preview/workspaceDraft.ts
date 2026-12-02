@@ -184,7 +184,6 @@ export function previewErrorMessage(error: unknown): string {
       '연결을 완료하지 못했습니다. 입력은 그대로 유지됩니다. 잠시 후 다시 시도해주세요.',
     INLINE_SYNTAX:
       '이 초안에서는 | 문법을 사용할 수 없습니다. 캐릭터별 입력란을 사용해주세요.',
-    EMPTY_PROMPT: '기본 프롬프트 또는 활성 캐릭터 프롬프트를 입력해주세요.',
     EMPTY_CHARACTER_PROMPT: '활성 캐릭터의 프롬프트를 입력해주세요.',
     CHARACTER_LIMIT:
       '선택한 모델 초안의 캐릭터 수를 초과했습니다. 일부 캐릭터를 꺼주세요.',

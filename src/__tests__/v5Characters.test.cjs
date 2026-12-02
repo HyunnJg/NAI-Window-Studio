@@ -214,7 +214,7 @@ test('V5 character-only input permits an empty base without inventing count tags
   }
 });
 
-test('a blank base with no enabled positive character is refused; disabled text and negative-only cards do not qualify', () => {
+test('empty text preserves waiting and disabled character cards without projecting them', () => {
   const s = scene();
   for (const characters of [
     [],
@@ -222,20 +222,17 @@ test('a blank base with no enabled positive character is refused; disabled text 
     [character('off', 'person', '', false)],
     [character('negative-only', '', 'hat')],
   ]) {
-    assert.throws(
-      () =>
-        bindBasicGeneration({
-          ...s,
-          draft: { ...s.draft, prompt: '  ', characters },
-        }),
-      /INVALID_INPUT/,
-    );
+    const draft = { ...s.draft, prompt: '', characters, qualityTags: 'none' };
+    const bound = bindBasicGeneration({ ...s, draft });
+    assert.equal(bound.request.input, '');
+    assert.equal(bound.characterCount, 0);
+    assert.deepEqual(bound.input.draft.characters, characters);
   }
   const legacy = createConnectedWorkspaceState('v4.5').scenes[0];
   legacy.draft.characters = [character('waiting', '')];
   assert.equal(bindBasicGeneration(legacy).characterCount, 0);
   legacy.draft.prompt = '';
-  assert.throws(() => bindBasicGeneration(legacy), /INVALID_INPUT/);
+  assert.equal(bindBasicGeneration(legacy).request.input, '');
 });
 
 test('waiting cards do not consume the22 character limit and malformed enabled cards are not silently skipped', () => {
@@ -358,11 +355,15 @@ test('v4 copies preserve results; immutable v3 history recovers independently; d
     { code: 'PROJECT_VERSION' },
   );
 });
-test('character queue and plain V5 queue share execution, confirm different character counts and preserve exact per-item input', async (t) => {
-  const f = fixture(t),
-    plain = structuredClone(f.s);
+test('character-only and negative-only V5 scenes share a queue and preserve exact per-item input', async (t) => {
+  const f = fixture(t);
+  f.s.draft.prompt = '';
+  f.s.draft.qualityTags = 'none';
+  f.s.draft.ucPreset = 'none';
+  const plain = structuredClone(f.s);
   plain.id = 'plain';
   plain.draft.characters = [];
+  plain.draft.negativePrompt = 'blurry';
   const saved = f.core.save(f.first.project.id, f.first.revision, {
     name: 'mixed',
     selectedSceneId: f.s.id,
@@ -383,6 +384,8 @@ test('character queue and plain V5 queue share execution, confirm different char
   );
   const result = await f.service.runQueue(p.ticket, true);
   assert.ok(result.queue.items.every((i) => i.status === 'done'));
+  for (const bytes of f.bodies) assert.equal(JSON.parse(bytes).input, '');
+  assert.equal(JSON.parse(f.bodies[1]).parameters.negative_prompt, 'blurry');
   assert.deepEqual(
     f.bodies.map(
       (b) => JSON.parse(b).parameters.v4_prompt.caption.char_captions.length,
