@@ -80,7 +80,9 @@ export default function WorkspaceImagePicker({
       <p>
         {candidates && !paired
           ? `비교할 컷 두 장을 고르세요 (${candidates.length}/2).`
-          : '남길 컷을 누르세요. 다시 누르면 선별이 해제됩니다.'}
+          : paired
+            ? '각 컷을 누르면 그 컷의 선별만 바뀝니다. 두 장 모두 남길 수 있습니다.'
+            : '남길 컷을 누르세요. 다시 누르면 선별이 해제됩니다.'}
       </p>
       {error && (
         <p role="alert">
