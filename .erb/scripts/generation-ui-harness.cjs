@@ -51,9 +51,12 @@ if (phase === 'inpaint') {
   const picked = fixture({Comment:{prompt:'imported sky',uc:'mist',seed:7}}, {width:64,height:64}).bytes;
   fs.writeFileSync(path.join(outputs, 'picked.png'), picked);
   fs.writeFileSync(path.join(outputs, 'second.png'), image);
+  fs.writeFileSync(path.join(outputs, 'alternate.png'), image);
   fs.writeFileSync(path.join(root, 'MaskCopy.json'), JSON.stringify({
     version:1, name:'MaskCopy', presets:{SDImageGen:[{type:'SDImageGen',name:'Palette',frontPrompt:'blue sky',backPrompt:'day',uc:'fog'}]}, presetShareds:{}, library:{},
-    scenes:{Garden:{name:'Garden',type:'scene',resolution:'portrait',slots:Array.from({length:3}, (_,s)=>Array.from({length:5}, (_,n)=>({prompt:`slot${s}-${n}`}))),mains:['picked.png','second.png']}},
+    scenes:{Garden:{name:'Garden',type:'scene',resolution:'portrait',slots:Array.from({length:3}, (_,s)=>Array.from({length:5}, (_,n)=>({prompt:`slot${s}-${n}`}))),mains:['picked.png','second.png'],
+      imageMap:['picked.png','alternate.png','../invalid.png'],game:[{path:'alternate.png',rank:1},{path:'picked.png',rank:1}],
+      round:{players:['alternate.png','picked.png','second.png','pending.png'],winMask:[false,true,false,false],curPlayer:2}}},
     inpaints:{Missing:{type:'inpaint',workflowType:'SDInpaint',name:'Missing',resolution:'square',mains:[],imageMap:[],preset:{type:'SDInpaint',image:'source.png',mask:'missing.png'}},Retouch:{type:'inpaint',workflowType:'SDInpaint',name:'Retouch',resolution:'square',mains:[],imageMap:[],
       preset:{type:'SDInpaint',name:'Retouch',prompt:'copied sky',image:'source.png',mask:'mask.png'}}},
   }));
@@ -299,7 +302,7 @@ function finish(code, error) {
   console.log(JSON.stringify(report));
   app.exit(code);
 }
-setTimeout(() => finish(1, 'Generation smoke timeout'), phase === 'legacy-writer' ? 100000 : 40000).unref();
+setTimeout(() => finish(1, 'Generation smoke timeout'), 40000).unref();
 process.on('uncaughtException', (error) => finish(1, error.stack));
 process.on('unhandledRejection', (error) => finish(1, error.stack));
 app.on('web-contents-created', (_event, contents) => {
@@ -365,8 +368,6 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./runtime-ui-probe.cjs')(contents, profile);
       if (phase === 'scope-start' || phase === 'scope-open') {
         await require('./shoot-scope-probe.cjs')({phase,evaluate,click,fill,until,checks,requests:()=>requests});
-      } else if (phase === 'legacy-writer') {
-        await require('./legacy-writer-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,profile});
       } else if (phase === 'inpaint') {
         await require('./inpaint-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,requestCount:()=>requests});
       } else if (phase === 'recipe') {
@@ -1223,16 +1224,11 @@ app.on('web-contents-created', (_event, contents) => {
         if (!(await evaluate("document.querySelector('.connected-menu').open")))
           await click('.connected-menu summary');
         await click('[data-testid=open-legacy-import]');
-        await click('dialog[open] [data-testid=open-legacy]');
-        await until(()=>evaluate("!!document.querySelector('[data-testid=open-preview]')"));
-        assert.equal(await evaluate("document.querySelector('[data-testid=open-preview]').textContent"), '작업실로 돌아가기');
-        if (await evaluate('!!window.curSession')) {
-          assert.equal(await evaluate("[...document.querySelectorAll('button.back-sky')].some(b=>b.textContent==='이미지생성')"),true);
-        }
-        await click('[data-testid=open-preview]');
+        assert.equal(await evaluate("!!document.querySelector('[data-testid=open-legacy]')"), false);
+        await click('dialog[open] header button');
         await until(()=>evaluate("!!document.querySelector('#live-prompt')"));
         assert.equal(await evaluate("document.querySelector('#live-prompt').value"),draftBeforeLegacy);
-        checks.push('V3 compatibility entry returns to the same workspace draft without generation');
+        checks.push('V3 import returns to the same workspace draft without generation');
 
       } else if (phase === 'reopen') {
         const library = await evaluate('window.electron.promptLibrary.read()');

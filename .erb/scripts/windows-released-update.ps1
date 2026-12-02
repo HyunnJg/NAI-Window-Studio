@@ -27,9 +27,22 @@ if ((Get-FileHash -LiteralPath $baseline).Hash -ne '820c1ea7d2a4f0fbfad6f8c6ba98
 }
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
+$defaultDirectory = Join-Path $env:LOCALAPPDATA 'Programs/sdstudio-hyunnjg'
+if (Test-Path -LiteralPath $defaultDirectory) { throw 'First-install preview requires a clean installation directory' }
+& ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory $defaultDirectory -PreviewFirstInstall
 $before = Install-PerUser $baseline
 node .erb/scripts/installed-update-probe.cjs $before seed-release
-$after = Install-PerUser $candidate[0].FullName
-if ($after -ne $before) { throw 'Candidate installed in a different directory' }
-node .erb/scripts/installed-update-probe.cjs $after open-release
+& ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
+$installedIcon = Join-Path (Split-Path -Parent $before) 'resources/assets/icon.ico'
+if ((Get-FileHash -LiteralPath $installedIcon).Hash -ne (Get-FileHash -LiteralPath 'assets/icon.ico').Hash) { throw 'Installed window icon differs from the app icon' }
+$startMenu = [Environment]::GetFolderPath('Programs')
+$shell = New-Object -ComObject Shell.Application
+$shortcuts = New-Object -ComObject WScript.Shell
+$links = @(Get-ChildItem -LiteralPath $startMenu -Recurse -File -Filter '*SDStudio*.lnk' | Where-Object {
+    $link = $shell.Namespace($_.DirectoryName).ParseName($_.Name)
+    $shortcuts.CreateShortcut($_.FullName).TargetPath -eq $before -and
+        $link.ExtendedProperty('System.AppUserModel.ID') -eq 'io.github.hyunnjg.sdstudio'
+})
+if ($links.Count -lt 1) { throw 'Start menu shortcut does not identify the installed workspace' }
+node .erb/scripts/installed-update-probe.cjs $before open-release
 Write-Output "Verified installer SHA-256 $((Get-FileHash -LiteralPath $candidate[0].FullName).Hash)"

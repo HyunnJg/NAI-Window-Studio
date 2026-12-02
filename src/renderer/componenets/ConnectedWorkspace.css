@@ -1,7 +1,33 @@
 @import './GameAssetExportEditor.css';
 
+.workspace-image-picker {
+  width: min(1040px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  box-sizing: border-box;
+  overflow: auto;
+  color: var(--pw-text);
+  background: var(--pw-panel);
+  border: 1px solid var(--pw-line);
+  border-radius: 12px;
+  padding: 18px;
+}
+.workspace-image-picker::backdrop { background: #10151bc9; }
+.workspace-image-picker header, .workspace-image-picker nav { display: flex; gap: 10px; align-items: center; }
+.workspace-image-picker header { margin-bottom: 12px; }
+.workspace-image-picker header button { margin-left: auto; }
+.workspace-image-picker header span, .workspace-image-picker p { font-size: 13px; }
+.workspace-image-picker nav [aria-pressed='true'] { font-weight: bold; text-decoration: underline; }
+.image-picker-grid, .image-picker-pair { display: grid; gap: 12px; }
+.image-picker-grid { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); }
+.image-picker-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.workspace-image-picker .connected-thumbnail { width: 100%; min-width: 0; }
+.image-picker-grid .connected-thumbnail-preview { height: clamp(130px, 22vh, 210px); }
+.image-picker-pair .connected-thumbnail-preview { height: min(56vh, 600px); }
+.workspace-image-picker .connected-thumbnail-preview img { width: 100%; height: 100%; object-fit: contain; }
+
 .connected-workspace {
-  --editor-width: 360px;
+  --editor-width: clamp(240px, var(--user-editor-width, 360px), 40vw);
+  --sidebar-width: clamp(220px, var(--user-sidebar-width, 268px), 32vw);
   position: relative;
 }
 .connected-workspace .pw-header {
@@ -209,7 +235,7 @@
   min-height: 0;
   flex: 1;
   display: grid;
-  grid-template-columns: var(--editor-width) minmax(0, 1fr) 268px;
+  grid-template-columns: var(--editor-width) minmax(0, 1fr) var(--sidebar-width);
   overflow: hidden;
   position: relative;
 }
@@ -218,6 +244,23 @@
 .connected-sidebar {
   min-width: 0;
   min-height: 0;
+}
+.connected-body > .workspace-splitter {
+  position: absolute;
+  inset-block: 0;
+  z-index: 3;
+  width: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.workspace-splitter.left { left: calc(var(--editor-width) - 4px); }
+.workspace-splitter.right { right: calc(var(--sidebar-width) - 4px); }
+.connected-body > .workspace-splitter:is(:hover,:focus-visible,:active) {
+  background: var(--pw-line);
 }
 .connected-input {
   background: var(--pw-panel);
@@ -715,7 +758,7 @@
 }
 @media (max-width: 1100px) {
   .connected-workspace {
-    --editor-width: 340px;
+    --editor-width: clamp(240px, var(--user-editor-width, 340px), 45vw);
   }
   .connected-body {
     grid-template-columns: var(--editor-width) minmax(0, 1fr);
@@ -726,18 +769,26 @@
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(320px, 100%);
+    width: var(--sidebar-width);
     z-index: 6;
     box-shadow: -12px 0 32px #0005;
   }
   .connected-sidebar.is-open {
     display: flex;
   }
+  .workspace-splitter.right { display: none; }
+  .connected-body:has(.connected-sidebar.is-open) > .workspace-splitter.right {
+    display: block;
+    z-index: 7;
+  }
   .connected-sidebar-toggle {
     display: block;
   }
 }
 @media (max-width: 680px) {
+  .workspace-splitter.left { display: none; }
+  .connected-body:has(.connected-sidebar.is-open) > .workspace-splitter.right { display: none; }
+  .connected-body .connected-sidebar { width: min(320px, 100%); }
   .connected-workspace {
     --editor-width: 100%;
   }

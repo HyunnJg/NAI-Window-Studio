@@ -802,7 +802,7 @@ export default function PromptLibrary({
             })
           }
         >
-          V3 프롬프트 조각 열기
+          V3 자료 가져오기
         </button>
       </details>
     </dialog>

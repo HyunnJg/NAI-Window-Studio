@@ -39,10 +39,53 @@ function readImportIndex(name: string, value: unknown) {
       const row = dictionary(item);
       const scene = typeof row.name === 'string' && row.name ? row.name : key;
       const type = group === 'inpaints' ? 'inpaint' : 'scene';
-      const files =
-        type === 'inpaint' ? row.imageMap : (row.mains ?? [row.main]);
-      if (!safeName(scene) || !Array.isArray(files)) return [];
-      return files
+      if (!safeName(scene)) return [];
+      const picks = new Set(Array.isArray(row.mains) ? row.mains : [row.main]);
+      const ranks = new Map<string, number>();
+      for (const entry of Array.isArray(row.game) ? row.game : []) {
+        const { path, rank } = dictionary(entry);
+        if (
+          typeof path === 'string' &&
+          typeof rank === 'number' &&
+          Number.isSafeInteger(rank) &&
+          rank >= 0
+        )
+          ranks.set(path, rank + 1);
+      }
+      const round = dictionary(row.round);
+      const players: unknown[] = Array.isArray(round.players)
+        ? round.players
+        : [];
+      const matches = new Map<string, string>();
+      players.forEach((file, index) => {
+        if (typeof file !== 'string') return;
+        const opponent = players[index % 2 === 0 ? index + 1 : index - 1];
+        const played =
+          typeof round.curPlayer === 'number' && index < round.curPlayer;
+        const outcome =
+          played && Array.isArray(round.winMask)
+            ? round.winMask[index]
+            : undefined;
+        const status =
+          typeof outcome === 'boolean'
+            ? outcome
+              ? '통과'
+              : '탈락'
+            : '결과 미기록';
+        matches.set(
+          file,
+          typeof opponent === 'string' && safeName(opponent)
+            ? `상대 ${opponent} · ${status}`
+            : '상대 미기록',
+        );
+      });
+      const files = new Set([
+        ...picks,
+        ...(Array.isArray(row.imageMap) ? row.imageMap : []),
+        ...ranks.keys(),
+        ...matches.keys(),
+      ]);
+      return [...files]
         .filter(
           (file): file is string =>
             typeof file === 'string' &&
@@ -52,6 +95,9 @@ function readImportIndex(name: string, value: unknown) {
         .map((file) => ({
           scene: { name: scene, type },
           name: file,
+          picked: picks.has(file),
+          rank: ranks.get(file),
+          match: matches.get(file),
           id: JSON.stringify([type, scene, file]),
           path: `${type === 'inpaint' ? 'inpaints' : 'outs'}/${name}/${scene}/${file}`,
         }));
@@ -89,7 +135,6 @@ export default function LegacyWorkspaceImport({
   onCopyScene,
   onCopyMasks,
   onPresets,
-  onOpenEditor,
   onClose,
   disabled,
 }: {
@@ -98,7 +143,6 @@ export default function LegacyWorkspaceImport({
   onPieces: (value: PromptPiece[]) => void;
   onImage: (file: File) => void;
   onPresets: (value: LegacyPresetImport) => void;
-  onOpenEditor: () => void;
   onCopyScene: (
     name: string,
     key: string,
@@ -197,8 +241,9 @@ export default function LegacyWorkspaceImport({
     };
   }, [savedName, currentName, names]);
   const images = session?.images ?? [];
+  const chosen = images.find((image) => image.id === selected);
   const importImage = async () => {
-    const item = images.find((i) => i.id === selected);
+    const item = chosen;
     if (
       !session ||
       !item ||
@@ -514,10 +559,11 @@ export default function LegacyWorkspaceImport({
             </button>
           </fieldset>
           <fieldset disabled={busy || disabled}>
-            <legend>선별·인페인팅 결과</legend>
+            <legend>세션에 기록된 결과 PNG</legend>
             <label>
               이미지
               <select
+                data-testid="legacy-result-image"
                 value={selected}
                 onChange={(e) => setSelected(e.target.value)}
               >
@@ -528,12 +574,28 @@ export default function LegacyWorkspaceImport({
                 </option>
                 {images.map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.scene.type === 'inpaint' ? '인페인팅' : '선별'} ·{' '}
-                    {i.scene.name} · {i.name}
+                    {i.scene.type === 'inpaint'
+                      ? '인페인팅'
+                      : i.picked
+                        ? '선별'
+                        : '미선별'}{' '}
+                    · {i.scene.name} · {i.name}
                   </option>
                 ))}
               </select>
             </label>
+            {chosen && (chosen.rank !== undefined || chosen.match) && (
+              <p>
+                저장된 V3 대진 ·{' '}
+                {[
+                  chosen.rank !== undefined &&
+                    `순위 ${chosen.rank}위 (동순위 포함)`,
+                  chosen.match,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
             <button type="button" disabled={!selected} onClick={importImage}>
               작업실에서 이미지 사용
             </button>
@@ -543,17 +605,6 @@ export default function LegacyWorkspaceImport({
         <p>V3 세션을 선택하면 조각과 결과를 가져올 수 있습니다.</p>
       )}
       <p role="status">{message}</p>
-      <footer>
-        <p>미선별 결과나 대진표를 보려면 원래 편집기에서 세션을 여세요.</p>
-        <button
-          type="button"
-          disabled={disabled || busy}
-          data-testid="open-legacy"
-          onClick={onOpenEditor}
-        >
-          원래 V3 편집기 열기
-        </button>
-      </footer>
     </dialog>
   );
 }

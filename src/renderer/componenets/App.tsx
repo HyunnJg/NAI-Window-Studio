@@ -41,7 +41,6 @@ const LegacyWorkspace = lazy(() => import(/* webpackChunkName: "legacy-workspace
 export const App = observer(() => {
   const [authOpen, setAuthOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(true);
-  const [legacyTool, setLegacyTool] = useState<'session' | 'inpaint' | 'pieces'>('session');
   const freshWorkspace = runtimeOptions.mockBackend ? createWorkspaceState : createEmptyWorkspace;
   const [workspace, setWorkspace] = useState(freshWorkspace);
   const nextPreviewResult = useRef(1);
@@ -255,13 +254,13 @@ export const App = observer(() => {
     <ConnectedWorkspace legacySession={appState.curSession ?? undefined} state={workspace} setState={setWorkspace} project={project}
       projectLocked={!!projectView.operation || projectClosing} darkMode={darkMode}
       onBusyChange={value => { singlePreviewBusy.current = value; }}
-      onOpenLegacy={tool => { setLegacyTool(tool); setPreviewOpen(false); }} onOpenAuth={() => setAuthOpen(true)}
+      onOpenAuth={() => setAuthOpen(true)}
       onToggleTheme={async () => {
         const config = await backend.getConfig(); await backend.setConfig({ ...config, whiteMode: darkMode }); setDarkMode(!darkMode);
       }} />
   ) : (
     <Suspense fallback={<p role="status">구 V3 작업실 여는 중…</p>}>
-      <LegacyWorkspace legacyTool={legacyTool} darkMode={darkMode} onOpenAuth={()=>setAuthOpen(true)} onReturn={()=>setPreviewOpen(true)}/>
+      <LegacyWorkspace legacyTool="session" darkMode={darkMode} onOpenAuth={()=>setAuthOpen(true)} onReturn={()=>setPreviewOpen(true)}/>
     </Suspense>
   );
   return <div className={darkMode ? 'dark' : ''}>

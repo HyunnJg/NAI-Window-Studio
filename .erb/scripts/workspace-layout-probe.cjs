@@ -184,6 +184,7 @@ exports.checkGallery = async ({
     checks.push(
       `30-record gallery reads only visible thumbnails (${firstReads} initial IPC reads); scroll/select opens original-aspect PNG`,
     );
+    await require('./workspace-selection-probe.cjs')({ contents, evaluate, click, until });
     const window = BrowserWindow.fromWebContents(contents);
     window.setMinimumSize(360, 500);
     window.setSize(390, 844);

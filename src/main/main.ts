@@ -9,6 +9,7 @@
  * `./src/main.js` using webpack. This gives us some performance wins.
  */
 import developmentProfile from './profileBootstrap';
+import { FORK_APP_ID } from '../appIdentity';
 import { storageDirectory } from './developmentProfile';
 import { usesDevelopmentAssets, resolvePreloadPath, startDesktop } from './desktopStartup';
 import { createRuntimeOptions } from '../runtimeOptions';
@@ -763,6 +764,8 @@ const getAssetPath = (...paths: string[]): string => {
   return path.join(RESOURCES_PATH, ...paths);
 };
 
+if (process.platform === 'win32') app.setAppUserModelId(FORK_APP_ID);
+
 const createWindow = async () => {
   if (isDebug && !runtimeOptions.offline) {
     await installExtensions();
@@ -778,7 +781,7 @@ const createWindow = async () => {
     height: height,
     minWidth: runtimeOptions.mockBackend ? 360 : 1024,
     minHeight: runtimeOptions.mockBackend ? 600 : 728,
-    icon: getAssetPath('icon.png'),
+    icon: getAssetPath(process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: resolvePreloadPath(__dirname, isDevelopment),
       additionalArguments: [
@@ -787,6 +790,9 @@ const createWindow = async () => {
       ],
     },
   });
+
+  if (process.platform === 'win32' && app.isPackaged)
+    mainWindow.setAppDetails({ appId: FORK_APP_ID, appIconPath: process.execPath, appIconIndex: 0 });
 
   contextMenu({
     window: mainWindow,

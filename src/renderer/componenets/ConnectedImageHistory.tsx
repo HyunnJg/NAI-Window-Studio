@@ -10,6 +10,7 @@ import type { PromptPreset } from '../../promptLibrary';
 import type { SceneRecipe } from '../generation/sceneRecipe';
 import type { RecipeSource } from './RecipeSourceSummary';
 import GameAssetExportEditor from './GameAssetExportEditor';
+import WorkspaceImagePicker from './WorkspaceImagePicker';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { scenesWithoutPicks } from '../generation/generationPresentation';
 
@@ -50,6 +51,7 @@ function Thumbnail({
       ([entry]) => setVisible(entry.isIntersecting),
       {
         root:
+          button.current.closest('dialog') ??
           button.current.closest('.connected-sidebar-scroll') ??
           button.current.closest('.connected-sidebar-panel'),
         rootMargin: '80px',
@@ -192,12 +194,14 @@ export default function ConnectedImageHistory({
     [scope],
   );
   const [selecting, setSelecting] = useState(false);
+  const [pickerScope, setPickerScope] = useState<typeof scope>();
   const [scene, setScene] = useState('');
   const [onlyPicked, setOnlyPicked] = useState(false);
   const [picks, setPicks] = useState<Set<string>>();
   const [pickError, setPickError] = useState('');
   const [reload, setReload] = useState(0);
   const [writing, setWriting] = useState(false);
+  const writingScope = useRef<typeof scope>();
   const [saving, setSaving] = useState(false);
   const savePending = useRef(false);
   const [assetDraft, setAssetDraft] = useState<{
@@ -209,6 +213,9 @@ export default function ConnectedImageHistory({
   }>();
   const [exportError, setExportError] = useState('');
   useEffect(() => {
+    writingScope.current = undefined;
+    setWriting(false);
+    setPickerScope(undefined);
     setAssetDraft(undefined);
     setExportError('');
   }, [scope]);
@@ -282,10 +289,11 @@ export default function ConnectedImageHistory({
       !revision ||
       !projects ||
       !picks ||
-      writing ||
+      writingScope.current ||
       !changed.length
     )
       return;
+    writingScope.current = scope;
     setWriting(true);
     setPickError('');
     try {
@@ -295,12 +303,16 @@ export default function ConnectedImageHistory({
         changed,
         picked,
       );
+      if (writingScope.current !== scope) return;
       if (reply.ok) setPicks(new Set(reply.value));
       else setPickError(projectErrorMessage(reply.code));
     } catch {
-      setPickError('선별 목록을 저장하지 못했습니다.');
+      if (writingScope.current === scope) setPickError('선별 목록을 저장하지 못했습니다.');
     } finally {
-      setWriting(false);
+      if (writingScope.current === scope) {
+        writingScope.current = undefined;
+        setWriting(false);
+      }
     }
   };
   const saveLabel =
@@ -448,6 +460,9 @@ export default function ConnectedImageHistory({
         )}
       {projects && showPickControls && (
         <div className="gallery-export" aria-label="결과 저장">
+          <button type="button" data-testid="image-picker-open"
+            disabled={disabled || !picks || !visible.length || saving || writing}
+            onClick={() => { setSelecting(true); setPickerScope(scope); }}>이미지 선별기</button>
           <button
             type="button"
             disabled={saving || writing || !picks}
@@ -600,6 +615,18 @@ export default function ConnectedImageHistory({
           }}
           onSave={save}
         />
+      )}
+      {pickerScope === scope && projectId && picks && (
+        <WorkspaceImagePicker images={[...visible].reverse()} picks={picks}
+          error={pickError} onRetry={() => setReload(n => n + 1)}
+          onClose={() => setPickerScope(undefined)}
+          onPick={image => void changePicks([image.id], !picks.has(image.id))}
+          renderCard={(image, marked, choose) => (
+            <Thumbnail key={image.id} image={image} number={images.indexOf(image) + 1}
+              selected={selected === image.id && !!selectedURL} selectedURL={selectedURL}
+              load={getLoader(image.id)} queue={queue} marked={marked} editingPicks
+              onSelect={choose} actionLabel="" disabled={disabled || saving || writing || !!pickError} />
+          )} />
       )}
       <div className="connected-history" aria-label="저장된 결과 목록">
         {!images.length && (

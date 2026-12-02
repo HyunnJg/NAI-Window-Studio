@@ -17,15 +17,11 @@ module.exports = async ({
   await click('.connected-menu summary');
   await click('[data-testid=open-legacy-import]');
   assert.equal(await evaluate('window.__legacyChunks.length'), 0);
-  await click('dialog[open] [data-testid=open-legacy]');
-  await until(() =>
-    evaluate("!!document.querySelector('[data-testid=open-preview]')"),
-  );
-  assert.ok(await evaluate('window.__legacyChunks.length > 0'));
-  await click('[data-testid=open-preview]');
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=open-legacy]')"), false);
+  await click('dialog[open] header button');
   await until(() => evaluate("!!document.querySelector('#live-model')"));
   checks.push(
-    'compatibility editor loads on first entry and returns to the workspace',
+    'the V3 importer closes directly to the workspace',
   );
   assert.ok(
     (
@@ -141,6 +137,23 @@ module.exports = async ({
   await evaluate(`(()=>{const select=document.querySelector('dialog[open] select');select.value='MaskCopy';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await until(()=>evaluate("document.querySelector('[data-testid=legacy-copy-masks]')?.matches(':enabled')"));
   }
+  await selectSource();
+  const resultSelect = 'dialog[open] select[data-testid=legacy-result-image]';
+  async function chooseResult(file) {
+    await evaluate(`(() => { const s = document.querySelector('${resultSelect}');
+      s.value = Array.from(s.options).find(o => o.textContent.endsWith(${JSON.stringify(file)})).value;
+      s.dispatchEvent(new Event('change', {bubbles:true})); })()`);
+  }
+  assert.equal(await evaluate(`Array.from(document.querySelector('${resultSelect}').options).filter(o => o.textContent.endsWith('picked.png')).length`), 1);
+  assert.ok(!(await evaluate(`document.querySelector('${resultSelect}').textContent`)).includes('../invalid.png'));
+  await chooseResult('second.png');
+  assert.match(await evaluate("document.querySelector('dialog[open]').textContent"), /상대 pending.png · 결과 미기록/);
+  await chooseResult('alternate.png');
+  assert.match(await evaluate(`document.querySelector('${resultSelect}').selectedOptions[0].textContent`), /미선별/);
+  assert.match(await evaluate("document.querySelector('dialog[open]').textContent"), /순위 2위.*상대 picked.png · 탈락/);
+  await button('작업실에서 이미지 사용');
+  await until(() => evaluate("document.querySelector('.workspace-image-filename')?.textContent === 'alternate.png'"));
+  await click('[aria-label="이미지 선택 닫기"]');
   await selectSource();
   await button('프리셋을 라이브러리에서 검토');
   await until(()=>evaluate("document.querySelector('[data-testid=library-import-all]')?.matches(':enabled')"));

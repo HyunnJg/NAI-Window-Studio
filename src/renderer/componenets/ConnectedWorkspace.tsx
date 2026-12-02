@@ -10,6 +10,7 @@ import {
   SetStateAction,
 } from 'react';
 import LegacyWorkspaceImport from './LegacyWorkspaceImport';
+import WorkspaceSplitter from './WorkspaceSplitter';
 import type { Session } from '../models/types';
 import PromptPiecePanel from './PromptPiecePanel';
 import ModelSizeControls from './ModelSizeControls';
@@ -119,7 +120,6 @@ interface Props {
   darkMode: boolean;
   onBusyChange: (busy: boolean) => void;
   onOpenAuth: () => void;
-  onOpenLegacy: (tool: 'session' | 'inpaint' | 'pieces') => void;
   onToggleTheme: () => void;
 }
 // Approval is scoped to the per-output reference count within this renderer session.
@@ -142,7 +142,6 @@ export default function ConnectedWorkspace({
   darkMode,
   onBusyChange,
   onOpenAuth,
-  onOpenLegacy,
   onToggleTheme,
 }: Props) {
   const client: GenerationClient = window.electron.generation;
@@ -1190,6 +1189,8 @@ export default function ConnectedWorkspace({
         connected
       />
       <main className="connected-body">
+        <WorkspaceSplitter side="left" />
+        <WorkspaceSplitter side="right" />
         <section className="connected-input" aria-label="생성 입력">
           <div className="connected-input-scroll" data-testid="input-scroll">
             <fieldset disabled={locked}>
@@ -2338,7 +2339,6 @@ export default function ConnectedWorkspace({
             legacySession?.name,
           ])}
           session={legacySession}
-          onOpenEditor={() => onOpenLegacy('session')}
           pieces={state.draft.pieces ?? []}
           onPieces={(pieces) => patch({ pieces })}
           onImage={receiveImage}
@@ -2371,7 +2371,7 @@ export default function ConnectedWorkspace({
             onBusyChange(busy || blocked);
           }}
           onClose={() => setLibraryRequest(undefined)}
-          onLegacy={() => onOpenLegacy('pieces')}
+          onLegacy={() => setLegacyImport(true)}
           initialId={libraryRequest.initialId}
           legacy={libraryRequest.legacy}
           onLibraryChange={acceptLibrary}
