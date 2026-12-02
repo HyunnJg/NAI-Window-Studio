@@ -9,7 +9,7 @@ import {
 import type { GameAssetRow } from '../../gameAssetExport';
 import type { PromptPreset } from '../../promptLibrary';
 import type { SceneRecipe } from '../generation/sceneRecipe';
-import type { WorkspaceScene } from '../preview/workspaceDraft';
+import type { RecipeSource } from './RecipeSourceSummary';
 import MissingExpressionDraft from './MissingExpressionDraft';
 import { emotionCuts } from '../../workspaceEmotionCuts';
 import type { ProjectImage } from '../../workspaceProject';
@@ -74,7 +74,7 @@ function AssetPreview({
 }
 
 interface Props {
-  recipeBase?: WorkspaceScene;
+  recipeBase?: RecipeSource;
   presets: PromptPreset[];
   onDraft?: (draft: SceneRecipe) => void;
   images: ProjectImage[];

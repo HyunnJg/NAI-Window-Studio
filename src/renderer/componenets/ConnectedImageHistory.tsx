@@ -8,7 +8,7 @@ import type { ProjectClient, ProjectImage } from '../../workspaceProject';
 import type { GameAssetRow } from '../../gameAssetExport';
 import type { PromptPreset } from '../../promptLibrary';
 import type { SceneRecipe } from '../generation/sceneRecipe';
-import type { WorkspaceScene } from '../preview/workspaceDraft';
+import type { RecipeSource } from './RecipeSourceSummary';
 import GameAssetExportEditor from './GameAssetExportEditor';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { scenesWithoutPicks } from '../generation/generationPresentation';
@@ -133,7 +133,7 @@ function Thumbnail({
   );
 }
 interface Props {
-  recipeBase?: WorkspaceScene;
+  recipeBase?: RecipeSource;
   presets?: PromptPreset[];
   onDraft?: (draft: SceneRecipe) => void;
   client: GenerationClient;

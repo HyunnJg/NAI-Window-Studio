@@ -33,8 +33,8 @@ import {
 
 function referenceLabel(choice: RecipeReferenceChoice | undefined) {
   if (!choice) return '찾을 수 없는 참조';
-  const { sceneName, cardNumber, card } = choice;
-  return `${sceneName} · 참조 ${cardNumber} · ${REFERENCE_ROLES[card.role]} · 강도 ${card.strength}`;
+  const { sceneLabel, cardNumber, card } = choice;
+  return `${sceneLabel} · 참조 ${cardNumber} · ${REFERENCE_ROLES[card.role]} · 강도 ${card.strength}`;
 }
 
 const storageKey = 'sdstudio.scene-recipes.v2';
@@ -52,6 +52,7 @@ export default function SceneRecipePanel({
   draftReceiver,
   presets,
   base,
+  baseLabel,
   repeats,
   onRepeats,
   vibeOpen,
@@ -66,6 +67,7 @@ export default function SceneRecipePanel({
   draftReceiver: Ref<(draft: SceneRecipe) => void>;
   presets: PromptPreset[];
   base: WorkspaceScene;
+  baseLabel: string;
   sources: WorkspaceScene[];
   canPrepare: boolean;
   repeats: number;
@@ -644,7 +646,7 @@ export default function SceneRecipePanel({
           조합 저장
         </button>
         {recipe.situations.some((row) => row.assetCharacterId) && (
-          <RecipeSourceSummary scene={base} />
+          <RecipeSourceSummary label={baseLabel} draft={base.draft} />
         )}
         <p>
           {count}씬 × {repeats}회 · {count * repeats}장

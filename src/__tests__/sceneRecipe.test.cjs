@@ -4,6 +4,7 @@ const { randomUUID } = require('crypto');
 const {
   buildRecipeScenes,
   matchRecipeScenes,
+  sceneOptionLabels,
 } = require('../renderer/generation/sceneRecipe');
 const { importPieces, expandDraft } = require('../workspacePromptPieces');
 const { MODELS, draftSize, resolveSize } = require('../workspaceCatalog');
@@ -13,6 +14,104 @@ const {
 } = require('../renderer/generation/connectedDraft');
 const base = createConnectedWorkspaceState().scenes[0];
 require.extensions['.css'] = () => {};
+test('literal scene names that include a scene number still have distinct labels', () => {
+  const scenes = ['정원', '정원', '정원 (씬 1)'].map((name) => ({
+    ...base,
+    name,
+  }));
+  assert.equal(new Set(sceneOptionLabels(scenes)).size, scenes.length);
+});
+
+test('first reference shows workspace scene and card positions while selection follows IDs', (t) => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const Panel = require('../renderer/componenets/SceneRecipePanel').default;
+  const card = { id: 'face', role: 'character', strength: 1 };
+  const outfit = { ...card, id: 'outfit' };
+  const copiedFace = { ...card, preferSameOutfit: true };
+  const scene = (id, name, reference, ...additionalReferences) => ({
+    ...base,
+    id,
+    name,
+    draft: { ...base.draft, reference, additionalReferences },
+  });
+  const first = scene('first', '정원', card);
+  const middle = scene('middle', '실내', card);
+  const last = scene('last', '정원', copiedFace, outfit);
+  const actor = {
+    kind: 'character',
+    id: 'a',
+    name: '단비',
+    prompt: 'portrait',
+    negativePrompt: '',
+  };
+  const draftReceiver = React.createRef();
+  let renderer, prepared;
+  const render = (sources) =>
+    React.createElement(Panel, {
+      base: first,
+      baseLabel: sceneOptionLabels(sources)[sources.indexOf(first)],
+      sources,
+      presets: [actor],
+      canPrepare: true,
+      repeats: 1,
+      draftReceiver,
+      onReveal() {},
+      onRepeats() {},
+      onCreate(rows) {
+        prepared = rows;
+      },
+    });
+  act(() => {
+    renderer = create(render([first, middle, last]));
+  });
+  t.after(() => act(() => renderer.unmount()));
+  act(() => {
+    renderer.root
+      .findByProps({ 'data-testid': 'scene-recipe' })
+      .props.onToggle({ currentTarget: { open: true } });
+    draftReceiver.current({
+      name: '보충 촬영',
+      styleId: '',
+      characterIds: ['a'],
+      referenceByCharacter: { a: 'face' },
+      situations: [{ name: '기쁨', setting: '', emotion: 'smile', characterId: 'a', assetCharacterId: '단비' }],
+    });
+  });
+  const options = () =>
+    new Map(
+      renderer.root
+        .findAllByType('option')
+        .map((item) => [item.props.value, item]),
+    );
+  const label = (value) => options().get(value).children.join('');
+  assert.equal(label('first/face'), '정원 (씬 1) · 참조 1 · 캐릭터 · 강도 1');
+  assert.equal(label('face'), label('first/face'));
+  assert.equal(label('middle/face'), '실내 · 참조 1 · 캐릭터 · 강도 1');
+  assert.equal(label('last/face'), '정원 (씬 3) · 참조 1 · 캐릭터 · 강도 1');
+  assert.equal(label('last/outfit'), '정원 (씬 3) · 참조 2 · 캐릭터 · 강도 1');
+  const sourceName = () => renderer.root.findByProps({ className: 'recipe-source-summary' })
+    .findByType('strong').children[0];
+  assert.equal(sourceName(), '정원 (씬 1)');
+
+  const picker = () => options().get('last/face').parent;
+  act(() => picker().props.onChange({ target: { value: 'last/face' } }));
+  act(() =>
+    renderer.update(
+      render([scene('last', '정원', outfit, copiedFace), middle, first]),
+    ),
+  );
+  assert.equal(picker().props.value, 'last/face');
+  assert.equal(sourceName(), '정원 (씬 3)');
+  assert.equal(label('last/face'), '정원 (씬 1) · 참조 2 · 캐릭터 · 강도 1');
+  act(() =>
+    renderer.root
+      .findByProps({ 'data-testid': 'prepare-recipe' })
+      .props.onClick(),
+  );
+  assert.deepEqual(prepared[0].draft.reference, copiedFace);
+});
+
 test('recipe review reuses identical scenes once each and preserves queue order', () => {
   const scene = (id, prompt = 'same') => ({
     ...base,

@@ -235,7 +235,7 @@ test('missing cuts use reviewed presets, keep export aliases and generate only m
   const presets = [actor('mina', 'Mina'), actor('other', 'Other'), { ...actor('old', 'Hero'), deleted: true }];
   const { createConnectedWorkspaceState } = require('../renderer/generation/connectedDraft');
   const base = createConnectedWorkspaceState('v5').scenes[0];
-  await g.rerender({ recipeBase: base, presets, onDraft: value => { recipe = value; } });
+  await g.rerender({ recipeBase: { label: '정원 (씬 1)', draft: base.draft }, presets, onDraft: value => { recipe = value; } });
   g.enterSelect();
   await g.click('gallery-game-assets');
   ['Mina', 'Mina', 'Hero'].forEach((id, i) => g.change('game-asset-character-' + (i + 1), id));
@@ -245,11 +245,11 @@ test('missing cuts use reviewed presets, keep export aliases and generate only m
   }
   const button = () => g.byId('copy-missing-recipe');
   const source = () => g.renderer.root.findByProps({ className: 'recipe-source-summary' });
-  assert.equal(source().findByType('strong').children[0], base.name);
-  const edited = { ...base, name: 'Evening', draft: { ...base.draft, resolution: '640x896',
+  assert.equal(source().findByType('strong').children[0], '정원 (씬 1)');
+  const edited = { label: '정원 (씬 3)', draft: { ...base.draft, resolution: '640x896',
     model: 'nai-diffusion-5-curated', reference: { id: 'a' }, additionalReferences: [{ id: 'b' }] } };
   await g.rerender({ recipeBase: edited });
-  assert.equal(source().findByType('strong').children[0], 'Evening');
+  assert.equal(source().findByType('strong').children[0], '정원 (씬 3)');
   assert.match(source().children.filter(c => typeof c === 'string').join(''), /V5 Curated · 640×896 · 씬 참조 2장/);
   act(() => g.renderer.root.findByProps({ className: 'missing-expression-draft' })
     .props.onToggle({ currentTarget: { open: true } }));
