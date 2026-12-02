@@ -29,7 +29,17 @@ $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* S
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
 $before = Install-PerUser $baseline
 node .erb/scripts/installed-update-probe.cjs $before seed-release
-powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
-if ($LASTEXITCODE -ne 0) { throw 'Interactive installer check failed' }
+& ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
+$installedIcon = Join-Path (Split-Path -Parent $before) 'resources/assets/icon.ico'
+if ((Get-FileHash -LiteralPath $installedIcon).Hash -ne (Get-FileHash -LiteralPath 'assets/icon.ico').Hash) { throw 'Installed window icon differs from the app icon' }
+$startMenu = [Environment]::GetFolderPath('Programs')
+$shell = New-Object -ComObject Shell.Application
+$shortcuts = New-Object -ComObject WScript.Shell
+$links = @(Get-ChildItem -LiteralPath $startMenu -Recurse -File -Filter '*SDStudio*.lnk' | Where-Object {
+    $link = $shell.Namespace($_.DirectoryName).ParseName($_.Name)
+    $shortcuts.CreateShortcut($_.FullName).TargetPath -eq $before -and
+        $link.ExtendedProperty('System.AppUserModel.ID') -eq 'io.github.hyunnjg.sdstudio'
+})
+if ($links.Count -lt 1) { throw 'Start menu shortcut does not identify the installed workspace' }
 node .erb/scripts/installed-update-probe.cjs $before open-release
 Write-Output "Verified installer SHA-256 $((Get-FileHash -LiteralPath $candidate[0].FullName).Hash)"
