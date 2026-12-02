@@ -13,14 +13,44 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
   if (seed) {
     // Import one synthetic V3 pick through the published app, without a generation request.
     const root = path.join(process.env.APPDATA, 'SDStudio-HyunnJg', 'SDStudio');
-    const output = path.join(root, 'outs', 'ReleaseFixture', '기쁨');
-    fs.mkdirSync(output, { recursive: true });
+    const images = await evaluate(`(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 896;
+      const ctx = canvas.getContext('2d');
+      return ['#376486', '#935a36', '#517343', '#000000'].map((color, i) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (i === 3) {
+          ctx.fillStyle = 'white';
+          ctx.fillRect(160, 224, 320, 448);
+        }
+        return canvas.toDataURL('image/png').split(',')[1];
+      });
+    })()`);
+    const paths = [
+      'outs/ReleaseFixture/기쁨/pick.png',
+      'outs/ReleaseFixture/저녁/dusk.png',
+      'vibes/ReleaseFixture/source.png',
+      'vibes/ReleaseFixture/mask.png',
+    ];
+    paths.forEach((relative, i) => {
+      const target = path.join(root, relative);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, Buffer.from(images[i], 'base64'), { flag: 'wx' });
+    });
     fs.mkdirSync(path.join(root, 'projects'), { recursive: true });
-    const png = await evaluate("document.createElement('canvas').toDataURL('image/png').split(',')[1]");
-    fs.writeFileSync(path.join(output, 'pick.png'), Buffer.from(png, 'base64'), { flag: 'wx' });
     fs.writeFileSync(path.join(root, 'projects', 'ReleaseFixture.json'), JSON.stringify({
-      version: 1, scenes: { happy: { name: '기쁨', resolution: 'custom', resolutionWidth: 640,
-        resolutionHeight: 896, slots: [[{ prompt: 'garden' }]], mains: ['pick.png'] } },
+      version: 1,
+      scenes: {
+        happy: { name: '기쁨', resolution: 'custom', resolutionWidth: 640,
+          resolutionHeight: 896, slots: [[{ prompt: 'garden' }]], mains: ['pick.png'] },
+        dusk: { name: '저녁', resolution: 'custom', resolutionWidth: 640,
+          resolutionHeight: 896, slots: [[{ prompt: '<조명.노을>' }]], mains: [] },
+      },
+      library: { 조명: { version: 1, name: '조명', pieces: [{ name: '노을', prompt: 'sunset' }] } },
+      inpaints: { repair: { type: 'inpaint', name: '부분 수정', workflowType: 'SDInpaint',
+        preset: { image: 'source.png', mask: 'mask.png', prompt: 'garden' } } },
     }), { flag: 'wx' });
     const snapshot = await evaluate(`(async () => {
       const { projects, generation, promptLibrary } = window.electron;
