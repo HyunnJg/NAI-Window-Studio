@@ -1544,6 +1544,7 @@ app.on('web-contents-created', (_event, contents) => {
         checks.push(
           'post-response storage fault retains result; explicit new-project save preserves original lock/PNG and adds the received PNG without a fourth request',
         );
+        await until(() => evaluate("!!document.querySelector('[data-testid=result-create-scene]:enabled')"));
         await click('[data-testid=result-create-scene]');
         await until(() => evaluate("document.querySelector('#live-scene').length === 2 && !document.querySelector('#live-steps').matches(':disabled')"));
         await fill('#live-steps', '23');

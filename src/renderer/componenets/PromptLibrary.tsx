@@ -20,6 +20,7 @@ import type {
 } from '../../promptLibrary';
 import {
   applyPromptPreset,
+  presetContent,
   presetFromDraft,
   LIBRARY_LIMITS,
 } from '../../promptLibrary';
@@ -42,15 +43,6 @@ interface Props {
   onLibraryChange?: (snapshot: LibrarySnapshot) => void;
   onGuard: (blocked: boolean) => void;
 }
-const contentOf = (p: PresetContent): PresetContent => ({
-  kind: p.kind,
-  name: p.name,
-  prompt: p.prompt,
-  negativePrompt: p.negativePrompt,
-  ...(p.kind === 'main'
-    ? { qualityTags: p.qualityTags, ucPreset: p.ucPreset }
-    : {}),
-});
 const messages = {
   LIBRARY_INPUT: '이름과 입력·적용 항목을 확인해 주세요.',
   LIBRARY_LIMIT:
@@ -163,7 +155,7 @@ export default function PromptLibrary({
           (item) => item.id === initialId && !item.deleted,
         );
         if (entry) {
-          const content = contentOf(entry);
+          const content = presetContent(entry);
           setEditor(content);
           setBaseline(JSON.stringify(content));
           setEditorId(entry.id);
@@ -179,7 +171,7 @@ export default function PromptLibrary({
     };
   }, [client, invoke, initialId]);
   const openEditor = (content: PresetContent, id?: string) => {
-    const value = contentOf(content);
+    const value = presetContent(content);
     setEditor(value);
     setBaseline(JSON.stringify(value));
     setEditorId(id);

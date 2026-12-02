@@ -105,6 +105,16 @@ export function validatePreset(
   }
   return structuredClone(value) as PresetContent | PromptPreset;
 }
+export const presetContent = (p: PresetContent): PresetContent => ({
+  kind: p.kind,
+  name: p.name,
+  prompt: p.prompt,
+  negativePrompt: p.negativePrompt,
+  ...(p.kind === 'main'
+    ? { qualityTags: p.qualityTags, ucPreset: p.ucPreset }
+    : {}),
+});
+
 export function presetFromDraft(
   draft: WorkspaceDraft,
   kind: PresetKind,

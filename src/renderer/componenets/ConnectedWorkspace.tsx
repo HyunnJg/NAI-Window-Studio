@@ -91,7 +91,7 @@ import type {
 } from '../../workspaceReference';
 import { hasActiveCharacterPrompt } from '../../workspaceCharacterInput';
 
-import { applyPromptPreset } from '../../promptLibrary';
+import { applyPromptPreset, presetContent } from '../../promptLibrary';
 import type {
   PresetKind,
   PromptPreset,
@@ -1117,7 +1117,7 @@ export default function ConnectedWorkspace({
         onChange={(event) => {
           const preset = entries.find((entry) => entry.id === event.target.value);
           if (!preset) return;
-          const next = applyPromptPreset(state.draft, preset, {
+          const next = applyPromptPreset(state.draft, presetContent(preset), {
             mode: 'replace',
             prompt: true,
             negative: true,
