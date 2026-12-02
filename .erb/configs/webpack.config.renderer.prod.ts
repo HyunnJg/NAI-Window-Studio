@@ -22,7 +22,7 @@ const mobile = process.env.SDSTUDIO_RENDERER_TARGET === 'mobile';
 if (!mobile) deleteSourceMaps();
 
 const configuration: webpack.Configuration = {
-  devtool: 'source-map',
+  devtool: mobile ? false : 'source-map',
 
   mode: 'production',
 
@@ -50,7 +50,7 @@ const configuration: webpack.Configuration = {
             loader: 'css-loader',
             options: {
               modules: true,
-              sourceMap: true,
+              sourceMap: !mobile,
               importLoaders: 1,
             },
           },

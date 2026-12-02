@@ -32,6 +32,12 @@ if (Test-Path -LiteralPath $defaultDirectory) { throw 'First-install preview req
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory $defaultDirectory -PreviewFirstInstall
 $before = Install-PerUser $baseline
 node .erb/scripts/installed-update-probe.cjs $before seed-release
+$legacyRoot = Join-Path $env:APPDATA 'SDStudio-HyunnJg/SDStudio'
+$legacyFiles = @(
+    (Join-Path $legacyRoot 'projects/ReleaseFixture.json')
+    (Join-Path $legacyRoot 'outs/ReleaseFixture/기쁨/pick.png')
+)
+$originals = Get-FileHash -Algorithm SHA256 -LiteralPath $legacyFiles
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
 $installedIcon = Join-Path (Split-Path -Parent $before) 'resources/assets/icon.ico'
 if ((Get-FileHash -LiteralPath $installedIcon).Hash -ne (Get-FileHash -LiteralPath 'assets/icon.ico').Hash) { throw 'Installed window icon differs from the app icon' }
@@ -45,4 +51,10 @@ $links = @(Get-ChildItem -LiteralPath $startMenu -Recurse -File -Filter '*SDStud
 })
 if ($links.Count -lt 1) { throw 'Start menu shortcut does not identify the installed workspace' }
 node .erb/scripts/installed-update-probe.cjs $before open-release
+foreach ($original in $originals) {
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
+        throw "Legacy fixture changed during update: $($original.Path)"
+    }
+}
+Write-Output 'Verified original V3 session JSON and PNG after updating and reopening the workspace.'
 Write-Output "Verified installer SHA-256 $((Get-FileHash -LiteralPath $candidate[0].FullName).Hash)"

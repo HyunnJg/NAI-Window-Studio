@@ -6,6 +6,8 @@ rc.5 앱 소스 ZIP에는 데스크톱 빌드에 필요한 `externals/capacitor-
 
 ## 데스크톱과 Android 화면 빌드
 
+공개 배포 대상은 Windows x64다. Android 웹 번들은 구 편집기를 유지·검증하는 개발용이다. 루트 `index.html`은 모바일 진입점 `src/renderer/mobile.tsx`를 가리킨다. 데스크톱 개발 서버와 프로덕션 빌드는 webpack에서 `src/renderer/index.tsx`를 사용한다.
+
 `npm run build`는 데스크톱 작업실을 `release/app/dist/renderer`에 만든다. Android용 웹 화면은 `npm run build:mobile`로 `release/build/mobile-web`에 만든 후 `npx cap sync android`로 복사한다. 개발 서버에서 Android 화면을 제공할 때는 해당 모바일 화면 주소를 `SDSTUDIO_MOBILE_DEV_URL`로 지정하고 동기화한다. 기본 설정은 기기에 포함된 웹 화면을 사용한다.
 
 ## 게임 자산 ZIP의 assets.json

@@ -2,7 +2,11 @@
 
 NovelAI로 여러 씬을 반복 생성하고, 마음에 드는 컷을 선별해 PNG나 ZIP으로 저장하는 데스크톱 작업실입니다.
 
+현재 공개 프리릴리스는 Windows x64용입니다. Android 화면은 개발용으로 유지합니다.
+
 **구 V3 세션이 있다면 업데이트 전에** 공개 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. 이미 작업실에 저장한 프로젝트는 새 버전에서 바로 열 수 있습니다. [Windows rc.5 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.5)
+
+덮어 설치 후에도 구 세션 JSON과 원본 PNG는 기존 저장 폴더에 남습니다. 포크의 기본 Windows 경로는 `%APPDATA%\SDStudio-HyunnJg\SDStudio`이며, 세션은 `projects`, 생성 이미지는 `outs`에 있습니다.
 
 ![씬 세 개를 연 SDStudio 작업실. 왼쪽에 프롬프트, 가운데에 등대 그림, 오른쪽에 반복 예약과 결과 목록이 보입니다.](docs/images/desktop-workspace.png)
 
