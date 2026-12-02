@@ -90,7 +90,17 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
     await waitFor(`!!${element} && !${element}.disabled`);
     await evaluate(`${element}.click()`);
   }
-  await click('.gallery-export button[aria-pressed]');
+  await click('[data-testid=manage-recipe]');
+  await waitFor("!!document.querySelector('[data-testid=scene-recipe-editor]')");
+  await evaluate(`(() => {
+    const stored = document.querySelector('[data-testid=scene-recipe-editor] select');
+    stored.value = '저녁 촬영';
+    stored.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await waitFor("document.querySelector('[data-testid=scene-recipe-editor] input')?.value === '저녁 촬영'");
+  await click('[data-testid=library-close]');
+  await waitFor("document.querySelector('.connected-results .workspace-results-tray')?.open");
+  await click('.workspace-result-scroll .gallery-export button[aria-pressed]');
   await click('[data-testid=gallery-game-assets]');
   await click('.game-asset-coverage summary');
   await evaluate(`(() => {

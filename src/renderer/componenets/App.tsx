@@ -251,7 +251,7 @@ export const App = observer(() => {
         return backend.renderDraftPreview(request, scenario);
       }} />
   ) : window.electron && previewOpen ? (
-    <ConnectedWorkspace legacySession={appState.curSession ?? undefined} state={workspace} setState={setWorkspace} project={project}
+    <ConnectedWorkspace state={workspace} setState={setWorkspace} project={project}
       projectLocked={!!projectView.operation || projectClosing} darkMode={darkMode}
       onBusyChange={value => { singlePreviewBusy.current = value; }}
       onOpenAuth={() => setAuthOpen(true)}

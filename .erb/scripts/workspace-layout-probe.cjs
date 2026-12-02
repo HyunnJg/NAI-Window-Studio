@@ -66,10 +66,9 @@ exports.checkEditor = async ({
   await evaluate(
     "document.querySelector('[data-testid=input-scroll]').scrollTop=0",
   );
-  // Enable the right queue panel explicitly, rather than clicking invisible controls.
-  await evaluate(
-    "document.querySelector('#live-queue-details').scrollIntoView({block:'nearest'})",
-  );
+  assert.ok(await evaluate("document.querySelector('#connected-sidebar').contains(document.querySelector('#live-queue-details'))"));
+  assert.ok(await evaluate("document.querySelector('.connected-results .workspace-results-tray')?.open"));
+  assert.equal(await evaluate("!!document.querySelector('#connected-sidebar .connected-history')"), false);
   checks.push(
     'prompt tabs retain text; daily AI controls remain visible and extra settings collapse; Generate remains reachable while editor scrolls',
   );
@@ -83,12 +82,11 @@ exports.checkGallery = async ({
   profile,
   sourceProjectId,
 }) => {
-  // The gallery read probe requires the desktop sidebar; headless displays may start below1100px.
-  const initial = await evaluate("({width:innerWidth,sidebar:getComputedStyle(document.querySelector('#connected-sidebar')).display})");
-  BrowserWindow.fromWebContents(contents).setSize(1400, 900);
+  // Exercise the result tray and the automation column together at desktop width.
+  BrowserWindow.fromWebContents(contents).setContentSize(1400, 900);
   await until(() => evaluate('innerWidth===1400'));
   assert.notEqual(await evaluate("getComputedStyle(document.querySelector('#connected-sidebar')).display"), 'none');
-  checks.push(`gallery desktop viewport initialized from ${initial.width}px/${initial.sidebar}`);
+  checks.push('desktop viewport shows the results tray beneath the canvas and the automation column');
   // Thirty record UUIDs deliberately reuse one synthetic PNG: this measures IPC scheduling, not disk throughput.
   const root = path.join(profile, 'projects-v1');
   const source = JSON.parse(
@@ -144,9 +142,19 @@ exports.checkGallery = async ({
     await until(() =>
       evaluate("document.querySelectorAll('[data-image-id]').length===30"),
     );
-    await evaluate(
-      "document.querySelector('.connected-sidebar-scroll').scrollTop=200",
-    );
+    const scroller = '.workspace-result-scroll';
+    const visibleThumbnailIds = () => evaluate(`(() => {
+      const root = document.querySelector('${scroller}').getBoundingClientRect();
+      return Array.from(document.querySelectorAll('${scroller} [data-image-id]'))
+        .filter(card => {
+          const r = card.getBoundingClientRect();
+          return r.top <= root.bottom + 80 && r.bottom >= root.top - 80;
+        }).map(card => card.dataset.imageId);
+    })()`);
+    const initialAllowed = new Set(await visibleThumbnailIds());
+    initialAllowed.add(fixture.images.at(-1).id); // Full-size canvas.
+    await evaluate("document.querySelector('.workspace-result-scroll .connected-history').scrollIntoView({block:'start'})");
+    for (const id of await visibleThumbnailIds()) initialAllowed.add(id);
     await until(() =>
       evaluate(
         "document.querySelectorAll('.connected-thumbnail img').length>=2",
@@ -154,21 +162,22 @@ exports.checkGallery = async ({
     );
     await pause();
     assert.ok(
-      reads.length > 0 && reads.length < 10,
-      `Initial visible reads ${reads.length}`,
+      reads.length > 0 && reads.every(id => initialAllowed.has(id)),
+      `Initial reads stay within the visible rows and the canvas (${reads.length})`,
     );
     assert.ok(
       !reads.includes(fixture.images[0].id),
       'offscreen oldest PNG is not fetched',
     );
     const firstReads = reads.length;
-    assert.ok(await evaluate('window.__layoutURLs.size<10'));
+    assert.ok(await evaluate('window.__layoutURLs.size') <= initialAllowed.size);
     await evaluate(
-      "document.querySelector('.connected-sidebar-scroll').scrollTop=100000",
+      "document.querySelector('.workspace-result-scroll').scrollTop=100000",
     );
     await until(() => reads.includes(fixture.images[0].id));
     await pause();
-    assert.ok(reads.length < 20, `Scrolled visible reads ${reads.length}`);
+    const visibleAfterScroll = new Set([...initialAllowed, ...await visibleThumbnailIds()]);
+    assert.ok(reads.every(id => visibleAfterScroll.has(id)), `Scrolled visible reads ${reads.length}`);
     await click(`[data-image-id="${fixture.images[0].id}"]`);
     await until(() =>
       evaluate(
@@ -187,9 +196,10 @@ exports.checkGallery = async ({
     await require('./workspace-selection-probe.cjs')({ contents, evaluate, click, until });
     const window = BrowserWindow.fromWebContents(contents);
     window.setMinimumSize(360, 500);
-    window.setSize(390, 844);
+    window.setContentSize(390, 844);
     await until(() => evaluate('innerWidth===390'));
-    // Current pane initially input; select a thumbnail to switch to canvas on small screens.
+    if (await evaluate("getComputedStyle(document.querySelector('.connected-results')).display === 'none'"))
+      await click('.connected-mobile-switch');
     await click(`[data-image-id="${fixture.images[0].id}"]`);
     assert.equal(
       await evaluate(
@@ -226,12 +236,12 @@ exports.checkGallery = async ({
       'flex',
     );
     await evaluate(
-      'document.querySelector(\'[aria-label="결과·씬 패널 닫기"]\').click()',
+      'document.querySelector(\'[aria-label="자동화 패널 닫기"]\').click()',
     );
     checks.push(
       '390px editor/canvas switch and sidebar drawer retain reachable fixed Generate with no horizontal overflow',
     );
-    window.setSize(1400, 900);
+    window.setContentSize(1400, 900);
     await until(() => evaluate('innerWidth===1400'));
     // Let resize/intersection-triggered reads settle before measuring the copy transition.
     let stable = 0;
@@ -275,7 +285,7 @@ exports.checkGallery = async ({
       'copy keeps image UUIDs but unkeyed gallery prop transition reads only the new project, not cached old project loaders',
     );
     await evaluate(
-      "document.querySelector('.connected-sidebar-scroll').scrollTop=0",
+      "document.querySelector('.workspace-result-scroll').scrollTop=0",
     );
     await click('[data-testid=project-new]');
     await until(() => evaluate('window.__layoutURLs.size===0'));

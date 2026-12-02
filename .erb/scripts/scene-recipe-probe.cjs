@@ -21,50 +21,33 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     '896',
   );
   await click('.connected-model-settings fieldset button');
-  await click('.workspace-pieces summary');
-  await evaluate(`(() => {
-    const input = document.querySelector('.workspace-pieces input');
-    const dt = new DataTransfer();
-    dt.items.add(new File([JSON.stringify({name:'art',pieces:[{name:'coat',prompt:'red coat\\n \\nblue coat\\n',multi:true}]})],'pieces.json'));
-    input.files = dt.files; input.dispatchEvent(new Event('change',{bubbles:true}));
-  })()`);
-  await until(() =>
-    evaluate("!!document.querySelector('[data-testid=apply-piece-import]')"),
-  );
-  assert.match(
-    await evaluate(
-      "document.querySelector('[data-testid=apply-piece-import]').textContent",
-    ),
-    /빈 줄 2개 제외/,
-  );
-  await click('[data-testid=apply-piece-import]');
-  await click('.workspace-pieces details summary');
-  await fill('[aria-label="조각 이름"]', 'art.weather');
-  await click('.workspace-pieces details input[type=checkbox]');
-  await fill('[aria-label="조각 내용"]', '{rain|snow}\n \n');
-  assert.match(
-    await evaluate(
-      "document.querySelector('.workspace-pieces details').textContent",
-    ),
-    /빈 줄 2개 제외/,
-  );
+  await click('[data-testid=open-wildcards]');
+  assert.equal(await evaluate("!!document.querySelector('.workspace-pieces input[type=file]')"), false);
+  await fill('[aria-label="조각 이름"]', 'art.coat');
+  await click('.workspace-pieces input[type=checkbox]');
+  await fill('[aria-label="조각 내용"]', 'red coat\n \nblue coat\n');
+  assert.match(await evaluate("document.querySelector('.workspace-pieces').textContent"), /빈 줄 2개 제외/);
   await click('[data-testid=save-scene-piece]');
-  await until(() =>
-    evaluate(
-      "document.querySelector('.workspace-pieces select').value==='art.weather'",
-    ),
-  );
-  assert.equal(
-    await evaluate(
-      'document.querySelector(\'[aria-label="조각 내용"]\').value',
-    ),
-    '{rain|snow}',
-  );
+  await select('.workspace-pieces select', '');
+  await fill('[aria-label="조각 이름"]', 'art.weather');
+  await click('.workspace-pieces input[type=checkbox]');
+  await fill('[aria-label="조각 내용"]', '{rain|snow}\n \n');
+  await click('[data-testid=save-scene-piece]');
+  await until(() => evaluate("document.querySelector('.workspace-pieces select').value === 'art.weather'"));
+  assert.equal(await evaluate("document.querySelector('.workspace-pieces textarea').value"), '{rain|snow}');
+  await click('.workspace-pieces > button:first-of-type');
+  await click('.workspace-pieces > button:nth-of-type(2)');
+  await click('[data-testid=library-close]');
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), '<art.coat>, <art.weather>');
   await select('#live-seed-mode', 'fixed');
   await fill('#live-seed', '7');
-  await fill('#live-prompt', '<art.coat>, <art.weather>');
-  await click('[data-testid=scene-recipe] summary');
-  await fill('[data-testid=scene-recipe] input', 'Recipe');
+  const panel = '[data-testid=scene-recipe-editor]';
+  const openEditor = () => click('[data-testid=manage-recipe]');
+  const closeEditor = () => click('[data-testid=library-close]');
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=scene-recipe] input')"), false);
+  await openEditor();
+  assert.equal(await evaluate("document.querySelector('[data-testid=manage-tab-recipes]').getAttribute('aria-pressed')"), 'true');
+  await fill(panel + ' input', 'Recipe');
   const legacy = JSON.stringify([
     {
       name: 'Legacy',
@@ -81,24 +64,25 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     await evaluate("localStorage.getItem('sdstudio.scene-recipes.v1')"),
     legacy,
   );
-  await select('[data-testid=scene-recipe] select', 'Legacy');
+  await select(panel + ' select', 'Legacy');
   await until(() =>
     evaluate(
-      "document.querySelector('[data-testid=scene-recipe] input').value==='Legacy'",
+      "document.querySelector('[data-testid=scene-recipe-editor] input').value==='Legacy'",
     ),
   );
-  await select('[data-testid=scene-recipe] select', ' ');
+  await select(panel + ' select', ' ');
   await until(() =>
     evaluate(
-      "document.querySelector('[data-testid=scene-recipe] input').value===''",
+      "document.querySelector('[data-testid=scene-recipe-editor] input').value===''",
     ),
   );
-  await select('[data-testid=scene-recipe] select', 'Recipe');
+  await select(panel + ' select', 'Recipe');
   await until(() =>
     evaluate(
-      "document.querySelector('[data-testid=scene-recipe] input').value==='Recipe'",
+      "document.querySelector('[data-testid=scene-recipe-editor] input').value==='Recipe'",
     ),
   );
+  await closeEditor();
   checks.push('named recipe reloads from profile storage');
   await fill('#live-interval', '0');
   await fill('#live-repeats', '2');
@@ -134,7 +118,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
       )),
   );
   checks.push(
-    'two V3 custom-size requests used the imported multi-line piece and resolved choice; both originals saved',
+    'two V3 custom-size requests used the saved multi-line piece and resolved choice; both originals saved',
   );
 
   await select('#live-model', 'nai-diffusion-5-full');
@@ -155,16 +139,16 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   );
   await click('[data-testid=image-use-variation]');
   await until(() =>
-    evaluate("!!document.querySelector('[data-testid=reference-panel] img') && !document.querySelector('[data-testid=add-recipe-cut]').matches(':disabled')"),
+    evaluate("!!document.querySelector('[data-testid=reference-panel] img') && !document.querySelector('[data-testid=manage-recipe]').matches(':disabled')"),
   );
-  const panel = '[data-testid=scene-recipe]';
+  await openEditor();
   await select(panel + ' select', ' ');
   await fill(panel + ' input', 'Named cuts');
   await click('[data-testid=add-recipe-cut]');
   await click('[data-testid=capture-cut]');
   assert.equal(
     await evaluate(
-      "document.querySelector('[data-testid=scene-recipe] textarea').value",
+      "document.querySelector('[data-testid=scene-recipe-editor] textarea').value",
     ),
     'folded arms',
   );
@@ -175,10 +159,11 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   await select(panel + ' select', 'Named cuts');
   assert.equal(
     await evaluate(
-      "document.querySelector('[data-testid=scene-recipe] textarea').value",
+      "document.querySelector('[data-testid=scene-recipe-editor] textarea').value",
     ),
     'at the desk, reading a letter',
   );
+  await closeEditor();
   await click('[data-testid=prepare-recipe]');
   await until(() =>
     evaluate("!!document.querySelector('[data-testid=queue-confirm] li')"),
@@ -193,7 +178,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     'legacy recipe stays readable; named cut, paragraph replacement and I2I strength reload into queue confirmation without a send',
   );
   await click('[data-testid=queue-confirm] button:last-of-type');
-  await select(panel + ' select', ' ');
+  await select('[data-testid=scene-recipe] select', ' ');
   await fill('#live-repeats', '1');
   await click('[data-testid=open-vibe-editor]');
   const assistant = '[data-testid=recipe-assistant]';
@@ -356,10 +341,12 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     await evaluate("document.querySelector('#live-repeats').value"),
     '2',
   );
+  await openEditor();
   await fill(
     panel + ' > fieldset > fieldset:last-of-type textarea',
     'relieved, soft smile',
   );
+  await closeEditor();
   await click('[data-testid=prepare-recipe]');
   await until(() =>
     evaluate("!!document.querySelector('[data-testid=queue-confirm]')"),
@@ -375,6 +362,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     'Gemini key entry, three proposed cuts, explicit apply, editable character text and six-image queue review without extra generation',
   );
   await click('[data-testid=queue-confirm] button:last-of-type');
+  await openEditor();
   await select(panel + ' select', 'Named cuts');
   await click('[data-testid=delete-recipe]');
   await click('[aria-label="조합 삭제 확인"] button:last-child');
@@ -382,6 +370,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     "JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2')).map(row => row.name)",
   );
   assert.ok(!stored.includes('Named cuts') && stored.includes('Legacy'));
+  await closeEditor();
   const count = await evaluate("document.querySelector('#live-scene').length");
   await click('[data-testid=manage-scene]');
   await click('[data-testid=remove-scene]');
@@ -394,61 +383,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     'removed one saved recipe and one workspace scene with confirmation',
   );
 
-  const sessionPath = require('node:path').join(process.env.SDSTUDIO_USER_DATA_DIR,'SDStudio','projects','Bridge.json');
-  const sessionBefore = require('node:fs').readFileSync(sessionPath);
-  const bridge = 'dialog[aria-label="V3 자료 가져오기"]';
-  await click('.connected-menu summary');
-  for (const [type, scene, name] of [
-    ['scene', 'Test', 'favorite.png'],
-    ['inpaint', 'Retouch', 'output.png'],
-  ]) {
-    await click('[data-testid=open-legacy-import]');
-    await until(() =>
-      evaluate(
-        "!!document.querySelector('dialog[aria-label=\"V3 자료 가져오기\"] select option[value=Bridge]') || Array.from(document.querySelectorAll('dialog[aria-label=\"V3 자료 가져오기\"] select option')).some(o=>o.value==='Bridge')",
-      ),
-    );
-    await select(bridge + ' select', 'Bridge');
-    await until(() =>
-      evaluate(
-        '!!document.querySelector(\'dialog[aria-label="V3 자료 가져오기"] fieldset\')',
-      ),
-    );
-    if (type === 'scene') {
-      await select(bridge + ' [data-testid=legacy-piece-import] select', 'Sky');
-      await click(bridge + ' [data-testid=legacy-piece-import] button');
-      await until(() =>
-        evaluate(
-          "document.querySelector('dialog[aria-label=\"V3 자료 가져오기\"] [role=status]').textContent.includes('1개 추가')",
-        ),
-      );
-      await click(bridge + ' [data-testid=legacy-piece-import] button');
-      assert.match(
-        await evaluate(
-          'document.querySelector(\'dialog[aria-label="V3 자료 가져오기"] [role=status]\').textContent',
-        ),
-        /같은 이름 1개 유지/,
-      );
-    }
-    await select(
-      bridge + ' fieldset:last-of-type select',
-      JSON.stringify([type, scene, name]),
-    );
-    await click(bridge + ' fieldset:last-of-type button');
-    await until(() =>
-      evaluate("!!document.querySelector('[data-testid=image-choice]')"),
-    );
-    assert.equal(
-      await evaluate(
-        "document.querySelector('.workspace-image-filename').textContent",
-      ),
-      name,
-    );
-    await click('[data-testid=image-choice] header button');
-  }
-  checks.push(
-    'V3 session pieces merge once; favorite and inpaint PNGs open without modifying the original session',
-  );
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=open-legacy-import]')"), false);
   await click('[data-testid=project-save]');
   await until(() =>
     evaluate(
@@ -462,8 +397,6 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     projects.value[0].id,
     'project.json',
   );
-  assert.deepEqual(require('node:fs').readFileSync(sessionPath),sessionBefore);
-  assert.equal(require('node:fs').existsSync(sessionPath+'.bak'),false);
   const saved = JSON.parse(require('node:fs').readFileSync(manifest));
   assert.equal(saved.images.length, 2);
   assert.equal(saved.scenes.length, count - 1);

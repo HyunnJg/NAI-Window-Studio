@@ -2,9 +2,13 @@ const assert = require('node:assert/strict');
 
 module.exports = async function checkSelection({ contents, evaluate, click, until }) {
   const picker = '.workspace-image-picker';
-  const count = () => evaluate("document.querySelectorAll('.connected-history .gallery-mark[data-picked=true]').length");
+  const count = () => evaluate("document.querySelectorAll('.workspace-result-scroll .connected-history .gallery-mark[data-picked=true]').length");
   const previous = await count();
-  await click('[data-testid=image-picker-open]');
+  await click('.workspace-results-tray > summary');
+  assert.equal(await evaluate("document.querySelector('.workspace-result-scroll').checkVisibility()"), false);
+  await click('.workspace-results-tray > summary');
+  await until(() => evaluate("document.querySelector('.workspace-result-scroll [data-testid=image-picker-open]').checkVisibility()"));
+  await click('.workspace-result-scroll [data-testid=image-picker-open]');
   await until(() => evaluate("!!document.querySelector('.workspace-image-picker[open] img')"));
   const ids = await evaluate("Array.from(document.querySelectorAll('.image-picker-grid [data-image-id][aria-pressed=false]'), e => e.dataset.imageId)");
   assert.ok(ids.length >= 2, 'fixture has two unmarked results');

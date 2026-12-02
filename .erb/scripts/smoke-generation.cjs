@@ -4,14 +4,15 @@ const fs = require('node:fs'),
   assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const headless = process.env.SDSTUDIO_SMOKE_HEADLESS === '1';
-if (process.platform !== 'linux' || (!headless && !process.env.DISPLAY))
-  throw Error('Requires Linux X11 or explicit SDSTUDIO_SMOKE_HEADLESS=1');
+const windows = process.platform === 'win32';
+if (!windows && (process.platform !== 'linux' || (!headless && !process.env.DISPLAY)))
+  throw Error('Requires Windows or Linux with X11 or SDSTUDIO_SMOKE_HEADLESS=1');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sdstudio-generation-ui-'));
 const original = path.join(root, 'original');
 fs.mkdirSync(original);
 const reports = [];
 try {
-  for (const phase of process.argv[2] === 'scope' ? ['scope-start','scope-open'] : ['recipe','inpaint'].includes(process.argv[2]) ? [process.argv[2]] : [
+  for (const phase of process.argv[2] === 'scope' ? ['scope-start','scope-open'] : ['recipe','inpaint','empty'].includes(process.argv[2]) ? [process.argv[2]] : [
     ['queue', 'queue-errors', 'characters', 'reference', 'img2img', 'trash'].includes(process.argv[2])
       ? process.argv[2]
       : 'create',
@@ -26,7 +27,7 @@ try {
         '-r',
         path.resolve('.erb/scripts/generation-ui-harness.cjs'),
         path.resolve('release/app/dist/main/main.js'),
-        `--ozone-platform=${headless ? 'headless' : 'x11'}`,
+        ...(!windows ? [`--ozone-platform=${headless ? 'headless' : 'x11'}`] : []),
         ...(process.env.SDSTUDIO_SMOKE_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
         '--disable-gpu',
       ],
@@ -36,6 +37,7 @@ try {
         env: {
           ...process.env,
           XDG_CONFIG_HOME: original,
+          SDSTUDIO_SMOKE_APP_DATA: original,
           SDSTUDIO_USER_DATA_DIR: path.join(root, 'profile'),
           SDSTUDIO_OFFLINE: phase === 'offline' ? '1' : '0',
           SDSTUDIO_MOCK_BACKEND: '0',

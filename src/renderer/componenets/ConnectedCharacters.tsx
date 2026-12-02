@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 /* eslint react/require-default-props: off, jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useState } from 'react';
 import type {
@@ -13,6 +14,7 @@ interface Props {
   draft: WorkspaceDraft;
   onChange: (patch: Partial<WorkspaceDraft>) => void;
   onPreset?: (id?: string) => void;
+  quickPreset?: (id: string) => ReactNode;
   presetLabels?: Record<string, string>;
   presetCount?: number;
 }
@@ -21,6 +23,7 @@ export default function ConnectedCharacters({
   draft,
   onChange,
   onPreset,
+  quickPreset,
   presetLabels = {},
   presetCount = 0,
 }: Props) {
@@ -182,6 +185,7 @@ export default function ConnectedCharacters({
                   </button>
                 </div>
               </header>
+              {quickPreset?.(c.id)}
               {onPreset && (
                 <button
                   type="button"

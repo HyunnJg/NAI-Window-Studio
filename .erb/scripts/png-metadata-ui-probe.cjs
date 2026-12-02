@@ -151,7 +151,7 @@ module.exports = async ({ contents, evaluate, click, until, checks }) => {
   assert.equal(await evaluate("document.querySelectorAll('[data-import-field]:checked').length"), 5);
   const window = BrowserWindow.fromWebContents(contents);
   window.setMinimumSize(360, 500);
-  window.setSize(390, 844);
+  window.setContentSize(390, 844);
   await until(() => evaluate('innerWidth===390'));
   assert.equal(
     await evaluate(
@@ -257,6 +257,6 @@ module.exports = async ({ contents, evaluate, click, until, checks }) => {
   checks.push(
     'closing a read in progress discards late metadata and leaves the replacement project unchanged',
   );
-  window.setSize(1400, 900);
+  window.setContentSize(1400, 900);
   await until(() => evaluate('innerWidth===1400'));
 };

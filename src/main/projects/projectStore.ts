@@ -36,14 +36,11 @@ import type {
   ProjectContent,
   WorkspaceProject,
   ProjectSnapshot,
-  LegacyScenePage,
   ProjectImageInput,
   ProjectListing,
   ResultTrashReport,
 } from '../../workspaceProject';
 import { validatePNGBytes } from '../nai/imageResponse';
-import legacyMasks from './legacyMasks';
-import legacyScene from './legacyScene';
 
 const hash = (bytes: Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex');
@@ -561,162 +558,6 @@ export class ProjectStore {
         referenceSourceId,
       ),
     );
-  }
-
-  copyLegacyScene(
-    legacyRoot: string,
-    name: string,
-    key: string,
-    withPicks: boolean,
-    page?: LegacyScenePage,
-  ): ProjectSnapshot {
-    return io(() => {
-      const source = legacyScene(legacyRoot, name, key, withPicks, read, page);
-      const root = this.directory([], true);
-      projectCheck(
-        fs.readdirSync(root).filter((entry) => /^[a-f0-9-]{36}$/.test(entry))
-          .length < 1000,
-        'PROJECT_LIMIT',
-      );
-      const scratch = fs.mkdtempSync(path.join(root, '.import-'));
-      try {
-        const stage = new ProjectStore(scratch);
-        const content = validateProjectContent({
-          name:
-            `${name} · ${source.name}`.slice(0, 120 - source.range.length) +
-            source.range,
-          selectedSceneId: source.scenes[0].id,
-          scenes: source.scenes,
-        });
-        const files = stage.create(content);
-        const images: WorkspaceProject['images'] = [];
-        let total = 0;
-        for (const pick of source.picks) {
-          let bytes: Uint8Array;
-          try {
-            bytes = validatePNGBytes(pick.readPNG());
-          } catch {
-            throw new ProjectError('PROJECT_LEGACY_PICK');
-          }
-          total += bytes.length;
-          projectCheck(total <= PROJECT_LIMITS.totalPNGBytes, 'PROJECT_LIMIT');
-          const sha256 = hash(bytes);
-          ProjectStore.immutable(
-            path.join(
-              stage.folder(files.project.id),
-              'images',
-              `${sha256}.png`,
-            ),
-            bytes,
-          );
-          images.push({
-            origin: 'v3-pick',
-            id: randomUUID(),
-            sceneId: 'v3-source',
-            sourceScene: source.name,
-            filename: pick.filename,
-            sha256,
-            pngBytes: bytes.length,
-          });
-        }
-        const clean = stage.createSnapshot(
-          content,
-          images,
-          files.project.id,
-          undefined,
-          images.map((i) => i.id),
-        );
-        const verified = stage.open(clean.project.id);
-        fs.renameSync(
-          stage.folder(clean.project.id),
-          path.join(root, clean.project.id),
-        );
-        syncDirectory(root);
-        return verified;
-      } finally {
-        fs.rmSync(scratch, { recursive: true, force: true });
-      }
-    });
-  }
-
-  async copyLegacyMasks(
-    legacyRoot: string,
-    name: string,
-    selected?: string[],
-  ): Promise<ProjectSnapshot | { failedScene: string }> {
-    const rows = io(() => legacyMasks(legacyRoot, name, read, selected));
-    const root = this.directory([], true);
-    projectCheck(
-      fs.readdirSync(root).filter((entry) => /^[a-f0-9-]{36}$/.test(entry))
-        .length < 1000,
-      'PROJECT_LIMIT',
-    );
-    const scratch = fs.mkdtempSync(path.join(root, '.import-'));
-    try {
-      const stage = new ProjectStore(scratch);
-      const content: ProjectContent = {
-        name: name.slice(0, 120),
-        scenes: [],
-        selectedSceneId: '',
-      };
-      let working: ProjectSnapshot | undefined;
-      for (const { loadScene, sceneLabel } of rows) {
-        let loaded: ReturnType<typeof loadScene>;
-        try {
-          loaded = loadScene();
-        } catch {
-          return { failedScene: sceneLabel };
-        }
-        try {
-          const { scene, image, mask } = loaded;
-          content.scenes.push(scene);
-          content.selectedSceneId = scene.id;
-          working = working
-            ? stage.save(working.project.id, working.revision, content)
-            : stage.create(content);
-          const { id } = working.project;
-          // eslint-disable-next-line no-await-in-loop -- Each mask requires its committed source revision.
-          scene.draft.inpaintSource = await stage.importReference(
-            id,
-            working.revision,
-            image,
-            'inpaintSource',
-          );
-          working = stage.save(id, working.revision, content);
-          // eslint-disable-next-line no-await-in-loop -- Bound decoded image memory to one scene.
-          scene.draft.inpaintMask = await stage.importReference(
-            id,
-            working.revision,
-            mask,
-            'inpaintMask',
-          );
-          working = stage.save(id, working.revision, content);
-        } catch (error) {
-          if (
-            error instanceof ProjectError &&
-            (error.code === 'PROJECT_INPUT' ||
-              error.code === 'PROJECT_IMAGE_TOO_LARGE')
-          )
-            return { failedScene: sceneLabel };
-          throw error;
-        }
-      }
-      content.selectedSceneId = content.scenes[0].id;
-      const clean = stage.create(content, working!.project.id);
-      const verified = stage.open(clean.project.id);
-      fs.renameSync(
-        stage.folder(clean.project.id),
-        path.join(root, clean.project.id),
-      );
-      syncDirectory(root);
-      return verified;
-    } catch (error) {
-      if (error instanceof ProjectError && error.code !== 'PROJECT_INPUT')
-        throw error;
-      throw new ProjectError('PROJECT_LEGACY_MASK');
-    } finally {
-      fs.rmSync(scratch, { recursive: true, force: true });
-    }
   }
 
   // The same project lock covers the revision check, atomic replacement and any asset sweep.

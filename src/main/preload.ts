@@ -91,8 +91,6 @@ const electronHandler = {
       ipcRenderer.invoke('vibe-cancel-cuts', requestId),
   },
   promptLibrary: {
-    importPresets: (revision, values) =>
-      ipcRenderer.invoke('prompt-library-import', revision, values),
     read: () => ipcRenderer.invoke('prompt-library-read'),
     save: (revision, content, id) =>
       ipcRenderer.invoke('prompt-library-save', revision, content, id),
@@ -214,16 +212,6 @@ const electronHandler = {
       ipcRenderer.invoke('workspace-project-restart-storage'),
     list: () => ipcRenderer.invoke('workspace-project-list'),
     listTrash: () => ipcRenderer.invoke('workspace-project-list-trash'),
-    copyLegacyScene: (name, key, withPicks, page) =>
-      ipcRenderer.invoke(
-        'workspace-project-copy-legacy-scene',
-        name,
-        key,
-        withPicks,
-        page,
-      ),
-    copyLegacyMasks: (name, selected) =>
-      ipcRenderer.invoke('workspace-project-copy-legacy-masks', name, selected),
     trashProject: (id) => ipcRenderer.invoke('workspace-project-trash', id),
     purgeProject: (id, confirmed) =>
       ipcRenderer.invoke('workspace-project-purge', id, confirmed),
