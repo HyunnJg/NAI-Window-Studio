@@ -17,15 +17,11 @@ module.exports = async ({
   await click('.connected-menu summary');
   await click('[data-testid=open-legacy-import]');
   assert.equal(await evaluate('window.__legacyChunks.length'), 0);
-  await click('dialog[open] [data-testid=open-legacy]');
-  await until(() =>
-    evaluate("!!document.querySelector('[data-testid=open-preview]')"),
-  );
-  assert.ok(await evaluate('window.__legacyChunks.length > 0'));
-  await click('[data-testid=open-preview]');
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=open-legacy]')"), false);
+  await click('dialog[open] header button');
   await until(() => evaluate("!!document.querySelector('#live-model')"));
   checks.push(
-    'compatibility editor loads on first entry and returns to the workspace',
+    'the V3 importer closes directly to the workspace',
   );
   assert.ok(
     (

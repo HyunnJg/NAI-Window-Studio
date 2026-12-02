@@ -89,7 +89,6 @@ export default function LegacyWorkspaceImport({
   onCopyScene,
   onCopyMasks,
   onPresets,
-  onOpenEditor,
   onClose,
   disabled,
 }: {
@@ -98,7 +97,6 @@ export default function LegacyWorkspaceImport({
   onPieces: (value: PromptPiece[]) => void;
   onImage: (file: File) => void;
   onPresets: (value: LegacyPresetImport) => void;
-  onOpenEditor: () => void;
   onCopyScene: (
     name: string,
     key: string,
@@ -543,17 +541,6 @@ export default function LegacyWorkspaceImport({
         <p>V3 세션을 선택하면 조각과 결과를 가져올 수 있습니다.</p>
       )}
       <p role="status">{message}</p>
-      <footer>
-        <p>미선별 결과나 대진표를 보려면 원래 편집기에서 세션을 여세요.</p>
-        <button
-          type="button"
-          disabled={disabled || busy}
-          data-testid="open-legacy"
-          onClick={onOpenEditor}
-        >
-          원래 V3 편집기 열기
-        </button>
-      </footer>
     </dialog>
   );
 }

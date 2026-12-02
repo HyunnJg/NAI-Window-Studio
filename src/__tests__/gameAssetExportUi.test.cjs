@@ -97,6 +97,25 @@ async function gallery(t) {
   };
 }
 
+test('large grid and two-cut comparison share the picks exported by the sidebar', async (t) => {
+  const g = await gallery(t);
+  await g.click('image-picker-open');
+  const picker = () => g.renderer.root.findByProps({ 'aria-label': '이미지 선별기' });
+  const card = (id) => picker().findByProps({ 'data-image-id': id });
+  const toggle = (id) => act(async () => { card(id).props.onClick({ detail: 1 }); await tick(); });
+  const button = (text) => picker().findAllByType('button').find(b => b.children.includes(text));
+  await toggle('unpicked');
+  act(() => button('두 컷 비교').props.onClick());
+  await toggle('one');
+  await toggle('two');
+  assert.equal(picker().findByProps({ className: 'image-picker-pair' }).findAllByType('button').length, 2);
+  assert.equal(card('one').props['aria-pressed'], true);
+  await toggle('one');
+  act(() => button('닫기').props.onClick());
+  await g.click('gallery-save');
+  assert.deepEqual(g.calls.pop(), ['p1', ['two', 'other-scene', 'unpicked']]);
+});
+
 test('game ZIP is optional; editable filenames use only picked cuts in the current scene', async (t) => {
   const g = await gallery(t);
   assert.equal(

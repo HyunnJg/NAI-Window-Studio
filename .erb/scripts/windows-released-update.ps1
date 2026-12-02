@@ -29,7 +29,7 @@ $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* S
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
 $before = Install-PerUser $baseline
 node .erb/scripts/installed-update-probe.cjs $before seed-release
-$after = Install-PerUser $candidate[0].FullName
-if ($after -ne $before) { throw 'Candidate installed in a different directory' }
-node .erb/scripts/installed-update-probe.cjs $after open-release
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
+if ($LASTEXITCODE -ne 0) { throw 'Interactive installer check failed' }
+node .erb/scripts/installed-update-probe.cjs $before open-release
 Write-Output "Verified installer SHA-256 $((Get-FileHash -LiteralPath $candidate[0].FullName).Hash)"
