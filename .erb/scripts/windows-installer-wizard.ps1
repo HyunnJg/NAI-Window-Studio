@@ -34,6 +34,8 @@ $deadline = [datetime]::UtcNow.AddMinutes(4)
 $sawDirectory = $false
 $sawFinish = $false
 $sawScope = $false
+$directoryWait = $null
+$displayedDirectory = ''
 try {
     while (!$process.HasExited -and [datetime]::UtcNow -lt $deadline) {
         Start-Sleep -Milliseconds 300
@@ -44,11 +46,14 @@ try {
         $allUsersVisible = $false
         foreach ($control in [Wizard]::Controls($process.MainWindowHandle)) {
             $label = [Wizard]::Text($control).Replace('&', '')
+            $id = [Wizard]::GetDlgCtrlID($control)
+            if ($id -eq 1019) {
+                $displayedDirectory = [Wizard]::Text($control)
+                if ($displayedDirectory.TrimEnd('\') -eq $InstallDirectory.TrimEnd('\')) { $sawDirectory = $true }
+            }
             if ($label -match '^(Anyone who uses this computer|이 컴퓨터를 사용하는 모든 사람)') { $allUsersVisible = $true }
             if (![Wizard]::IsWindowEnabled($control)) { continue }
             if ($label -match '^(Only for me|me 전용)') { $currentUser = $control }
-            $id = [Wizard]::GetDlgCtrlID($control)
-            if ($id -eq 1019 -and [Wizard]::Text($control).TrimEnd('\') -eq $InstallDirectory.TrimEnd('\')) { $sawDirectory = $true }
             if ($id -eq 1) { $advance = $control }
             if ($label -match '^(Run |.*실행\s*$)') {
                 # BM_GETCHECK, BM_CLICK: leave the app closed until the project upgrade probe opens it.
@@ -62,11 +67,17 @@ try {
             $sawScope = $true
             if ([Wizard]::SendMessage($currentUser, 0xf0, 0, 0).ToInt32() -ne 1) {
                 [void][Wizard]::SendMessage($currentUser, 0xf5, 0, 0)
+                continue
             }
         }
         $step = [Wizard]::Text($advance).Replace('&', '').Trim()
         if ($step -notmatch '^(Next\s*>?|Install|Finish|다음\s*>?|설치|마침)$') { continue }
-        if ($step -match '^(Install|설치)$' -and !$sawDirectory) { throw 'Install offered before displaying the existing installation path' }
+        if ($step -match '^(Install|설치)$' -and !$sawDirectory) {
+            # NSIS can update the shared Next/Install caption before the directory page finishes painting.
+            if ($null -eq $directoryWait) { $directoryWait = [datetime]::UtcNow.AddSeconds(12) }
+            if ([datetime]::UtcNow -lt $directoryWait) { continue }
+            throw "Installation path mismatch. First install=$PreviewFirstInstall scope=$sawScope expected='$InstallDirectory' displayed='$displayedDirectory'."
+        }
         if ($PreviewFirstInstall -and $step -match '^(Install|설치)$') {
             if (!$sawScope) { throw 'First install did not show the current-user and all-users choices' }
             Write-Output 'Verified both first-install scopes and the current-user destination without installing.'

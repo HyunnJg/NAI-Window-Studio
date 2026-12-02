@@ -72,14 +72,14 @@ test('moving or disabling a character preserves identity and matching negative p
   );
 });
 
-test('blank numeric fields are not silently treated as zero and all-empty positive input fails', () => {
+test('an empty prompt is preserved while a blank fixed seed is rejected', () => {
   const { draft } = createWorkspaceState();
   draft.seed = '';
   assert.throws(() => projectWorkspaceDraft(draft), /seed/);
   draft.seed = '0';
   draft.prompt = '';
   draft.characters = [];
-  assert.throws(() => projectWorkspaceDraft(draft), /base prompt/);
+  assert.equal(projectWorkspaceDraft(draft).input, '');
 });
 
 test('mock modern preview stays in memory and reports simulated failures without file writes', async (t) => {
@@ -114,7 +114,6 @@ test('validation localization uses stable codes even when English copy changes',
   } = require('../renderer/backends/genVendors/naiPreviewContract');
   for (const [code, field, pattern] of [
     ['INLINE_SYNTAX', undefined, /\| 문법/],
-    ['EMPTY_PROMPT', undefined, /기본 프롬프트/],
     ['CHARACTER_LIMIT', undefined, /캐릭터 수/],
     ['EMPTY_CHARACTER_PROMPT', undefined, /활성 캐릭터/],
     ['INVALID_NUMBER', 'seed', /시드는/],

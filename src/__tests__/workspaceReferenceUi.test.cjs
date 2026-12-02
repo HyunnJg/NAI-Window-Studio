@@ -38,6 +38,25 @@ test('V4.5 preserves the reference and offers removal instead of silently droppi
   act(() => f.renderer.root.findByProps({ 'data-testid': 'reference-panel' }).props.onDrop({ preventDefault: () => prevented++, stopPropagation: () => prevented++, dataTransfer: { files: [{}] } }));
   assert.equal(f.files.length, 0); assert.equal(prevented, 2); assert.equal(f.changes.length, 0);
 });
+test('variation controls accept precise values and zero without committing invalid numeric edits', async (t) => {
+  const changes = [];
+  const variation = { ...reference, strength: 0.5, noise: 0.2 };
+  const { renderer } = await panel(t, {
+    references: [], variation, onVariation: (next) => changes.push(next),
+  });
+  const strength = renderer.root.findByProps({ 'aria-label': '변형 강도 수치' });
+  const noise = renderer.root.findByProps({ id: 'variation-noise' });
+  const edit = (value, valueAsNumber) =>
+    act(() => strength.props.onChange({ target: { value, valueAsNumber } }));
+  edit('', NaN);
+  edit('1.01', 1.01);
+  assert.equal(changes.length, 0);
+  act(() => strength.props.onBlur());
+  assert.equal(strength.props.value, 0.5);
+  edit('0.375', 0.375);
+  act(() => noise.props.onChange({ target: { value: '0' } }));
+  assert.deepEqual(changes, [{ ...variation, strength: 0.375 }, { ...variation, noise: 0 }]);
+});
 test('three reference cards address previews by UUID and edit, remove or move just one card', async (t) => {
   const outfit = { ...reference, id: '22222222-2222-4222-8222-222222222222', role: 'outfit', preferSameOutfit: false };
   const style = { ...outfit, id: '33333333-3333-4333-8333-333333333333', role: 'style' };

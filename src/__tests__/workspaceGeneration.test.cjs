@@ -83,14 +83,13 @@ test('basic binding matches the successful research candidate exactly, keeps see
   random.draft.seedMode = 'random';
   assert.equal(bindBasicGeneration(random, () => 12345).input.seed, 12345);
 });
-test('unverified character/legacy settings and inline/wildcard/empty prompt are refused before transmission', (t) => {
+test('unverified character/legacy settings and inline/wildcard prompts are refused before transmission', (t) => {
   const f = fixture(t),
     scene = f.first.project.scenes[0];
   for (const patch of [
     { resolution: 'portrait' },
     { steps: '29' },
     { guidance: '6' },
-    { prompt: '' },
     { prompt: 'a | b' },
     { negativePrompt: '<group.piece>' },
     { characters: [{ enabled: true }] },
@@ -119,6 +118,23 @@ test('offline refuses before filesystem access; preparation and unconfirmed run 
   });
   await assert.rejects(f.service.run(plan.ticket, true), { code: 'OFFLINE' });
   assert.equal(f.sends, 0);
+});
+test('a text-free scene prepares single and queued generation and saves the empty text', async (t) => {
+  const f = fixture(t);
+  f.state.draft.prompt = '';
+  f.state.draft.negativePrompt = '';
+  const saved = f.core.save(f.first.project.id, f.first.revision, {
+    name: 'synthetic empty',
+    selectedSceneId: f.state.selectedSceneId,
+    scenes: snapshotWorkspaceScenes(f.state),
+  });
+  await f.service.prepareQueue(saved.project.id, saved.revision, [f.state.selectedSceneId], 1);
+  const single = await f.service.prepare(saved.project.id, saved.revision, f.state.selectedSceneId);
+  assert.equal(f.sends, 0);
+  const result = await f.service.run(single.ticket, true);
+  assert.equal(f.body.input, '');
+  assert.equal(f.body.parameters.negative_prompt, '');
+  assert.equal(result.snapshot.project.images[0].draft.prompt, '');
 });
 test('single-use confirmation persists original PNG, request/draft/model/seed and can reopen it without a network call', async (t) => {
   const f = fixture(t),

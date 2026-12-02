@@ -104,6 +104,52 @@ function ImagePreview({
   );
 }
 
+function VariationControl({
+  field,
+  value,
+  disabled,
+  onChange,
+}: {
+  field: 'strength' | 'noise';
+  value: number;
+  disabled: boolean;
+  onChange: (value: number) => void;
+}) {
+  const label = field === 'strength' ? '변형 강도' : '노이즈';
+  const [editing, setEditing] = useState<string>();
+  return (
+    <div className="connected-variation-control">
+      <label htmlFor={`variation-${field}`}>{label}</label>
+      <input
+        id={`variation-${field}`}
+        type="range"
+        min="0"
+        max="1"
+        step="0.01"
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <input
+        aria-label={`${label} 수치`}
+        type="number"
+        min="0"
+        max="1"
+        step="any"
+        disabled={disabled}
+        value={editing ?? value}
+        onChange={(e) => {
+          const { value: text, valueAsNumber: number } = e.target;
+          setEditing(text);
+          if (Number.isFinite(number) && number >= 0 && number <= 1)
+            onChange(number);
+        }}
+        onBlur={() => setEditing(undefined)}
+      />
+    </div>
+  );
+}
+
 export default function ConnectedReference({
   references,
   variation,
@@ -207,6 +253,7 @@ export default function ConnectedReference({
       )}
       {variation && (
         <fieldset disabled={locked}>
+          <legend>이미지 변형 (I2I)</legend>
           <ImagePreview
             projectId={projectId}
             sceneId={sceneId}
@@ -216,22 +263,16 @@ export default function ConnectedReference({
             purpose="img2img"
           />
           {family !== 'v5' && <p>이미지 변형은 V5에서 사용할 수 있습니다.</p>}
-          {(['strength', 'noise'] as const).map((key) => (
-            <label key={key} htmlFor={`variation-${key}`}>
-              {key === 'strength' ? '변형 강도' : '노이즈'} {variation[key]}
-              <input
-                id={`variation-${key}`}
-                type="range"
-                min="0"
-                max="1"
-                step="0.01"
-                value={variation[key]}
-                disabled={family !== 'v5'}
-                onChange={(e) =>
-                  onVariation({ ...variation, [key]: Number(e.target.value) })
-                }
-              />
-            </label>
+          {(['strength', 'noise'] as const).map((field) => (
+            <VariationControl
+              key={`${sceneId}-${variation.id}-${field}`}
+              field={field}
+              value={variation[field]}
+              disabled={family !== 'v5' || locked}
+              onChange={(value) =>
+                onVariation({ ...variation, [field]: value })
+              }
+            />
           ))}
           <button type="button" onClick={() => onVariation(undefined)}>
             변형 해제

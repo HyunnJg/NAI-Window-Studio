@@ -31,7 +31,7 @@ export function generationMessage(
     INPAINT_SIZE_MISMATCH:
       '씬 해상도와 인페인팅 이미지 크기가 다릅니다. 씬을 원래 해상도로 되돌리거나, 현재 해상도에서 원본을 다시 추가하고 마스크를 그려 주세요.',
     INVALID_INPUT:
-      '기본 프롬프트 또는 생성에 사용할 V5 캐릭터 프롬프트를 입력하고 고정 시드(0~4294967295)를 확인하세요.',
+      '생성 설정을 확인하세요. 고정 시드는 0~4294967295 사이의 정수로 입력해 주세요.',
     TOKEN_MISSING: 'API 토큰 설정에서 Persistent API Token을 입력하세요.',
     STORE_UNREADABLE:
       '저장된 토큰을 읽지 못했습니다. API 토큰 설정에서 로컬 읽기 확인을 해주세요.',
