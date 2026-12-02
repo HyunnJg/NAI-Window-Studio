@@ -11,6 +11,17 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
   assert.equal(version, seed ? baselineVersion : require('../../package.json').version);
   const evidence = path.join(process.env.RUNNER_TEMP, 'released-project-snapshot.json');
   if (seed) {
+    // Import one synthetic V3 pick through the published app, without a generation request.
+    const root = path.join(process.env.APPDATA, 'SDStudio-HyunnJg', 'SDStudio');
+    const output = path.join(root, 'outs', 'ReleaseFixture', '기쁨');
+    fs.mkdirSync(output, { recursive: true });
+    fs.mkdirSync(path.join(root, 'projects'), { recursive: true });
+    const png = await evaluate("document.createElement('canvas').toDataURL('image/png').split(',')[1]");
+    fs.writeFileSync(path.join(output, 'pick.png'), Buffer.from(png, 'base64'), { flag: 'wx' });
+    fs.writeFileSync(path.join(root, 'projects', 'ReleaseFixture.json'), JSON.stringify({
+      version: 1, scenes: { happy: { name: '기쁨', resolution: 'custom', resolutionWidth: 640,
+        resolutionHeight: 896, slots: [[{ prompt: 'garden' }]], mains: ['pick.png'] } },
+    }), { flag: 'wx' });
     const snapshot = await evaluate(`(async () => {
       const { projects, generation, promptLibrary } = window.electron;
       const value = r => { if (!r.ok) throw Error(r.code); return r.value; };
@@ -23,7 +34,8 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
         { id:crypto.randomUUID(), name:'저녁', draft:{...draft, prompt:'lighthouse, twilight', seed:'0'} },
       ];
       const selectedSceneId = scenes[1].id;
-      const saved = value(await projects.create({ name, scenes, selectedSceneId }));
+      const imported = value(await projects.copyLegacyScene('ReleaseFixture','happy',true));
+      const saved = value(await projects.save(imported.project.id, imported.revision, { name, scenes, selectedSceneId }));
       const canvas = document.createElement('canvas');
       canvas.width=128; canvas.height=128;
       const ctx=canvas.getContext('2d'); ctx.fillStyle='#376486'; ctx.fillRect(0,0,128,128);
@@ -35,8 +47,16 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
       const library = value(await promptLibrary.read());
       value(await promptLibrary.save(library.revision, {kind:'main',name:'검증 수채화',
         prompt:'watercolor, blue shadows',negativePrompt:'text',qualityTags:'none',ucPreset:'none'}));
-      return {project:final.project, library:value(await promptLibrary.read())};
+      value(await promptLibrary.save(value(await promptLibrary.read()).revision, {kind:'character', name:'단비',
+        prompt:'teal jacket', negativePrompt:''}));
+      const recipes = [{ name:'저녁 촬영', styleId:'', characterIds:[],
+        situations:[{name:'저녁', setting:'garden', emotion:'smile'}] }];
+      localStorage.setItem('sdstudio.scene-recipes.v2', JSON.stringify(recipes));
+      return {project:final.project, library:value(await promptLibrary.read()), recipes,
+        picks:value(await projects.resultPicks(final.project.id))};
     })()`);
+    assert.equal(snapshot.project.images.length, 1);
+    assert.deepEqual(snapshot.picks, [snapshot.project.images[0].id]);
     fs.writeFileSync(evidence, JSON.stringify(snapshot), { flag: 'wx' });
     console.log(version + ' saved two scenes, a reference image and a Korean preset');
     return;
@@ -62,5 +82,32 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
   assert.deepEqual(project.value.project, expected.project);
   const library = await evaluate('window.electron.promptLibrary.read()');
   assert.deepEqual(library.value, expected.library);
+  assert.deepEqual(await evaluate(`window.electron.projects.resultPicks(${id}).then(r => r.value)`), expected.picks);
+  assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2'))"), expected.recipes);
+  await waitFor("Array.from(document.querySelectorAll('[data-testid=scene-recipe] option')).some(o=>o.textContent==='저녁 촬영')");
+  async function click(selector) {
+    const element = `document.querySelector(${JSON.stringify(selector)})`;
+    await waitFor(`!!${element} && !${element}.disabled`);
+    await evaluate(`${element}.click()`);
+  }
+  await click('.gallery-export button[aria-pressed]');
+  await click('[data-testid=gallery-game-assets]');
+  await click('.game-asset-coverage summary');
+  await evaluate(`(() => {
+    const input = document.querySelector('[data-testid^=game-asset-character-]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'단비');
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  })()`);
+  await evaluate("Array.from(document.querySelectorAll('.game-asset-coverage label')).find(l=>l.textContent.trim()==='슬픔').querySelector('input').click()");
+  await click('.missing-expression-draft summary');
+  await click('[data-testid=copy-missing-recipe]');
+  await click('[data-testid=game-asset-close]');
+  await click('[data-testid=prepare-recipe]');
+  await waitFor("document.querySelector('[data-testid=queue-confirm] ol')?.textContent.includes('단비 · 슬픔')");
+  assert.equal(await evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length"), 1);
+  await click('[data-testid=queue-confirm] > button:last-of-type');
+  await waitFor("!document.querySelector('[data-testid=queue-confirm]')");
+  assert.deepEqual((await evaluate(`window.electron.projects.open(${id})`)).value.project.images, expected.project.images);
+  console.log('Restored the selected PNG and saved recipe; reviewed and cancelled one missing expression request.');
   console.log(version + ' opened the ' + baselineVersion + ' project from the project list; scene data, preset, fixed seed 0 and reference preview verified');
 };
