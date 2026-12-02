@@ -9,17 +9,11 @@ interface Props {
   state: WorkspaceState;
   setState: Dispatch<SetStateAction<WorkspaceState>>;
   updateDraft: (patch: Partial<WorkspaceDraft>) => void;
-  legacyName: string;
-  legacySceneCount: number;
-  onOpenLegacy: () => void;
 }
 export default function WorkspaceSettings({
   state,
   setState,
   updateDraft,
-  legacyName,
-  legacySceneCount,
-  onOpenLegacy,
 }: Props) {
   const { draft } = state;
   return (
@@ -118,14 +112,6 @@ export default function WorkspaceSettings({
       <div className="pw-unconfirmed">
         <span>샘플러 / 노이즈 스케줄</span>
         <strong>실제 연동 전에 결정</strong>
-      </div>
-      <div className="pw-legacy-summary">
-        <span className="pw-small-label">기존 V3 프로젝트 · 읽기 전용</span>
-        <strong>{legacyName || '프로젝트 준비 중'}</strong>
-        <span>씬 {legacySceneCount}개</span>
-        <button type="button" onClick={onOpenLegacy}>
-          기존 화면에서 편집 ↗
-        </button>
       </div>
       <details className="pw-review-options">
         <summary>화면 상태 확인</summary>

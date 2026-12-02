@@ -71,14 +71,14 @@ app.on('web-contents-created', (_event, contents) => {
         const result = await contents.executeJavaScript(`({
           ready: document.getElementById('root')?.children.length > 0,
           text: document.body.innerText,
-          project: window.curSession?.name,
+          previewReady: !!document.querySelector('[data-testid="generate-preview"]'),
           offline: window.electron?.runtime.offline,
           mock: window.electron?.runtime.mockBackend
         })`);
         if (
           result.ready &&
           (result.offline || authUI) &&
-          (process.env.SDSTUDIO_MOCK_BACKEND !== '1' || result.project)
+          (process.env.SDSTUDIO_MOCK_BACKEND !== '1' || result.previewReady)
         ) {
           if (authUI)
             result.authUI = await require('./auth-ui-smoke.cjs')(
@@ -163,24 +163,14 @@ app.on('web-contents-created', (_event, contents) => {
           }
           if (result.mock && process.env.SDSTUDIO_SMOKE_WORKSPACE !== '1') {
             result.generation = await contents.executeJavaScript(`(async () => {
-              const queue = window.taskQueueService;
-              const session = window.curSession;
-              const scene = session.scenes.get('default');
-              let output;
-              await new Promise((resolve, reject) => {
-                queue.addEventListener('complete', resolve, { once: true });
-                queue.addEventListener('error', (event) => reject(new Error(event.detail.error)), { once: true });
-                queue.addTask({ session, scene, outputPath: 'outs/preview/default', nodelay: true,
-                  onComplete: (name) => { output = name; },
-                  job: { type: 'sd', prompt: { type: 'text', text: 'synthetic preview' }, uc: '',
-                    vibes: [], seed: 42, sampling: 'k_euler_ancestral', steps: 28,
-                    promptGuidance: 5, cfgRescale: 0, noiseSchedule: 'native', smea: false, dyn: false }
-                }, 1);
-                queue.run();
-              });
-              const image = await window.imageService.fetchImage(output);
-              if (!image?.startsWith('data:image/png;base64,')) throw new Error('Preview generation did not produce a PNG');
-              return { completed: true, fixturePNG: true };
+              document.querySelector('[data-testid=generate-preview]').click();
+              for (let attempt = 0; attempt < 100; attempt++) {
+                const image = document.querySelector('.pw-canvas:not(.pw-canvas-empty) img');
+                if (image?.naturalWidth && document.querySelector('.pw-history-strip button'))
+                  return { completed: true, fixtureImage: true };
+                await new Promise(resolve => setTimeout(resolve, 25));
+              }
+              throw Error('Workspace preview did not render its result');
             })()`);
           }
           await new Promise((resolve) => setTimeout(resolve, 300));

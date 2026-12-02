@@ -1,3 +1,5 @@
+import type { PreviewRequest, PreviewScenario } from './workspaceDraft';
+
 // Original geometric illustration for UI review. This is not an AI generation.
 const artwork = `<svg xmlns="http://www.w3.org/2000/svg" width="832" height="1216" viewBox="0 0 832 1216">
 <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#829d9d"/><stop offset="1" stop-color="#e7d6a5"/></linearGradient><linearGradient id="land" x2="0" y2="1"><stop stop-color="#3b6359"/><stop offset="1" stop-color="#162f35"/></linearGradient></defs>
@@ -22,4 +24,16 @@ export default function previewArtwork(width = 832, height = 1216): string {
     `width="${width}" height="${height}"`,
   );
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sized)}`;
+}
+
+export async function renderDraftPreview(
+  request: PreviewRequest,
+  scenario: PreviewScenario,
+) {
+  if (scenario !== 'success') {
+    throw Object.assign(new Error('Synthetic preview error'), {
+      code: scenario === 'prompt-length' ? 'PROMPT_TOO_LONG' : 'CONNECTION',
+    });
+  }
+  return previewArtwork(request.parameters.width, request.parameters.height);
 }

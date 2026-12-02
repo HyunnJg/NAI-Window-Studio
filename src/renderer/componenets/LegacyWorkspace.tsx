@@ -22,7 +22,7 @@ import { appState } from '../models/AppService';
 import { AppContextMenu } from './AppContextMenu';
 import { ExternalImageView } from './ExternalImageView';
 
-type BoundaryProps = { children: ReactNode; onReturn: () => void };
+type BoundaryProps = { children: ReactNode };
 class ErrorBoundary extends Component<BoundaryProps, { failed: boolean }> {
   constructor(props: BoundaryProps) {
     super(props);
@@ -38,19 +38,9 @@ class ErrorBoundary extends Component<BoundaryProps, { failed: boolean }> {
   }
 
   render() {
-    const { children, onReturn } = this.props;
+    const { children } = this.props;
     const { failed } = this.state;
-    if (failed)
-      return (
-        <p role="alert">
-          구 V3 화면을 열 수 없습니다.{' '}
-          {window.electron && (
-            <button type="button" onClick={onReturn}>
-              작업실로 돌아가기
-            </button>
-          )}
-        </p>
-      );
+    if (failed) return <p role="alert">작업 화면을 열 수 없습니다.</p>;
     return children;
   }
 }
@@ -108,16 +98,8 @@ function DnDPreview() {
 }
 
 export default observer(function LegacyWorkspace({
-  legacyTool,
   darkMode,
-  onOpenAuth,
-  onReturn,
-}: {
-  legacyTool: 'session' | 'inpaint' | 'pieces';
-  darkMode: boolean;
-  onOpenAuth: () => void;
-  onReturn: () => void;
-}) {
+}: { darkMode: boolean }) {
   const tabs = [
     {
       tool: 'session',
@@ -155,7 +137,7 @@ export default observer(function LegacyWorkspace({
         <div className="z-30">
           <DnDPreview />
         </div>
-        <ErrorBoundary onReturn={onReturn}>
+        <ErrorBoundary>
           <FloatViewProvider>
             <AppContextMenu />
             {appState.externalImage && (
@@ -175,10 +157,7 @@ export default observer(function LegacyWorkspace({
             )}
             <VerticalStack>
               <StackFixed>
-                <TobBar
-                  onOpenAuth={window.electron ? onOpenAuth : undefined}
-                  onOpenPreview={window.electron ? onReturn : undefined}
-                />
+                <TobBar />
               </StackFixed>
               <StackGrow className="flex">
                 {appState.curSession && (
@@ -193,9 +172,7 @@ export default observer(function LegacyWorkspace({
                       <TabComponent
                         key={appState.curSession.name}
                         tabs={tabs}
-                        initialTab={tabs.findIndex(
-                          (tab) => tab.tool === legacyTool,
-                        )}
+                        initialTab={0}
                         toggleView={
                           <PreSetEditor
                             key={`${appState.curSession.name}2`}

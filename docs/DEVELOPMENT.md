@@ -4,6 +4,10 @@ Windows x64 rc.5의 대응 소스 ZIP에는 앱 소스, 데스크톱 빌드용 �
 
 rc.5 앱 소스 ZIP에는 데스크톱 빌드에 필요한 `externals/capacitor-background-mode` 서브모듈이 포함돼 있다. 별도 Python 로컬 AI 빌드용 `src/localai/BiRefNet` 서브모듈은 Windows 설치본과 대응 소스 ZIP에서 제외했다. 구 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 현재 작업실의 **이미지 도구 → 배경 제거**는 NovelAI에서 처리한다. [rc.5가 지정한 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
 
+## 데스크톱과 Android 화면 빌드
+
+`npm run build`는 데스크톱 작업실을 `release/app/dist/renderer`에 만든다. Android용 웹 화면은 `npm run build:mobile`로 `release/build/mobile-web`에 만든 후 `npx cap sync android`로 복사한다. 개발 서버에서 Android 화면을 제공할 때는 해당 모바일 화면 주소를 `SDSTUDIO_MOBILE_DEV_URL`로 지정하고 동기화한다. 기본 설정은 기기에 포함된 웹 화면을 사용한다.
+
 ## 게임 자산 ZIP의 assets.json
 
 `format`은 `sdstudio-game-assets`, `version`은 `1`이다. `assets`는 PNG 한 장당 한 행이다. `file`은 ZIP 안의 파일명, `characterId`·`expressionId`·`variant`는 사용자가 정한 인물·표정·변형 번호다. `imageId`·`sceneId`는 원본 식별자이고, `origin`·`seed`·`model`은 출처와 생성 정보다. V3 선별 컷의 시드와 모델은 `null`이다. `sha256`과 `pngBytes`로 원본 바이트를 확인할 수 있다.

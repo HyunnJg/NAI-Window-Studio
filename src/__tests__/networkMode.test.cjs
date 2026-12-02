@@ -179,49 +179,19 @@ test('startup IPC rejects foreign senders but supports offline local configurati
   assert.equal(handlers.has('network-mode-get-token'), false);
 });
 test('restart preparation waits for save and rechecks pending work', async () => {
-  let busy = 'LEGACY_RUNNING',
-    saves = 0;
-  assert.equal(
-    await prepareRestart(
-      () => busy,
-      async () => saves++,
-    ),
-    'LEGACY_RUNNING',
-  );
+  let busy = true, saves = 0;
+  const save = async () => { saves++; return true; };
+  assert.equal(await prepareRestart(() => busy, save), 'WORKSPACE_PENDING');
   assert.equal(saves, 0);
-  busy = undefined;
-  assert.equal(
-    await prepareRestart(
-      () => busy,
-      async () => {
-        throw Error('raw');
-      },
-    ),
-    'SAVE_FAILED',
-  );
-  assert.equal(
-    await prepareRestart(
-      () => busy,
-      async () => {
-        saves++;
-        busy = 'WORKSPACE_PENDING';
-      },
-    ),
-    'WORKSPACE_PENDING',
-  );
-  busy = undefined;
-  assert.equal(
-    await prepareRestart(
-      () => busy,
-      async () => saves++,
-    ),
-    undefined,
-  );
-  assert.equal(saves, 2);
+  busy = false;
+  assert.equal(await prepareRestart(() => busy, async () => { throw Error('save failed'); }), 'SAVE_FAILED');
+  assert.equal(await prepareRestart(() => busy, async () => false), 'PROJECT_NOT_READY');
+  assert.equal(await prepareRestart(() => busy, async () => { busy = true; return true; }), 'WORKSPACE_PENDING');
+  busy = false;
+  assert.equal(await prepareRestart(() => busy, save), undefined);
+  assert.equal(saves, 1);
 });
 
-test('restart guidance distinguishes legacy run completion from both pending queues', () => {
-  assert.match(restartFailureMessage('LEGACY_RUNNING'), /0이어도/);
-  assert.match(restartFailureMessage('LEGACY_PENDING'), /기존 V3/);
+test('restart guidance identifies pending workspace jobs', () => {
   assert.match(restartFailureMessage('WORKSPACE_PENDING'), /새 작업실/);
 });

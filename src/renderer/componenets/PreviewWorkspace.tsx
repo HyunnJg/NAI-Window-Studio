@@ -39,9 +39,6 @@ interface Props {
   onToggleTheme: () => void;
   state: WorkspaceState;
   setState: Dispatch<SetStateAction<WorkspaceState>>;
-  legacyName: string;
-  legacySceneCount: number;
-  onOpenLegacy: () => void;
   onOpenAuth: () => void;
   renderPreview: (
     request: PreviewRequest,
@@ -59,9 +56,6 @@ export default function PreviewWorkspace({
   onResult,
   darkMode,
   onToggleTheme,
-  legacyName,
-  legacySceneCount,
-  onOpenLegacy,
   onOpenAuth,
   renderPreview,
 }: Props) {
@@ -177,7 +171,7 @@ export default function PreviewWorkspace({
       data-testid="preview-workspace"
     >
       <header className="pw-header">
-        <button type="button" data-testid="open-nai-auth" onClick={onOpenAuth}>
+        <button type="button" data-testid="open-api-settings" onClick={onOpenAuth}>
           API 토큰
         </button>
         <div className="pw-brand">
@@ -192,14 +186,7 @@ export default function PreviewWorkspace({
           <button type="button" onClick={onToggleTheme} aria-label="테마 전환">
             {darkMode ? '밝게' : '어둡게'}
           </button>
-          <button
-            type="button"
-            onClick={onOpenLegacy}
-            disabled={projectLocked}
-            data-testid="open-legacy"
-          >
-            기존 V3 화면 <span aria-hidden="true">↗</span>
-          </button>
+
         </nav>
         <span className="pw-offline">
           <span aria-hidden="true">●</span> 오프라인 예제
@@ -233,9 +220,6 @@ export default function PreviewWorkspace({
               state,
               setState,
               updateDraft,
-              legacyName,
-              legacySceneCount,
-              onOpenLegacy,
             }}
           />
         </main>
