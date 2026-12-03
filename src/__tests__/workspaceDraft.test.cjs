@@ -131,3 +131,37 @@ test('validation localization uses stable codes even when English copy changes',
     /시드는|문법|캐릭터 수/,
   );
 });
+
+
+test('connected scenes snapshot current edits, copy image links independently and stop at the project limit', () => {
+  const { appendWorkspaceScene, createEmptyWorkspace } = require('../renderer/generation/connectedDraft');
+  const { selectWorkspaceScene } = require('../renderer/preview/workspaceDraft');
+  const { PROJECT_LIMITS, validateProjectContent } = require('../workspaceProject');
+  const initial = createEmptyWorkspace();
+  initial.draft.prompt = 'edited before saving';
+  initial.draft.pieces = [{ key: 'art.coat', text: 'blue', multi: false }];
+  initial.draft.reference = {
+    id: crypto.randomUUID(), role: 'character', strength: 0.8, preferSameOutfit: true,
+    sourceHash: 'a'.repeat(64), uploadHash: 'b'.repeat(64),
+    sourceBytes: 256, uploadBytes: 128, width: 832, height: 1216,
+  };
+  initial.scenes[0].name = '가'.repeat(113) + '🌿🌿';
+  const copy = appendWorkspaceScene(initial, 'copy', 'copy-1');
+  validateProjectContent({ name: 'test', scenes: copy.scenes, selectedSceneId: copy.selectedSceneId });
+  assert.equal(copy.selectedSceneId, 'copy-1');
+  assert.deepEqual(copy.draft, initial.draft);
+  assert.deepEqual(copy.scenes[0].draft, initial.draft);
+  assert.notEqual(copy.scenes[0].draft.reference, copy.scenes[1].draft.reference);
+  assert.ok(copy.scenes[1].name.isWellFormed());
+  assert.ok(copy.scenes[1].name.length <= PROJECT_LIMITS.sceneNameLength);
+  copy.draft.prompt = 'copy only';
+  const blank = appendWorkspaceScene(copy, 'blank', 'blank-1');
+  assert.deepEqual(blank.draft, createEmptyWorkspace().draft);
+  assert.equal(selectWorkspaceScene(blank, 'copy-1').draft.prompt, 'copy only');
+  assert.equal(selectWorkspaceScene(blank, initial.selectedSceneId).draft.prompt, initial.draft.prompt);
+  let full = blank;
+  while (full.scenes.length < PROJECT_LIMITS.scenes)
+    full = appendWorkspaceScene(full, 'blank', 'extra-' + full.scenes.length);
+  assert.equal(new Set(full.scenes.map(scene => scene.name)).size, full.scenes.length);
+  assert.equal(appendWorkspaceScene(full, 'copy', 'overflow'), full);
+});

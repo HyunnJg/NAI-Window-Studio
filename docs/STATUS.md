@@ -2,6 +2,10 @@
 
 갱신일: 2026-12-04 (Asia/Seoul)
 
+## 개발판 · 작업실에서 씬 만들기
+
+공개 3.1.12 이후 첫 사용성 작업은 [#126](https://github.com/HyunnJg/SDStudio/issues/126)이다. 기준 커밋은 `4f454b1`이며 씬 선택 UI와 편집 상태, 관련 검사만 변경했다. **편집할 씬 → + 새 씬**은 현재 프로젝트에 빈 씬을 추가하고, **씬 관리 → 현재 씬 복제**는 저장 전 편집값과 참조 연결을 복사한다. Windows 격리 작업실에서 빈 씬·복제본을 저장하고 다시 열어 원본 입력과 기존 결과가 유지되는 것을 확인했다. 프로덕션 빌드, 화면 검사 13항목, 전체 단위 검사 552건 통과(플랫폼 조건 2건 생략). 실계정 요청 0건. 다음 작업은 PR 리뷰 후 [선별기와 결과 정리 #127](https://github.com/HyunnJg/SDStudio/issues/127)이다.
+
 ## Windows 3.1.12 정식 배포
 
 [최신 정식판](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12)을 공개했다. 태그는 설치 검사를 통과한 `74e3a23`이며 #124 병합본 `f8bd4cc`와 파일 트리가 같다. 로그인 없이 설치본·대응 소스 ZIP·체크섬을 다시 받아 세 파일의 SHA-256을 확인했다. 설치본은 공개 rc.6 덮어 설치 검사에 사용한 파일과 일치한다. ZIP 안 앱과 데스크톱 서브모듈 806개 파일을 병합본의 Git 객체와 대조했다. [설치·선별 WebP·새 프로필 복원 검사](https://github.com/HyunnJg/SDStudio/actions/runs/47130447153) · [병합본 검사](https://github.com/HyunnJg/SDStudio/actions/runs/47132974385)

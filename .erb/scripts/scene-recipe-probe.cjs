@@ -92,6 +92,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   const beforeReview = await evaluate("document.querySelector('#live-scene').length");
   await click('[data-testid=prepare-recipe]');
   await until(() => evaluate("!!document.querySelector('[data-testid=queue-confirm]')"));
+  assert.ok(await evaluate("['add-scene','duplicate-scene'].every(id => document.querySelector('[data-testid=' + id + ']').disabled)"));
   await click('[data-testid=queue-confirm] button:last-of-type');
   await until(async () => (await counts())?.includes('새 씬 0개 · 기존 씬 1개 재사용'));
   assert.equal(await evaluate("document.querySelector('#live-scene').length"), beforeReview + 1);
@@ -455,4 +456,35 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   await evaluate("Array.from(document.querySelectorAll('.workspace-pieces button')).find(b => b.textContent==='조각 삭제').click()");
   assert.ok(await evaluate("document.querySelector('.workspace-pieces [aria-label] button:last-child').disabled"));
   checks.push('pasted and file JSON share preview, duplicate defaults to skip, selected scene reopens with inserted wildcard and deletion guard');
+  await click('[data-testid=library-close]');
+  const beforeCreation = requests();
+  const originalPrompt = await evaluate("document.querySelector('#live-prompt').value");
+  await click('[data-testid=add-scene]');
+  const blankId = await evaluate("document.querySelector('#live-scene').value");
+  assert.notEqual(blankId, sceneId);
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), '');
+  await select('#live-scene', sceneId);
+  await fill('#live-prompt', originalPrompt + ', unsaved change');
+  if (!await evaluate("document.querySelector('[data-testid=manage-scene]').parentElement.open"))
+    await click('[data-testid=manage-scene]');
+  await click('[data-testid=duplicate-scene]');
+  const copyId = await evaluate("document.querySelector('#live-scene').value");
+  assert.notEqual(copyId, sceneId);
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), originalPrompt + ', unsaved change');
+  await fill('#live-prompt', 'only in the copy');
+  await click('[data-testid=project-save]');
+  await until(() => evaluate("!document.querySelector('[data-testid=project-dirty]').textContent.includes('미저장')"));
+  await click('[data-testid=project-list]');
+  await until(() => evaluate(`!!document.querySelector(${JSON.stringify(reopen)})`));
+  await click(reopen);
+  await until(() => evaluate("document.querySelector('#live-prompt').value === 'only in the copy'"));
+  assert.equal(await evaluate("document.querySelector('#live-scene').value"), copyId);
+  await select('#live-scene', sceneId);
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), originalPrompt + ', unsaved change');
+  await select('#live-scene', blankId);
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), '');
+  assert.deepEqual(JSON.parse(require('node:fs').readFileSync(manifest)).images, updated.images);
+  assert.equal(requests(), beforeCreation);
+  checks.push('blank scene and independent copy reopen in the same project without generating images');
+
 };
