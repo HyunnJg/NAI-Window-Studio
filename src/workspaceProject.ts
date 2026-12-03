@@ -23,7 +23,7 @@ export const PROJECT_LIMITS = {
   sceneNameLength: 120,
   characters: 32,
   results: 120,
-  totalPNGBytes: 256 * 1024 * 1024,
+  totalPNGBytes: 2560 * 1024 * 1024,
 } as const;
 export type ProjectCapacityCode =
   'PROJECT_RESULT_LIMIT' | 'PROJECT_GENERATION_SPACE' | 'PROJECT_HISTORY_LIMIT';
