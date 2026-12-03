@@ -35,8 +35,8 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   await click('[data-testid=save-scene-piece]');
   await until(() => evaluate("document.querySelector('.workspace-pieces select').value === 'art.weather'"));
   assert.equal(await evaluate("document.querySelector('.workspace-pieces textarea').value"), '{rain|snow}');
-  await click('.workspace-pieces > button:first-of-type');
-  await click('.workspace-pieces > button:nth-of-type(2)');
+  await click('[data-piece-insert="art.coat"]');
+  await click('[data-piece-insert="art.weather"]');
   await click('[data-testid=library-close]');
   assert.equal(await evaluate("document.querySelector('#live-prompt').value"), '<art.coat>, <art.weather>');
   await select('#live-seed-mode', 'fixed');
@@ -95,6 +95,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   await until(async () => (await counts())?.includes('새 씬 0개 · 기존 씬 1개 재사용'));
   assert.equal(await evaluate("document.querySelector('#live-scene').length"), beforeReview + 1);
   assert.equal(requests(), 0);
+  await until(() => evaluate("!document.querySelector('[data-testid=queue-confirm]') && document.querySelector('[data-testid=prepare-recipe]')?.disabled === false"));
   await click('[data-testid=prepare-recipe]');
   await until(() =>
     evaluate("!!document.querySelector('[data-testid=queue-confirm]')"),
@@ -120,6 +121,16 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   checks.push(
     'two V3 custom-size requests used the saved multi-line piece and resolved choice; both originals saved',
   );
+
+  const edit = '[data-testid=result-director-tools]';
+  await until(() => evaluate(`document.querySelector('${edit}')?.disabled === false`));
+  await click(edit);
+  await until(() => evaluate("document.querySelector('#director-title')?.textContent.includes('이미지 편집')"));
+  await click('[data-testid=director-tools] header button');
+  await click('[data-testid=open-image-converter]');
+  assert.equal(await evaluate("document.querySelector('#image-converter-title').textContent"), '형식 변환');
+  await click('[aria-labelledby=image-converter-title] header button');
+  checks.push('image editing opens from the result and format conversion from the toolbar');
 
   await select('#live-model', 'nai-diffusion-5-full');
   await click('[data-testid=add-live-character]');
@@ -401,4 +412,43 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   assert.equal(saved.images.length, 2);
   assert.equal(saved.scenes.length, count - 1);
   checks.push('saved remaining scenes and both original results after removal');
+  const sceneId = await evaluate("document.querySelector('#live-scene').value");
+  await click('[data-testid=open-wildcards]');
+  const openImport = () => click('[data-testid=open-wildcard-import]');
+  await openImport();
+  const json = JSON.stringify({ name: '인물', pieces: [{ name: '표정', prompt: ['soft smile', 'surprised, wide eyes'] }] });
+  await fill('.wildcard-import textarea', '```json\n' + json + '\n```');
+  await click('[data-testid=wildcard-preview]');
+  await until(() => evaluate("document.querySelector('.wildcard-choices').textContent.includes('후보 2개')"));
+  await click('[data-testid=wildcard-apply]');
+  await openImport();
+  await evaluate(`(() => {
+    const input = document.querySelector('.wildcard-import input[type=file]');
+    const files = new DataTransfer();
+    files.items.add(new File([${JSON.stringify(json)}], 'wildcards.json', {type:'application/json'}));
+    input.files = files.files;
+    input.dispatchEvent(new Event('change', {bubbles:true}));
+  })()`);
+  await until(() => evaluate("document.querySelector('.wildcard-choices')?.textContent.includes('기존 항목 교체')"));
+  assert.ok(await evaluate("document.querySelector('[data-testid=wildcard-apply]').disabled"));
+  await click('.wildcard-choices input');
+  await click('[data-testid=wildcard-apply]');
+  await click('[data-piece-insert="인물.표정"]');
+  await click('[data-testid=library-close]');
+  await click('[data-testid=project-save]');
+  await until(() => evaluate("!document.querySelector('[data-testid=project-dirty]').textContent.includes('미저장')"));
+  const updated = JSON.parse(require('node:fs').readFileSync(manifest));
+  assert.ok(saved.scenes.some(s => s.id !== sceneId));
+  assert.deepEqual(updated.scenes.filter(s => s.id !== sceneId), saved.scenes.filter(s => s.id !== sceneId));
+  await click('[data-testid=project-list]');
+  const reopen = '[data-project-open="' + projects.value[0].id + '"]';
+  await until(() => evaluate(`!!document.querySelector(${JSON.stringify(reopen)})`));
+  await click(reopen);
+  await until(() => evaluate("document.querySelector('#live-prompt').value.includes('<인물.표정>')"));
+  await click('[data-testid=open-wildcards]');
+  await select('.workspace-pieces select', '인물.표정');
+  assert.equal(await evaluate("document.querySelector('.workspace-pieces textarea').value"), 'soft smile\nsurprised, wide eyes');
+  await evaluate("Array.from(document.querySelectorAll('.workspace-pieces button')).find(b => b.textContent==='조각 삭제').click()");
+  assert.ok(await evaluate("document.querySelector('.workspace-pieces [aria-label] button:last-child').disabled"));
+  checks.push('pasted and file JSON share preview, duplicate defaults to skip, selected scene reopens with inserted wildcard and deletion guard');
 };

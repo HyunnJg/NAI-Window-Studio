@@ -201,7 +201,7 @@ export default function ImageConverter({
       }}
     >
       <header>
-        <h2 id="image-converter-title">이미지 변환</h2>
+        <h2 id="image-converter-title">형식 변환</h2>
         <button type="button" disabled={busy} onClick={onClose}>
           닫기
         </button>

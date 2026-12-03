@@ -213,7 +213,7 @@ test('the current scene piece editor inserts existing names and saves wildcard c
   assert.match(root.findByType('h3').children.join(''), /현재 씬 · 정원/);
   assert.equal(root.findAllByType('details').length, 0);
   assert.equal(root.findAllByProps({ type: 'file' }).length, 0);
-  act(() => root.findAllByType('button')[0].props.onClick());
+  act(() => root.findByProps({ 'data-piece-insert': 'art.weather' }).props.onClick());
   assert.equal(inserted, '<art.weather>');
   act(() => root.findByType('select').props.onChange({ target: { value: 'art.weather' } }));
   act(() => root.findByType('textarea').props.onChange({ target: { value: '{rain|snow}\n\nclear' } }));

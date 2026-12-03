@@ -306,6 +306,7 @@ export default function ConnectedWorkspace({
   const [maskImages, setMaskImages] = useState<MaskImages>();
   const [imageChoice, setImageChoice] = useState<File>();
   const [presets, setPresets] = useState<PromptPreset[]>([]);
+  const recipeUses = useRef<(token: string) => string[]>(null);
   const copyRecipe = useRef<(draft: SceneRecipe) => void>(null);
   const [presetUndo, setPresetUndo] = useState<{
     scene: string;
@@ -1269,7 +1270,7 @@ export default function ConnectedWorkspace({
             자동화
           </button>
           <button type="button" data-testid="open-image-converter" onClick={() => setConverterOpen(true)}>
-            이미지 변환
+            형식 변환
           </button>
           <button type="button" data-testid="toggle-workspace-theme" onClick={onToggleTheme}>
             {darkMode ? '밝은 테마' : '어두운 테마'}
@@ -1784,7 +1785,7 @@ export default function ConnectedWorkspace({
                     disabled={locked || !imageURL || decodedURL !== imageURL}
                     onClick={() => setDirectorSource(preview?.blob)}
                   >
-                    이미지 도구
+                    이미지 편집
                   </button>
                   <button
                     type="button"
@@ -2214,6 +2215,7 @@ export default function ConnectedWorkspace({
               manage={recipeHost}
               onManage={() => setLibraryRequest({ tab: 'recipes', kind: 'main' })}
               draftReceiver={copyRecipe}
+              usageReader={recipeUses}
               presets={presets}
               base={recipeBase}
               baseLabel={selectedSceneLabel}
@@ -2407,6 +2409,8 @@ export default function ConnectedWorkspace({
               key={`${view.inputEpoch}:${state.selectedSceneId}`}
               sceneLabel={selectedSceneLabel}
               pieces={state.draft.pieces ?? []}
+              draft={state.draft}
+              recipeUses={(key) => recipeUses.current?.(key) ?? []}
               disabled={locked}
               onChange={(pieces) => patch({ pieces })}
               onInsert={(piece) => {

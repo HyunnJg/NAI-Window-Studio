@@ -345,7 +345,7 @@ export default function DirectorTools({
       }}
     >
       <header>
-        <h2 id="director-title">이미지 변환</h2>
+        <h2 id="director-title">이미지 편집 · 배경 제거·선화·채색 등</h2>
         <button type="button" disabled={busy} onClick={onClose}>
           닫기
         </button>
