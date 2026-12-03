@@ -52,6 +52,7 @@ export default function SceneRecipePanel({
   manage,
   onManage,
   draftReceiver,
+  usageReader,
   presets,
   base,
   baseLabel,
@@ -68,6 +69,7 @@ export default function SceneRecipePanel({
 }: {
   manage: HTMLElement | null;
   onManage: () => void;
+  usageReader?: Ref<(token: string) => string[]>;
   draftReceiver: Ref<(draft: SceneRecipe) => void>;
   presets: PromptPreset[];
   base: WorkspaceScene;
@@ -104,6 +106,10 @@ export default function SceneRecipePanel({
     }
   });
   const [error, setError] = useState('');
+  useImperativeHandle(usageReader, () => (token: string) => {
+    const uses = (r: SceneRecipe) => r.situations.some(row => row.setting.includes(token) || row.emotion.includes(token));
+    return [...(uses(recipe) ? ['편집 중인 조합'] : []), ...saved.filter(uses).map(r => r.name)];
+  }, [recipe, saved]);
   useImperativeHandle(draftReceiver, () => (next: SceneRecipe) => {
     setApplied({
       before: recipe,

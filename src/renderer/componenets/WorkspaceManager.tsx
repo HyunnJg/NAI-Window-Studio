@@ -55,6 +55,15 @@ export default function WorkspaceManager({
           닫기
         </button>
       </header>
+      <p>
+        {
+          {
+            presets: '자주 쓰는 프롬프트를 저장해 현재 씬에 적용합니다.',
+            wildcards: '한 컷에서 시드에 따라 후보 중 하나를 고릅니다.',
+            recipes: '인물과 상황을 조합해 각 컷을 대기열에 예약합니다.',
+          }[tab]
+        }
+      </p>
       {children}
     </dialog>
   );
