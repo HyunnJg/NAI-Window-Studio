@@ -30,8 +30,9 @@ const projectMode = process.argv[3] === 'projects';
 const authMode = process.argv[3] === 'auth';
 const mock = generationMode || authMode || process.argv[3] === 'real' ? '0' : '1';
 const headless = process.env.SDSTUDIO_SMOKE_HEADLESS === '1';
-if (process.platform !== 'linux' || (!headless && !process.env.DISPLAY))
-  throw Error('Packaged smoke requires a Linux X11 DISPLAY');
+const windowsGeneration = process.platform === 'win32' && generationMode;
+if (!windowsGeneration && (process.platform !== 'linux' || (!headless && !process.env.DISPLAY)))
+  throw Error('Requires a Linux display/headless session or a Windows generation scenario');
 const archive = path.join(directory, 'resources/app.asar');
 const crypto = require('node:crypto');
 const archiveHash = () =>
@@ -48,6 +49,7 @@ const report = path.join(root, 'report.json');
 const childEnv = {
   ...process.env,
   XDG_CONFIG_HOME: original,
+  ...(windowsGeneration ? { SDSTUDIO_SMOKE_APP_DATA: original } : {}),
   SDSTUDIO_USER_DATA_DIR: path.join(root, 'isolated'),
   SDSTUDIO_MOCK_BACKEND: mock,
   SDSTUDIO_OFFLINE: authMode || generationMode ? '0' : '1',
@@ -65,10 +67,10 @@ const childEnv = {
 };
 if (authMode) delete childEnv.SDSTUDIO_USER_DATA_DIR;
 const child = spawn(
-  path.join(directory, require('../../package.json').build.executableName),
+  path.join(directory, require('../../package.json').build.executableName + (windowsGeneration ? '.exe' : '')),
   [
     '--inspect-brk=127.0.0.1:0',
-    `--ozone-platform=${headless ? 'headless' : 'x11'}`,
+    ...(!windowsGeneration ? [`--ozone-platform=${headless ? 'headless' : 'x11'}`] : []),
     ...(process.env.SDSTUDIO_SMOKE_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
     '--disable-gpu',
     ...(authMode ? ['--password-store=basic'] : []),

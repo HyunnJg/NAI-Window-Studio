@@ -44,6 +44,7 @@ try {
         $advance = [IntPtr]::Zero
         $currentUser = [IntPtr]::Zero
         $allUsersVisible = $false
+        $runUnchecked = $false
         foreach ($control in [Wizard]::Controls($process.MainWindowHandle)) {
             $label = [Wizard]::Text($control).Replace('&', '')
             $id = [Wizard]::GetDlgCtrlID($control)
@@ -60,6 +61,7 @@ try {
                 if ([Wizard]::SendMessage($control, 0xf0, 0, 0).ToInt32() -eq 1) {
                     [void][Wizard]::SendMessage($control, 0xf5, 0, 0)
                 }
+                $runUnchecked = [Wizard]::SendMessage($control, 0xf0, 0, 0).ToInt32() -eq 0
             }
         }
         if ($advance -eq [IntPtr]::Zero) { continue }
@@ -84,6 +86,8 @@ try {
             return
         }
         $sawFinish = $step -match '^(Finish|마침)$'
+        # The shared Next button can say Finish before the run checkbox is visible.
+        if ($sawFinish -and !$runUnchecked) { continue }
         [void][Wizard]::PostMessage($advance, 0xf5, 0, 0)
         if ($sawFinish) { break }
     }

@@ -75,7 +75,7 @@ async function main() {
   const [exe, mode] = process.argv.slice(2);
   const child = spawn(exe, ['--remote-debugging-port=19242', '--disable-gpu'], {
     // Queue review requires online mode. The fresh runner has no token and the probe cancels before sending.
-    env: { ...process.env, SDSTUDIO_OFFLINE: mode === 'open-release' ? '0' : '1' },
+    env: { ...process.env, SDSTUDIO_OFFLINE: ['open-release', 'restore-release'].includes(mode) ? '0' : '1' },
     stdio: 'ignore',
   });
   const closed = once(child, 'exit');
@@ -128,7 +128,7 @@ async function main() {
       "!!window.electron?.projects && !!document.querySelector('[data-testid=project-list]')";
     for (let i = 0; i < 100 && !(await evaluate(ready)); i++) await delay(150);
     assert.ok(await evaluate(ready), 'installed workspace was not ready');
-    if (['seed-release', 'copy-release', 'open-release'].includes(mode)) {
+    if (['seed-release', 'copy-release', 'open-release', 'restore-release'].includes(mode)) {
       await require('./released-project-probe.cjs')(evaluate, mode, child.pid);
     } else {
       await verifyMigration(evaluate, mode);

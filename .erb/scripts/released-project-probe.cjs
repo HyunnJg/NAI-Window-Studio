@@ -9,7 +9,8 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   const baselineVersion = process.env.SDSTUDIO_TEST_RELEASE_VERSION;
   assert.ok(baselineVersion, 'Missing published baseline version');
   const expectedVersion = { 'seed-release': process.env.SDSTUDIO_TEST_MIGRATION_VERSION,
-    'copy-release': baselineVersion, 'open-release': require('../../package.json').version };
+    'copy-release': baselineVersion, 'open-release': require('../../package.json').version,
+    'restore-release': require('../../package.json').version };
   assert.equal(version, expectedVersion[mode]);
   const evidence = path.join(process.env.RUNNER_TEMP, 'released-project-snapshot.json');
   if (seed) {
@@ -112,11 +113,27 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
     assert.deepEqual(project, { ...original.project, ...content, id: project.id });
     const picks = await evaluate(`window.electron.projects.resultPicks(${JSON.stringify(project.id)})`);
     assert.deepEqual(picks.value, original.picks);
-    fs.writeFileSync(baselineEvidence, JSON.stringify({ ...original, project }), { flag: 'wx' });
+    const style = original.library.entries.find(p => p.kind === 'main');
+    const actor = original.library.entries.find(p => p.kind === 'character');
+    const scene = project.scenes.find(s => s.id === project.selectedSceneId);
+    const recipes = [{ ...original.recipes[0], styleId: style.id, characterIds: [actor.id],
+      referenceByCharacter: { [actor.id]: scene.id + '/' + scene.draft.reference.id } }];
+    await evaluate('localStorage.setItem("sdstudio.scene-recipes.v2",' + JSON.stringify(JSON.stringify(recipes)) + ')');
+    fs.writeFileSync(baselineEvidence, JSON.stringify({ ...original, project, recipes }), { flag: 'wx' });
     console.log(version + ' created a workspace project with both original PNGs, the reference and the selected cut');
     return;
   }
   const expected = JSON.parse(fs.readFileSync(baselineEvidence, 'utf8'));
+  const backupFolder = path.join(process.env.RUNNER_TEMP, 'installed-workspace-backup');
+  const backup = require('./installed-backup-probe.cjs');
+  if (mode === 'restore-release') {
+    await backup.restoreProject(evaluate, appPid, backupFolder, expected);
+    await backup.prepareShot(evaluate, expected.recipes[0].name);
+    await evaluate('document.querySelector("[data-testid=queue-confirm] > button:last-of-type").click()');
+    await backup.workspaceUI(evaluate).wait('!document.querySelector("[data-testid=queue-confirm]")');
+    console.log('Fresh profile opened the rc.6 backup with the same picks, reference and recipe presets and prepared one shot.');
+    return;
+  }
   const id = JSON.stringify(expected.project.id);
   const selector = JSON.stringify(`[data-project-open="${expected.project.id}"]`);
   async function waitFor(expression) {
@@ -138,6 +155,7 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   assert.deepEqual(library.value, expected.library);
   assert.deepEqual(await evaluate(`window.electron.projects.resultPicks(${id}).then(r => r.value)`), expected.picks);
   assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2'))"), expected.recipes);
+  await backup.exportProject(evaluate, appPid, backupFolder);
   await waitFor("Array.from(document.querySelectorAll('[data-testid=scene-recipe] option')).some(o=>o.textContent==='저녁 촬영')");
   async function click(selector) {
     const element = `document.querySelector(${JSON.stringify(selector)})`;

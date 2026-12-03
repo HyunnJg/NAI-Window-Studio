@@ -63,6 +63,8 @@ $links = @(Get-ChildItem -LiteralPath $startMenu -Recurse -File -Filter '*SDStud
 })
 if ($links.Count -lt 1) { throw 'Start menu shortcut does not identify the installed workspace' }
 node .erb/scripts/installed-update-probe.cjs $before open-release
+$env:SDSTUDIO_USER_DATA_DIR = Join-Path $env:RUNNER_TEMP 'fresh-restored-workspace'
+node .erb/scripts/installed-update-probe.cjs $before restore-release
 foreach ($original in $originals) {
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
         throw "Legacy fixture changed during update: $($original.Path)"
