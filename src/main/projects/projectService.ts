@@ -36,6 +36,9 @@ export class ProjectService implements ProjectOperations {
 
   private call<
     K extends
+      | 'writeBackup'
+      | 'readBackup'
+      | 'restoreBackup'
       | 'importReference'
       | 'referenceBytes'
       | 'referenceImage'
@@ -157,6 +160,18 @@ export class ProjectService implements ProjectOperations {
   }
 
   // Main-only methods. No renderer endpoint accepts PNG bytes or a raw filesystem path.
+  writeBackup(...args: Parameters<ProjectStore['writeBackup']>) {
+    return this.call('writeBackup', args);
+  }
+
+  readBackup(...args: Parameters<ProjectStore['readBackup']>) {
+    return this.call('readBackup', args);
+  }
+
+  restoreBackup(...args: Parameters<ProjectStore['restoreBackup']>) {
+    return this.call('restoreBackup', args);
+  }
+
   importReference(...args: Parameters<ProjectStore['importReference']>) {
     return this.call('importReference', args);
   }

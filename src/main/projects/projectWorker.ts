@@ -4,6 +4,9 @@ import { ProjectError } from '../../workspaceProject';
 
 const store = new ProjectStore(workerData.profile);
 const operations = [
+  'writeBackup',
+  'readBackup',
+  'restoreBackup',
   'importReference',
   'referenceBytes',
   'referenceImage',

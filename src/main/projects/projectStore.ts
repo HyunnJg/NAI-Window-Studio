@@ -13,6 +13,11 @@ import {
   setSceneReferences,
 } from '../../workspaceReference';
 import { draftSize } from '../../workspaceCatalog';
+import {
+  BACKUP_RESOURCE_BYTES,
+  validateBackupResources,
+} from '../../workspaceBackup';
+import type { BackupResources } from '../../workspaceBackup';
 import type { ImagePurpose, ReferenceAsset } from '../../workspaceReference';
 import {
   PROJECT_FORMAT,
@@ -54,7 +59,7 @@ function io<T>(action: () => T): T {
   }
 }
 // Read one bounded regular file through the same fd. Never follow a final symlink/FIFO.
-function read(file: string, limit: number): Uint8Array {
+function read(file: string, limit: number, singleLink = false): Uint8Array {
   const before = fs.lstatSync(file);
   projectCheck(before.isFile() && !before.isSymbolicLink(), 'PROJECT_CORRUPT');
   const fd = fs.openSync(
@@ -66,7 +71,10 @@ function read(file: string, limit: number): Uint8Array {
   try {
     const stat = fs.fstatSync(fd);
     projectCheck(
-      stat.isFile() && stat.ino === before.ino && stat.dev === before.dev,
+      stat.isFile() &&
+        stat.ino === before.ino &&
+        stat.dev === before.dev &&
+        (!singleLink || stat.nlink === 1),
       'PROJECT_CORRUPT',
     );
     projectCheck(stat.size > 0, 'PROJECT_CORRUPT');
@@ -112,26 +120,162 @@ function writeNew(file: string, bytes: Uint8Array) {
     fs.closeSync(fd);
   }
 }
-function decode(bytes: Uint8Array): WorkspaceProject {
+function parseJson(bytes: Uint8Array): unknown {
   try {
-    return validateWorkspaceProject(
-      JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)),
-    );
-  } catch (error) {
-    throw error instanceof ProjectError
-      ? error
-      : new ProjectError('PROJECT_CORRUPT');
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    throw new ProjectError('PROJECT_CORRUPT');
   }
 }
-function encode(project: WorkspaceProject) {
-  const bytes = Buffer.from(
-    `${JSON.stringify(validateWorkspaceProject(project), null, 2)}\n`,
-  );
+function decode(bytes: Uint8Array): WorkspaceProject {
+  return validateWorkspaceProject(parseJson(bytes));
+}
+function encode(project: WorkspaceProject, allowCompact = false) {
+  const valid = validateWorkspaceProject(project);
+  let bytes = Buffer.from(`${JSON.stringify(valid, null, 2)}\n`);
+  // Existing compact manifests may fit the read limit only without indentation.
+  if (allowCompact && bytes.length > PROJECT_LIMITS.jsonBytes)
+    bytes = Buffer.from(JSON.stringify(valid));
   projectCheck(bytes.length <= PROJECT_LIMITS.jsonBytes, 'PROJECT_LIMIT');
   return Uint8Array.from(bytes);
 }
 
-// Private profile-local storage. No user-supplied filesystem path, V3 reader or credentials.
+function checkedDirectory(folder: string) {
+  const stat = fs.lstatSync(folder);
+  projectCheck(stat.isDirectory() && !stat.isSymbolicLink(), 'PROJECT_CORRUPT');
+  return folder;
+}
+
+// Paths come exclusively from validated project hashes and a closed set of extensions.
+// Keep only descriptions in memory, verify and write one image at a time.
+function backupAssets(
+  project: WorkspaceProject,
+  source: string,
+  target?: string,
+) {
+  interface Asset {
+    sha: string;
+    size: number;
+    format: 'png' | 'jpeg' | 'webp';
+    dimensions?: { width: number; height: number };
+  }
+  const images = new Map<string, Asset>();
+  const refs = new Map<string, Asset>();
+  const add = (group: Map<string, Asset>, asset: Asset) => {
+    const file = `${asset.sha}.${asset.format}`;
+    const previous = group.get(file);
+    projectCheck(!previous || previous.size === asset.size, 'PROJECT_CORRUPT');
+    if (previous?.dimensions && asset.dimensions)
+      projectCheck(
+        previous.dimensions.width === asset.dimensions.width &&
+          previous.dimensions.height === asset.dimensions.height,
+        'PROJECT_CORRUPT',
+      );
+    if (!previous || asset.dimensions) group.set(file, asset);
+  };
+  for (const image of project.images)
+    add(images, { sha: image.sha256, size: image.pngBytes, format: 'png' });
+  for (const ref of projectReferences(project, project.images)) {
+    add(refs, {
+      sha: ref.sourceHash,
+      size: ref.sourceBytes,
+      format: ref.sourceFormat ?? 'png',
+    });
+    add(refs, {
+      sha: ref.uploadHash,
+      size: ref.uploadBytes,
+      format: 'png',
+      dimensions: { width: ref.width, height: ref.height },
+    });
+  }
+  for (const [name, group] of [
+    ['images', images],
+    ['references', refs],
+  ] as const) {
+    const to = target && path.join(target, name);
+    if (to) fs.mkdirSync(to, { mode: 0o700 });
+    for (const [filename, asset] of group) {
+      let bytes: Uint8Array;
+      try {
+        const from = checkedDirectory(path.join(source, name));
+        bytes = read(path.join(from, filename), asset.size, true);
+        projectCheck(
+          bytes.length === asset.size &&
+            hash(bytes) === asset.sha &&
+            imageFormat(bytes) === asset.format,
+          'PROJECT_CORRUPT',
+        );
+        if (asset.format === 'png') validatePNGBytes(bytes);
+        if (asset.dimensions) {
+          const header = new DataView(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength,
+          );
+          projectCheck(
+            header.getUint32(16) === asset.dimensions.width &&
+              header.getUint32(20) === asset.dimensions.height,
+            'PROJECT_CORRUPT',
+          );
+        }
+      } catch {
+        throw new ProjectError('PROJECT_CORRUPT');
+      }
+      if (to) writeNew(path.join(to, filename), bytes);
+    }
+    if (to) syncDirectory(to);
+  }
+}
+
+function backupMetadata(folder: string) {
+  const body = read(path.join(folder, 'backup.json'), 1024, true);
+  const parsed = parseJson(body);
+  projectCheck(
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed),
+    'PROJECT_CORRUPT',
+  );
+  const header = parsed as Record<string, unknown>;
+  projectCheck(header.format === 'sdstudio-project-backup', 'PROJECT_CORRUPT');
+  projectCheck(header.version === 1, 'PROJECT_VERSION');
+  const {
+    backupId,
+    projectHash: manifestSHA,
+    picksHash,
+    resourcesHash,
+  } = header;
+  projectCheck(Object.keys(header).length === 6, 'PROJECT_CORRUPT');
+  projectId(backupId);
+  projectHash(manifestSHA);
+  projectHash(picksHash);
+  projectHash(resourcesHash);
+  const checked = (filename: string, limit: number, sha: string) => {
+    const bytes = read(path.join(folder, filename), limit, true);
+    projectCheck(hash(bytes) === sha, 'PROJECT_CORRUPT');
+    return bytes;
+  };
+  const project = decode(
+    checked('project.json', PROJECT_LIMITS.jsonBytes, manifestSHA),
+  );
+  projectCheck(project.id !== backupId, 'PROJECT_CORRUPT');
+  const selected = parseJson(
+    checked('result-picks.v1.json', 1 + 39 * PROJECT_LIMITS.results, picksHash),
+  );
+  projectCheck(
+    Array.isArray(selected) && selected.length <= project.images.length,
+    'PROJECT_CORRUPT',
+  );
+  const keys = new Set<unknown>(selected);
+  const picks = project.images
+    .map((image) => image.id)
+    .filter((id) => keys.has(id));
+  projectCheck(picks.length === selected.length, 'PROJECT_CORRUPT');
+  const resources = validateBackupResources(
+    parseJson(checked('resources.json', BACKUP_RESOURCE_BYTES, resourcesHash)),
+    project,
+  );
+  return { backupId, project, picks, resources, revision: hash(body) };
+}
+
 export class ProjectStore {
   constructor(private readonly profile: string) {
     projectCheck(path.isAbsolute(profile));
@@ -290,6 +434,160 @@ export class ProjectStore {
       if ((error as { code?: string }).code === 'ENOENT') return false;
       throw error;
     }
+  }
+
+  private static publishDirectory(
+    parent: string,
+    name: string,
+    build: (stage: string) => void,
+  ) {
+    const destination = path.join(parent, name);
+    const stage = fs.mkdtempSync(path.join(parent, '.sdstudio-backup-'));
+    let published = false;
+    try {
+      build(stage);
+      syncDirectory(stage);
+      projectCheck(!ProjectStore.exists(destination), 'PROJECT_CONFLICT');
+      fs.renameSync(stage, destination);
+      published = true;
+      syncDirectory(parent);
+    } finally {
+      if (!published) fs.rmSync(stage, { recursive: true, force: true });
+    }
+  }
+
+  private externalFolder(folder: string) {
+    projectCheck(typeof folder === 'string' && path.isAbsolute(folder));
+    const directory = fs.realpathSync(checkedDirectory(folder));
+    const profile = ProjectStore.exists(this.profile)
+      ? fs.realpathSync(this.profile)
+      : path.resolve(this.profile);
+    const relative = path.relative(profile, directory);
+    projectCheck(
+      relative === '..' ||
+        relative.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(relative),
+      'PROJECT_INPUT',
+    );
+    return directory;
+  }
+
+  writeBackup(
+    parent: string,
+    id: string,
+    revision: string,
+    resources: BackupResources,
+  ): string {
+    return this.withRevision(id, revision, ({ project }, source) => {
+      const directory = this.externalFolder(parent);
+      const manifest = encode(project, true);
+      const resourcesBytes = Buffer.from(
+        JSON.stringify(validateBackupResources(resources, project)),
+      );
+      projectCheck(
+        resourcesBytes.length <= BACKUP_RESOURCE_BYTES,
+        'PROJECT_LIMIT',
+      );
+      const selected = this.readPickFile(id);
+      const picks = Buffer.from(
+        JSON.stringify(
+          project.images.map((i) => i.id).filter((key) => selected.has(key)),
+        ),
+      );
+      const backupId = randomUUID();
+      const name = `sdstudio-backup-${backupId}`;
+      ProjectStore.publishDirectory(directory, name, (stage) => {
+        backupAssets(project, source, stage);
+        writeNew(path.join(stage, 'project.json'), manifest);
+        writeNew(path.join(stage, 'result-picks.v1.json'), picks);
+        writeNew(path.join(stage, 'resources.json'), resourcesBytes);
+        writeNew(
+          path.join(stage, 'backup.json'),
+          Buffer.from(
+            JSON.stringify({
+              format: 'sdstudio-project-backup',
+              version: 1,
+              backupId,
+              projectHash: hash(manifest),
+              picksHash: hash(picks),
+              resourcesHash: hash(resourcesBytes),
+            }),
+          ),
+        );
+      });
+      return name;
+    });
+  }
+
+  readBackup(folder: string): {
+    project: WorkspaceProject;
+    resources: BackupResources;
+    revision: string;
+  } {
+    return io(() => {
+      const source = this.externalFolder(folder);
+      const { project, resources, revision } = backupMetadata(source);
+      backupAssets(project, source);
+      return { project, resources, revision };
+    });
+  }
+
+  restoreBackup(folder: string, expectedRevision: string): ProjectSnapshot {
+    return io(() => {
+      projectHash(expectedRevision);
+      const source = this.externalFolder(folder);
+      const backup = backupMetadata(source);
+      projectCheck(backup.revision === expectedRevision, 'PROJECT_CONFLICT');
+      const { backupId: id, picks } = backup;
+      const project = { ...backup.project, id };
+      const manifest = encode(project, true);
+      const snapshot = { project, revision: hash(manifest) };
+      const root = this.directory([], true);
+      const trash = path.join(root, '.trash');
+      if (ProjectStore.exists(trash)) {
+        checkedDirectory(trash);
+        projectCheck(
+          !ProjectStore.exists(path.join(trash, id)) &&
+            !ProjectStore.exists(path.join(trash, `deleting-${id}`)),
+          'PROJECT_CONFLICT',
+        );
+      }
+      if (ProjectStore.exists(path.join(root, id))) {
+        // Only our own intact, unchanged restore can be resumed after a partial resource import.
+        return this.withRevision(id, snapshot.revision, (current, existing) => {
+          const receipt = path.join(existing, 'backup-origin.v1');
+          projectCheck(
+            ProjectStore.exists(receipt) &&
+              Buffer.from(read(receipt, 64, true)).toString() ===
+                expectedRevision &&
+              JSON.stringify(this.resultPicks(id)) === JSON.stringify(picks),
+            'PROJECT_CONFLICT',
+          );
+          backupAssets(project, source);
+          backupAssets(project, existing);
+          return current;
+        });
+      }
+      projectCheck(
+        fs.readdirSync(root).filter((name) => /^[a-f0-9-]{36}$/.test(name))
+          .length < 1000,
+        'PROJECT_LIMIT',
+      );
+      ProjectStore.publishDirectory(root, id, (stage) => {
+        backupAssets(project, source, stage);
+        fs.mkdirSync(path.join(stage, 'history'), { mode: 0o700 });
+        writeNew(path.join(stage, 'project.json'), manifest);
+        writeNew(
+          path.join(stage, 'result-picks.v1.json'),
+          Buffer.from(JSON.stringify(picks)),
+        );
+        writeNew(
+          path.join(stage, 'backup-origin.v1'),
+          Buffer.from(expectedRevision),
+        );
+      });
+      return snapshot;
+    });
   }
 
   trashProject(id: string): void {

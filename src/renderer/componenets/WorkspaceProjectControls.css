@@ -119,3 +119,4 @@
 .project-open-row small { opacity:.75; }
 .project-row-actions summary { cursor:pointer; padding:8px; }
 .project-delete-check,.workspace-project-dialog .project-list article p { flex-basis:100%; }
+.project-backup-recipe { display: flex; align-items: center; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }

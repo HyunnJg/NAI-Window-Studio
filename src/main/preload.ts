@@ -202,6 +202,10 @@ const electronHandler = {
       ipcRenderer.invoke('workspace-generation-image', id, imageId),
   } satisfies GenerationClient,
   projects: {
+    backupWorkspace: (id, revision, recipes) =>
+      ipcRenderer.invoke('workspace-backup-create', id, revision, recipes),
+    inspectBackup: () => ipcRenderer.invoke('workspace-backup-inspect'),
+    restoreBackup: (ticket) => ipcRenderer.invoke('workspace-backup-restore', ticket),
     resultPicks: (id) =>
       ipcRenderer.invoke('workspace-project-result-picks', id),
     setResultPicks: (id, revision, ids, picked) =>

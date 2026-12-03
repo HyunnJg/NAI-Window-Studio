@@ -13,6 +13,7 @@ import {
 } from '../../workspaceReference';
 import type { PromptPreset } from '../../promptLibrary';
 import type { WorkspaceScene } from '../preview/workspaceDraft';
+import { readRecipes, storageKey } from '../generation/savedRecipes';
 import {
   blankRecipe,
   appendSuggestedCuts,
@@ -35,17 +36,6 @@ function referenceLabel(choice: RecipeReferenceChoice | undefined) {
   if (!choice) return '찾을 수 없는 참조';
   const { sceneLabel, cardNumber, card } = choice;
   return `${sceneLabel} · 참조 ${cardNumber} · ${REFERENCE_ROLES[card.role]} · 강도 ${card.strength}`;
-}
-
-const storageKey = 'sdstudio.scene-recipes.v2';
-const legacyKey = 'sdstudio.scene-recipes.v1';
-function readRecipes(): SceneRecipe[] {
-  const items = JSON.parse(
-    localStorage.getItem(storageKey) ?? localStorage.getItem(legacyKey) ?? '[]',
-  );
-  if (!Array.isArray(items) || !items.every(validRecipe))
-    throw Error('저장된 조합을 읽을 수 없습니다.');
-  return items;
 }
 
 export default function SceneRecipePanel({

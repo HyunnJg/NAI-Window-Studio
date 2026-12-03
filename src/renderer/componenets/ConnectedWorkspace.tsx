@@ -344,14 +344,18 @@ export default function ConnectedWorkspace({
     window.electron.promptLibrary
       .read()
       .then((reply) => {
-        if (alive && reply.ok) setPresets(reply.value.entries);
+        if (!reply.ok) throw Error(reply.code);
+        if (alive) setPresets(reply.value.entries);
         return undefined;
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive && view.restoredLibraryEpoch)
+          setMessage('복원한 프리셋 목록을 읽지 못했습니다. 프리셋 관리 창에서 목록을 다시 열어 주세요.');
+      });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [view.restoredLibraryEpoch]);
   const [libraryBlocking, setLibraryBlocking] = useState(false);
   const [characterEpoch, setCharacterEpoch] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -2211,7 +2215,7 @@ export default function ConnectedWorkspace({
             data-testid="sidebar-scroll"
           >
             <SceneRecipePanel
-              key={view.inputEpoch}
+              key={`${view.inputEpoch}:${view.restoredLibraryEpoch}`}
               manage={recipeHost}
               onManage={() => setLibraryRequest({ tab: 'recipes', kind: 'main' })}
               draftReceiver={copyRecipe}
@@ -2423,7 +2427,7 @@ export default function ConnectedWorkspace({
             />
           ) : (
             <PromptLibrary
-              key={`${view.id ?? 'draft'}:${state.selectedSceneId}`}
+              key={`${view.id ?? 'draft'}:${state.selectedSceneId}:${view.restoredLibraryEpoch}`}
               client={window.electron.promptLibrary}
               draft={state.draft}
               kind={libraryRequest.kind}

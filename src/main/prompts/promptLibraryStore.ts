@@ -3,6 +3,7 @@ import { constants } from 'fs';
 import * as fs from 'fs/promises';
 import path from 'path';
 import { createHash, randomUUID } from 'crypto';
+import { isDeepStrictEqual } from 'util';
 import {
   LibraryError,
   libraryCheck,
@@ -129,6 +130,58 @@ export class PromptLibraryStore {
     return this.serial(() => this.load());
   }
 
+  private async writeEntries(
+    revision: string,
+    entries: PromptPreset[],
+    beforeCommit?: () => Promise<void>,
+  ) {
+    libraryCheck(entries.length <= LIBRARY_LIMITS.entries, 'LIBRARY_LIMIT');
+    const body = Buffer.from(
+      JSON.stringify({
+        format: 'sdstudio-prompt-library',
+        version: 1,
+        entries,
+      }),
+    );
+    libraryCheck(body.length <= LIBRARY_LIMITS.bytes, 'LIBRARY_LIMIT');
+    const temporary = path.join(this.directory, `.${randomUUID()}.tmp`);
+    let created = false;
+    try {
+      const file = await fs.open(temporary, 'wx', 0o600);
+      created = true;
+      try {
+        await file.writeFile(body);
+        await file.sync();
+      } finally {
+        await file.close();
+      }
+      if (beforeCommit) {
+        libraryCheck(
+          (await this.load()).revision === revision,
+          'LIBRARY_CONFLICT',
+        );
+        await beforeCommit();
+      }
+      libraryCheck(
+        (await this.load()).revision === revision,
+        'LIBRARY_CONFLICT',
+      );
+      await fs.rename(temporary, this.file);
+      created = false;
+      if (process.platform !== 'win32') {
+        const dir = await fs.open(this.directory, 'r');
+        try {
+          await dir.sync();
+        } finally {
+          await dir.close();
+        }
+      }
+      return { revision: digest(body), entries };
+    } finally {
+      if (created) await fs.unlink(temporary).catch(() => undefined);
+    }
+  }
+
   private change(revision: string, action: (entries: PromptPreset[]) => void) {
     return this.serial(async () => {
       libraryCheck(
@@ -138,44 +191,40 @@ export class PromptLibraryStore {
       libraryCheck(previous.revision === revision, 'LIBRARY_CONFLICT');
       const entries = structuredClone(previous.entries);
       action(entries);
-      libraryCheck(entries.length <= LIBRARY_LIMITS.entries, 'LIBRARY_LIMIT');
-      const body = Buffer.from(
-        JSON.stringify({
-          format: 'sdstudio-prompt-library',
-          version: 1,
-          entries,
-        }),
-      );
-      libraryCheck(body.length <= LIBRARY_LIMITS.bytes, 'LIBRARY_LIMIT');
-      const temporary = path.join(this.directory, `.${randomUUID()}.tmp`);
-      let created = false;
-      try {
-        const file = await fs.open(temporary, 'wx', 0o600);
-        created = true;
-        try {
-          await file.writeFile(body);
-          await file.sync();
-        } finally {
-          await file.close();
+      return this.writeEntries(revision, entries);
+    });
+  }
+
+  importBackupPresets(
+    presets: PromptPreset[],
+    beforeCommit?: () => Promise<void>,
+  ): Promise<LibrarySnapshot> {
+    return this.serial(async () => {
+      libraryCheck(Array.isArray(presets));
+      libraryCheck(presets.length <= LIBRARY_LIMITS.entries, 'LIBRARY_LIMIT');
+      const previous = await this.load();
+      const named = new Map(previous.entries.map((entry) => [entry.id, entry]));
+      const additions: PromptPreset[] = [];
+      Array.from(presets).forEach((item) => {
+        const preset = validatePreset(item, true) as PromptPreset;
+        libraryCheck(!preset.deleted);
+        const existing = named.get(preset.id);
+        if (existing) {
+          libraryCheck(isDeepStrictEqual(existing, preset), 'LIBRARY_CONFLICT');
+        } else {
+          named.set(preset.id, preset);
+          additions.push(preset);
         }
-        libraryCheck(
-          (await this.load()).revision === revision,
-          'LIBRARY_CONFLICT',
-        );
-        await fs.rename(temporary, this.file);
-        created = false;
-        if (process.platform !== 'win32') {
-          const dir = await fs.open(this.directory, 'r');
-          try {
-            await dir.sync();
-          } finally {
-            await dir.close();
-          }
-        }
-        return { revision: digest(body), entries };
-      } finally {
-        if (created) await fs.unlink(temporary).catch(() => undefined);
+      });
+      if (!additions.length) {
+        if (beforeCommit) await beforeCommit();
+        return previous;
       }
+      return this.writeEntries(
+        previous.revision,
+        [...previous.entries, ...additions],
+        beforeCommit,
+      );
     });
   }
 
