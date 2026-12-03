@@ -51,6 +51,7 @@ import {
   projectErrorMessage,
 } from '../projects/projectController';
 import type { WorkspaceState, WorkspaceDraft } from '../preview/workspaceDraft';
+import { appendWorkspaceScene } from '../generation/connectedDraft';
 import { selectWorkspaceScene } from '../preview/workspaceDraft';
 import { runtimeOptions } from '../runtime';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
@@ -395,6 +396,16 @@ export default function ConnectedWorkspace({
   }, [singlePlan, pending]);
   const busy = !!phase || pending || active;
   const locked = busy || projectLocked;
+  const atSceneLimit = state.scenes.length >= PROJECT_LIMITS.scenes;
+  const sceneCreationDisabled = locked || atSceneLimit || !!singlePlan || !!queuePlan;
+  function addScene(kind: 'blank' | 'copy') {
+    if (sceneCreationDisabled) return;
+    const id = crypto.randomUUID();
+    setState((old) => appendWorkspaceScene(old, kind, id));
+    setRemoveId('');
+    setSidebarOpen(false);
+    setMobilePane('input');
+  }
   const busyCallback = useRef(onBusyChange);
   busyCallback.current = onBusyChange;
   useEffect(() => () => busyCallback.current(false), []);
@@ -1318,9 +1329,18 @@ export default function ConnectedWorkspace({
                     </option>
                   ))}
                 </select>
+                <button type="button" data-testid="add-scene" disabled={sceneCreationDisabled}
+                  onClick={() => addScene('blank')}>
+                  + 새 씬
+                </button>
               </div>
+              {atSceneLimit && <small>씬은 프로젝트당 {PROJECT_LIMITS.scenes}개까지 만들 수 있습니다.</small>}
               <details>
                 <summary data-testid="manage-scene">씬 관리</summary>
+                <button type="button" data-testid="duplicate-scene" disabled={sceneCreationDisabled}
+                  onClick={() => addScene('copy')}>
+                  현재 씬 복제
+                </button>
                 <button
                   type="button"
                   disabled={
