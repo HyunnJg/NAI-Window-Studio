@@ -1,41 +1,73 @@
 {
   "formatVersion": 2,
-  "gitHead": "b260ffefbc715f0f81ce5f0848a4f8786ebc37c0",
+  "gitHead": "f8bd4cc93471fb33e4f8d7b00df167be8f2bf794",
   "dirty": false,
   "inputBasis": "tracked set and submodule revisions from index; file bytes from working tree",
   "purpose": "evidence inventory, not a redistribution approval",
   "sourceFiles": [
     {
       "path": ".erb/scripts/collect-license-evidence.py",
-      "sha256": "d1d8b541356f9b94181bd842be3dab20a8361fa458e8ea270d5e622ed9e0d357"
+      "sha256": "ae38b5fa465bb5b7bce292a5c24e22b1cdae854ca320b148183f6690c25475d9"
     },
     {
       "path": "package.json",
-      "sha256": "46f6f18e9ee4d6d856fd892b51bdaacc675121e44318890b5599e1ff3ffad271"
+      "sha256": "c5c76953db02bb64cdec721856b3a5dc235a6fb1022a51a034cea36c8d8c1a89"
     },
     {
       "path": "release/app/package.json",
-      "sha256": "893afe228db30cb41b66c0cc32279317c41e955373280c755968524c504c1919"
+      "sha256": "435d6fc4d491c7d298fdf7c439b1021c522f976e49562374826af2a59c7830c0"
     },
     {
       "path": "src/native/package.json",
-      "sha256": "bf581033d0531f5aad7a6d5384b3b133d994a3112de8e6c9717fa4d19a90d9ec"
+      "sha256": "49310e279245381a149247e85b18dd72ad61c6c4d4950e5f33e432130562ed81"
     },
     {
       "path": ".gitmodules",
-      "sha256": "5d92195019f2c324edca0c9d8653807de88271858d07739ed6cc9c350c93a8f9"
+      "sha256": "1a36e750a0d4d4189d96057817bda1de191fa3b900dac7f8ef833627ebed5566"
     },
     {
       "path": "src/localai/requirements.txt",
       "sha256": "20cd43202fae4932034994790e39398d71a206a42ded1958a926c4da78363fec"
     },
     {
+      "path": "LICENSES/dnd-multi-backend-c9d018e.txt",
+      "sha256": "4b8cb29bfb6eaab0bf73d1eb61b75fba6eeca044758168a8fd77371e200c3051"
+    },
+    {
+      "path": "LICENSES/electron-react-boilerplate.txt",
+      "sha256": "77816906a551cadca1fd16397519646ca6ccd24165df53ba94dccb8e602737a7"
+    },
+    {
+      "path": "LICENSES/gpl-3.0.txt",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "path": "LICENSES/lgpl-3.0.txt",
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+    },
+    {
+      "path": "LICENSES/libvips-8.18.7.txt",
+      "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+    },
+    {
+      "path": "LICENSES/react-dnd-641fd36.txt",
+      "sha256": "10c8da64ecfa3067cf9231e0ba19b8d7730e7fed3ac5eaa37ccb97c3c5e71336"
+    },
+    {
+      "path": "LICENSES/tagcomplete-MIT.txt",
+      "sha256": "c1532c29734187eddd3948321379fa95ba79191bc3cb41d2787d7dff6e5913b5"
+    },
+    {
       "path": "LICENSE",
-      "sha256": "5e98c15fe806a18f79422d2cd0c4587129f4e03081b5ab4c030627d6f6840d68"
+      "sha256": "b19be2d3a2602cc61a430440daca63b906e9f10d86f5c22fee95b2299b4e1b16"
+    },
+    {
+      "path": "CREDITS.md",
+      "sha256": "c14148be7ce31800ef4d848a9a940002907d1be7d3e6d21d887512622f3ad831"
     },
     {
       "path": "docs/licenses/APP_LICENSE_STATUS.md",
-      "sha256": "819fc5b21d73369ebcd0090863727ae0d135fe929db86cfa140377dcfb5b05c5"
+      "sha256": "f432e522f9e433a019abf066707fe3e15cd30d1e54ce831d05ef8f4234fbf3a6"
     }
   ],
   "submodules": [
@@ -50,12 +82,25 @@
       "data",
       "localai",
       "!node_modules/sdsnative/db.csv",
-      "!node_modules/sdsnative/test.js"
+      "!node_modules/sdsnative/test.js",
+      "!node_modules/batch-cluster/types/chai-withintoleranceof/**/*"
     ],
     "extraResources": [
       {
         "from": "LICENSE",
         "to": "LICENSE"
+      },
+      {
+        "from": "LICENSES/electron-react-boilerplate.txt",
+        "to": "LICENSES/electron-react-boilerplate.txt"
+      },
+      {
+        "from": "LICENSES/tagcomplete-MIT.txt",
+        "to": "LICENSES/tagcomplete-MIT.txt"
+      },
+      {
+        "from": "CREDITS.md",
+        "to": "CREDITS.md"
       },
       {
         "from": ".erb/generated/notices",
@@ -65,14 +110,12 @@
         ]
       },
       {
-        "from": "assets",
-        "to": "assets",
-        "filter": [
-          "**/*",
-          "!fonts/**",
-          "!db.txt",
-          "!assets.d.ts"
-        ]
+        "from": "assets/icon.png",
+        "to": "assets/icon.png"
+      },
+      {
+        "from": "assets/icon.ico",
+        "to": "assets/icon.ico"
       }
     ],
     "asarUnpack": [
@@ -95,8 +138,8 @@
   "locks": [
     {
       "scope": ".",
-      "lockSha256": "764ae575e16f3634f9adcfcaa35facfac134e1a88920470f2ad5993adc429db0",
-      "packageCount": 2212,
+      "lockSha256": "b11c87ad5ca0143171c4a952e8d9a0732dce2d1f80407629f7507ed6edca0b2b",
+      "packageCount": 2009,
       "licenseDeclarationCounts": {
         "(Apache-2.0 OR MPL-1.1)": 1,
         "(BSD-2-Clause OR MIT OR Apache-2.0)": 1,
@@ -107,25 +150,23 @@
         "(MIT OR GPL-3.0-or-later)": 1,
         "(MIT OR WTFPL)": 1,
         "(WTFPL OR MIT)": 2,
-        "0BSD": 2,
-        "Apache-2.0": 80,
-        "Artistic-2.0": 1,
-        "BSD-2-Clause": 48,
-        "BSD-3-Clause": 52,
-        "BlueOak-1.0.0": 17,
-        "CC-BY-3.0": 1,
+        "0BSD": 9,
+        "Apache-2.0": 67,
+        "BSD-2-Clause": 42,
+        "BSD-3-Clause": 55,
+        "BlueOak-1.0.0": 31,
         "CC-BY-4.0": 1,
-        "CC0-1.0": 5,
-        "ISC": 240,
-        "MIT": 1727,
+        "CC0-1.0": 4,
+        "ISC": 131,
+        "MIT": 1633,
         "MPL-2.0": 2,
-        "Python-2.0": 8,
+        "Python-2.0": 7,
         "SEE LICENSE": 2,
         "SEE LICENSE IN LICENSE.txt": 1,
         "Unlicense": 4,
         "WTFPL": 1,
         "WTFPL OR ISC": 1,
-        "null": 6
+        "null": 5
       },
       "entriesWithoutLicenseField": [
         {
@@ -151,12 +192,6 @@
           "version": "0.3.7",
           "link": false,
           "resolved": "https://registry.npmjs.org/i/-/i-0.3.7.tgz"
-        },
-        {
-          "path": "node_modules/npm/node_modules/qrcode-terminal",
-          "version": "0.12.0",
-          "link": false,
-          "resolved": null
         },
         {
           "path": "node_modules/spawn-command",
@@ -520,14 +555,6 @@
         },
         {
           "group": "dependencies",
-          "name": "npm",
-          "requirement": "^10.8.2",
-          "version": "10.9.11",
-          "declaredLicense": "Artistic-2.0",
-          "link": false
-        },
-        {
-          "group": "dependencies",
           "name": "pica",
           "requirement": "^9.0.1",
           "version": "9.0.1",
@@ -737,8 +764,8 @@
         {
           "group": "devDependencies",
           "name": "@electron/rebuild",
-          "requirement": "^3.3.0",
-          "version": "3.7.2",
+          "requirement": "4.2.1",
+          "version": "4.2.1",
           "declaredLicense": "MIT",
           "link": false
         },
@@ -809,8 +836,8 @@
         {
           "group": "devDependencies",
           "name": "@types/node",
-          "requirement": "20.6.2",
-          "version": "20.6.2",
+          "requirement": "24.19.2",
+          "version": "24.19.2",
           "declaredLicense": "MIT",
           "link": false
         },
@@ -1001,16 +1028,16 @@
         {
           "group": "devDependencies",
           "name": "electron",
-          "requirement": "^26.2.1",
-          "version": "26.6.10",
+          "requirement": "45.4.1",
+          "version": "45.4.1",
           "declaredLicense": "MIT",
           "link": false
         },
         {
           "group": "devDependencies",
           "name": "electron-builder",
-          "requirement": "^24.6.4",
-          "version": "24.13.3",
+          "requirement": "26.18.0",
+          "version": "26.18.0",
           "declaredLicense": "MIT",
           "link": false
         },
@@ -1019,14 +1046,6 @@
           "name": "electron-devtools-installer",
           "requirement": "^3.2.0",
           "version": "3.2.1",
-          "declaredLicense": "MIT",
-          "link": false
-        },
-        {
-          "group": "devDependencies",
-          "name": "electron-rebuild",
-          "requirement": "^3.2.9",
-          "version": "3.2.9",
           "declaredLicense": "MIT",
           "link": false
         },
@@ -1195,6 +1214,14 @@
           "name": "mini-css-extract-plugin",
           "requirement": "^2.7.6",
           "version": "2.10.2",
+          "declaredLicense": "MIT",
+          "link": false
+        },
+        {
+          "group": "devDependencies",
+          "name": "node-gyp",
+          "requirement": "12.2.0",
+          "version": "12.2.0",
           "declaredLicense": "MIT",
           "link": false
         },
@@ -1370,16 +1397,17 @@
     },
     {
       "scope": "release/app",
-      "lockSha256": "b7b61a7c554e058e75928384548b191d48d0c76036cd8f914dbb51d52375124e",
-      "packageCount": 101,
+      "lockSha256": "6d7b93b29c48342324fb9251b290b5ff4d21e3aa674bf6f1e283c48f48b44605",
+      "packageCount": 75,
       "licenseDeclarationCounts": {
-        "(BSD-2-Clause OR MIT OR Apache-2.0)": 1,
-        "(MIT OR WTFPL)": 1,
-        "Apache-2.0": 12,
-        "BSD-3-Clause": 1,
+        "0BSD": 1,
+        "Apache-2.0": 23,
+        "Apache-2.0 AND LGPL-3.0-or-later": 3,
+        "Apache-2.0 AND LGPL-3.0-or-later AND MIT": 1,
         "CC0-1.0": 1,
-        "ISC": 9,
-        "MIT": 75,
+        "ISC": 6,
+        "LGPL-3.0-or-later": 10,
+        "MIT": 29,
         "null": 1
       },
       "entriesWithoutLicenseField": [
@@ -1409,14 +1437,6 @@
         },
         {
           "group": "dependencies",
-          "name": "gunzip-maybe",
-          "requirement": "^1.4.2",
-          "version": "1.4.2",
-          "declaredLicense": "MIT",
-          "link": false
-        },
-        {
-          "group": "dependencies",
           "name": "sdsnative",
           "requirement": "file:../../src/native",
           "version": "1.0.0",
@@ -1426,8 +1446,8 @@
         {
           "group": "dependencies",
           "name": "sharp",
-          "requirement": "^0.32.6",
-          "version": "0.32.6",
+          "requirement": "0.35.5",
+          "version": "0.35.5",
           "declaredLicense": "Apache-2.0",
           "link": false
         },
@@ -1443,7 +1463,7 @@
     },
     {
       "scope": "src/native",
-      "lockSha256": "a090de2c8c91bf67d6f8ee0694b01917241a310ec388d3c405e75cde15892c52",
+      "lockSha256": "b8d91b94fcf1e91b77f50c4d360b18fdb208a05e9aef70245d273120c286c7c5",
       "packageCount": 6,
       "licenseDeclarationCounts": {
         "MIT": 6
@@ -1467,7 +1487,7 @@
           "link": false
         },
         {
-          "group": "dependencies",
+          "group": "devDependencies",
           "name": "prompt-sync",
           "requirement": "^4.2.0",
           "version": "4.2.0",
@@ -1532,8 +1552,8 @@
   "assets": [
     {
       "path": ".erb/img/erb-banner.svg",
-      "bytes": 24636,
-      "sha256": "a7fdf44ebc520433b62c9877c1b8b101c9f639f25f4f45e2da3ba46e941f3b2e",
+      "bytes": 24668,
+      "sha256": "9e9ac3a17bf23da8b19e266510920662e353493a841fa599b54a4fba55ab7c86",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
@@ -1546,15 +1566,8 @@
     },
     {
       "path": ".erb/img/palette-sponsor-banner.svg",
-      "bytes": 33593,
-      "sha256": "0c8313323cde8b363b3d1c338cd9793eceb5654403c076ae50fd9cfcf55c818f",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "1024x1024.png",
-      "bytes": 1317150,
-      "sha256": "c6793401060d843dcc13458b9d131a91739e7cbba3638585d4cf6eddc2aa5f89",
+      "bytes": 33599,
+      "sha256": "19d7b6b3e470a916a878f7af1fef81e047e816af5756bcadf2ad5a7cefffea9d",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
@@ -1707,23 +1720,31 @@
     },
     {
       "path": "assets/assets.d.ts",
-      "bytes": 701,
-      "sha256": "73d1919b8e6eb317eee5da261767e71f9d9c9242f97fdaec1d07bf6efdc62b3b",
+      "bytes": 740,
+      "sha256": "947be151c7e8ff821ca49c9dbb93b44fc9ace613d0135893e108ce0e1757c03d",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/db.txt",
-      "bytes": 3495044,
-      "sha256": "77309b33a5dfd19fcd942f3b1ea7e091416dec4d584ed384edfa44fe0af72860",
+      "bytes": 3407116,
+      "sha256": "0694958fe1d9383c8a5f7ce34a731ff2e66271aaf68b1c06610176cf1fd71c7c",
       "kind": "tag-database",
-      "provenanceStatus": "not-cleared",
-      "lineCount": 124732
+      "provenanceStatus": "matched-tagcomplete-corpus",
+      "lineCount": 122870,
+      "sourceRevision": "1d8d9f64b5aaaa0b2b9cbebaa5fd45a48b193ba6"
+    },
+    {
+      "path": "assets/desktop-icon.svg",
+      "bytes": 529,
+      "sha256": "2ebe4816c22ec07b147fdb3b839f65b1a94428deb9fec4584935d0ea3c74b819",
+      "kind": "asset",
+      "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/entitlements.mac.plist",
-      "bytes": 333,
-      "sha256": "f4b2891dc2b1239191cecf7cd5b9a36ea4edaec33c1cc091e09380d669e8fb63",
+      "bytes": 343,
+      "sha256": "88734ff8c01677358f02503dacf6e4476b5a32f3d7721ea65557e847a18d033c",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
@@ -1966,99 +1987,99 @@
     },
     {
       "path": "assets/fonts/OFL.txt",
-      "bytes": 4396,
-      "sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
+      "bytes": 4489,
+      "sha256": "bf51547e7634b219e85d0391a5836850696497e0cef079857978f286b5d9377f",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icon.icns",
-      "bytes": 2603105,
-      "sha256": "cd221691404c238d91cded0a8617a36ba6cdbf16a816fd7b612c2620133f59da",
+      "bytes": 97763,
+      "sha256": "13fab09693e5dc2db1b2a7bd7a4027b802073ece522d3e994ea9ffd48e2a3b49",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icon.ico",
-      "bytes": 393679,
-      "sha256": "963bbec24ca7f47dc1edf7c69d8cd81410b23e97b73f2e21ba816e84ac4281e1",
+      "bytes": 25834,
+      "sha256": "dbc3751770812a09f4d6f20cfe5ed3f19b6614810a24e1566ef8fe04fa1d6ab9",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icon.png",
-      "bytes": 95725,
-      "sha256": "c4c1b8d0416c5aa1a903a6d889c8c51a0f5424952f30890f887097b8586b9bcd",
+      "bytes": 16108,
+      "sha256": "081973e4e0e0e06571ec5e185ebd0d2755208c7d9d1d604f635608653493f322",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/1024x1024.png",
-      "bytes": 1300262,
-      "sha256": "334105d25d42d77b49adf5936f4b67bacd0974ba838e95e79913c7e727ba2f3f",
+      "bytes": 46507,
+      "sha256": "f519f720baddffea4becb14fd89fe55189c0e47ee49a40ca526e7f36c3808cf6",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/128x128.png",
-      "bytes": 28968,
-      "sha256": "fed9683c2dc6ff6dea58fb0a74c31f91286e15c395ac41557a2c78de18937c25",
+      "bytes": 2776,
+      "sha256": "ae80830c949eac977861f7d865066908d4c17782fc9d6b62fa1f897c59de1381",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/16x16.png",
-      "bytes": 2146,
-      "sha256": "7b99c654eab83c2e5b00be7a63cfc3212d7fa39891efe854d7514eddc2102437",
+      "bytes": 436,
+      "sha256": "0cd6bfea0b01ed7a5001ad03c90e2392a78c04f937ba2653acd53a2e8924ee42",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/24x24.png",
-      "bytes": 2698,
-      "sha256": "804be12ae451c04174aa80c8d2d8ad1e2782f9c29ea923beb7a3ee0811c8c1e8",
+      "bytes": 631,
+      "sha256": "abb22fad5dfa2523974a9af6ca6ca9650afc43d54f090b9d4022f694a4014d23",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/256x256.png",
-      "bytes": 95725,
-      "sha256": "c4c1b8d0416c5aa1a903a6d889c8c51a0f5424952f30890f887097b8586b9bcd",
+      "bytes": 6251,
+      "sha256": "53716edbb600d4e57667ce8092a3e5f8d7ec67c3f757f3a76346f7b81c6d96b5",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/32x32.png",
-      "bytes": 3691,
-      "sha256": "083bd464e0f838a7d3d854a86b740084ca25a948458206d3314a85b80dc65289",
+      "bytes": 728,
+      "sha256": "f2776a37dfbf4d663ac5938fcdc514221ee19daa294522dedb2dbefdfabfa72c",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/48x48.png",
-      "bytes": 6193,
-      "sha256": "634e8597bf7efab398e87730e9b57f2ee9f0e08254b78d71c1bb5985f7b0a5ed",
+      "bytes": 1116,
+      "sha256": "9055b003e538c2d9fe49ee6f0e7e1b7ef66b6edbd8a3ecea75097506d8f2ffcf",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/512x512.png",
-      "bytes": 339288,
-      "sha256": "7aad601c5b7853bb238db0475ed54cf4a6fe78d44a02cc950911af7e8a42946e",
+      "bytes": 16108,
+      "sha256": "081973e4e0e0e06571ec5e185ebd0d2755208c7d9d1d604f635608653493f322",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/64x64.png",
-      "bytes": 9461,
-      "sha256": "0d553f6323b8cf0213e0833041e2a0716b1370382abbc4422ea7cf0b48fda61b",
+      "bytes": 1313,
+      "sha256": "356fe834d413554092344970af6136cc15121292121fd68c55a02863b41592f4",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "assets/icons/96x96.png",
-      "bytes": 18075,
-      "sha256": "d44b6ec960c67326f7336d7481e59b74609bdac34ccdd1de180e38ed3efded58",
+      "bytes": 2051,
+      "sha256": "2a7e10ea0dc685148556d77dd02034eadbcc8dfadc29626a10bcb6d4cedaed65",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
@@ -2078,15 +2099,15 @@
     },
     {
       "path": "examples/basic_example.json",
-      "bytes": 2156,
-      "sha256": "de40cab608c7f46de06e39f4b6109b25eb63ae141a1fd459ce6bb859b60e55e5",
+      "bytes": 2157,
+      "sha256": "a1a9979343b3704fe54ceafd4a030c558d4e7700708d9f3ec50dbd6b76b4e64b",
       "kind": "example",
       "provenanceStatus": "not-cleared"
     },
     {
       "path": "examples/chan_example.json",
-      "bytes": 12105,
-      "sha256": "1e5a5bedcde0259a52a0502d087e3fb9a79cb691ec2275c0a68b15d94f1b9d8d",
+      "bytes": 12106,
+      "sha256": "3a0e7f53a3852e557bc4785fe17f49590d55ae9fec1af82f12099fe36fe96fa1",
       "kind": "example",
       "provenanceStatus": "not-cleared"
     },
@@ -2109,125 +2130,6 @@
       "bytes": 34625645,
       "sha256": "d06578a2c28e604ad32fc1eae08250732268e3cbe2af6f7e3af60561fe472e8e",
       "kind": "example",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "icon copy.png",
-      "bytes": 1317150,
-      "sha256": "c6793401060d843dcc13458b9d131a91739e7cbba3638585d4cf6eddc2aa5f89",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "icon.icns",
-      "bytes": 2603105,
-      "sha256": "cd221691404c238d91cded0a8617a36ba6cdbf16a816fd7b612c2620133f59da",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "icon.ico",
-      "bytes": 393679,
-      "sha256": "963bbec24ca7f47dc1edf7c69d8cd81410b23e97b73f2e21ba816e84ac4281e1",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "icon.png",
-      "bytes": 95725,
-      "sha256": "c4c1b8d0416c5aa1a903a6d889c8c51a0f5424952f30890f887097b8586b9bcd",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "icon2.png",
-      "bytes": 896286,
-      "sha256": "f239f947e53661ab6c82e827478b1db2ffc3eac9c49708d51106a90cbd41cc91",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img1.png",
-      "bytes": 3021569,
-      "sha256": "9dd3c903b5ec41bf836451ac666d8b02b79802698bcffbb97bc4c7c789c97502",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img10.png",
-      "bytes": 137371,
-      "sha256": "ed1808b73ed68d14aa39761dfad37294ef2149ca99d59dd42157f836c03016f8",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img11.png",
-      "bytes": 25702,
-      "sha256": "0202f2c20721e267753b0e7b06817044ed1310bc537d6b127dd937b6ef8c1fc1",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img111.png",
-      "bytes": 25125,
-      "sha256": "356d7fecef713501228baadad357934b84a723e9fe6025a954dcda599152eef6",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img2.png",
-      "bytes": 4700253,
-      "sha256": "32ed300a837393caffbb5cab27c28a41304d15dac711b8c8083e3cef7fd2067f",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img3.png",
-      "bytes": 2089851,
-      "sha256": "b395c0d2a0467e350da8c18f9d66b15535374d4f699f04bf6132c91c1a317781",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img4.png",
-      "bytes": 2444221,
-      "sha256": "9bba9d3f1487919eabd37ab54a019d488611bbe4df79d23757926dc57a9a040a",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img5.png",
-      "bytes": 2496670,
-      "sha256": "813586e8c5bec8b030b01994d2d5f7529f919d847ff14d3249c03d5260768fd6",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img6.png",
-      "bytes": 982149,
-      "sha256": "dce80949bec96dd66d25dbbc62b10ac4df22537a8f91d32b74d0309b55d27f4a",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img7.png",
-      "bytes": 771907,
-      "sha256": "2ec682206611bdfb8221c044da6359cb898e0a0344198b4f7c58f4f8ce5ceb51",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img8.png",
-      "bytes": 4536872,
-      "sha256": "3c89c9fbf69817d1fbf8e071a2a5735a038048bad9a9bd312b7fb009c2f2fb5c",
-      "kind": "asset",
-      "provenanceStatus": "not-cleared"
-    },
-    {
-      "path": "images/img9.png",
-      "bytes": 1921219,
-      "sha256": "44b3971a397002c5a7e48a0adec69a5deec9348db136d2a657b1581a7e6c3792",
-      "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
     {
@@ -2260,11 +2162,12 @@
     },
     {
       "path": "release/app/data/db.csv",
-      "bytes": 3495044,
-      "sha256": "77309b33a5dfd19fcd942f3b1ea7e091416dec4d584ed384edfa44fe0af72860",
+      "bytes": 3407116,
+      "sha256": "0694958fe1d9383c8a5f7ce34a731ff2e66271aaf68b1c06610176cf1fd71c7c",
       "kind": "tag-database",
-      "provenanceStatus": "not-cleared",
-      "lineCount": 124732
+      "provenanceStatus": "matched-tagcomplete-corpus",
+      "lineCount": 122870,
+      "sourceRevision": "1d8d9f64b5aaaa0b2b9cbebaa5fd45a48b193ba6"
     },
     {
       "path": "src/localai/input.jpg",
@@ -2310,11 +2213,12 @@
     },
     {
       "path": "src/native/db.csv",
-      "bytes": 3487040,
-      "sha256": "b7a9627f1b7334363d050547ead759161e248f4c247c432bbb3198902a3a45e9",
+      "bytes": 3407116,
+      "sha256": "0694958fe1d9383c8a5f7ce34a731ff2e66271aaf68b1c06610176cf1fd71c7c",
       "kind": "tag-database",
-      "provenanceStatus": "not-cleared",
-      "lineCount": 124762
+      "provenanceStatus": "matched-tagcomplete-corpus",
+      "lineCount": 122870,
+      "sourceRevision": "1d8d9f64b5aaaa0b2b9cbebaa5fd45a48b193ba6"
     },
     {
       "path": "src/renderer/defaultassets/anime.png",
@@ -2325,8 +2229,8 @@
     },
     {
       "path": "src/renderer/defaultassets/index.ts",
-      "bytes": 153,
-      "sha256": "fd0b07091029059b9fcccb88e7d6c88d170508f6590136e9790653b18e21caf0",
+      "bytes": 158,
+      "sha256": "0699f3860f79985221c80a9cf1dd726e97a33977aec10ba77a907c6a2fdcbc25",
       "kind": "asset",
       "provenanceStatus": "not-cleared"
     },
