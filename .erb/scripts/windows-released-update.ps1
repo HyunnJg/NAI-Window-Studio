@@ -15,14 +15,14 @@ function Install-PerUser([string]$setup) {
     return $apps[0].FullName
 }
 
-$baselineVersion = '3.1.12-rc.4'
+$baselineVersion = '3.1.12-rc.5'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $assetName = "SDStudio-Setup-$baselineVersion-win-x64.exe"
 $baseline = Join-Path $env:RUNNER_TEMP $assetName
 Invoke-WebRequest -Uri "https://github.com/HyunnJg/SDStudio/releases/download/v$baselineVersion/$assetName" -OutFile $baseline
-if ((Get-FileHash -LiteralPath $baseline).Hash -ne '820c1ea7d2a4f0fbfad6f8c6ba9888a530f6c2c71a996952b86bb5411397ec0a') {
+if ((Get-FileHash -LiteralPath $baseline).Hash -ne '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662') {
     throw "Published $baselineVersion installer checksum mismatch"
 }
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
@@ -36,6 +36,7 @@ $legacyRoot = Join-Path $env:APPDATA 'SDStudio-HyunnJg/SDStudio'
 $legacyFiles = @(
     (Join-Path $legacyRoot 'projects/ReleaseFixture.json')
     (Join-Path $legacyRoot 'outs/ReleaseFixture/기쁨/pick.png')
+    (Join-Path $legacyRoot 'outs/ReleaseFixture/기쁨/unpicked.png')
     (Join-Path $legacyRoot 'outs/ReleaseFixture/저녁/dusk.png')
     (Join-Path $legacyRoot 'vibes/ReleaseFixture/source.png')
     (Join-Path $legacyRoot 'vibes/ReleaseFixture/mask.png')

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 
-module.exports = async function verifyReleasedProject(evaluate, mode) {
+module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   const seed = mode === 'seed-release';
   const version = await evaluate("window.electron.ipcRenderer.invoke('get-version')");
   const baselineVersion = process.env.SDSTUDIO_TEST_RELEASE_VERSION;
@@ -39,12 +39,13 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, Buffer.from(images[i], 'base64'), { flag: 'wx' });
     });
+    fs.copyFileSync(path.join(root, paths[1]), path.join(root, 'outs/ReleaseFixture/기쁨/unpicked.png'), fs.constants.COPYFILE_EXCL);
     fs.mkdirSync(path.join(root, 'projects'), { recursive: true });
     fs.writeFileSync(path.join(root, 'projects', 'ReleaseFixture.json'), JSON.stringify({
       version: 1,
       scenes: {
         happy: { name: '기쁨', resolution: 'custom', resolutionWidth: 640,
-          resolutionHeight: 896, slots: [[{ prompt: 'garden' }]], mains: ['pick.png'] },
+          resolutionHeight: 896, slots: [[{ prompt: 'garden' }]], mains: ['pick.png', 'unpicked.png'] },
         dusk: { name: '저녁', resolution: 'custom', resolutionWidth: 640,
           resolutionHeight: 896, slots: [[{ prompt: '<조명.노을>' }]], mains: [] },
       },
@@ -74,6 +75,8 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
         new Uint8Array(await png.arrayBuffer()), 'reference', 'append'));
       scenes[1].draft.reference = {...asset,role:'character',strength:0.8,preferSameOutfit:true};
       const final = value(await projects.save(saved.project.id,saved.revision,{name,scenes,selectedSceneId}));
+      const unpicked = final.project.images.find(image => image.filename === 'unpicked.png');
+      value(await projects.setResultPicks(final.project.id, final.revision, [unpicked.id], false));
       const library = value(await promptLibrary.read());
       value(await promptLibrary.save(library.revision, {kind:'main',name:'검증 수채화',
         prompt:'watercolor, blue shadows',negativePrompt:'text',qualityTags:'none',ucPreset:'none'}));
@@ -85,8 +88,8 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
       return {project:final.project, library:value(await promptLibrary.read()), recipes,
         picks:value(await projects.resultPicks(final.project.id))};
     })()`);
-    assert.equal(snapshot.project.images.length, 1);
-    assert.deepEqual(snapshot.picks, [snapshot.project.images[0].id]);
+    assert.equal(snapshot.project.images.length, 2);
+    assert.deepEqual(snapshot.picks, [snapshot.project.images.find(img => img.filename === 'pick.png').id]);
     fs.writeFileSync(evidence, JSON.stringify(snapshot), { flag: 'wx' });
     console.log(version + ' saved two scenes, a reference image and a Korean preset');
     return;
@@ -147,6 +150,8 @@ module.exports = async function verifyReleasedProject(evaluate, mode) {
   assert.equal(await evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length"), 1);
   await click('[data-testid=queue-confirm] > button:last-of-type');
   await waitFor("!document.querySelector('[data-testid=queue-confirm]')");
+  await require('./installed-webp-probe.cjs')(evaluate, appPid,
+    path.join(process.env.RUNNER_TEMP, 'selected-webp'), expected.project, expected.picks);
   assert.deepEqual((await evaluate(`window.electron.projects.open(${id})`)).value.project.images, expected.project.images);
   console.log('Restored the selected PNG and saved recipe; reviewed and cancelled one missing expression request.');
   console.log(version + ' opened the ' + baselineVersion + ' project from the project list; scene data, preset, fixed seed 0 and reference preview verified');
