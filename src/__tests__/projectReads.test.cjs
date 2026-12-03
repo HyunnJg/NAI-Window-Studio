@@ -7,7 +7,7 @@ const { createHash, randomUUID } = require('node:crypto');
 const { ProjectStore } = require('../main/projects/projectStore');
 const { ProjectService } = require('../main/projects/projectService');
 const { WorkspaceGeneration } = require('../main/nai/workspaceGeneration');
-const { ProjectError } = require('../workspaceProject');
+const { ProjectError, remainingProjectBytes, validateWorkspaceProject } = require('../workspaceProject');
 const {
   createConnectedWorkspaceState,
 } = require('../renderer/generation/connectedDraft');
@@ -18,7 +18,7 @@ const { png } = require('./fixtures/nai/png.cjs');
 const metrics = {
   syntheticOnly: true,
   actualAccountRequests: 0,
-  note: 'Physical-file open counts, not a 256MiB latency benchmark.',
+  note: 'Counts physical PNG reads for synthetic projects.',
 };
 after(() => {
   if (process.env.SDSTUDIO_PROJECT_READ_REPORT)
@@ -212,8 +212,8 @@ test('119 existing physical PNGs: prepare/run preflight reads no PNG; new unique
     untouchedMissingReferenceRetained: true,
   };
 });
-test('metadata-only preflight retains revision, lock and image-count bounds with zero PNG reads', (t) => {
-  const f = fixture(t),
+test('640th result saves and reopens; the 641st fails preflight and append without changing the project', (t) => {
+  const f = fixture(t, 639),
     reads = trace(t),
     id = f.snapshot.project.id;
   assert.throws(() => f.core.generationSnapshot(id, '0'.repeat(64)), {
@@ -226,10 +226,26 @@ test('metadata-only preflight retains revision, lock and image-count bounds with
   });
   assert.equal(fs.readFileSync(lock, 'utf8'), 'synthetic');
   fs.unlinkSync(lock);
-  assert.throws(() => f.core.generationSnapshot(id, f.snapshot.revision), {
+  f.core.generationSnapshot(id, f.snapshot.revision);
+  const { sceneId, model, sampler, noiseSchedule, seed, draft } = f.images[0];
+  const input = { sceneId, model, sampler, noiseSchedule, seed, draft };
+  const bytes = png(2, 1, Buffer.from('cut 640'));
+  const saved = f.core.addPNG(id, f.snapshot.revision, input, bytes);
+  assert.equal(saved.project.images.length, 640);
+  assert.throws(() => f.core.generationSnapshot(id, saved.revision), {
     code: 'PROJECT_RESULT_LIMIT',
   });
+  const files = fs.readdirSync(path.join(f.folder, 'images'));
+  const overflow = png(2, 1, Buffer.from('cut 641'));
+  assert.throws(() => f.core.addPNG(id, saved.revision, input, overflow), { code: 'PROJECT_LIMIT' });
   assert.equal(reads.files.length, 0);
+  assert.deepEqual(fs.readdirSync(path.join(f.folder, 'images')), files);
+  assert.deepEqual(f.core.open(id), saved);
+  const fourMiBRecords = {
+    ...saved.project,
+    images: saved.project.images.map(image => ({ ...image, pngBytes: 4 * 1024 * 1024 })),
+  };
+  assert.equal(remainingProjectBytes(validateWorkspaceProject(fourMiBRecords)), 0);
 });
 test('ambiguous save retry verifies only its committed result and retains the pending PNG if that file is corrupted', async (t) => {
   const f = fixture(t, 3),
@@ -306,20 +322,32 @@ test('fresh connected scenes already default to random; fixed seed0 belongs to e
 });
 
 test('preflight reserves exactly 32 MiB, counting hidden results without PNG reads', (t) => {
-  const f = fixture(t, 8);
+  const f = fixture(t, 81);
   const project = structuredClone(f.snapshot.project);
   project.version = 6;
   project.trashedImageIds = project.images.map((image) => image.id);
-  for (const image of project.images) image.pngBytes = 28 * 1024 * 1024;
+  const MiB = 1024 * 1024;
+  // 78 full PNGs and three smaller ones leave exactly one generation reservation.
+  project.images.forEach((image, i) => {
+    image.pngBytes = (i < 78 ? 32 : [8, 8, 16][i - 78]) * MiB;
+  });
+  assert.equal(remainingProjectBytes(project), 32 * MiB);
   const writeManifest = () => {
     fs.writeFileSync(path.join(f.folder, 'project.json'), JSON.stringify(project));
     return f.core.readManifest(project.id).revision;
   };
   const reads = trace(t);
   f.core.generationSnapshot(project.id, writeManifest());
-  project.images[0].pngBytes += 1;
+  project.images[80].pngBytes += 1;
   assert.throws(() => f.core.generationSnapshot(project.id, writeManifest()), {
     code: 'PROJECT_GENERATION_SPACE',
   });
+  project.images[80].pngBytes -= 1;
+  project.images[78].pngBytes += 16 * MiB;
+  project.images[79].pngBytes += 16 * MiB;
+  assert.equal(remainingProjectBytes(project), 0);
+  writeManifest();
+  project.images[80].pngBytes += 1;
+  assert.throws(writeManifest, { code: 'PROJECT_LIMIT' });
   assert.equal(reads.files.length, 0);
 });

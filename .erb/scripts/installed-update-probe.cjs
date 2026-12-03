@@ -128,7 +128,7 @@ async function main() {
       "!!window.electron?.projects && !!document.querySelector('[data-testid=project-list]')";
     for (let i = 0; i < 100 && !(await evaluate(ready)); i++) await delay(150);
     assert.ok(await evaluate(ready), 'installed workspace was not ready');
-    if (mode === 'seed-release' || mode === 'open-release') {
+    if (['seed-release', 'copy-release', 'open-release'].includes(mode)) {
       await require('./released-project-probe.cjs')(evaluate, mode, child.pid);
     } else {
       await verifyMigration(evaluate, mode);

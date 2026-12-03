@@ -376,7 +376,8 @@ export class ProjectStore {
   private readPickFile(id: string): Set<string> {
     const file = path.join(this.folder(id), 'result-picks.v1.json');
     if (!ProjectStore.exists(file)) return new Set();
-    const bytes = read(file, 8192);
+    // A compact JSON array uses 39 bytes per quoted UUID with its separator.
+    const bytes = read(file, 1 + 39 * PROJECT_LIMITS.results);
     try {
       const ids: unknown = JSON.parse(
         new TextDecoder('utf-8', { fatal: true }).decode(bytes),

@@ -10,6 +10,7 @@ import { ProjectController } from '../projects/projectController';
 import NaiAuthSettings from './NaiAuthSettings';
 import {
   createWorkspaceState,
+  type WorkspaceState,
   PreviewRequest,
   previewErrorMessage,
 } from '../preview/workspaceDraft';
@@ -85,17 +86,14 @@ export function App() {
           workspaceQueue.clear();
         },
         apply: (snapshot) => {
-          const next = {
-            ...createWorkspaceState(),
-            scenes: snapshot.project.scenes,
-            selectedSceneId: snapshot.project.selectedSceneId,
-            draft: snapshot.project.scenes.find(
-              (scene) => scene.id === snapshot.project.selectedSceneId,
-            )!.draft,
-            selectedCharacter:
-              snapshot.project.scenes.find(
-                (scene) => scene.id === snapshot.project.selectedSceneId,
-              )!.draft.characters[0]?.id ?? '',
+          const { scenes, selectedSceneId } = snapshot.project;
+          const draft = scenes.find((scene) => scene.id === selectedSceneId)!.draft;
+          const next: WorkspaceState = {
+            scenes,
+            selectedSceneId,
+            draft,
+            selectedCharacter: draft.characters[0]?.id ?? '',
+            scenario: 'success',
             results: [],
             selectedResult: 0,
           };

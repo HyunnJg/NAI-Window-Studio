@@ -15,22 +15,28 @@ function Install-PerUser([string]$setup) {
     return $apps[0].FullName
 }
 
-$baselineVersion = '3.1.12-rc.5'
+function Get-ReleaseInstaller([string]$version, [string]$sha256) {
+    $asset = "SDStudio-Setup-$version-win-x64.exe"
+    $setup = Join-Path $env:RUNNER_TEMP $asset
+    Invoke-WebRequest -Uri "https://github.com/HyunnJg/SDStudio/releases/download/v$version/$asset" -OutFile $setup
+    if ((Get-FileHash -LiteralPath $setup).Hash -ne $sha256) { throw "Published $version installer checksum mismatch" }
+    return $setup
+}
+
+$migrationVersion = '3.1.12-rc.5'
+$baselineVersion = '3.1.12-rc.6'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
-$assetName = "SDStudio-Setup-$baselineVersion-win-x64.exe"
-$baseline = Join-Path $env:RUNNER_TEMP $assetName
-Invoke-WebRequest -Uri "https://github.com/HyunnJg/SDStudio/releases/download/v$baselineVersion/$assetName" -OutFile $baseline
-if ((Get-FileHash -LiteralPath $baseline).Hash -ne '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662') {
-    throw "Published $baselineVersion installer checksum mismatch"
-}
+$migration = Get-ReleaseInstaller $migrationVersion '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662'
+$baseline = Get-ReleaseInstaller $baselineVersion '379360e773e2b4f69b1791b152b49a9d2db8cc8377e77dd65e849e76b93ec0ed'
+$env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
 $defaultDirectory = Join-Path $env:LOCALAPPDATA 'Programs/sdstudio-hyunnjg'
 if (Test-Path -LiteralPath $defaultDirectory) { throw 'First-install preview requires a clean installation directory' }
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory $defaultDirectory -PreviewFirstInstall
-$before = Install-PerUser $baseline
+$before = Install-PerUser $migration
 node .erb/scripts/installed-update-probe.cjs $before seed-release
 $legacyRoot = Join-Path $env:APPDATA 'SDStudio-HyunnJg/SDStudio'
 $legacyFiles = @(
@@ -42,6 +48,8 @@ $legacyFiles = @(
     (Join-Path $legacyRoot 'vibes/ReleaseFixture/mask.png')
 )
 $originals = Get-FileHash -Algorithm SHA256 -LiteralPath $legacyFiles
+if ((Install-PerUser $baseline) -ne $before) { throw 'Published rc.6 installation path changed' }
+node .erb/scripts/installed-update-probe.cjs $before copy-release
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
 $installedIcon = Join-Path (Split-Path -Parent $before) 'resources/assets/icon.ico'
 if ((Get-FileHash -LiteralPath $installedIcon).Hash -ne (Get-FileHash -LiteralPath 'assets/icon.ico').Hash) { throw 'Installed window icon differs from the app icon' }

@@ -8,7 +8,9 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   const version = await evaluate("window.electron.ipcRenderer.invoke('get-version')");
   const baselineVersion = process.env.SDSTUDIO_TEST_RELEASE_VERSION;
   assert.ok(baselineVersion, 'Missing published baseline version');
-  assert.equal(version, seed ? baselineVersion : require('../../package.json').version);
+  const expectedVersion = { 'seed-release': process.env.SDSTUDIO_TEST_MIGRATION_VERSION,
+    'copy-release': baselineVersion, 'open-release': require('../../package.json').version };
+  assert.equal(version, expectedVersion[mode]);
   const evidence = path.join(process.env.RUNNER_TEMP, 'released-project-snapshot.json');
   if (seed) {
     // Import one synthetic V3 pick through the published app, without a generation request.
@@ -95,7 +97,26 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
     return;
   }
 
-  const expected = JSON.parse(fs.readFileSync(evidence, 'utf8'));
+  const baselineEvidence = path.join(process.env.RUNNER_TEMP, 'released-workspace-copy.json');
+  if (mode === 'copy-release') {
+    const original = JSON.parse(fs.readFileSync(evidence, 'utf8'));
+    const id = JSON.stringify(original.project.id);
+    const opened = await evaluate(`window.electron.projects.open(${id})`);
+    assert.deepEqual(opened.value.project, original.project);
+    const { selectedSceneId, scenes } = original.project;
+    const content = { name: 'rc.6 작업실에서 저장한 사본', selectedSceneId, scenes };
+    const copy = await evaluate(`window.electron.projects.copy(${id}, ${JSON.stringify(opened.value.revision)}, ${JSON.stringify(content)})`);
+    assert.ok(copy.ok, copy.code);
+    const project = copy.value.project;
+    assert.notEqual(project.id, original.project.id);
+    assert.deepEqual(project, { ...original.project, ...content, id: project.id });
+    const picks = await evaluate(`window.electron.projects.resultPicks(${JSON.stringify(project.id)})`);
+    assert.deepEqual(picks.value, original.picks);
+    fs.writeFileSync(baselineEvidence, JSON.stringify({ ...original, project }), { flag: 'wx' });
+    console.log(version + ' created a workspace project with both original PNGs, the reference and the selected cut');
+    return;
+  }
+  const expected = JSON.parse(fs.readFileSync(baselineEvidence, 'utf8'));
   const id = JSON.stringify(expected.project.id);
   const selector = JSON.stringify(`[data-project-open="${expected.project.id}"]`);
   async function waitFor(expression) {
