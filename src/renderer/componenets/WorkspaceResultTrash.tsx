@@ -12,6 +12,7 @@ interface Props {
   revision: string | undefined;
   report: ResultTrashReport | undefined;
   onEmpty: (revision: string) => void;
+  onBatchRestore?: (ids: string[]) => Promise<string | undefined>;
   onRestore: (id: string) => void;
   onClose: () => void;
 }
@@ -25,6 +26,7 @@ export default function WorkspaceResultTrash({
   report,
   onEmpty,
   onRestore,
+  onBatchRestore,
   onClose,
 }: Props) {
   const [confirmation, setConfirmation] = useState<string>();
@@ -68,6 +70,8 @@ export default function WorkspaceResultTrash({
             selected=""
             selectedURL=""
             onSelect={onRestore}
+            onBatch={onBatchRestore}
+            batchLocked={locked}
             actionLabel="복원"
             disabled={locked}
           />

@@ -54,7 +54,7 @@ async function gallery(t) {
   const byId = (id) => renderer.root.findByProps({ 'data-testid': id });
   const click = (id) =>
     act(async () => {
-      await byId(id).props.onClick();
+      await byId(id).props.onClick({ currentTarget: { closest: () => null } });
       await tick();
     });
   const change = (id, value) =>
@@ -112,6 +112,10 @@ test('large grid and two-cut comparison share the picks exported by the sidebar'
   assert.equal(card('one').props['aria-pressed'], true);
   await toggle('one');
   act(() => button('닫기').props.onClick());
+  // Returning from the picker preserves the initial single-result save mode.
+  await g.click('gallery-save');
+  assert.deepEqual(g.calls.pop(), ['p1', ['two']]);
+  g.enterSelect();
   await g.click('gallery-save');
   assert.deepEqual(g.calls.pop(), ['p1', ['two', 'other-scene', 'unpicked']]);
 });

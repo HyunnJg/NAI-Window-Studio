@@ -52,11 +52,42 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
   assert.deepEqual(persistedPicks.value,before.project.images.map(image=>image.id));
   checks.push('gallery selection exports two same-seed original PNG records through a native-save dialog stub');
  } finally { dialog.showSaveDialog=chooseFile;fs.rmSync(exportDir,{recursive:true,force:true}); }
+ const gallery = '.workspace-result-scroll';
+ const batch = '.workspace-image-picker[open]';
+ const openBatch = async parent => {
+   await click(parent + ' [data-testid=open-result-batch]');
+   await until(() => evaluate("!!document.querySelector('.workspace-image-picker[open]')"));
+   assert.equal(await evaluate("document.querySelector('[data-testid=apply-result-batch]').disabled"), true);
+ };
+ const moveBoth = async parent => {
+   await openBatch(parent);
+   for (const item of before.project.images) await click(batch + ` [data-image-id="${item.id}"]`);
+   await click(batch + ' [data-testid=apply-result-batch]');
+   await until(() => evaluate("!document.querySelector('.workspace-image-picker[open]')"));
+   await idle();
+ };
+ await openBatch(gallery);
+ await click(batch + ` [data-image-id="${firstId}"]`);
+ await click(batch + ' header button');
+ assert.equal((await snapshot()).revision, before.revision);
+ await moveBoth(gallery);
+ assert.equal((await snapshot()).project.trashedImageIds.length, 2);
+ await click('[data-testid=undo-result-trash]');
+ await until(async () => (await snapshot()).project.trashedImageIds.length === 0);
+ await idle();
+ await moveBoth(gallery);
+ await click('[data-testid=open-result-trash]');
+ await moveBoth('[data-testid=result-trash-dialog]');
+ await click('[data-testid=result-trash-close]');
+ assert.deepEqual((await snapshot()).project.trashedImageIds, []);
+ assert.deepEqual((await evaluate(`window.electron.projects.resultPicks('${id}')`)).value, before.project.images.map(image => image.id));
+ checks.push('batch cancel, move, undo and restore preserve both original picks');
+ const afterBatch = await snapshot();
  const channel='workspace-project-image-deleted',handler=ipcMain._invokeHandlers.get(channel);
  ipcMain.removeHandler(channel);ipcMain.handle(channel,async()=>({ok:false,code:'PROJECT_SERVICE_STOPPED'}));
  try {
   await click('[data-testid=trash-result]');await until(()=>evaluate("!!document.querySelector('[data-testid=restart-project-storage]')"));await idle();
-  assert.equal((await snapshot()).revision,before.revision);assert.equal(await evaluate("document.querySelectorAll('[data-image-id]').length"),2);
+  assert.equal((await snapshot()).revision,afterBatch.revision);assert.equal(await evaluate("document.querySelectorAll('[data-image-id]').length"),2);
   assert.equal(await evaluate("!!document.querySelector('[data-testid=project-dirty] [aria-label=저장됨]')"),false);
  } finally {ipcMain.removeHandler(channel);ipcMain.handle(channel,handler);}
  await click('[data-testid=project-save]');await until(()=>evaluate("!document.querySelector('[data-testid=restart-project-storage]') && !document.querySelector('[data-testid=project-save]').disabled"));

@@ -228,8 +228,11 @@ export default function ConnectedWorkspace({
   const [resultTrashOpen, setResultTrashOpen] = useState(false);
   const [lastTrashedImage, setLastTrashedImage] = useState<{
     projectId: string;
-    imageId: string;
+    imageIds: string[];
   }>();
+  const undoImageIds = lastTrashedImage?.projectId === view.id
+    ? view.trashedImages.filter((image) => lastTrashedImage?.imageIds.includes(image.id)).map((image) => image.id)
+    : [];
   const [pinned, setPinned] = useState<{
     projectId: string;
     imageId: string;
@@ -1000,8 +1003,8 @@ export default function ConnectedWorkspace({
       setPhase('');
     }
   };
-  const setResultDeleted = async (imageId: string, deleted: boolean) => {
-    if (operation.current || locked || !view.id) return;
+  const setResultDeleted = async (imageIds: string[], deleted: boolean) => {
+    if (operation.current || locked || !view.id) return '다른 작업이 끝난 뒤 다시 시도하세요.';
     operation.current = true;
     generationEpoch.current += 1;
     setSinglePlan(undefined);
@@ -1009,25 +1012,34 @@ export default function ConnectedWorkspace({
     setPhase('result');
     setMessage('');
     try {
-      if (!(await project.save())) return;
+      if (!(await project.save())) {
+        const { error } = project.getSnapshot();
+        return error ? projectErrorMessage(error) : '프로젝트를 저장하지 못했습니다.';
+      }
       const saved = project.getSnapshot();
+      if (!mounted.current || saved.id !== view.id) return '프로젝트가 변경되었습니다.';
       const reply = await projects.setImageDeleted(
         saved.id!,
         saved.revision!,
-        imageId,
+        imageIds,
         deleted,
       );
       if (!reply.ok) throw new ProjectError(reply.code);
-      if (!mounted.current || project.getSnapshot().id !== saved.id) return;
+      if (!mounted.current || project.getSnapshot().id !== saved.id) return '프로젝트가 변경되었습니다.';
       project.acceptGenerated(reply.value);
-      if (deleted) setLastTrashedImage({ projectId: saved.id!, imageId });
-      else if (lastTrashedImage?.imageId === imageId)
-        setLastTrashedImage(undefined);
+      if (deleted) setLastTrashedImage({ projectId: saved.id!, imageIds });
+      else setLastTrashedImage(previous => previous && {
+        ...previous, imageIds: previous.imageIds.filter(key => !imageIds.includes(key)),
+      });
     } catch (error) {
       if (error instanceof ProjectError) {
         project.reportError(error.code);
         setMessage(resultTrashOpen ? projectErrorMessage(error.code) : '');
-      } else setMessage(generationMessage(error, sceneNames.current));
+        return projectErrorMessage(error.code);
+      }
+      const failure = generationMessage(error, sceneNames.current);
+      setMessage(failure);
+      return failure;
     } finally {
       operation.current = false;
       generationEpoch.current += 1;
@@ -1854,40 +1866,12 @@ export default function ConnectedWorkspace({
                     disabled={locked}
                     data-testid="trash-result"
                     aria-label="선택 이미지 휴지통으로"
-                    onClick={() => setResultDeleted(result.id, true)}
+                    onClick={() => setResultDeleted([result.id], true)}
                   >
                     휴지통으로
                   </button>
                 </>
               )}
-              {lastTrashedImage &&
-                lastTrashedImage.projectId === view.id &&
-                view.trashedImages.some(
-                  (i) => i.id === lastTrashedImage.imageId,
-                ) && (
-                  <button
-                    type="button"
-                    disabled={locked}
-                    data-testid="undo-result-trash"
-                    onClick={() =>
-                      setResultDeleted(lastTrashedImage.imageId, false)
-                    }
-                  >
-                    되돌리기
-                  </button>
-                )}
-              <button
-                type="button"
-                disabled={locked}
-                data-testid="open-result-trash"
-                onClick={() => {
-                  setMessage('');
-                  setTrashReport(undefined);
-                  setResultTrashOpen(true);
-                }}
-              >
-                휴지통 {view.trashedImages.length}
-              </button>
               <small>{images.length}장</small>
             </div>
           </header>
@@ -2184,8 +2168,30 @@ export default function ConnectedWorkspace({
                 {view.remainingBytes < 32 * 1024 * 1024 && ' · 새 생성에 32 MiB 필요'}
               </span>
             </summary>
+            <div className="result-list-actions">
+              <button
+                type="button"
+                disabled={locked}
+                data-testid="open-result-trash"
+                onClick={() => {
+                  setMessage('');
+                  setTrashReport(undefined);
+                  setResultTrashOpen(true);
+                }}
+              >
+                휴지통 {view.trashedImages.length}
+              </button>
+              {undoImageIds.length > 0 && (
+                <button type="button" disabled={locked} data-testid="undo-result-trash"
+                  onClick={() => setResultDeleted(undoImageIds, false)}>
+                  {undoImageIds.length}장 이동 되돌리기
+                </button>
+              )}
+            </div>
             <div className="workspace-result-scroll">
               <ConnectedImageHistory
+                onBatch={(ids) => setResultDeleted(ids, true)}
+                batchLocked={locked}
                 onConvertPicks={setConversionIds}
                 key={view.id}
                 recipeBase={{ label: selectedSceneLabel, draft: recipeBase.draft }}
@@ -2476,7 +2482,8 @@ export default function ConnectedWorkspace({
           onEmpty={emptyResultTrash}
           images={view.trashedImages}
           locked={locked}
-          onRestore={(id) => setResultDeleted(id, false)}
+          onBatchRestore={(ids) => setResultDeleted(ids, false)}
+          onRestore={(id) => setResultDeleted([id], false)}
           onClose={() => {
             setResultTrashOpen(false);
             setMessage('');

@@ -1,16 +1,25 @@
 @import './GameAssetExportEditor.css';
 
 .workspace-image-picker {
-  width: min(1040px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
   box-sizing: border-box;
   overflow: auto;
   color: var(--pw-text);
   background: var(--pw-panel);
   border: 1px solid var(--pw-line);
-  border-radius: 12px;
-  padding: 18px;
+  border-radius: 0;
+  padding: clamp(8px, 2vw, 24px);
 }
+.workspace-image-picker[open] { display: flex; flex-direction: column; }
+.workspace-image-picker > .image-picker-grid,
+.workspace-image-picker > .image-picker-pair { overflow: auto; min-height: 0; align-content: start; }
+.result-list-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 8px; }
 .workspace-image-picker::backdrop { background: #10151bc9; }
 .workspace-image-picker header, .workspace-image-picker nav { display: flex; gap: 10px; align-items: center; }
 .workspace-image-picker header { margin-bottom: 12px; }
@@ -21,8 +30,8 @@
 .image-picker-grid { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); }
 .image-picker-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .workspace-image-picker .connected-thumbnail { width: 100%; min-width: 0; }
-.image-picker-grid .connected-thumbnail-preview { height: clamp(130px, 22vh, 210px); }
-.image-picker-pair .connected-thumbnail-preview { height: min(56vh, 600px); }
+.workspace-image-picker .image-picker-grid .connected-thumbnail-preview { height: clamp(130px, 22vh, 210px); }
+.workspace-image-picker .image-picker-pair .connected-thumbnail-preview { height: min(64vh, 760px); }
 .workspace-image-picker .connected-thumbnail-preview img { width: 100%; height: 100%; object-fit: contain; }
 
 .connected-workspace {

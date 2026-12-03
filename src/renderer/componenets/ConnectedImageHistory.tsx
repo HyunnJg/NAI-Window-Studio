@@ -11,7 +11,8 @@ import type { SceneRecipe } from '../generation/sceneRecipe';
 import type { RecipeSource } from './RecipeSourceSummary';
 import GameAssetExportEditor from './GameAssetExportEditor';
 import { createGameAssetSession } from '../generation/gameAssetSession';
-import WorkspaceImagePicker from './WorkspaceImagePicker';
+import WorkspaceImagePicker, { ResultBatchPicker } from './WorkspaceImagePicker';
+import type { ResultCardRenderer } from './WorkspaceImagePicker';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { scenesWithoutPicks } from '../generation/generationPresentation';
 
@@ -21,6 +22,7 @@ interface ThumbnailProps {
   selected: boolean;
   marked?: boolean;
   editingPicks: boolean;
+  markedLabel?: string;
   selectedURL: string;
   load: () => ReturnType<GenerationClient['image']>;
   queue: ThumbnailQueue;
@@ -34,6 +36,7 @@ function Thumbnail({
   selected,
   marked = undefined,
   editingPicks,
+  markedLabel = '선별됨',
   selectedURL,
   load,
   queue,
@@ -106,7 +109,7 @@ function Thumbnail({
         <span
           className="gallery-mark"
           data-picked={!!marked}
-          aria-label={marked ? '선별됨' : undefined}
+          aria-label={marked ? markedLabel : undefined}
         >
           {marked ? '✓' : ''}
         </span>
@@ -135,6 +138,8 @@ function Thumbnail({
   );
 }
 interface Props {
+  onBatch?: (ids: string[]) => Promise<string | undefined>;
+  batchLocked?: boolean;
   onConvertPicks?: (ids: string[]) => void;
   recipeBase?: RecipeSource;
   presets?: PromptPreset[];
@@ -160,6 +165,8 @@ interface Props {
 }
 export default function ConnectedImageHistory({
   onConvertPicks = undefined,
+  onBatch = undefined,
+  batchLocked = false,
   recipeBase = undefined,
   presets = [],
   onDraft = undefined,
@@ -197,7 +204,9 @@ export default function ConnectedImageHistory({
     [scope],
   );
   const [selecting, setSelecting] = useState(false);
-  const [pickerScope, setPickerScope] = useState<typeof scope>();
+  const [picker, setPicker] = useState<{
+    scope: typeof scope; kind: 'pick' | 'batch'; opener: HTMLButtonElement;
+  }>();
   const [scene, setScene] = useState('');
   const [onlyPicked, setOnlyPicked] = useState(false);
   const [picks, setPicks] = useState<Set<string>>();
@@ -218,7 +227,7 @@ export default function ConnectedImageHistory({
   useEffect(() => {
     writingScope.current = undefined;
     setWriting(false);
-    setPickerScope(undefined);
+    setPicker(undefined);
     setAssetDraft(undefined);
     setExportError('');
   }, [scope]);
@@ -373,6 +382,14 @@ export default function ConnectedImageHistory({
     }
     return loader;
   };
+  const renderDialogCard: ResultCardRenderer = (image, marked, choose) => (
+    <Thumbnail key={image.id} image={image} number={images.indexOf(image) + 1}
+      selected={selected === image.id && !!selectedURL} selectedURL={selectedURL}
+      load={getLoader(image.id)} queue={queue} marked={marked} editingPicks
+      markedLabel={picker?.kind === 'batch' ? '정리 대상 선택됨' : '선택됨'}
+      onSelect={choose} actionLabel="" disabled={disabled || saving || writing ||
+        (picker?.kind === 'batch' ? batchLocked : !picks || !!pickError)} />
+  );
   const showPickControls =
     images.length > 0 || (projectId && queueSceneIds.length > 0);
   const reviewControls = useRef<HTMLDivElement>(null);
@@ -461,11 +478,17 @@ export default function ConnectedImageHistory({
           </div>,
           canvasHost,
         )}
+      {onBatch && images.length > 0 && (
+        <button type="button" data-testid="open-result-batch" disabled={batchLocked || saving || writing || !visible.length}
+          onClick={e => setPicker({ scope, kind: 'batch', opener: e.currentTarget })}>
+          {actionLabel ? '여러 컷 복원' : '여러 컷 정리'}
+        </button>
+      )}
       {projects && showPickControls && (
         <div className="gallery-export" aria-label="결과 저장">
           <button type="button" data-testid="image-picker-open"
             disabled={disabled || !picks || !visible.length || saving || writing}
-            onClick={() => { setSelecting(true); setPickerScope(scope); }}>이미지 선별기</button>
+            onClick={e => setPicker({ scope, kind: 'pick', opener: e.currentTarget })}>이미지 선별기</button>
           <button
             type="button"
             disabled={saving || writing || !picks}
@@ -630,18 +653,16 @@ export default function ConnectedImageHistory({
           onSave={save}
         />
       )}
-      {pickerScope === scope && projectId && picks && (
-        <WorkspaceImagePicker images={[...visible].reverse()} picks={picks}
-          error={pickError} onRetry={() => setReload(n => n + 1)}
-          onClose={() => setPickerScope(undefined)}
-          onPick={image => void changePicks([image.id], !picks.has(image.id))}
-          renderCard={(image, marked, choose) => (
-            <Thumbnail key={image.id} image={image} number={images.indexOf(image) + 1}
-              selected={selected === image.id && !!selectedURL} selectedURL={selectedURL}
-              load={getLoader(image.id)} queue={queue} marked={marked} editingPicks
-              onSelect={choose} actionLabel="" disabled={disabled || saving || writing || !!pickError} />
-          )} />
-      )}
+      {picker?.scope === scope && projectId && (picker.kind === 'pick' ? (
+        <WorkspaceImagePicker images={[...visible].reverse()} picks={picks ?? new Set()}
+          opener={picker.opener} error={pickError} onRetry={() => setReload(n => n + 1)}
+          onClose={() => setPicker(undefined)} renderCard={renderDialogCard}
+          onPick={image => void changePicks([image.id], !picks?.has(image.id))} />
+      ) : onBatch && (
+        <ResultBatchPicker images={[...visible].reverse()} restore={!!actionLabel} locked={batchLocked}
+          opener={picker.opener} onApply={onBatch} onClose={() => setPicker(undefined)}
+          renderCard={renderDialogCard} />
+      ))}
       <div className="connected-history" aria-label="저장된 결과 목록">
         {!images.length && (
           <p className="connected-history-empty">아직 이미지가 없습니다.</p>

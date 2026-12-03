@@ -2,16 +2,158 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ProjectImage } from '../../workspaceProject';
 
-interface Props {
-  images: ProjectImage[];
-  picks: Set<string>;
-  renderCard: (
-    image: ProjectImage,
-    marked: boolean,
-    choose: () => void,
-  ) => ReactNode;
-  onPick: (image: ProjectImage) => void;
+export type ResultCardRenderer = (
+  image: ProjectImage,
+  marked: boolean,
+  choose: () => void,
+) => ReactNode;
+
+interface DialogProps {
+  title: string;
+  summary: string;
+  opener: HTMLButtonElement;
+  locked?: boolean;
   onClose: () => void;
+  children: ReactNode;
+}
+
+function ResultDialog({
+  title,
+  summary,
+  opener,
+  locked,
+  onClose,
+  children,
+}: DialogProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    const list = opener.closest(
+      '.workspace-result-scroll, .result-trash-history',
+    );
+    const scroll = list?.scrollTop;
+    element?.showModal();
+    return () => {
+      element?.close();
+      if (opener.isConnected) opener.focus({ preventScroll: true });
+      if (list && scroll !== undefined) list.scrollTop = scroll;
+    };
+  }, [opener]);
+  return (
+    <dialog
+      ref={dialog}
+      className="workspace-image-picker"
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!locked) onClose();
+      }}
+    >
+      <header>
+        <strong>{title}</strong>
+        <span>{summary}</span>
+        <button type="button" disabled={locked} onClick={onClose}>
+          닫기
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+
+interface GalleryProps {
+  images: ProjectImage[];
+  renderCard: ResultCardRenderer;
+  opener: HTMLButtonElement;
+  onClose: () => void;
+}
+
+export function ResultBatchPicker({
+  images,
+  renderCard,
+  opener,
+  onClose,
+  restore,
+  locked,
+  onApply,
+}: GalleryProps & {
+  restore: boolean;
+  locked: boolean;
+  onApply: (ids: string[]) => Promise<string | undefined>;
+}) {
+  const [selection, setSelection] = useState<Set<string>>(() => new Set());
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const ids = images
+    .filter((image) => selection.has(image.id))
+    .map((image) => image.id);
+  const busy = locked || submitting;
+  async function apply() {
+    if (busy || !ids.length) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      const failure = await onApply(ids);
+      if (failure) setError(failure);
+      else onClose();
+    } catch {
+      setError('처리하지 못했습니다. 다시 시도하세요.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  return (
+    <ResultDialog
+      title={restore ? '휴지통에서 여러 컷 복원' : '여러 컷 정리'}
+      summary={`${ids.length} / ${images.length}장 선택`}
+      opener={opener}
+      locked={busy}
+      onClose={onClose}
+    >
+      <div className="result-list-actions">
+        <button
+          type="button"
+          disabled={busy || !images.length}
+          onClick={() =>
+            setSelection(
+              ids.length === images.length
+                ? new Set()
+                : new Set(images.map((i) => i.id)),
+            )
+          }
+        >
+          {ids.length === images.length ? '선택 해제' : '전체 선택'}
+        </button>
+        <button
+          type="button"
+          data-testid="apply-result-batch"
+          disabled={busy || !ids.length}
+          onClick={apply}
+        >
+          {ids.length}장 {restore ? '복원' : '휴지통으로 이동'}
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="image-picker-grid">
+        {images.map((image) =>
+          renderCard(image, selection.has(image.id), () => {
+            if (busy) return;
+            setSelection((previous) => {
+              const next = new Set(previous);
+              if (next.has(image.id)) next.delete(image.id);
+              else next.add(image.id);
+              return next;
+            });
+          }),
+        )}
+      </div>
+    </ResultDialog>
+  );
+}
+
+interface Props extends GalleryProps {
+  picks: Set<string>;
+  onPick: (image: ProjectImage) => void;
   error: string;
   onRetry: () => void;
 }
@@ -19,13 +161,13 @@ interface Props {
 export default function WorkspaceImagePicker({
   images,
   picks,
+  opener,
   renderCard,
   onPick,
   onClose,
   error,
   onRetry,
 }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   // null is the multi-pick grid. An array holds the two comparison candidates in click order.
   const [comparison, setComparison] = useState<string[] | null>(null);
   const candidates = comparison?.filter((id) =>
@@ -35,31 +177,13 @@ export default function WorkspaceImagePicker({
   const shown = paired
     ? candidates.map((id) => images.find((image) => image.id === id)!)
     : images;
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
   return (
-    <dialog
-      ref={dialog}
-      className="workspace-image-picker"
-      aria-label="이미지 선별기"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
+    <ResultDialog
+      title="이미지 선별기"
+      summary={`선별 ${images.filter((image) => picks.has(image.id)).length} / ${images.length}장`}
+      opener={opener}
+      onClose={onClose}
     >
-      <header>
-        <strong>이미지 선별기</strong>
-        <span>
-          선별 {images.filter((image) => picks.has(image.id)).length} /{' '}
-          {images.length}장
-        </span>
-        <button type="button" onClick={onClose}>
-          닫기
-        </button>
-      </header>
       <nav aria-label="선별 방식">
         <button
           type="button"
@@ -110,6 +234,6 @@ export default function WorkspaceImagePicker({
           );
         })}
       </div>
-    </dialog>
+    </ResultDialog>
   );
 }

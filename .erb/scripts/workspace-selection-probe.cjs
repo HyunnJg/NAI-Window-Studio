@@ -8,8 +8,19 @@ module.exports = async function checkSelection({ contents, evaluate, click, unti
   assert.equal(await evaluate("document.querySelector('.workspace-result-scroll').checkVisibility()"), false);
   await click('.workspace-results-tray > summary');
   await until(() => evaluate("document.querySelector('.workspace-result-scroll [data-testid=image-picker-open]').checkVisibility()"));
+  const context = () => evaluate(`({
+    scroll: document.querySelector('.workspace-result-scroll').scrollTop,
+    scene: document.querySelector('#live-scene').value,
+    seed: document.querySelector('[data-testid=generated-seed]').textContent,
+    mode: document.querySelector('.gallery-export button[aria-pressed]').getAttribute('aria-pressed')
+  })`);
+  const before = await context();
   await click('.workspace-result-scroll [data-testid=image-picker-open]');
   await until(() => evaluate("!!document.querySelector('.workspace-image-picker[open] img')"));
+  assert.equal(await evaluate(`(() => {
+    const r = document.querySelector('.workspace-image-picker').getBoundingClientRect();
+    return r.width === innerWidth && r.height === innerHeight;
+  })()`), true);
   const ids = await evaluate("Array.from(document.querySelectorAll('.image-picker-grid [data-image-id][aria-pressed=false]'), e => e.dataset.imageId)");
   assert.ok(ids.length >= 2, 'fixture has two unmarked results');
   const card = (id) => `${picker} [data-image-id="${id}"]`;
@@ -24,7 +35,8 @@ module.exports = async function checkSelection({ contents, evaluate, click, unti
   await click(card(ids[1]));
   await until(async () => await count() === previous + 2);
   await click(picker + ' header button');
-  await click('.gallery-export button[aria-pressed=true]');
+  assert.deepEqual(await context(), before);
+  assert.equal(await evaluate("document.activeElement.dataset.testid"), 'image-picker-open');
 
   // Exercise pointer capture across the boundary of the narrow drag handle.
   contents.debugger.attach('1.3');
@@ -37,11 +49,12 @@ module.exports = async function checkSelection({ contents, evaluate, click, unti
       const send = (type, x, buttons) => contents.debugger.sendCommand('Input.dispatchMouseEvent', {
         type, x, y: point.y, button: 'left', buttons, clickCount: 1,
       });
+      await send('mouseMoved', point.x, 0);
       await send('mousePressed', point.x, 1);
       await send('mouseMoved', point.x + delta, 1);
-      await send('mouseReleased', point.x + delta, 0);
       await until(async () => await width() >= before + 30);
-      assert.ok(await evaluate(`localStorage.getItem('sdstudio.panel-width.${side}') !== null`));
+      await send('mouseReleased', point.x + delta, 0);
+      await until(() => evaluate(`localStorage.getItem('sdstudio.panel-width.${side}') !== null`));
       await evaluate(`document.querySelector('${handle}').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}))`);
       await until(async () => Math.abs(await width() - before) < 1);
     }
