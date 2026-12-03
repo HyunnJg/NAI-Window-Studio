@@ -1022,7 +1022,11 @@ if (!gotTheLock) {
       registerGeminiCuts(ipcMain, provider => keys.get(provider)!.read(), offline, trustedFrame);
       const projectService = new ProjectService(app.getPath('userData'),
         usesDevelopmentAssets(app.isPackaged, process.env.NODE_ENV)
-          ? path.join(__dirname, 'projects/projectWorker.ts') : path.join(__dirname, 'projectWorker.js'));
+          ? path.join(__dirname, 'projects/projectWorker.ts') : path.join(__dirname, 'projectWorker.js'),
+        (completed, total) => {
+          if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed())
+            mainWindow.webContents.send('workspace-backup-progress', completed, total);
+        });
       const promptLibrary = new PromptLibraryStore(app.getPath('userData'));
       registerPromptLibrary(ipcMain, promptLibrary,
         event => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));

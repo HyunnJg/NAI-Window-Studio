@@ -36,6 +36,7 @@ function workspace(
   });
   let state = createWorkspaceState();
   const calls = [];
+  let progress;
   const snapshot = (content, id, revision) => ({
     project: { ...content, id, images: [] },
     revision,
@@ -54,6 +55,10 @@ function workspace(
       };
     },
     client: {
+      onBackupProgress(listener) {
+        progress = listener;
+        return () => { progress = undefined; };
+      },
       async create(content) {
         calls.push(['create', content.name]);
         return ok(snapshot(content, 'original', 'first'));
@@ -108,6 +113,7 @@ function workspace(
   const byId = (id) => renderer.root.findByProps({ 'data-testid': id });
   return {
     controller,
+    progress: () => progress,
     calls,
     byId,
     editPrompt: (prompt) => {
@@ -194,6 +200,8 @@ test('restore holds the close guard, blocks repeated requests, and preserves an 
   await act(async () => {
     const importing = f.controller.importBackup();
     assert.ok(f.controller.getSnapshot().operation);
+    f.progress()(32, 640);
+    assert.match(f.controller.getSnapshot().backupProgress, /32\/640/);
     assert.equal(await f.controller.prepareLeave(), false);
     await f.controller.importBackup();
     f.editPrompt('늦게 도착한 편집');
@@ -201,6 +209,8 @@ test('restore holds the close guard, blocks repeated requests, and preserves an 
     await importing;
   });
   assert.deepEqual(f.calls, [['restore', 'chosen']]);
+  assert.equal(f.progress(), undefined);
+  assert.equal(f.controller.getSnapshot().backupProgress, undefined);
   assert.equal(f.controller.getSnapshot().id, undefined);
   assert.match(f.controller.getSnapshot().backupDialog.message, /프로젝트 목록에서/);
   assert.equal(f.controller.content().scenes[0].draft.prompt, '늦게 도착한 편집');

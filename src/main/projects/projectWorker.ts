@@ -2,7 +2,8 @@ import { parentPort, workerData } from 'worker_threads';
 import { ProjectStore } from './projectStore';
 import { ProjectError } from '../../workspaceProject';
 
-const store = new ProjectStore(workerData.profile);
+const store = new ProjectStore(workerData.profile, (completed, total) =>
+  parentPort!.postMessage({ type: 'backup-progress', completed, total }));
 const operations = [
   'writeBackup',
   'readBackup',

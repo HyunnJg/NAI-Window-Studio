@@ -50,7 +50,7 @@ export default function WorkspaceBackupDialog({ controller, state }: Props) {
         <>
           <p>
             ‘{state.name}’의 현재 입력을 저장하고 씬·참조·결과 이미지와 선별
-            기록을 백업합니다.
+            기록을 백업합니다. 백업 폴더를 공유하면 프롬프트와 참조 원본도 함께 전달됩니다.
           </p>
           <fieldset disabled={locked}>
             <legend>함께 백업할 촬영 조합</legend>
@@ -147,7 +147,7 @@ export default function WorkspaceBackupDialog({ controller, state }: Props) {
       {backup.kind === 'done' && <p role="status">{backup.message}</p>}
       {state.backupNotice && <p role="alert">{state.backupNotice}</p>}
       {state.error && <p role="alert">{projectErrorMessage(state.error)}</p>}
-      {state.operation && <p role="status">{state.operation}</p>}
+      {state.operation && <p role="status">{state.backupProgress ?? state.operation}</p>}
     </dialog>
   );
 }

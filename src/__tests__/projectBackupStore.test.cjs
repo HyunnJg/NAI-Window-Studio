@@ -153,7 +153,7 @@ test('changed picks, trashed destinations, and a foreign existing ID never get r
   assert.equal(f.dest.resultPicks(id).length, 1);
   f.dest.trashProject(id);
   assert.throws(() => f.dest.restoreBackup(folder, preview.revision), {
-    code: 'PROJECT_CONFLICT',
+    code: 'PROJECT_BACKUP_TRASH_CONFLICT',
   });
   assert.equal(f.dest.list().length, 0);
   const foreign = f.dest.create(f.content);
@@ -170,6 +170,45 @@ test('changed picks, trashed destinations, and a foreign existing ID never get r
     code: 'PROJECT_CONFLICT',
   });
   assert.deepEqual(f.dest.open(foreign.project.id), foreign);
+});
+
+test('space checks count each physical file once and reopening a restore needs no second copy', (t) => {
+  const f = fixture(t);
+  const saved = f.store.addPNG(f.id, f.first.revision, f.input, png());
+  const duplicate = f.store.addPNG(f.id, saved.revision, f.input, png());
+  const folder = f.bundle(duplicate.revision);
+  const preview = f.dest.readBackup(folder);
+  const files = fs.readdirSync(folder, { recursive: true })
+    .map(name => fs.statSync(path.join(folder, name))).filter(stat => stat.isFile());
+  const required = files.reduce((sum, file) => sum + file.size, 0);
+  let available = required - 1;
+  t.mock.method(fs, 'statfsSync', () => ({ bsize: 1, bavail: available }));
+  assert.throws(() => f.bundle(duplicate.revision), { code: 'PROJECT_DISK_FULL' });
+  available = required;
+  assert.ok(fs.existsSync(f.bundle(duplicate.revision)));
+  available = 0;
+  assert.throws(() => f.dest.restoreBackup(folder, preview.revision), { code: 'PROJECT_DISK_FULL' });
+  assert.deepEqual(f.dest.list(), []);
+  assert.deepEqual(fs.readdirSync(path.join(f.restoreProfile, 'projects-v1')), []);
+  available = required;
+  const restored = f.dest.restoreBackup(folder, preview.revision);
+  available = 0;
+  assert.equal(f.dest.restoreBackup(folder, preview.revision).project.id, restored.project.id);
+});
+
+test('an unavailable space estimate permits backup and an actual full drive cleans up the partial copy', (t) => {
+  const f = fixture(t);
+  const saved = f.store.addPNG(f.id, f.first.revision, f.input, png());
+  t.mock.method(fs, 'statfsSync', () => { throw Error('estimate unavailable'); });
+  const complete = f.bundle(saved.revision);
+  const open = fs.openSync;
+  t.mock.method(fs, 'openSync', (filename, ...args) => {
+    if (args[0] === 'wx' && path.basename(filename) === 'project.json')
+      throw Object.assign(Error('drive full'), { code: 'ENOSPC' });
+    return open(filename, ...args);
+  });
+  assert.throws(() => f.bundle(saved.revision), { code: 'PROJECT_DISK_FULL' });
+  assert.deepEqual(fs.readdirSync(f.root).filter(name => name.includes('sdstudio-backup')), [path.basename(complete)]);
 });
 
 test('rejects stale sources, internal destinations, changed files, unlisted picks and hard-linked assets without publishing partial work', (t) => {

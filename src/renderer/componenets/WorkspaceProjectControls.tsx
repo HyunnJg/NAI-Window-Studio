@@ -213,11 +213,11 @@ export default function WorkspaceProjectControls({
               입력만 새 프로젝트로
             </button>
           )}
-          {(!connected || state.error) && (
+          {(!connected || state.error || (state.backupProgress && !state.backupDialog)) && (
             <p role={state.error ? 'alert' : 'status'}>
               {unavailable && '데스크톱에서 사용할 수 있습니다.'}
               {!unavailable && state.error && projectErrorMessage(state.error)}
-              {!unavailable && !state.error && state.operation}
+              {!unavailable && !state.error && (state.backupProgress ?? state.operation)}
             </p>
           )}
           {!connected && state.images > 0 && (

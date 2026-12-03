@@ -28,14 +28,16 @@ test('portable backup opens in a fresh profile and repeats the same selected rec
   function profile(name) {
     const dir = path.join(root, name);
     fs.mkdirSync(dir);
-    const store = new ProjectService(dir, path.resolve('src/main/projects/projectWorker.ts'));
+    const progress = [];
+    const store = new ProjectService(dir, path.resolve('src/main/projects/projectWorker.ts'),
+      (completed, total) => progress.push([completed, total]));
     const library = new PromptLibraryStore(dir);
     const handlers = new Map();
     const frame = { senderFrame: {} };
     registerWorkspaceBackup({ handle: (key, handler) => handlers.set(key, handler) },
       store, library, event => event === frame, fn => fn(), async () => chosen);
     const invoke = (key, ...args) => handlers.get('workspace-backup-' + key)(frame, ...args);
-    return { store, library, invoke };
+    return { store, library, invoke, progress };
   }
   async function addPreset(content) {
     const { revision } = await source.library.read();
@@ -68,10 +70,15 @@ test('portable backup opens in a fresh profile and repeats the same selected rec
   const backup = await source.invoke('create', id, next.revision, [recipe]);
   assert.equal(backup.ok, true, JSON.stringify(backup));
   chosen = path.join(archives, backup.value);
+  const count = ['images', 'references'].reduce((sum, name) => sum + fs.readdirSync(path.join(chosen, name)).length, 0);
+  assert.deepEqual(source.progress.at(-1), [count, count]);
   const inspection = await target.invoke('inspect');
   assert.equal(inspection.ok, true, JSON.stringify(inspection));
+  assert.deepEqual(target.progress.at(-1), [count, count]);
+  target.progress.length = 0;
   const restored = await target.invoke('restore', inspection.value.ticket);
   assert.equal(restored.ok, true, JSON.stringify(restored));
+  assert.deepEqual(target.progress.at(-1), [count, count]);
   assert.deepEqual(await target.invoke('restore', inspection.value.ticket), { ok: false, code: 'PROJECT_CONFLICT' });
   const copy = restored.value;
   assert.notEqual(copy.project.id, id);

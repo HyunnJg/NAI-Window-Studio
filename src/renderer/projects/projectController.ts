@@ -73,6 +73,10 @@ export const projectErrorMessage = (code: ProjectErrorCode): string =>
     PROJECT_UNTRUSTED: '현재 창에서는 프로젝트에 접근할 수 없습니다.',
     PROJECT_BACKUP_PRESET_CONFLICT:
       '백업의 프리셋과 이 작업실의 프리셋이 충돌합니다. 기존 프리셋을 보존하려면 별도 작업실에서 복원하세요.',
+    PROJECT_BACKUP_TRASH_CONFLICT:
+      '이 백업의 복원본이 프로젝트 휴지통에 있습니다. 프로젝트 열기에서 휴지통을 확인하거나 새 프로필에 백업을 복원하세요.',
+    PROJECT_DISK_FULL:
+      '저장 공간이 부족합니다. 백업은 다른 드라이브를 선택하거나, 복원은 작업실 프로필이 있는 드라이브의 공간을 확보한 뒤 다시 시도하세요.',
     PROJECT_BACKUP_DEPENDENCY:
       '선택한 촬영 조합에 필요한 프리셋이나 참조를 찾을 수 없습니다. 백업할 때는 다른 프로젝트의 조합을 제외하거나 조합의 연결을 확인하세요.',
   })[code];
@@ -108,6 +112,7 @@ export interface ProjectView {
   confirm?: string;
   backupDialog?: BackupDialog;
   backupNotice?: string;
+  backupProgress?: string;
   restoredLibraryEpoch: number;
 }
 interface Options {
@@ -217,6 +222,21 @@ export class ProjectController {
     return this.options.client;
   }
 
+  private executeBackup(label: string, action: () => Promise<void>) {
+    return this.execute(label, async () => {
+      const stop = this.client().onBackupProgress?.((completed, total) => {
+        this.update({ backupProgress: `${label} · 이미지 파일 ${completed}/${total}` });
+      });
+      try {
+        this.update({ backupProgress: label });
+        await action();
+      } finally {
+        stop?.();
+        this.update({ backupProgress: undefined });
+      }
+    });
+  }
+
   private bind(snapshot: ProjectSnapshot, baseline: string) {
     this.update({
       id: snapshot.project.id,
@@ -318,7 +338,7 @@ export class ProjectController {
   }
 
   async exportBackup(recipes: SceneRecipe[]) {
-    return this.execute('프로젝트 백업 중', async () => {
+    return this.executeBackup('프로젝트 백업 중', async () => {
       const client = this.client();
       if (this.state.backupDialog?.kind !== 'export' || !client.backupWorkspace)
         throw new ProjectError('PROJECT_INPUT');
@@ -341,7 +361,7 @@ export class ProjectController {
   }
 
   async inspectBackup() {
-    return this.execute('백업 확인 중', async () => {
+    return this.executeBackup('백업 확인 중', async () => {
       const client = this.client();
       if (!client.inspectBackup) throw new ProjectError('PROJECT_INPUT');
       const contents = unwrap(await client.inspectBackup());
@@ -357,7 +377,7 @@ export class ProjectController {
     const backup = this.state.backupDialog;
     if (backup?.kind !== 'import') return;
     await this.guard('백업에서 새 프로젝트 열기', async () => {
-      await this.execute('프로젝트 복원 중', async () => {
+      await this.executeBackup('프로젝트 복원 중', async () => {
         const client = this.client();
         if (this.state.backupDialog !== backup || !client.restoreBackup)
           throw new ProjectError('PROJECT_CONFLICT');

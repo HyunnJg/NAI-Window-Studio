@@ -38,6 +38,7 @@ import {
   remainingProjectBytes,
 } from '../../workspaceProject';
 import type {
+  BackupProgressListener,
   ProjectContent,
   WorkspaceProject,
   ProjectSnapshot,
@@ -151,7 +152,9 @@ function checkedDirectory(folder: string) {
 function backupAssets(
   project: WorkspaceProject,
   source: string,
+  onProgress?: BackupProgressListener,
   target?: string,
+  metadataBytes = 0,
 ) {
   interface Asset {
     sha: string;
@@ -188,10 +191,27 @@ function backupAssets(
       dimensions: { width: ref.width, height: ref.height },
     });
   }
-  for (const [name, group] of [
+  const groups = [
     ['images', images],
     ['references', refs],
-  ] as const) {
+  ] as const;
+  if (target) {
+    let required = metadataBytes;
+    for (const [, group] of groups)
+      for (const asset of group.values()) required += asset.size;
+    let space: fs.StatsFs | undefined;
+    try {
+      space = fs.statfsSync(target);
+    } catch {
+      // Some mounts cannot report free space. Actual writes still handle ENOSPC.
+    }
+    if (space && space.bsize > 0 && space.bavail >= 0)
+      projectCheck(space.bavail * space.bsize >= required, 'PROJECT_DISK_FULL');
+  }
+  const total = images.size + refs.size;
+  let completed = 0;
+  let lastUpdate = 0;
+  for (const [name, group] of groups) {
     const to = target && path.join(target, name);
     if (to) fs.mkdirSync(to, { mode: 0o700 });
     for (const [filename, asset] of group) {
@@ -222,6 +242,11 @@ function backupAssets(
         throw new ProjectError('PROJECT_CORRUPT');
       }
       if (to) writeNew(path.join(to, filename), bytes);
+      completed += 1;
+      if (onProgress && (completed === total || Date.now() - lastUpdate >= 250)) {
+        onProgress(completed, total);
+        lastUpdate = Date.now();
+      }
     }
     if (to) syncDirectory(to);
   }
@@ -277,7 +302,10 @@ function backupMetadata(folder: string) {
 }
 
 export class ProjectStore {
-  constructor(private readonly profile: string) {
+  constructor(
+    private readonly profile: string,
+    private readonly backupProgress?: BackupProgressListener,
+  ) {
     projectCheck(path.isAbsolute(profile));
   }
 
@@ -442,17 +470,21 @@ export class ProjectStore {
     build: (stage: string) => void,
   ) {
     const destination = path.join(parent, name);
-    const stage = fs.mkdtempSync(path.join(parent, '.sdstudio-backup-'));
-    let published = false;
+    let stage: string | undefined;
     try {
+      stage = fs.mkdtempSync(path.join(parent, '.sdstudio-backup-'));
       build(stage);
       syncDirectory(stage);
       projectCheck(!ProjectStore.exists(destination), 'PROJECT_CONFLICT');
       fs.renameSync(stage, destination);
-      published = true;
+      stage = undefined;
       syncDirectory(parent);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOSPC')
+        throw new ProjectError('PROJECT_DISK_FULL');
+      throw error;
     } finally {
-      if (!published) fs.rmSync(stage, { recursive: true, force: true });
+      if (stage) fs.rmSync(stage, { recursive: true, force: true });
     }
   }
 
@@ -496,24 +528,21 @@ export class ProjectStore {
       );
       const backupId = randomUUID();
       const name = `sdstudio-backup-${backupId}`;
+      const header = Buffer.from(JSON.stringify({
+        format: 'sdstudio-project-backup',
+        version: 1,
+        backupId,
+        projectHash: hash(manifest),
+        picksHash: hash(picks),
+        resourcesHash: hash(resourcesBytes),
+      }));
       ProjectStore.publishDirectory(directory, name, (stage) => {
-        backupAssets(project, source, stage);
+        const metadataBytes = manifest.length + picks.length + resourcesBytes.length + header.length;
+        backupAssets(project, source, this.backupProgress, stage, metadataBytes);
         writeNew(path.join(stage, 'project.json'), manifest);
         writeNew(path.join(stage, 'result-picks.v1.json'), picks);
         writeNew(path.join(stage, 'resources.json'), resourcesBytes);
-        writeNew(
-          path.join(stage, 'backup.json'),
-          Buffer.from(
-            JSON.stringify({
-              format: 'sdstudio-project-backup',
-              version: 1,
-              backupId,
-              projectHash: hash(manifest),
-              picksHash: hash(picks),
-              resourcesHash: hash(resourcesBytes),
-            }),
-          ),
-        );
+        writeNew(path.join(stage, 'backup.json'), header);
       });
       return name;
     });
@@ -527,7 +556,7 @@ export class ProjectStore {
     return io(() => {
       const source = this.externalFolder(folder);
       const { project, resources, revision } = backupMetadata(source);
-      backupAssets(project, source);
+      backupAssets(project, source, this.backupProgress);
       return { project, resources, revision };
     });
   }
@@ -549,7 +578,7 @@ export class ProjectStore {
         projectCheck(
           !ProjectStore.exists(path.join(trash, id)) &&
             !ProjectStore.exists(path.join(trash, `deleting-${id}`)),
-          'PROJECT_CONFLICT',
+          'PROJECT_BACKUP_TRASH_CONFLICT',
         );
       }
       if (ProjectStore.exists(path.join(root, id))) {
@@ -563,8 +592,8 @@ export class ProjectStore {
               JSON.stringify(this.resultPicks(id)) === JSON.stringify(picks),
             'PROJECT_CONFLICT',
           );
-          backupAssets(project, source);
-          backupAssets(project, existing);
+          backupAssets(project, source, (done, total) => this.backupProgress?.(done, total * 2));
+          backupAssets(project, existing, (done, total) => this.backupProgress?.(total + done, total * 2));
           return current;
         });
       }
@@ -573,13 +602,15 @@ export class ProjectStore {
           .length < 1000,
         'PROJECT_LIMIT',
       );
+      const pickBytes = Buffer.from(JSON.stringify(picks));
       ProjectStore.publishDirectory(root, id, (stage) => {
-        backupAssets(project, source, stage);
+        const metadataBytes = manifest.length + pickBytes.length + expectedRevision.length;
+        backupAssets(project, source, this.backupProgress, stage, metadataBytes);
         fs.mkdirSync(path.join(stage, 'history'), { mode: 0o700 });
         writeNew(path.join(stage, 'project.json'), manifest);
         writeNew(
           path.join(stage, 'result-picks.v1.json'),
-          Buffer.from(JSON.stringify(picks)),
+          pickBytes,
         );
         writeNew(
           path.join(stage, 'backup-origin.v1'),

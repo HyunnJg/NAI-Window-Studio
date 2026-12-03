@@ -2,6 +2,7 @@
 import { Worker } from 'worker_threads';
 import path from 'path';
 import { ProjectError } from '../../workspaceProject';
+import type { BackupProgressListener } from '../../workspaceProject';
 import type { ProjectOperations } from './projectIpc';
 import type { ProjectStore } from './projectStore';
 
@@ -29,6 +30,7 @@ export class ProjectService implements ProjectOperations {
   constructor(
     profile: string,
     entry = path.join(__dirname, 'projectWorker.js'),
+    private readonly backupProgress?: BackupProgressListener,
   ) {
     this.profile = profile;
     this.entry = entry;
@@ -101,6 +103,10 @@ export class ProjectService implements ProjectOperations {
       }
       const activeWorker = this.worker;
       this.worker.on('message', (r) => {
+        if (r.type === 'backup-progress') {
+          if (this.worker === activeWorker) this.backupProgress?.(r.completed, r.total);
+          return;
+        }
         const task = this.pending.get(r.id);
         if (!task) return;
         this.pending.delete(r.id);
