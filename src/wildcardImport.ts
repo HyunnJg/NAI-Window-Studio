@@ -15,6 +15,26 @@ export const wildcardRequest = [
   JSON.stringify(wildcardExample, null, 2),
 ].join('\n');
 
+// Report a trailing comma only if removing those commas yields valid JSON.
+function trailingCommaPosition(json: string) {
+  let first: number | undefined;
+  const withoutCommas = json.replace(
+    /"(?:\\[\s\S]|[^"\\])*"?|,(?=[ \t\r\n]*[}\]])/g,
+    (token, offset: number) => {
+      if (token !== ',') return token;
+      first ??= offset;
+      return ' ';
+    },
+  );
+  if (first === undefined) return undefined;
+  try {
+    JSON.parse(withoutCommas);
+  } catch {
+    return undefined;
+  }
+  return first;
+}
+
 export function readWildcardText(input: string) {
   if (
     input.length > wildcardInputLimit ||
@@ -32,16 +52,25 @@ export function readWildcardText(input: string) {
   try {
     value = JSON.parse(json);
   } catch (error) {
-    const position = /position (\d+)/i.exec(String(error));
-    const lines = position
-      ? json.slice(0, Number(position[1])).split('\n')
-      : [];
-    const location = lines.length
-      ? ` (${lines.length}행 ${lines[lines.length - 1].length + 1}열)`
-      : '';
-    throw Error(
-      `JSON 문법 오류${location}. 큰따옴표, 끝 쉼표, 괄호를 확인하세요.`,
-    );
+    const comma = trailingCommaPosition(json);
+    const nativePosition = /position (\d+)/i.exec(String(error));
+    const position =
+      comma ?? (nativePosition ? Number(nativePosition[1]) : undefined);
+    let location = '';
+    if (position !== undefined) {
+      const block = blocks.length === 1 ? blocks[0] : undefined;
+      const start =
+        input.length -
+        input.trimStart().length +
+        (block ? block.index! + block[0].indexOf('\n') + 1 : 0);
+      const lines = input.slice(0, start + position).split(/\r\n|\n|\r/);
+      location = ` (${lines.length}행 ${lines[lines.length - 1].length + 1}열)`;
+    }
+    const hint =
+      comma === undefined
+        ? '큰따옴표, 끝 쉼표, 괄호를 확인하세요.'
+        : '닫는 괄호 앞의 끝 쉼표를 지우세요.';
+    throw Error(`JSON 문법 오류${location}. ${hint}`);
   }
   return inspectPieceImport(value);
 }
@@ -82,6 +111,10 @@ export function planWildcardImport(
         const key = match[1];
         if (!key.includes('.')) continue;
         const next = dictionary.get(key);
+        if (!next && /^lora:/i.test(key))
+          throw Error(
+            `${label} — ${match[0]}은 LoRA 표기입니다. 의도한 외형을 영문 태그로 적거나 등록된 <모음.조각>을 쓰세요.`,
+          );
         if (!next) throw Error(`${label} — ${match[0]} 조각이 없습니다.`);
         if (path.has(key))
           throw Error(`${label} — ${match[0]} 참조가 순환합니다.`);

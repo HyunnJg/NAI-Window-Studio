@@ -78,6 +78,53 @@ test('invalid inputs identify the offending piece or candidate and honor the UTF
   assert.equal(parse([{ name: 'a', prompt: ['a', ' ', 'b'] }]).ignored, 1);
 });
 
+test('import errors point to the original pasted comma and distinguish missing names and LoRA syntax', () => {
+  const text = [
+    '',
+    '결과입니다.',
+    '```json',
+    '{',
+    '  "name":"따옴표\\\"와 ,]",',
+    '  "pieces": [',
+    '    {"name":"웃음","prompt":["smile",]}',
+    '  ]',
+    '}',
+    '```',
+  ].join('\r\n');
+  const line = text.split('\r\n')[6];
+  const commaColumn = line.indexOf(',]') + 1;
+  assert.throws(
+    () => readWildcardText(text),
+    new RegExp(`7행 ${commaColumn}열.*끝 쉼표를 지우세요`),
+  );
+  assert.throws(
+    () => readWildcardText('\n  {"pieces":[],}'),
+    /2행 15열.*끝 쉼표/,
+  );
+  assert.throws(
+    () => readWildcardText('{"pieces": bad,}'),
+    (e) =>
+      !e.message.includes('끝 쉼표를 지우세요') && /JSON 문법/.test(e.message),
+  );
+  assert.throws(
+    () => readWildcardText('{"pieces":[]}'),
+    /모음 이름.*이름\(name\)을 입력/,
+  );
+  assert.throws(
+    () => readWildcardText('{"name":"인물","pieces":[{"prompt":"smile"}]}'),
+    /pieces\[0\].name.*이름\(name\)을 입력/,
+  );
+  const key = 'lora:coat_v1.5:1';
+  const reference = make('인물.복장', `<${key}>`, true);
+  assert.throws(
+    () => planWildcardImport([], [reference]),
+    /인물.복장 후보 1.*LoRA.*영문 태그/,
+  );
+  assert.doesNotThrow(() =>
+    planWildcardImport([make(key, 'coat')], [reference]),
+  );
+});
+
 test('only selected rows are merged and every selected candidate and nested dependency is checked', () => {
   const original = [make('g.one', 'old')],
     two = make('g.two', '<g.one>');

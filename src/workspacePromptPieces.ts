@@ -46,6 +46,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 function pieceName(value: unknown, field: string) {
+  if (value === undefined || value === null)
+    return importError(field, '이름(name)을 입력하세요.');
   if (
     typeof value !== 'string' ||
     !value.trim() ||

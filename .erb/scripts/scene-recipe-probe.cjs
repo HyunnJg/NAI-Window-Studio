@@ -417,6 +417,9 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   const openImport = () => click('[data-testid=open-wildcard-import]');
   await openImport();
   const json = JSON.stringify({ name: '인물', pieces: [{ name: '표정', prompt: ['soft smile', 'surprised, wide eyes'] }] });
+  await fill('.wildcard-import textarea', '```json\n["smile",]\n```');
+  await click('[data-testid=wildcard-preview]');
+  assert.match(await evaluate("document.querySelector('.wildcard-import [role=alert]').textContent"), /2행 9열.*끝 쉼표/);
   await fill('.wildcard-import textarea', '```json\n' + json + '\n```');
   await click('[data-testid=wildcard-preview]');
   await until(() => evaluate("document.querySelector('.wildcard-choices').textContent.includes('후보 2개')"));
