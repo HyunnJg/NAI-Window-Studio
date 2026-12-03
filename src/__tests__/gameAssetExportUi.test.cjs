@@ -247,6 +247,55 @@ test('target check follows edited export IDs and survives a cancelled save', asy
   assert.equal(Object.hasOwn(g.calls[1][2], 'expectedEmotions'), false);
 });
 
+test('returning with a new picked cut retains names and targets only in the open project', async (t) => {
+  const g = await gallery(t);
+  g.enterSelect();
+  g.filter('s1');
+  await g.click('gallery-game-assets');
+  g.change('game-asset-bulk-character', 'Mina');
+  await g.click('game-asset-fill-character');
+  g.change('game-asset-expression-language', 'en');
+  g.change('game-asset-expression-1', 'custom');
+  g.change('game-asset-variant-1', '7');
+  const target = () => g.renderer.root.findAllByType('label')
+    .find(node => node.children.includes('분노')).findByType('input');
+  act(() => target().props.onChange({ target: { checked: true } }));
+  const names = () => g.renderer.root.findAllByType('td')
+    .filter(node => node.props['data-testid']?.startsWith('game-asset-filename-'))
+    .map(node => node.children[0]);
+  const before = names();
+  assert.deepEqual(before, ['Mina_custom_07.png', 'Mina_happy_02.png']);
+  await g.click('game-asset-close');
+  const extra = { ...g.props.images[0], id: 'new-cut' };
+  await g.rerender({ images: [...g.props.images, extra], revision: 'r2' });
+  const toggle = id => act(async () => {
+    g.renderer.root.findByProps({ 'data-image-id': id }).props.onClick({ detail: 0 });
+    await tick();
+  });
+  await toggle(extra.id);
+  await g.click('gallery-game-assets');
+  assert.deepEqual(names().slice(0, 2), before);
+  assert.equal(target().props.checked, true);
+  assert.equal(g.byId('game-asset-expression-language').props.value, 'en');
+  g.change('game-asset-character-3', 'Mina');
+  g.change('game-asset-expression-3', 'angry');
+  await g.click('game-asset-save');
+  const [, ids, options] = g.calls.at(-1);
+  assert.deepEqual(ids, ['one', 'two', extra.id]);
+  assert.deepEqual(options.expectedEmotions, ['분노']);
+  assert.deepEqual(options.rows.map(require('../gameAssetExport').gameAssetFilename),
+    [...before, 'Mina_angry_03.png']);
+  await toggle('one');
+  await g.click('gallery-game-assets');
+  assert.deepEqual(names(), ['Mina_happy_02.png', 'Mina_angry_03.png']);
+  await g.click('game-asset-close');
+  await g.rerender({ projectId: 'p2' });
+  await g.click('gallery-game-assets');
+  assert.equal(g.byId('game-asset-character-1').props.value, '');
+  assert.equal(g.byId('game-asset-expression-language').props.value, 'ko');
+  assert.equal(target().props.checked, false);
+});
+
 test('missing cuts use reviewed presets, keep export aliases and generate only missing pairs', async (t) => {
   const g = await gallery(t);
   let recipe;

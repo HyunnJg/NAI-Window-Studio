@@ -10,6 +10,7 @@ import type { PromptPreset } from '../../promptLibrary';
 import type { SceneRecipe } from '../generation/sceneRecipe';
 import type { RecipeSource } from './RecipeSourceSummary';
 import GameAssetExportEditor from './GameAssetExportEditor';
+import { createGameAssetSession } from '../generation/gameAssetSession';
 import WorkspaceImagePicker from './WorkspaceImagePicker';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { scenesWithoutPicks } from '../generation/generationPresentation';
@@ -181,6 +182,7 @@ export default function ConnectedImageHistory({
     () => ({
       client,
       projectId,
+      assetSession: createGameAssetSession(),
       queue: new ThumbnailQueue(),
       loaders: new Map<string, () => ReturnType<GenerationClient['image']>>(),
     }),
@@ -596,6 +598,7 @@ export default function ConnectedImageHistory({
       )}
       {assetDraft && assetDraft.scope === scope && (
         <GameAssetExportEditor
+          session={scope.assetSession}
           recipeBase={recipeBase}
           presets={presets}
           onDraft={onDraft}
