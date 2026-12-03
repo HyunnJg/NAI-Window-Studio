@@ -45,6 +45,22 @@ test('portable asset filenames keep the entered IDs, pad variants, and cover exa
   }
 });
 
+test('supplemental cuts respect normalized remembered names and restored rows are independent', () => {
+  const { createGameAssetSession, restoreGameAssetRows } = require('../renderer/generation/gameAssetSession');
+  const session = createGameAssetSession();
+  const saved = { imageId: 'old', characterId: '민아'.normalize('NFD'), expressionId: '기쁨', variant: 1 };
+  session.cuts.set('old', { draft: saved, expressionEdit: '기쁨'.normalize('NFD') });
+  const scenes = [{ id: 's', name: '촬영 · 민아 · 기쁨' }];
+  const images = ['new', 'old'].map(id => ({
+    id, sceneId: 's', draft: { characters: [{ enabled: true, prompt: 'actor' }] },
+  }));
+  const [extra, restored] = restoreGameAssetRows(session, images, scenes);
+  assert.equal(gameAssetFilename(extra), '민아_기쁨_02.png');
+  assert.deepEqual(restored, saved);
+  restored.variant = 9;
+  assert.equal(session.cuts.get('old').draft.variant, 1);
+});
+
 test('unsafe path components, reserved names, overlong names and invalid variants are rejected', () => {
   for (const id of [
     '',

@@ -32,7 +32,7 @@ export function restoreGameAssetRows(
   }
   return initialGameAssetRows(images, scenes).map((row) => {
     const remembered = session.cuts.get(row.imageId);
-    if (remembered) return remembered.draft;
+    if (remembered) return { ...remembered.draft };
     // Only a newly picked cut may take a different suggested number.
     if (used.has(filename(row))) {
       row.variant = 1;

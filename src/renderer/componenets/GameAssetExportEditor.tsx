@@ -139,7 +139,10 @@ export default function GameAssetExportEditor({
   });
   useEffect(() => {
     for (const draft of drafts) {
-      session.cuts.set(draft.imageId, { draft, expressionEdit: expressionEdits[draft.imageId] });
+      session.cuts.set(draft.imageId, {
+        draft: { ...draft },
+        expressionEdit: expressionEdits[draft.imageId],
+      });
     }
     session.language = language;
     session.expected = expected;
