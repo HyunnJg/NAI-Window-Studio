@@ -1091,3 +1091,8 @@
 .connected-workspace .connected-canvas-actions :is([data-testid='result-use-variation'],[data-testid='result-director-tools']) {
   order:-1; font-weight:600; border-color:var(--field-edge);
 }
+.workspace-manager .wildcard-import { display:grid; gap:10px; }
+.workspace-manager .wildcard-import textarea { display:block; width:100%; }
+.workspace-manager .wildcard-choices { max-height:28vh; overflow:auto; display:grid; gap:4px; }
+.workspace-manager .wildcard-choices label { display:block; overflow-wrap:anywhere; }
+.workspace-manager .wildcard-choices small { display:block; margin-inline-start:1.6em; color:var(--pw-muted); }

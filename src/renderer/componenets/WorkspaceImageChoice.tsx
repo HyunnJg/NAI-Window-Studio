@@ -52,7 +52,7 @@ export default function WorkspaceImageChoice({
       <p className="workspace-image-filename">{file.name}</p>
       <div className="workspace-image-options">
         <button type="button" data-testid="image-director-tools" onClick={onDirectorTools}>
-          <strong>이미지 도구</strong>
+          <strong>이미지 편집</strong>
           <small>배경 제거, 선화, 픽셀 정리 등으로 변환합니다.</small>
         </button>
         <button

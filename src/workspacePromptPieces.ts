@@ -39,52 +39,112 @@ export function multiPieceLines(text: string) {
   return { candidates, ignored: lines.length - candidates.length };
 }
 
+const importError = (field: string, reason: string): never => {
+  throw Error(`${field} — ${reason}`);
+};
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+function pieceName(value: unknown, field: string) {
+  if (value === undefined || value === null)
+    return importError(field, '이름(name)을 입력하세요.');
+  if (
+    typeof value !== 'string' ||
+    !value.trim() ||
+    !/^[^<>.|{}\r\n\0]{1,80}$/u.test(value)
+  )
+    return importError(
+      field,
+      '이름은 1~80자이며 . < > | { }와 줄바꿈을 쓸 수 없습니다.',
+    );
+  return value;
+}
 export function inspectPieceImport(value: unknown) {
-  if (!value || typeof value !== 'object') return invalid();
-  const data = value as Record<string, any>;
-  const libraries = data.pieces
-    ? [[data.name ?? data.description, data]]
-    : Object.entries(data.library ?? {});
-  const out: PromptPiece[] = [];
-  for (const [name, lib] of libraries) {
-    if (
-      !lib ||
-      typeof name !== 'string' ||
-      !lib.pieces ||
-      typeof lib.pieces !== 'object'
-    )
-      return invalid();
-    const pieces = Array.isArray(lib.pieces)
-      ? lib.pieces
-      : Object.entries(lib.pieces).map(([key, text]) => ({
-          name: key,
-          prompt: text,
-          multi: lib.multi?.[key],
-        }));
-    for (const piece of pieces) {
-      if (!piece || typeof piece.name !== 'string' || out.length >= 256)
-        return invalid();
-      out.push({
-        key: `${name}.${piece.name}`,
-        text: piece.prompt,
-        multi: piece.multi ?? false,
-      });
+  if (!isRecord(value))
+    return importError('JSON', '조각 모음 객체가 필요합니다.');
+  const libraries =
+    'pieces' in value
+      ? [[value.name ?? value.description, value] as const]
+      : Object.entries(isRecord(value.library) ? value.library : {});
+  const pieces: PromptPiece[] = [];
+  const seen = new Set<string>();
+  let ignored = 0;
+  for (const [rawGroup, lib] of libraries) {
+    const group = pieceName(rawGroup, '모음 이름');
+    if (!isRecord(lib)) return importError(group, '모음 객체가 필요합니다.');
+    let rows: unknown[];
+    if (Array.isArray(lib.pieces)) rows = lib.pieces;
+    else if (isRecord(lib.pieces)) {
+      const modes = isRecord(lib.multi) ? lib.multi : {};
+      rows = Object.entries(lib.pieces).map(([name, prompt]) => ({
+        name,
+        prompt,
+        multi: modes[name],
+      }));
+    } else return importError(group, 'pieces 목록이 필요합니다.');
+    for (const [index, row] of rows.entries()) {
+      const field = `${group}.pieces[${index}]`;
+      if (!isRecord(row)) return importError(field, '조각 객체가 필요합니다.');
+      const key = `${group}.${pieceName(row.name, field + '.name')}`;
+      if (seen.has(key))
+        return importError(
+          field + '.name',
+          `${key} 이름이 파일 안에서 중복됩니다.`,
+        );
+      seen.add(key);
+      const candidates = Array.isArray(row.prompt);
+      let text: string;
+      if (Array.isArray(row.prompt)) {
+        if (row.multi === false)
+          return importError(
+            key,
+            '후보 배열에는 multi: false를 쓸 수 없습니다.',
+          );
+        for (const [i, candidate] of row.prompt.entries()) {
+          if (typeof candidate !== 'string' || /[\r\n]/u.test(candidate))
+            return importError(
+              `${key} 후보 ${i + 1}`,
+              '후보 하나를 한 줄의 문자열로 적으세요.',
+            );
+        }
+        text = row.prompt.join('\n');
+      } else if (typeof row.prompt === 'string') text = row.prompt;
+      else
+        return importError(
+          key + '.prompt',
+          '태그 문자열이나 후보 배열이 필요합니다.',
+        );
+      const multi = row.multi ?? candidates;
+      if (typeof multi !== 'boolean')
+        return importError(key + '.multi', 'true 또는 false를 입력하세요.');
+      if (!text.trim())
+        return importError(key + '.prompt', '후보가 비어 있습니다.');
+      if (text.includes('\0') || text.length > 65536)
+        return importError(
+          key + '.prompt',
+          '내용은 65,536자 이하이며 널 문자를 쓸 수 없습니다.',
+        );
+      if (multi) {
+        const lines = multiPieceLines(text);
+        ignored += lines.ignored;
+        text = lines.candidates.join('\n');
+      }
+      pieces.push({ key, text, multi });
+      if (pieces.length > 256)
+        return importError(key, '한 번에 조각 256개까지 읽을 수 있습니다.');
     }
   }
-  if (!out.length || !validPieces(out)) return invalid();
-  let ignored = 0;
-  const pieces = out.map((p) => {
-    if (!p.multi) return p;
-    const lines = multiPieceLines(p.text);
-    if (!lines.candidates.length) return invalid();
-    ignored += lines.ignored;
-    return { ...p, text: lines.candidates.join('\n') };
-  });
+  if (!pieces.length) return importError('pieces', '가져올 조각이 없습니다.');
+  if (!validPieces(pieces))
+    return importError('pieces', '이름과 내용을 합쳐 131,072자를 넘었습니다.');
   return { pieces, ignored };
 }
-
 export function importPieces(value: unknown): PromptPiece[] {
-  return inspectPieceImport(value).pieces;
+  try {
+    return inspectPieceImport(value).pieces;
+  } catch {
+    return invalid();
+  }
 }
 
 // Use only the approved image seed. Rebinding an interrupted reservation repeats the same choices.
