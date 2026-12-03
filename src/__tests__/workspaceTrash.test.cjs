@@ -102,6 +102,7 @@ test('main mutation claims single flight before awaiting, rejects generation and
  const f=fixture(t);let sends=0;const service=new WorkspaceGeneration({store:f.store,offline:()=>false,sendImage:async()=>{sends++;return png();}});
  const plan=await service.prepare(f.id,f.snapshot.revision,f.content.selectedSceneId);let release;const gate=new Promise(r=>release=r);
  const mutation=service.withProjectMutation(async()=>{await gate;return f.store.setImageDeleted(f.id,f.snapshot.revision,f.image.id,true);});
+ assert.equal(service.status().active,false,'polling during a slow restore must not mark the workspace as generating');
  await assert.rejects(service.run(plan.ticket,true),{code:'GENERATION_BUSY'});await assert.rejects(service.prepare(f.id,f.snapshot.revision,f.content.selectedSceneId),{code:'GENERATION_BUSY'});assert.equal(service.hasWork(),true);release();await mutation;
  assert.equal(service.hasWork(),false);await assert.rejects(service.run(plan.ticket,true),{code:'CONFIRMATION_EXPIRED'});assert.equal(sends,0);
  await assert.rejects(service.withProjectMutation(async()=>{throw new Error('synthetic failure');}));assert.equal(service.hasWork(),false);
