@@ -369,7 +369,7 @@ export default function ConnectedWorkspace({
   }, [view.id, state.selectedSceneId, state.draft.family]);
   const [promptTab, setPromptTab] = useState<'prompt' | 'negative'>('prompt');
   const [vibeOpen, setVibeOpen] = useState(false);
-  const [converterOpen, setConverterOpen] = useState(false);
+  const [conversionIds, setConversionIds] = useState<string[] | null>(null);
   const [converterBusy, setConverterBusy] = useState(false);
   const [removeId, setRemoveId] = useState('');
   useEffect(() => {
@@ -1273,7 +1273,7 @@ export default function ConnectedWorkspace({
           >
             자동화
           </button>
-          <button type="button" data-testid="open-image-converter" onClick={() => setConverterOpen(true)}>
+          <button type="button" data-testid="open-image-converter" onClick={() => setConversionIds([])}>
             형식 변환
           </button>
           <button type="button" data-testid="toggle-workspace-theme" onClick={onToggleTheme}>
@@ -1282,9 +1282,9 @@ export default function ConnectedWorkspace({
           <button type="button" data-testid="open-api-settings" onClick={onOpenAuth}>API 관리</button>
         </nav>
       </header>
-      {converterOpen && (
-        <ImageConverter projectId={view.id} images={images} scenes={state.scenes} selected={selected}
-          onBusyChange={setConverterBusy} onClose={() => setConverterOpen(false)} />
+      {conversionIds && (
+        <ImageConverter key={view.id} initialIds={conversionIds} projectId={view.id} images={images} scenes={state.scenes} selected={selected}
+          onBusyChange={setConverterBusy} onClose={() => setConversionIds(null)} />
       )}
       <WorkspaceProjectControls
         controller={project}
@@ -2166,6 +2166,7 @@ export default function ConnectedWorkspace({
             </summary>
             <div className="workspace-result-scroll">
               <ConnectedImageHistory
+                onConvertPicks={setConversionIds}
                 key={view.id}
                 recipeBase={{ label: selectedSceneLabel, draft: recipeBase.draft }}
                 presets={presets}

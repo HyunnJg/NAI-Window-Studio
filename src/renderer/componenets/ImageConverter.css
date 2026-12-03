@@ -66,6 +66,19 @@
   display: block;
   margin: 0;
 }
+.ic-preview {
+  flex: 0 0 44px;
+  height: 44px;
+}
+.ic-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ic-preview + span {
+  flex: 1;
+  min-width: 0;
+}
 .image-converter button,
 .image-converter select,
 .image-converter input[type='number'] {

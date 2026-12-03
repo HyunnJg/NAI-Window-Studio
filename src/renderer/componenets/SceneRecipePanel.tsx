@@ -499,6 +499,21 @@ export default function SceneRecipePanel({
             <legend>
               {row.cutMode ? '캐릭터 컷' : '상황'} {i + 1}
             </legend>
+            <button
+              type="button"
+              data-testid="remove-recipe-row"
+              disabled={recipeHasPlaceholder(recipe.situations)}
+              onClick={() =>
+                edit({
+                  situations:
+                    recipe.situations.length === 1
+                      ? blankRecipe().situations
+                      : recipe.situations.filter((_, j) => j !== i),
+                })
+              }
+            >
+              {row.cutMode ? '컷 제거' : '상황 제거'}
+            </button>
             <label>
               <input
                 type="checkbox"
@@ -616,21 +631,6 @@ export default function SceneRecipePanel({
                   ))}
                 </select>
               </label>
-            )}
-            {!recipeHasPlaceholder(recipe.situations) && (
-              <button
-                type="button"
-                onClick={() =>
-                  edit({
-                    situations:
-                      recipe.situations.length === 1
-                        ? blankRecipe().situations
-                        : recipe.situations.filter((_, j) => j !== i),
-                  })
-                }
-              >
-                {row.cutMode ? '컷 제거' : '상황 제거'}
-              </button>
             )}
           </fieldset>
         ))}

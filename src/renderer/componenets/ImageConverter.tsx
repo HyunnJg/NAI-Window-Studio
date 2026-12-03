@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { conversionDefaults, validConversion } from '../../imageConversion';
+import { convertedFilename, conversionDefaults, validConversion } from '../../imageConversion';
 import type {
   ConversionFolder,
   ConversionOptions,
@@ -7,11 +7,14 @@ import type {
 } from '../../imageConversion';
 import type { ProjectImage } from '../../workspaceProject';
 import { PNG_IMPORT_LIMITS } from '../metadata/pngMetadata';
+import ConversionPreview from './ConversionPreview';
+import ThumbnailQueue from '../generation/thumbnailQueue';
 import './ImageConverter.css';
 
 type Item = { id: string; name: string; file?: File; imageId?: string };
 type Result = { saved: boolean; text: string };
 interface Props {
+  initialIds: string[];
   projectId?: string;
   images: ProjectImage[];
   scenes: readonly { id: string; name: string }[];
@@ -21,6 +24,7 @@ interface Props {
 }
 
 export default function ImageConverter({
+  initialIds,
   projectId,
   images,
   scenes,
@@ -32,7 +36,26 @@ export default function ImageConverter({
   const input = useRef<HTMLInputElement>(null);
   const stop = useRef(false);
   const active = useRef(false);
-  const [items, setItems] = useState<Item[]>([]);
+  function projectItem(image: ProjectImage): Item {
+    const name =
+      scenes.find((scene) => scene.id === image.sceneId)?.name || '결과';
+    const stem = Array.from(name.replace(/[\\/]/g, '_'))
+      .slice(0, 50)
+      .join('');
+    return {
+      id: image.id,
+      imageId: image.id,
+      name:
+        image.origin === 'v3-pick'
+          ? image.filename
+          : stem + '_' + (images.indexOf(image) + 1) + '.png',
+    };
+  }
+  const [previewQueue] = useState(() => new ThumbnailQueue());
+  const [items, setItems] = useState<Item[]>(() => {
+    const ids = new Set(initialIds);
+    return images.filter((image) => ids.has(image.id)).map(projectItem);
+  });
   const [options, setOptions] = useState<ConversionOptions>(conversionDefaults);
   const [folder, setFolder] = useState<ConversionFolder | null>(null);
   const [results, setResults] = useState<Record<string, Result>>({});
@@ -71,21 +94,7 @@ export default function ImageConverter({
       const known = new Set(previous.map((item) => item.imageId));
       const added = records
         .filter((image) => !known.has(image.id))
-        .map((image) => {
-          const name =
-            scenes.find((scene) => scene.id === image.sceneId)?.name || '결과';
-          const stem = Array.from(name.replace(/[\\/]/g, '_'))
-            .slice(0, 50)
-            .join('');
-          return {
-            id: image.id,
-            imageId: image.id,
-            name:
-              image.origin === 'v3-pick'
-                ? image.filename
-                : stem + '_' + (images.indexOf(image) + 1) + '.png',
-          };
-        });
+        .map(projectItem);
       return [...previous, ...added];
     });
     setMessage(records.length ? '' : '선별한 결과가 없습니다.');
@@ -247,10 +256,12 @@ export default function ImageConverter({
           <ul>
             {items.map((item) => (
               <li key={item.id}>
+                <ConversionPreview file={item.file} projectId={projectId} imageId={item.imageId} name={item.name} queue={previewQueue} />
                 <span>
                   {item.name}
+                  <small>예상 파일명 · {convertedFilename(item.name, options.format)}</small>
                   {results[item.id] && (
-                    <small>
+                    <small data-conversion-result>
                       {results[item.id].saved ? '저장됨 · ' : '실패 · '}
                       {results[item.id].text}
                     </small>

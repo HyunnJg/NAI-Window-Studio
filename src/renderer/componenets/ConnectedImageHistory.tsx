@@ -135,6 +135,7 @@ function Thumbnail({
   );
 }
 interface Props {
+  onConvertPicks?: (ids: string[]) => void;
   recipeBase?: RecipeSource;
   presets?: PromptPreset[];
   onDraft?: (draft: SceneRecipe) => void;
@@ -158,6 +159,7 @@ interface Props {
   disabled?: boolean;
 }
 export default function ConnectedImageHistory({
+  onConvertPicks = undefined,
   recipeBase = undefined,
   presets = [],
   onDraft = undefined,
@@ -555,6 +557,16 @@ export default function ConnectedImageHistory({
           >
             {saving ? '저장 중…' : saveLabel}
           </button>
+          {onConvertPicks && (selecting || ids.length > 0) && (
+            <button
+              type="button"
+              data-testid="gallery-convert-picks"
+              disabled={!projectId || !ids.length || writing || saving || !!pickError}
+              onClick={() => onConvertPicks(ids)}
+            >
+              선별 컷 내보내기… ({ids.length}장)
+            </button>
+          )}
           {selecting && (
             <button
               type="button"

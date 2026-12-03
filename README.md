@@ -1,6 +1,6 @@
 # SDStudio
 
-NovelAI로 여러 씬을 반복 생성하고, 마음에 드는 컷을 선별해 PNG나 ZIP으로 저장하는 데스크톱 작업실입니다.
+NovelAI로 여러 씬을 반복 생성하고, 마음에 드는 컷을 선별해 PNG·WebP·JPG나 ZIP으로 저장하는 데스크톱 작업실입니다.
 
 현재 공개 프리릴리스는 Windows x64용 **3.1.12-rc.6**입니다. Android 화면은 개발용으로 유지합니다. [Windows rc.6 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.6)
 

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
-import { validConversion } from '../imageConversion';
+import { convertedFilename, validConversion } from '../imageConversion';
 import type {
   ConversionOptions,
   ConversionSource,
@@ -262,17 +262,9 @@ export async function writeConverted(
   format: string,
   data: Buffer,
 ) {
-  const stem =
-    path
-      .parse(path.win32.basename(name))
-      .name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
-      .slice(0, 120)
-      .replace(/[ .]+$/g, '') || 'image';
-  const safe = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(stem)
-    ? '_' + stem
-    : stem;
+  const base = path.win32.basename(name);
   for (let n = 1; ; n++) {
-    const file = safe + (n === 1 ? '' : ' (' + n + ')') + '.' + format;
+    const file = convertedFilename(base, format, n);
     const dest = path.join(folder, file);
     const handle = await fs.open(dest, 'wx', 0o600).catch((error) => {
       if (error.code === 'EEXIST') return undefined;
