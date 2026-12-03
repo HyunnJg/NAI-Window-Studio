@@ -29,6 +29,9 @@ public static class Wizard {
     }
 }
 '@
+# electron-builder shows the checkbox by default and omits it for runAfterFinish: false.
+$installerConfig = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../../package.json') | ConvertFrom-Json).build.nsis
+$expectRunCheckbox = $installerConfig.runAfterFinish -ne $false
 $process = Start-Process -FilePath $Setup -PassThru
 $deadline = [datetime]::UtcNow.AddMinutes(4)
 $sawDirectory = $false
@@ -44,7 +47,7 @@ try {
         $advance = [IntPtr]::Zero
         $currentUser = [IntPtr]::Zero
         $allUsersVisible = $false
-        $runUnchecked = $false
+        $runUnchecked = !$expectRunCheckbox
         foreach ($control in [Wizard]::Controls($process.MainWindowHandle)) {
             $label = [Wizard]::Text($control).Replace('&', '')
             $id = [Wizard]::GetDlgCtrlID($control)
