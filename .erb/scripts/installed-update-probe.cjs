@@ -82,7 +82,8 @@ async function main() {
   let socket;
   try {
     let page;
-    for (let i = 0; i < 100 && !page; i++) {
+    for (let i = 0; i < 300 && !page; i++) {
+      if (child.exitCode !== null) throw Error('Installed app exited before opening its window: ' + child.exitCode);
       const targets = await fetch('http://127.0.0.1:19242/json/list')
         .then((r) => r.json())
         .catch(() => []);
@@ -128,7 +129,7 @@ async function main() {
     for (let i = 0; i < 100 && !(await evaluate(ready)); i++) await delay(150);
     assert.ok(await evaluate(ready), 'installed workspace was not ready');
     if (mode === 'seed-release' || mode === 'open-release') {
-      await require('./released-project-probe.cjs')(evaluate, mode);
+      await require('./released-project-probe.cjs')(evaluate, mode, child.pid);
     } else {
       await verifyMigration(evaluate, mode);
     }
