@@ -30,9 +30,14 @@ module.exports = async function verifySelectedWebP(evaluate, pid, output, projec
   // The lossless setting allows comparison of every decoded pixel with the selected PNG.
   await evaluate(dialog + '.querySelector("input[type=checkbox]").click()');
   await button('저장 폴더 선택');
-  await execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-    '-File', path.join(__dirname, 'windows-conversion-folder.ps1'), '-AppProcessId', String(pid),
-    '-Destination', output], { windowsHide: true, timeout: 45000 });
+  try {
+    await execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', path.join(__dirname, 'windows-conversion-folder.ps1'), '-AppProcessId', String(pid),
+      '-Destination', output], { windowsHide: true, timeout: 45000 });
+  } catch (error) {
+    const status = await evaluate(dialog + '.querySelector("[role=status]").textContent');
+    throw Error('Folder selection failed. Workspace message: ' + (status || '(none)'), { cause: error });
+  }
   await button(picks.length + '장 변환');
   await waitFor(dialog + '.querySelector("[role=status]").textContent.includes(' +
     JSON.stringify('저장 ' + picks.length + '장 · 실패 0장') + ')');
