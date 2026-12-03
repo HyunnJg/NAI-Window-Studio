@@ -55,3 +55,15 @@ export function validConversion(options: ConversionOptions): boolean {
     )
   );
 }
+
+export function convertedFilename(base: string, format: string, number = 1) {
+  const dot = base.lastIndexOf('.');
+  const stem = (dot > 0 ? base.slice(0, dot) : base)
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
+    .slice(0, 120)
+    .replace(/[ .]+$/g, '') || 'image';
+  const safe = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(stem)
+    ? '_' + stem
+    : stem;
+  return safe + (number === 1 ? '' : ' (' + number + ')') + '.' + format;
+}

@@ -166,6 +166,13 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   await waitFor("!!document.querySelector('[data-testid=scene-recipe-editor]')");
   await evaluate(`(() => {
     const stored = document.querySelector('[data-testid=scene-recipe-editor] select');
+    stored.value = ' ';
+    stored.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await waitFor("document.querySelector('[data-testid=remove-recipe-row]')?.disabled === true");
+  await require('./recipe-layout-probe.cjs')(evaluate);
+  await evaluate(`(() => {
+    const stored = document.querySelector('[data-testid=scene-recipe-editor] select');
     stored.value = '저녁 촬영';
     stored.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);

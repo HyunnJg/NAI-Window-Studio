@@ -47,6 +47,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   assert.equal(await evaluate("!!document.querySelector('[data-testid=scene-recipe] input')"), false);
   await openEditor();
   assert.equal(await evaluate("document.querySelector('[data-testid=manage-tab-recipes]').getAttribute('aria-pressed')"), 'true');
+  await require('./recipe-layout-probe.cjs')(evaluate);
   await fill(panel + ' input', 'Recipe');
   const legacy = JSON.stringify([
     {

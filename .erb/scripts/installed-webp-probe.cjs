@@ -22,13 +22,20 @@ module.exports = async function verifySelectedWebP(evaluate, pid, output, projec
     await waitFor('!!(' + find + ')');
     await evaluate(find + '.click()');
   }
-  await evaluate('document.querySelector("[data-testid=open-image-converter]").click()');
+  const entry = 'document.querySelector("[data-testid=gallery-convert-picks]")';
+  await waitFor(entry + ' && !' + entry + '.disabled');
+  await evaluate(entry + '.click()');
   await waitFor('!!' + dialog);
-  await button('선별 결과 추가');
+  await waitFor(dialog + '.querySelector(".ic-preview img")?.naturalWidth > 0');
   await waitFor(dialog + '.querySelectorAll("li").length === ' + picks.length);
   assert.equal(await evaluate(dialog + '.querySelector("select").value'), 'webp');
   // The lossless setting allows comparison of every decoded pixel with the selected PNG.
   await evaluate(dialog + '.querySelector("input[type=checkbox]").click()');
+  const names = await evaluate('[...' + dialog + '.querySelectorAll("li > span:nth-child(2) small:first-child")].map(e => e.textContent.replace("예상 파일명 · ", ""))');
+  assert.equal(names.length, picks.length);
+  assert.ok(names.every(name => name.endsWith('.webp') && name === path.basename(name)));
+  // Exercise the collision path without overwriting the earlier export.
+  fs.writeFileSync(path.join(output, names[0]), 'earlier export', { flag: 'wx' });
   await button('저장 폴더 선택');
   try {
     await execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
@@ -41,12 +48,14 @@ module.exports = async function verifySelectedWebP(evaluate, pid, output, projec
   await button(picks.length + '장 변환');
   await waitFor(dialog + '.querySelector("[role=status]").textContent.includes(' +
     JSON.stringify('저장 ' + picks.length + '장 · 실패 0장') + ')');
-  assert.equal(fs.readdirSync(output).length, picks.length);
-  const saved = await evaluate('[...' + dialog + '.querySelectorAll("li small")].map(e => e.textContent)');
+  assert.equal(fs.readdirSync(output).length, picks.length + 1);
+  assert.equal(fs.readFileSync(path.join(output, names[0]), 'utf8'), 'earlier export');
+  const saved = await evaluate('[...' + dialog + '.querySelectorAll("[data-conversion-result]")].map(e => e.textContent)');
   const selected = project.images.filter(img => picks.includes(img.id));
   for (const [index, img] of selected.entries()) {
     assert.ok(saved[index].startsWith('저장됨 · '));
     const name = saved[index].slice('저장됨 · '.length);
+    assert.equal(name, index === 0 ? names[0].slice(0, -5) + ' (2).webp' : names[index]);
     assert.equal(name, path.basename(name));
     assert.equal(path.extname(name), '.webp');
     const file = fs.readFileSync(path.join(output, name));
