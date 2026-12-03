@@ -365,6 +365,7 @@ export default function ConnectedWorkspace({
   const [promptTab, setPromptTab] = useState<'prompt' | 'negative'>('prompt');
   const [vibeOpen, setVibeOpen] = useState(false);
   const [converterOpen, setConverterOpen] = useState(false);
+  const [converterBusy, setConverterBusy] = useState(false);
   const [removeId, setRemoveId] = useState('');
   useEffect(() => {
     setVibeOpen(false);
@@ -426,8 +427,8 @@ export default function ConnectedWorkspace({
   }, [state.scenes]);
   useEffect(() => setDiscardConfirmed(false), [pending]);
   useEffect(() => {
-    onBusyChange(busy || libraryBlocking);
-  }, [busy, libraryBlocking, onBusyChange]);
+    onBusyChange(busy || libraryBlocking || converterBusy);
+  }, [busy, libraryBlocking, converterBusy, onBusyChange]);
   useEffect(() => {
     let alive = true;
     let refreshing = false;
@@ -1277,8 +1278,8 @@ export default function ConnectedWorkspace({
         </nav>
       </header>
       {converterOpen && (
-        <ImageConverter projectId={view.id} images={images} selected={selected}
-          onClose={() => setConverterOpen(false)} />
+        <ImageConverter projectId={view.id} images={images} scenes={state.scenes} selected={selected}
+          onBusyChange={setConverterBusy} onClose={() => setConverterOpen(false)} />
       )}
       <WorkspaceProjectControls
         controller={project}
@@ -2426,7 +2427,7 @@ export default function ConnectedWorkspace({
               locked={locked}
               onGuard={(blocked) => {
                 setLibraryBlocking(blocked);
-                onBusyChange(busy || blocked);
+                onBusyChange(busy || blocked || converterBusy);
               }}
               leaveRef={presetLeave}
               initialId={libraryRequest.initialId}

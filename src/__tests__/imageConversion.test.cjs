@@ -122,3 +122,89 @@ test('folder grant, source routing and exclusive output names', async (t) => {
   const file = await writeConverted(dir, 'sample.png', 'png', png());
   assert.equal(file, 'sample.png');
 });
+
+const { fixture, metadata } = require('./fixtures/nai/metadataPNG.cjs');
+const {
+  readAlphaMetadata,
+  readPNGMetadata,
+} = require('../renderer/metadata/pngMetadata');
+
+async function decoded(input) {
+  const { data, info } = await sharp(input)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return { width: info.width, height: info.height, data };
+}
+test('remove the whole NovelAI alpha payload in PNG and both WebP modes, including from WebP input', async () => {
+  const { bytes } = fixture(undefined, { format: 'alpha' });
+  const oldWebP = await sharp(bytes).webp().toBuffer();
+  const signal = new AbortController().signal;
+  for (const input of [bytes, oldWebP]) {
+    assert.ok(
+      (await readAlphaMetadata(await decoded(input), signal)).comment.prompt,
+    );
+    for (const args of [
+      { format: 'png' },
+      { format: 'webp' },
+      { format: 'webp', lossless: true },
+    ]) {
+      const result = await convertImage(input, options(args));
+      const pixels = await decoded(result);
+      assert.equal(await readAlphaMetadata(pixels, signal), undefined);
+      for (let i = 3; i < pixels.data.length; i += 4)
+        assert.equal(pixels.data[i], 255);
+    }
+  }
+});
+test('marked transparent art retains alpha within one level; ordinary alpha stays exact', async () => {
+  const { pixels } = fixture(undefined, { format: 'alpha' });
+  for (let i = 3; i < pixels.data.length; i += 4) {
+    pixels.data[i] = ((Math.floor(i / 4) % 127) * 2) | (pixels.data[i] & 1);
+  }
+  async function convert() {
+    const png = await sharp(pixels.data, {
+      raw: { width: pixels.width, height: pixels.height, channels: 4 },
+    })
+      .png()
+      .toBuffer();
+    return (await decoded(await convertImage(png, options({ format: 'png' }))))
+      .data;
+  }
+  const marked = await convert();
+  for (let i = 3; i < marked.length; i += 4)
+    assert.equal(marked[i], pixels.data[i] & 0xfe);
+  pixels.data[3] ^= 1;
+  assert.deepEqual(Buffer.from(await convert()), Buffer.from(pixels.data));
+});
+test('keep alpha-only generation data through resize, JPG and WebP back to PNG', async () => {
+  const { bytes } = fixture(undefined, { format: 'alpha' });
+  const expected = JSON.parse(metadata().Comment);
+  for (const input of [bytes, await sharp(bytes).webp().toBuffer()]) {
+    for (const format of ['png', 'webp', 'jpg']) {
+      const small = await convertImage(
+        input,
+        options({ format, width: 24, keepMetadata: true }),
+      );
+      const back = await convertImage(
+        small,
+        options({ format: 'png', keepMetadata: true }),
+      );
+      const parsed = await readPNGMetadata(back);
+      assert.equal(parsed.source, 'text');
+      assert.deepEqual(parsed.comment, expected);
+      assert.equal(parsed.sourceLabel, metadata().Source);
+    }
+  }
+  const both = fixture(undefined, {
+    format: 'itxt',
+    alpha: { Comment: JSON.stringify({ prompt: 'other' }) },
+  });
+  const parsed = await readPNGMetadata(
+    await convertImage(
+      both.bytes,
+      options({ format: 'png', keepMetadata: true }),
+    ),
+  );
+  assert.deepEqual(parsed.comment, expected);
+});

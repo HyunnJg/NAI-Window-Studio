@@ -11,8 +11,11 @@ import type {
 } from '../imageConversion';
 import type { ProjectService } from './projects/projectService';
 import {
+  alphaSignatureBits,
+  hasNaiAlphaSignature,
   inspectPNG,
   PNG_IMPORT_LIMITS,
+  readAlphaRecord,
 } from '../renderer/metadata/pngMetadata';
 import crc32 from '../pngCRC';
 
@@ -30,15 +33,45 @@ const description = (tag: string) =>
 const isXmp = (chunk: Buffer) =>
   chunk.subarray(8, 8 + xmpKey.length).equals(xmpKey);
 
-function textChunks(input: Buffer) {
-  return inspectPNG(input).texts.map(({ type, bytes }) => {
-    const chunk = Buffer.alloc(bytes.length + 12);
-    chunk.writeUInt32BE(bytes.length);
-    chunk.write(type, 4, 4, 'ascii');
-    chunk.set(bytes, 8);
-    chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
-    return chunk;
-  });
+function textChunk(type: string, bytes: Uint8Array) {
+  const chunk = Buffer.alloc(bytes.length + 12);
+  chunk.writeUInt32BE(bytes.length);
+  chunk.write(type, 4, 4, 'ascii');
+  chunk.set(bytes, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
+  return chunk;
+}
+
+async function rgba(image: sharp.Sharp) {
+  const { data, info } = await image
+    .toColourspace('srgb')
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return {
+    width: info.width,
+    height: info.height,
+    data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength),
+  };
+}
+
+function addGenerationText(chunks: Buffer[], record: Record<string, unknown>) {
+  const keys = new Set(
+    chunks.map((c) => c.toString('latin1', 8, c.indexOf(0, 8))),
+  );
+  for (const key of ['Comment', 'Description', 'Source', 'Software']) {
+    const value = record[key];
+    if (value === undefined || keys.has(key)) continue;
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
+    chunks.push(
+      textChunk('iTXt', Buffer.from(key + '\0\0\0\0\0' + text, 'utf8')),
+    );
+  }
+  if (
+    chunks.reduce((sum, chunk) => sum + chunk.length - 12, 0) >
+    PNG_IMPORT_LIMITS.metadata
+  )
+    throw new ConversionError('생성 정보가 너무 커서 모두 보존할 수 없습니다.');
 }
 
 // Preserve original PNG keywords, compression and encoding, including post-IDAT text.
@@ -91,10 +124,11 @@ export async function convertImage(input: Buffer, options: ConversionOptions) {
     throw new ConversionError('변환 설정을 확인하세요.');
   if (input.length > PNG_IMPORT_LIMITS.bytes)
     throw new ConversionError('입력은 장당 32 MiB까지 지원합니다.');
-  let image = sharp(input, {
+  const source = sharp(input, {
     limitInputPixels: PNG_IMPORT_LIMITS.pixels,
-  }).autoOrient();
-  const meta = await image.metadata();
+  });
+  const meta = await source.metadata();
+  let image = source.clone().autoOrient();
   // The PNG loader can expose only the first frame of APNG.
   let animatedPNG = false;
   if (meta.format === 'png') {
@@ -114,6 +148,37 @@ export async function convertImage(input: Buffer, options: ConversionOptions) {
     animatedPNG
   )
     throw new ConversionError('정지 이미지 PNG, JPG, WebP를 선택하세요.');
+  let alphaRecord: Record<string, unknown> | undefined;
+  if (meta.hasAlpha && meta.width * meta.height >= alphaSignatureBits) {
+    const prefix = source.clone().extract({
+      left: 0,
+      top: 0,
+      width: Math.ceil(alphaSignatureBits / meta.height),
+      height: Math.min(meta.height, alphaSignatureBits),
+    });
+    if (hasNaiAlphaSignature(await rgba(prefix))) {
+      if (options.keepMetadata) {
+        alphaRecord = await readAlphaRecord(
+          await rgba(source.clone()),
+          new AbortController().signal,
+        );
+      } else {
+        // Scrub the payload as well as its header. Keep opaque and transparent endpoints.
+        const pixels = await rgba(image);
+        for (let i = 3; i < pixels.data.length; i += 4) {
+          pixels.data[i] = pixels.data[i] >= 254 ? 255 : pixels.data[i] & 0xfe;
+        }
+        image = sharp(
+          Buffer.from(
+            pixels.data.buffer,
+            pixels.data.byteOffset,
+            pixels.data.byteLength,
+          ),
+          { raw: { width: pixels.width, height: pixels.height, channels: 4 } },
+        );
+      }
+    }
+  }
   if (options.width || options.height) {
     const { width, height } = meta.autoOrient;
     const scale = Math.min(
@@ -137,37 +202,37 @@ export async function convertImage(input: Buffer, options: ConversionOptions) {
       throw new ConversionError(
         'JPG에 담기에는 메타데이터가 큽니다. PNG나 WebP를 선택하세요.',
       );
-    if (meta.format === 'png') {
-      chunks = textChunks(input);
-      if (options.format !== 'png') {
-        if (chunks.some((c) => !isXmp(c)) || (chunks.length && !xmp)) {
-          const tag =
-            '<sdstudio:pngText>' +
-            Buffer.concat(chunks).toString('base64') +
-            '</sdstudio:pngText>';
-          const base = xmp || emptyXmp;
-          if (!base.includes('</rdf:RDF>'))
-            throw new ConversionError(
-              '기존 XMP와 PNG 텍스트를 함께 보존할 수 없습니다.',
-            );
-          const combined = envelope.test(base)
-            ? base.replace(envelope, tag)
-            : base.replace('</rdf:RDF>', description(tag) + '</rdf:RDF>');
-          if (options.format === 'jpg' && Buffer.byteLength(combined) > 65000)
-            throw new ConversionError(
-              'JPG에 담기에는 메타데이터가 큽니다. PNG나 WebP를 선택하세요.',
-            );
-          image = image.withXmp(combined);
-        }
+    const match = xmp.match(envelope);
+    if (meta.format === 'png')
+      chunks = inspectPNG(input).texts.map(({ type, bytes }) =>
+        textChunk(type, bytes),
+      );
+    else if (match) chunks = unpackText(match[1]);
+    if (alphaRecord) addGenerationText(chunks, alphaRecord);
+    if (options.format !== 'png' && (meta.format === 'png' || alphaRecord)) {
+      if (chunks.some((c) => !isXmp(c)) || (chunks.length && !xmp)) {
+        const tag =
+          '<sdstudio:pngText>' +
+          Buffer.concat(chunks).toString('base64') +
+          '</sdstudio:pngText>';
+        const base = xmp || emptyXmp;
+        if (!base.includes('</rdf:RDF>'))
+          throw new ConversionError(
+            '기존 XMP와 PNG 텍스트를 함께 보존할 수 없습니다.',
+          );
+        const combined = envelope.test(base)
+          ? base.replace(envelope, tag)
+          : base.replace('</rdf:RDF>', description(tag) + '</rdf:RDF>');
+        if (options.format === 'jpg' && Buffer.byteLength(combined) > 65000)
+          throw new ConversionError(
+            'JPG에 담기에는 메타데이터가 큽니다. PNG나 WebP를 선택하세요.',
+          );
+        image = image.withXmp(combined);
       }
-    } else if (options.format === 'png') {
-      const match = xmp.match(envelope);
-      if (match) {
-        chunks = unpackText(match[1]);
-        const original = xmp.replace(description(match[0]), '');
-        keepEncoderXmp = !chunks.some(isXmp) && original !== emptyXmp;
-        if (keepEncoderXmp) image = image.withXmp(original);
-      }
+    } else if (options.format === 'png' && meta.format !== 'png' && match) {
+      const original = xmp.replace(description(match[0]), '');
+      keepEncoderXmp = !chunks.some(isXmp) && original !== emptyXmp;
+      if (keepEncoderXmp) image = image.withXmp(original);
     }
   }
   if (options.format === 'jpg')

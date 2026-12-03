@@ -14,14 +14,18 @@ type Result = { saved: boolean; text: string };
 interface Props {
   projectId?: string;
   images: ProjectImage[];
+  scenes: readonly { id: string; name: string }[];
   selected: string;
+  onBusyChange(busy: boolean): void;
   onClose(): void;
 }
 
 export default function ImageConverter({
   projectId,
   images,
+  scenes,
   selected,
+  onBusyChange,
   onClose,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -40,7 +44,10 @@ export default function ImageConverter({
   useEffect(() => {
     const node = dialog.current;
     node?.showModal();
-    return () => node?.close();
+    return () => {
+      stop.current = true;
+      node?.close();
+    };
   }, []);
 
   function option<K extends keyof ConversionOptions>(
@@ -64,14 +71,21 @@ export default function ImageConverter({
       const known = new Set(previous.map((item) => item.imageId));
       const added = records
         .filter((image) => !known.has(image.id))
-        .map((image) => ({
-          id: image.id,
-          imageId: image.id,
-          name:
-            image.origin === 'v3-pick'
-              ? image.filename
-              : '결과-' + (images.indexOf(image) + 1) + '.png',
-        }));
+        .map((image) => {
+          const name =
+            scenes.find((scene) => scene.id === image.sceneId)?.name || '결과';
+          const stem = Array.from(name.replace(/[\\/]/g, '_'))
+            .slice(0, 50)
+            .join('');
+          return {
+            id: image.id,
+            imageId: image.id,
+            name:
+              image.origin === 'v3-pick'
+                ? image.filename
+                : stem + '_' + (images.indexOf(image) + 1) + '.png',
+          };
+        });
       return [...previous, ...added];
     });
     setMessage(records.length ? '' : '선별한 결과가 없습니다.');
@@ -111,6 +125,7 @@ export default function ImageConverter({
     active.current = true;
     stop.current = false;
     setBusy(true);
+    onBusyChange(true);
     setStopping(false);
     setResults({});
     setMessage('');
@@ -162,6 +177,7 @@ export default function ImageConverter({
     } finally {
       active.current = false;
       setBusy(false);
+      onBusyChange(false);
     }
   }
 
@@ -358,8 +374,8 @@ export default function ImageConverter({
           파일 메타데이터 보존
         </label>
         <p>
-          EXIF, ICC, XMP와 PNG 생성 정보를 포함합니다. 픽셀에 숨겨진 정보는 이
-          설정의 대상에서 제외됩니다.
+          켜면 프롬프트·시드와 EXIF·ICC·XMP를 보존합니다. 끄면 NovelAI가 투명도
+          채널에 넣은 생성 정보도 지웁니다.
         </p>
       </fieldset>
       <div className="ic-destination">

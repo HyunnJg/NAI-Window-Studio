@@ -119,7 +119,7 @@ export function App() {
           try {
             if (projectTasksBusy() || project.getSnapshot().operation) {
               setAlert(
-                '프로젝트 저장·생성 작업 또는 프리셋 편집을 마치고 닫아 주세요. 프리셋은 라이브러리에서 저장하거나 편집을 취소할 수 있습니다.',
+                '저장·생성·이미지 변환이나 프리셋 편집을 마친 후 닫아 주세요. 프리셋은 라이브러리에서 저장하거나 편집을 취소할 수 있습니다.',
               );
               await window.electron.projectLifecycle.cancelClose();
               return;
