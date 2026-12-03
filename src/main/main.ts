@@ -29,6 +29,7 @@ import { firstGenerationObserver } from './nai/generationDiagnostics';
 import { ProjectService } from './projects/projectService';
 import { ProjectCloseCoordinator } from './projects/projectClose';
 import registerResultExport from './projects/resultExport';
+import registerImageConversion from './imageConversion';
 import { registerProjects } from './projects/projectIpc';
 import { PromptLibraryStore } from './prompts/promptLibraryStore';
 import { registerPromptLibrary } from './prompts/promptLibraryIpc';
@@ -1030,6 +1031,13 @@ if (!gotTheLock) {
       registerGeneration(ipcMain, workspaceGeneration, (event) => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));
       app.on('will-quit', () => workspaceGeneration?.cancel());
       app.on('will-quit', () => projectService.close());
+      registerImageConversion(ipcMain, projectService, app.getPath('userData'), trustedFrame, async () => {
+        if (!mainWindow) return undefined;
+        const result = await dialog.showOpenDialog(mainWindow, {
+          title: '변환 이미지 저장 폴더', properties: ['openDirectory', 'createDirectory'],
+        });
+        return result.canceled ? undefined : result.filePaths[0];
+      });
       registerResultExport(ipcMain, projectService, app.getPath('userData'),
         event => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')),
         async (defaultPath, extension) => {

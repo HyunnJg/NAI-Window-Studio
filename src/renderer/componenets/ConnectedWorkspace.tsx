@@ -67,6 +67,7 @@ import WorkspaceMaskEditor from './WorkspaceMaskEditor';
 import type { MaskImages } from './WorkspaceMaskEditor';
 import WorkspaceImageChoice from './WorkspaceImageChoice';
 import DirectorTools from './DirectorTools';
+import ImageConverter from './ImageConverter';
 import WorkspaceResultTrash from './WorkspaceResultTrash';
 import {
   matchingPreset,
@@ -363,6 +364,8 @@ export default function ConnectedWorkspace({
   }, [view.id, state.selectedSceneId, state.draft.family]);
   const [promptTab, setPromptTab] = useState<'prompt' | 'negative'>('prompt');
   const [vibeOpen, setVibeOpen] = useState(false);
+  const [converterOpen, setConverterOpen] = useState(false);
+  const [converterBusy, setConverterBusy] = useState(false);
   const [removeId, setRemoveId] = useState('');
   useEffect(() => {
     setVibeOpen(false);
@@ -424,8 +427,8 @@ export default function ConnectedWorkspace({
   }, [state.scenes]);
   useEffect(() => setDiscardConfirmed(false), [pending]);
   useEffect(() => {
-    onBusyChange(busy || libraryBlocking);
-  }, [busy, libraryBlocking, onBusyChange]);
+    onBusyChange(busy || libraryBlocking || converterBusy);
+  }, [busy, libraryBlocking, converterBusy, onBusyChange]);
   useEffect(() => {
     let alive = true;
     let refreshing = false;
@@ -1265,12 +1268,19 @@ export default function ConnectedWorkspace({
           >
             자동화
           </button>
+          <button type="button" data-testid="open-image-converter" onClick={() => setConverterOpen(true)}>
+            이미지 변환
+          </button>
           <button type="button" data-testid="toggle-workspace-theme" onClick={onToggleTheme}>
             {darkMode ? '밝은 테마' : '어두운 테마'}
           </button>
           <button type="button" data-testid="open-api-settings" onClick={onOpenAuth}>API 관리</button>
         </nav>
       </header>
+      {converterOpen && (
+        <ImageConverter projectId={view.id} images={images} scenes={state.scenes} selected={selected}
+          onBusyChange={setConverterBusy} onClose={() => setConverterOpen(false)} />
+      )}
       <WorkspaceProjectControls
         controller={project}
         locked={locked}
@@ -2146,6 +2156,7 @@ export default function ConnectedWorkspace({
                   PROJECT_LIMITS.results - 10 && ` / ${PROJECT_LIMITS.results}`}
                 {view.remainingBytes <= 40 * 1024 * 1024 &&
                   ` · 보관 여유 ${Math.floor(view.remainingBytes / (1024 * 1024))} MiB (총 ${PROJECT_LIMITS.totalPNGBytes / (1024 * 1024)} MiB)`}
+                {view.remainingBytes < 32 * 1024 * 1024 && ' · 새 생성에 32 MiB 필요'}
               </span>
             </summary>
             <div className="workspace-result-scroll">
@@ -2416,7 +2427,7 @@ export default function ConnectedWorkspace({
               locked={locked}
               onGuard={(blocked) => {
                 setLibraryBlocking(blocked);
-                onBusyChange(busy || blocked);
+                onBusyChange(busy || blocked || converterBusy);
               }}
               leaveRef={presetLeave}
               initialId={libraryRequest.initialId}

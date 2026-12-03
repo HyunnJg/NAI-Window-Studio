@@ -203,10 +203,30 @@ export interface DecodedPixels {
   height: number;
   data: Uint8ClampedArray;
 }
-export async function readAlphaMetadata(
+const alphaSignature = 'stealth_pngcomp';
+export const alphaSignatureBits = alphaSignature.length * 8;
+
+// Column-major pixel order, most significant bit first within each byte.
+function alphaByte({ width, height, data }: DecodedPixels, first: number) {
+  let value = 0;
+  for (let bit = first; bit < first + 8; bit++) {
+    const pixel = (bit % height) * width + Math.floor(bit / height);
+    value = (value << 1) | (data[pixel * 4 + 3] & 1);
+  }
+  return value;
+}
+export function hasNaiAlphaSignature(pixels: DecodedPixels): boolean {
+  if (pixels.width * pixels.height < alphaSignatureBits) return false;
+  for (let i = 0; i < alphaSignature.length; i++) {
+    if (alphaByte(pixels, 8 * i) !== alphaSignature.charCodeAt(i)) return false;
+  }
+  return true;
+}
+
+export async function readAlphaRecord(
   pixels: DecodedPixels,
   signal: AbortSignal,
-): Promise<ParsedMetadata | undefined> {
+): Promise<Record<string, unknown> | undefined> {
   const { width, height, data } = pixels;
   check(
     Number.isInteger(width) &&
@@ -216,25 +236,13 @@ export async function readAlphaMetadata(
   );
   check(width * height <= PNG_IMPORT_LIMITS.pixels, 'PNG_LIMIT');
   check(data.length === width * height * 4);
-  let bit = 0;
+  if (width * height < alphaSignatureBits + 32 || !hasNaiAlphaSignature(pixels)) return undefined;
+  let bit = alphaSignatureBits;
   const byte = () => {
-    let value = 0;
-    for (let i = 0; i < 8; i += 1) {
-      check(bit < width * height, 'PNG_METADATA');
-      const x = Math.floor(bit / height);
-      const y = bit % height;
-      value = (value << 1) | (data[(y * width + x) * 4 + 3] & 1);
-      bit += 1;
-    }
+    const value = alphaByte(pixels, bit);
+    bit += 8;
     return value;
   };
-  const signature = 'stealth_pngcomp';
-  if (width * height < (signature.length + 4) * 8) return undefined;
-  const magic = String.fromCharCode(
-    ...Array.from({ length: signature.length }, byte),
-  );
-  // Protocol reference: NovelAI/nai_meta.py. Alpha only, column-major, MSB first.
-  if (magic !== signature) return undefined;
   const bits = byte() * 16777216 + byte() * 65536 + byte() * 256 + byte();
   check(bits % 8 === 0 && bits > 0, 'PNG_METADATA');
   check(bits / 8 <= PNG_IMPORT_LIMITS.metadata, 'PNG_LIMIT');
@@ -245,7 +253,13 @@ export async function readAlphaMetadata(
     utf8(await decompressMetadata(compressed, 'gzip', signal)),
   );
   check(object(value), 'PNG_METADATA');
-  return unpack(value);
+  return value;
+}
+export async function readAlphaMetadata(
+  pixels: DecodedPixels, signal: AbortSignal,
+): Promise<ParsedMetadata | undefined> {
+  const record = await readAlphaRecord(pixels, signal);
+  return record && unpack(record);
 }
 export async function decodePixels(
   bytes: Uint8Array,
