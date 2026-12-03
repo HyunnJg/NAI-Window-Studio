@@ -441,6 +441,10 @@ app.on('web-contents-created', (_event, contents) => {
           ),
         );
         assert.equal(requests, 1);
+        const unsentRows = await evaluate("document.querySelectorAll('[data-queue-status=pending]').length");
+        assert.ok(unsentRows > 0);
+        assert.ok((await evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent"))
+          .endsWith('미전송 ' + unsentRows + '건'));
         checks.push(
           'first429 stops the reservation without retrying and exposes the current stop item',
         );
