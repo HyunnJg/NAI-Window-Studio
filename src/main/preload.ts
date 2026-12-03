@@ -4,6 +4,7 @@ import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron';
 import { isProvider } from '../recipeAssistant';
 import type { ImageBalanceResult, NaiAuthResult } from '../naiAuth';
 import type { DirectorReply, DirectorRequest } from '../directorTools';
+import type { ConversionClient } from '../imageConversion';
 import type { CutRequest, CutResult, Provider } from '../recipeAssistant';
 import type { GenerationClient } from '../workspaceGeneration';
 import type { ProjectClient } from '../workspaceProject';
@@ -67,6 +68,11 @@ function providerAuth(
   return ipcRenderer.invoke(`${provider}-auth-${operation}`, ...args);
 }
 const electronHandler = {
+  imageConversion: {
+    folder: () => ipcRenderer.invoke('workspace-convert-folder'),
+    convert: (token, source, options) =>
+      ipcRenderer.invoke('workspace-convert-image', token, source, options),
+  } satisfies ConversionClient,
   providerKeys: {
     status: (provider: Provider): Promise<NaiAuthResult> =>
       providerAuth(provider, 'status'),
