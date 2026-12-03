@@ -63,6 +63,33 @@ async function fixture(t) {
   };
 }
 
+test('a supplemental cut gets an unused number and preserves all 23 original ZIP entries', async (t) => {
+  const { createGameAssetSession, restoreGameAssetRows } = require('../renderer/generation/gameAssetSession');
+  const f = await fixture(t);
+  const image = { ...f.images[0], draft: { characters: [{ enabled: true, prompt: 'actor' }] } };
+  const scenes = [{ id: image.sceneId, name: 'recipe · Mina · 기쁨' }];
+  f.images.splice(0, f.images.length, ...Array.from({ length: 23 }, () => ({ ...image, id: randomUUID() })));
+  const session = createGameAssetSession();
+  const rows = restoreGameAssetRows(session, f.images, scenes);
+  rows[0].variant = 24;
+  for (const draft of rows) session.cuts.set(draft.imageId, { draft });
+  const saveZip = async (entries) => {
+    const reply = await f.save(undefined, { format: 'game-assets', rows: entries, expectedEmotions: ['기쁨'] });
+    assert.deepEqual(reply, { ok: true, value: true });
+    return JSZip.loadAsync(await fs.readFile(path.join(f.directory, 'export.zip')), { checkCRC32: true });
+  };
+  const before = await saveZip(rows);
+  f.images.push({ ...image, id: randomUUID() });
+  const after = await saveZip(restoreGameAssetRows(session, f.images, scenes));
+  const names = zip => Object.keys(zip.files).filter(name => name.endsWith('.png'));
+  assert.equal(names(before).length, 23);
+  assert.equal(names(after).length, 24);
+  assert.deepEqual(names(after).filter(name => !before.file(name)), ['Mina_기쁨_01.png']);
+  for (const name of names(before)) {
+    assert.deepEqual(await after.file(name).async('nodebuffer'), await before.file(name).async('nodebuffer'));
+  }
+});
+
 test('PNG and same-seed ZIP exports preserve original bytes in project order', async (t) => {
   const f = await fixture(t);
   assert.deepEqual(await f.save([f.images[1].id]), { ok: true, value: true });

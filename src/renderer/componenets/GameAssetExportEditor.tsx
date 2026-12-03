@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   gameAssetFilename,
-  initialGameAssetRows,
   missingGameAssetEmotions,
   suggestedExpressionId,
   validateGameAssetRows,
 } from '../../gameAssetExport';
 import type { GameAssetRow } from '../../gameAssetExport';
+import { restoreGameAssetRows } from '../generation/gameAssetSession';
+import type { GameAssetSession } from '../generation/gameAssetSession';
 import type { PromptPreset } from '../../promptLibrary';
 import type { SceneRecipe } from '../generation/sceneRecipe';
 import type { RecipeSource } from './RecipeSourceSummary';
@@ -74,6 +75,7 @@ function AssetPreview({
 }
 
 interface Props {
+  session: GameAssetSession;
   recipeBase?: RecipeSource;
   presets: PromptPreset[];
   onDraft?: (draft: SceneRecipe) => void;
@@ -103,6 +105,7 @@ function firstCharacterCaseMismatch(rows: GameAssetRow[]) {
 }
 
 export default function GameAssetExportEditor({
+  session,
   recipeBase,
   presets,
   onDraft,
@@ -120,13 +123,27 @@ export default function GameAssetExportEditor({
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [drafts, setDrafts] = useState(() =>
-    initialGameAssetRows(images, scenes),
+    restoreGameAssetRows(session, images, scenes),
   );
-  const [language, setLanguage] = useState<'ko' | 'en'>('ko');
-  const [expected, setExpected] = useState<string[]>([]);
+  const [language, setLanguage] = useState(session.language);
+  const [expected, setExpected] = useState(session.expected);
   const [expressionEdits, setExpressionEdits] = useState<
     Record<string, string>
-  >({});
+  >(() => {
+    const edits: Record<string, string> = {};
+    for (const { id } of images) {
+      const edit = session.cuts.get(id)?.expressionEdit;
+      if (edit !== undefined) edits[id] = edit;
+    }
+    return edits;
+  });
+  useEffect(() => {
+    for (const draft of drafts) {
+      session.cuts.set(draft.imageId, { draft, expressionEdit: expressionEdits[draft.imageId] });
+    }
+    session.language = language;
+    session.expected = expected;
+  }, [session, drafts, expressionEdits, language, expected]);
   const rows = drafts.map((row) => ({
     ...row,
     expressionId:
