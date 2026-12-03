@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 const { ProjectStore } = require('../main/projects/projectStore');
 const { registerProjects } = require('../main/projects/projectIpc');
 const {
@@ -66,6 +67,32 @@ test('picks survive reopening and project restore; each matching result UUID sta
     reopened.resultPicks(reopened.create(content, id).project.id),
     [],
   );
+});
+
+test('all 640 picks can be reopened, copied and edited independently', (t) => {
+  const { store, profile, id, content } = fixture(t);
+  const { project } = store.open(id);
+  const original = project.images[0];
+  project.images = Array.from({ length: 640 }, () => ({
+    ...original,
+    id: randomUUID(),
+  }));
+  fs.writeFileSync(
+    path.join(profile, 'projects-v1', id, 'project.json'),
+    JSON.stringify(project),
+  );
+  const { revision } = store.readManifest(id);
+  const ids = project.images.map((image) => image.id);
+  store.setResultPicks(id, revision, ids, true);
+  const reopened = new ProjectStore(profile);
+  assert.deepEqual(reopened.resultPicks(id), ids);
+  const copy = reopened.copy(id, revision, content);
+  assert.deepEqual(reopened.resultPicks(copy.project.id), ids);
+  assert.deepEqual(
+    reopened.setResultPicks(copy.project.id, copy.revision, [ids[0]], false),
+    ids.slice(1),
+  );
+  assert.deepEqual(reopened.resultPicks(id), ids);
 });
 
 test('hidden picks survive restore, emptied picks are omitted, and history recovery starts a separate selection', (t) => {
