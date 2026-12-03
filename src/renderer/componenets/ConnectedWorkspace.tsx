@@ -2145,7 +2145,7 @@ export default function ConnectedWorkspace({
                 {images.length + view.trashedImages.length >=
                   PROJECT_LIMITS.results - 10 && ` / ${PROJECT_LIMITS.results}`}
                 {view.remainingBytes <= 40 * 1024 * 1024 &&
-                  ` · 보관 여유 ${Math.floor(view.remainingBytes / (1024 * 1024))} MiB`}
+                  ` · 보관 여유 ${Math.floor(view.remainingBytes / (1024 * 1024))} MiB (총 ${PROJECT_LIMITS.totalPNGBytes / (1024 * 1024)} MiB)`}
               </span>
             </summary>
             <div className="workspace-result-scroll">

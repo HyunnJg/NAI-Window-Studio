@@ -63,6 +63,9 @@ export default function ConnectedQueueControls({
   );
   const completed =
     queue?.items.filter((item) => item.status === 'done').length ?? 0;
+  const unsent = queue?.stopped && !running
+    ? queue.items.filter((item) => item.status === 'pending').length
+    : 0;
   let status = queue?.stopped ? '중지' : '준비';
   if (running) status = '실행 중';
   if (running && queue?.nextRequestAt) {
@@ -82,6 +85,7 @@ export default function ConnectedQueueControls({
         <strong>반복 생성</strong>
         <span data-testid="live-queue-progress">
           {completed} / {queue?.items.length ?? 0} · {status}
+          {unsent > 0 && ` · 미전송 ${unsent}건`}
         </span>
         {running && (
           <button type="button" data-testid="stop-live-queue" onClick={onStop}>
