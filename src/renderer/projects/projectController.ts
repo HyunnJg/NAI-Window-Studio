@@ -15,6 +15,12 @@ import type {
 } from '../../workspaceProject';
 import { snapshotWorkspaceScenes } from '../preview/workspaceDraft';
 import type { WorkspaceState } from '../preview/workspaceDraft';
+import type { SceneRecipe } from '../generation/sceneRecipe';
+import {
+  mergeBackupRecipes,
+  readRecipes,
+  storageKey,
+} from '../generation/savedRecipes';
 
 function restoredSceneName(source: string | undefined, cut: number, seed: number) {
   const label = `컷 ${cut} · 시드 ${seed}`;
@@ -65,11 +71,25 @@ export const projectErrorMessage = (code: ProjectErrorCode): string =>
     PROJECT_HISTORY_LIMIT:
       '이 프로젝트의 저장 이력 1,000개를 모두 사용했습니다. 입력만 새 프로젝트로 복사해 계속할 수 있습니다.',
     PROJECT_UNTRUSTED: '현재 창에서는 프로젝트에 접근할 수 없습니다.',
+    PROJECT_BACKUP_PRESET_CONFLICT:
+      '백업의 프리셋과 이 작업실의 프리셋이 충돌합니다. 기존 프리셋을 보존하려면 별도 작업실에서 복원하세요.',
+    PROJECT_BACKUP_TRASH_CONFLICT:
+      '이 백업의 복원본이 프로젝트 휴지통에 있습니다. 프로젝트 열기에서 휴지통을 확인하거나 새 프로필에 백업을 복원하세요.',
+    PROJECT_DISK_FULL:
+      '저장 공간이 부족합니다. 백업은 다른 드라이브를 선택하거나, 복원은 작업실 프로필이 있는 드라이브의 공간을 확보한 뒤 다시 시도하세요.',
+    PROJECT_BACKUP_DEPENDENCY:
+      '선택한 촬영 조합에 필요한 프리셋이나 참조를 찾을 수 없습니다. 백업할 때는 다른 프로젝트의 조합을 제외하거나 조합의 연결을 확인하세요.',
   })[code];
 function unwrap<T>(reply: ProjectReply<T>): T {
   if (!reply.ok) throw new ProjectError(reply.code);
   return reply.value;
 }
+type BackupDialog =
+  | { kind: 'export'; recipes: SceneRecipe[] }
+  | { kind: 'import'; ticket: string; name: string; recipes: SceneRecipe[] }
+  | { kind: 'retry'; recipes: SceneRecipe[] }
+  | { kind: 'done'; message: string };
+
 export interface ProjectView {
   inputEpoch: number;
   name: string;
@@ -90,6 +110,10 @@ export interface ProjectView {
   history: string[];
   target: string;
   confirm?: string;
+  backupDialog?: BackupDialog;
+  backupNotice?: string;
+  backupProgress?: string;
+  restoredLibraryEpoch: number;
 }
 interface Options {
   client?: ProjectClient;
@@ -110,6 +134,7 @@ export class ProjectController {
   constructor(private readonly options: Options) {
     this.state = {
       inputEpoch: 0,
+      restoredLibraryEpoch: 0,
       name: '새 프로젝트',
       baseline: '',
       images: 0,
@@ -197,6 +222,21 @@ export class ProjectController {
     return this.options.client;
   }
 
+  private executeBackup(label: string, action: () => Promise<void>) {
+    return this.execute(label, async () => {
+      const stop = this.client().onBackupProgress?.((completed, total) => {
+        this.update({ backupProgress: `${label} · 이미지 파일 ${completed}/${total}` });
+      });
+      try {
+        this.update({ backupProgress: label });
+        await action();
+      } finally {
+        stop?.();
+        this.update({ backupProgress: undefined });
+      }
+    });
+  }
+
   private bind(snapshot: ProjectSnapshot, baseline: string) {
     this.update({
       id: snapshot.project.id,
@@ -251,14 +291,161 @@ export class ProjectController {
     });
   }
 
+  private async saveInput() {
+    const content = this.content();
+    const baseline = JSON.stringify(content);
+    const result = this.state.id
+      ? await this.client().save(this.state.id, this.state.revision!, content)
+      : await this.client().create(content);
+    this.bind(unwrap(result), baseline);
+  }
+
   async save() {
-    return this.execute('저장 중', async () => {
-      const content = this.content();
-      const baseline = JSON.stringify(content);
-      const result = this.state.id
-        ? await this.client().save(this.state.id, this.state.revision!, content)
-        : await this.client().create(content);
-      this.bind(unwrap(result), baseline);
+    return this.execute('저장 중', () => this.saveInput());
+  }
+
+  canBackup() {
+    return !!this.options.client?.backupWorkspace;
+  }
+
+  canRestoreBackup() {
+    return (
+      !!this.options.client?.inspectBackup &&
+      !!this.options.client?.restoreBackup
+    );
+  }
+
+  closeBackup() {
+    if (!this.state.operation && !this.state.confirm)
+      this.update({ backupDialog: undefined, backupNotice: undefined });
+  }
+
+  async chooseBackupRecipes() {
+    return this.execute('촬영 조합 읽는 중', async () => {
+      try {
+        this.update({
+          backupDialog: { kind: 'export', recipes: readRecipes() },
+          backupNotice: undefined,
+        });
+      } catch {
+        this.update({
+          backupDialog: { kind: 'export', recipes: [] },
+          backupNotice:
+            '저장한 촬영 조합을 읽지 못했습니다. 계속하면 조합을 제외하고 프로젝트를 백업합니다.',
+        });
+      }
+    });
+  }
+
+  async exportBackup(recipes: SceneRecipe[]) {
+    return this.executeBackup('프로젝트 백업 중', async () => {
+      const client = this.client();
+      if (this.state.backupDialog?.kind !== 'export' || !client.backupWorkspace)
+        throw new ProjectError('PROJECT_INPUT');
+      if (this.dirty() || !this.state.id) await this.saveInput();
+      const { id, revision } = this.state;
+      if (!id || !revision || this.dirty())
+        throw new ProjectError('PROJECT_CONFLICT');
+      const folder = unwrap(
+        await client.backupWorkspace(id, revision, recipes),
+      );
+      if (folder)
+        this.update({
+          backupNotice: undefined,
+          backupDialog: {
+            kind: 'done',
+            message: `‘${folder}’ 폴더에 백업했습니다.`,
+          },
+        });
+    });
+  }
+
+  async inspectBackup() {
+    return this.executeBackup('백업 확인 중', async () => {
+      const client = this.client();
+      if (!client.inspectBackup) throw new ProjectError('PROJECT_INPUT');
+      const contents = unwrap(await client.inspectBackup());
+      if (contents)
+        this.update({
+          backupDialog: { kind: 'import', ...contents },
+          backupNotice: undefined,
+        });
+    });
+  }
+
+  async importBackup() {
+    const backup = this.state.backupDialog;
+    if (backup?.kind !== 'import') return;
+    await this.guard('백업에서 새 프로젝트 열기', async () => {
+      await this.executeBackup('프로젝트 복원 중', async () => {
+        const client = this.client();
+        if (this.state.backupDialog !== backup || !client.restoreBackup)
+          throw new ProjectError('PROJECT_CONFLICT');
+        this.update({ backupNotice: undefined });
+        try {
+          if (backup.recipes.length)
+            mergeBackupRecipes(readRecipes(), backup.recipes);
+        } catch (error) {
+          this.update({
+            backupNotice:
+              error instanceof ProjectError && error.code === 'PROJECT_CONFLICT'
+                ? '같은 이름에 내용이 다른 촬영 조합이 있습니다. 복원을 취소하고 기존 조합을 다른 이름으로 보관한 뒤 충돌하는 이름을 정리해 주세요.'
+                : '작업실에 저장된 촬영 조합을 읽지 못했습니다. 기존 조합을 확인한 뒤 다시 시도해 주세요.',
+          });
+          return;
+        }
+        const originalInput = this.fingerprint();
+        const snapshot = unwrap(await client.restoreBackup(backup.ticket));
+        // Re-read after the native operation to preserve recipes saved in the meantime.
+        const complete = this.storeBackupRecipes(backup.recipes);
+        const open =
+          originalInput === this.fingerprint() && !this.options.busy();
+        if (open) await this.replace(snapshot);
+        const result = open
+          ? `‘${snapshot.project.name}’ 프로젝트를 열었습니다.`
+          : `현재 작업을 유지했습니다. ‘${snapshot.project.name}’ 복원본은 프로젝트 목록에서 열 수 있습니다.`;
+        this.update({
+          restoredLibraryEpoch: this.state.restoredLibraryEpoch + 1,
+          backupDialog: complete
+            ? {
+                kind: 'done',
+                message: `${result} 촬영 조합 ${backup.recipes.length}개를 복원했습니다.`,
+              }
+            : { kind: 'retry', recipes: backup.recipes },
+        });
+      });
+    });
+  }
+
+  private storeBackupRecipes(recipes: SceneRecipe[]) {
+    if (!recipes.length) return true;
+    try {
+      const current = readRecipes();
+      const merged = mergeBackupRecipes(current, recipes);
+      if (merged.length !== current.length)
+        localStorage.setItem(storageKey, JSON.stringify(merged));
+      return true;
+    } catch (error) {
+      this.update({
+        backupNotice:
+          error instanceof ProjectError && error.code === 'PROJECT_CONFLICT'
+            ? '복원하는 동안 같은 이름의 다른 조합이 저장됐습니다.'
+            : '촬영 조합을 저장하지 못했습니다. 작업실 저장 공간을 확인해 주세요.',
+      });
+      return false;
+    }
+  }
+
+  async retryBackupRecipes() {
+    return this.execute('촬영 조합 다시 저장 중', async () => {
+      const backup = this.state.backupDialog;
+      if (backup?.kind !== 'retry') throw new ProjectError('PROJECT_INPUT');
+      if (this.storeBackupRecipes(backup.recipes))
+        this.update({
+          restoredLibraryEpoch: this.state.restoredLibraryEpoch + 1,
+          backupNotice: undefined,
+          backupDialog: { kind: 'done', message: '촬영 조합을 복원했습니다.' },
+        });
     });
   }
 
@@ -496,7 +683,7 @@ export class ProjectController {
     const next = this.continuation;
     const cancel = this.cancelled;
     if (!next) return;
-    if (choice === 'save' && !(await this.save())) return;
+    if (choice === 'save' && (!(await this.save()) || this.dirty())) return;
     this.continuation = undefined;
     this.cancelled = undefined;
     this.update({ confirm: undefined });

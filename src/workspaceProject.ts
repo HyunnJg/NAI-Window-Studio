@@ -1,6 +1,7 @@
 import { V5_SIZES } from './workspaceGenerationSettings';
 import { validPieces } from './workspacePromptPieces';
 import type { GameAssetRow } from './gameAssetExport';
+import type { SceneRecipe } from './renderer/generation/sceneRecipe';
 import { MODELS, resolveSize, allowedSize } from './workspaceCatalog';
 /* eslint no-restricted-syntax: off -- Bounded ordered schema validation exits on the first invalid record. */
 // Independent of V3 Session.version. Only allowlisted workspace content is persisted.
@@ -39,6 +40,10 @@ export function isProjectCapacityCode(
 }
 
 export type ProjectErrorCode =
+  | 'PROJECT_BACKUP_DEPENDENCY'
+  | 'PROJECT_BACKUP_PRESET_CONFLICT'
+  | 'PROJECT_BACKUP_TRASH_CONFLICT'
+  | 'PROJECT_DISK_FULL'
   | ProjectCapacityCode
   | 'PROJECT_INPUT'
   | 'PROJECT_VERSION'
@@ -126,7 +131,13 @@ export interface ProjectListing {
 }
 export type ProjectReply<T> =
   { ok: true; value: T } | { ok: false; code: ProjectErrorCode };
+export type BackupProgressListener = (completed: number, total: number) => void;
+
 export interface ProjectClient {
+  onBackupProgress?(listener: BackupProgressListener): () => void;
+  backupWorkspace?(id: string, revision: string, recipes: SceneRecipe[]): Promise<ProjectReply<string | null>>;
+  inspectBackup?(): Promise<ProjectReply<{ ticket: string; name: string; recipes: SceneRecipe[] } | null>>;
+  restoreBackup?(ticket: string): Promise<ProjectReply<ProjectSnapshot>>;
   resultPicks(id: string): Promise<ProjectReply<string[]>>;
   setResultPicks(
     id: string,

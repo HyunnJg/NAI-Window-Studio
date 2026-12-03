@@ -29,6 +29,7 @@ import { firstGenerationObserver } from './nai/generationDiagnostics';
 import { ProjectService } from './projects/projectService';
 import { ProjectCloseCoordinator } from './projects/projectClose';
 import registerResultExport from './projects/resultExport';
+import { registerWorkspaceBackup } from './projects/workspaceBackupIpc';
 import registerImageConversion from './imageConversion';
 import { registerProjects } from './projects/projectIpc';
 import { PromptLibraryStore } from './prompts/promptLibraryStore';
@@ -1021,8 +1022,13 @@ if (!gotTheLock) {
       registerGeminiCuts(ipcMain, provider => keys.get(provider)!.read(), offline, trustedFrame);
       const projectService = new ProjectService(app.getPath('userData'),
         usesDevelopmentAssets(app.isPackaged, process.env.NODE_ENV)
-          ? path.join(__dirname, 'projects/projectWorker.ts') : path.join(__dirname, 'projectWorker.js'));
-      registerPromptLibrary(ipcMain, new PromptLibraryStore(app.getPath('userData')),
+          ? path.join(__dirname, 'projects/projectWorker.ts') : path.join(__dirname, 'projectWorker.js'),
+        (completed, total) => {
+          if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed())
+            mainWindow.webContents.send('workspace-backup-progress', completed, total);
+        });
+      const promptLibrary = new PromptLibraryStore(app.getPath('userData'));
+      registerPromptLibrary(ipcMain, promptLibrary,
         event => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));
       const generationTransport = createNaiTransport(tokenStore, () => runtimeOptions.offline,
         firstGenerationObserver(app.getPath('userData')));
@@ -1053,6 +1059,16 @@ if (!gotTheLock) {
         ),
         (action, id) => workspaceGeneration!.withProjectMutation(action, id),
       );
+      registerWorkspaceBackup(ipcMain, projectService, promptLibrary, trustedFrame,
+        action => workspaceGeneration!.withProjectMutation(action),
+        async (restore) => {
+          if (!mainWindow) return undefined;
+          const selection = await dialog.showOpenDialog(mainWindow, {
+            title: restore ? '복원할 작업실 백업 폴더 선택' : '작업실 백업을 저장할 위치 선택',
+            properties: restore ? ['openDirectory'] : ['openDirectory', 'createDirectory'],
+          });
+          return selection.canceled ? undefined : selection.filePaths[0];
+        });
       projectClose = new ProjectCloseCoordinator(
         () => mainWindow?.webContents.send('workspace-close-request'),
         () => mainWindow?.close(),

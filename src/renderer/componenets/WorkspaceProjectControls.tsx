@@ -5,6 +5,7 @@ import {
   projectErrorMessage,
 } from '../projects/projectController';
 import { isProjectCapacityCode } from '../../workspaceProject';
+import WorkspaceBackupDialog from './WorkspaceBackupDialog';
 import './WorkspaceProjectControls.css';
 
 interface Props {
@@ -82,6 +83,26 @@ export default function WorkspaceProjectControls({
       >
         입력만 복제
       </button>
+      {connected && controller.canBackup() && (
+        <button
+          type="button"
+          data-testid="project-backup"
+          disabled={locked}
+          onClick={() => controller.chooseBackupRecipes()}
+        >
+          프로젝트 백업
+        </button>
+      )}
+      {connected && controller.canRestoreBackup() && (
+        <button
+          type="button"
+          data-testid="project-backup-restore"
+          disabled={locked}
+          onClick={() => controller.inspectBackup()}
+        >
+          백업에서 복원
+        </button>
+      )}
     </>
   );
   return (
@@ -192,11 +213,11 @@ export default function WorkspaceProjectControls({
               입력만 새 프로젝트로
             </button>
           )}
-          {(!connected || state.error) && (
+          {(!connected || state.error || (state.backupProgress && !state.backupDialog)) && (
             <p role={state.error ? 'alert' : 'status'}>
               {unavailable && '데스크톱에서 사용할 수 있습니다.'}
               {!unavailable && state.error && projectErrorMessage(state.error)}
-              {!unavailable && !state.error && state.operation}
+              {!unavailable && !state.error && (state.backupProgress ?? state.operation)}
             </p>
           )}
           {!connected && state.images > 0 && (
@@ -211,6 +232,9 @@ export default function WorkspaceProjectControls({
       )}
       {mode !== 'bar' && (
         <>
+          {state.backupDialog && (
+            <WorkspaceBackupDialog controller={controller} state={state} />
+          )}
           <dialog
             className="workspace-project-dialog"
             ref={panel}

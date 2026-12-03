@@ -106,7 +106,7 @@ export class WorkspaceGeneration {
 
   private controller?: AbortController;
 
-  private working = false;
+  private working?: 'generation' | 'project';
 
   private lastRequestFinished?: number;
 
@@ -131,14 +131,14 @@ export class WorkspaceGeneration {
 
   status() {
     return {
-      active: this.working,
+      active: this.working === 'generation',
       pending: !!this.pending,
       ...(this.interruption && { interruption: this.interruption }),
     };
   }
 
   hasWork() {
-    return this.working || !!this.pending;
+    return !!this.working || !!this.pending;
   }
 
   async withProjectMutation<T>(
@@ -146,7 +146,7 @@ export class WorkspaceGeneration {
     trashedProjectId?: string,
   ): Promise<T> {
     if (this.hasWork()) throw new ProjectError('PROJECT_BUSY');
-    this.working = true; // Claim synchronously: prepare/run/import cannot race an asynchronous worker mutation.
+    this.working = 'project'; // Claim synchronously: prepare/run/import cannot race an asynchronous worker mutation.
     this.prepared = undefined;
     this.queueApproval = undefined;
     this.latest = undefined;
@@ -156,7 +156,7 @@ export class WorkspaceGeneration {
         this.queue = undefined;
       return result;
     } finally {
-      this.working = false;
+      this.working = undefined;
     }
   }
 
@@ -181,7 +181,7 @@ export class WorkspaceGeneration {
       throw new GenerationError('INVALID_INPUT');
     this.prepared = undefined;
     this.queueApproval = undefined;
-    this.working = true;
+    this.working = 'generation';
     try {
       const asset = await this.options.store.importReference(
         id,
@@ -195,7 +195,7 @@ export class WorkspaceGeneration {
       const preview = await this.options.store.referenceBytes(id, asset);
       return { asset, preview };
     } finally {
-      this.working = false;
+      this.working = undefined;
     }
   }
 
@@ -301,7 +301,7 @@ export class WorkspaceGeneration {
     this.latest = undefined;
     projectId(id);
     projectHash(revision);
-    this.working = true;
+    this.working = 'generation';
     try {
       const snapshot = await this.options.store.generationSnapshot(
         id,
@@ -354,7 +354,7 @@ export class WorkspaceGeneration {
       };
       return { ...plan };
     } finally {
-      this.working = false;
+      this.working = undefined;
     }
   }
 
@@ -370,14 +370,14 @@ export class WorkspaceGeneration {
     )
       throw new GenerationError('CONFIRMATION_EXPIRED');
     this.prepared = undefined; // Claim before any await. Never replay after errors/cancel/restart.
-    this.working = true;
+    this.working = 'generation';
     const controller = new AbortController();
     this.controller = controller;
     try {
       return await this.execute(p, controller);
     } finally {
       this.controller = undefined;
-      this.working = false;
+      this.working = undefined;
     }
   }
 
@@ -508,7 +508,7 @@ export class WorkspaceGeneration {
   async retrySave(asNewProject = false): Promise<GeneratedProject> {
     if (this.working || !this.pending)
       throw new GenerationError('GENERATION_BUSY');
-    this.working = true;
+    this.working = 'generation';
     try {
       const snapshot = await Promise.resolve()
         .then(() => this.options.store.readManifest(this.pending!.id))
@@ -557,7 +557,7 @@ export class WorkspaceGeneration {
         true,
       );
     } finally {
-      this.working = false;
+      this.working = undefined;
     }
   }
 
@@ -695,7 +695,7 @@ export class WorkspaceGeneration {
       )
     )
       throw new GenerationError('INVALID_INPUT');
-    this.working = true;
+    this.working = 'generation';
     try {
       const snapshot = await this.options.store.generationSnapshot(
         id,
@@ -824,7 +824,7 @@ export class WorkspaceGeneration {
       this.latest = undefined;
       return plan;
     } finally {
-      this.working = false;
+      this.working = undefined;
     }
   }
 
@@ -848,7 +848,7 @@ export class WorkspaceGeneration {
       intervalSeconds === undefined ? q.state.intervalSeconds : intervalSeconds;
     if (!isQueueInterval(interval)) throw new GenerationError('INVALID_INPUT');
     delete q.state.stoppedItemId;
-    this.working = true;
+    this.working = 'generation';
     try {
       const current = await this.options.store.generationSnapshot(id, revision);
       WorkspaceGeneration.checkQueuedInputs(q, current.project);
@@ -874,7 +874,7 @@ export class WorkspaceGeneration {
       }
       throw error;
     } finally {
-      this.working = false;
+      this.working = undefined;
     }
   }
 
@@ -897,7 +897,7 @@ export class WorkspaceGeneration {
     this.prepared = undefined; // Claim the whole approval before the first await.
     const q = a.reservation;
     this.queue = q;
-    this.working = true;
+    this.working = 'generation';
     q.state.running = true;
     q.state.stopped = false;
     delete q.state.stoppedItemId;
@@ -974,7 +974,7 @@ export class WorkspaceGeneration {
       }
     } finally {
       q.state.running = false;
-      this.working = false;
+      this.working = undefined;
       this.controller = undefined;
     }
     return this.queueStatus(undefined, true);
