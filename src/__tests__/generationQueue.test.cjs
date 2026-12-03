@@ -550,7 +550,7 @@ test('selected subset follows saved scene order, preserves fixed0 repeats, and d
   f.service.clearQueue();
   assert.equal(f.core.open(saved.project.id).project.images.length, 4);
 });
-test('total reservation count cannot exceed the remaining120-image metadata capacity', async (t) => {
+test('total reservation count cannot exceed the available slots in a 640-result project', async (t) => {
   const f = fixture(t),
     initial = await f.service.prepare(
       f.first.project.id,
@@ -559,7 +559,7 @@ test('total reservation count cannot exceed the remaining120-image metadata capa
     );
   const generated = await f.service.run(initial.ticket, true),
     manifest = structuredClone(generated.snapshot.project);
-  manifest.images = Array.from({ length: 119 }, () => ({
+  manifest.images = Array.from({ length: 639 }, () => ({
     ...manifest.images[0],
     id: crypto.randomUUID(),
   }));

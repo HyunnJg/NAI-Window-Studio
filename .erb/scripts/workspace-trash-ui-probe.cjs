@@ -109,18 +109,18 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  const copy = await evaluate(`window.electron.projects.copy('${id}', '${final.revision}', ${JSON.stringify(content)})`);
  assert.equal(copy.ok, true);
  const full = copy.value.project;
- full.images = Array.from({length: 119}, () => ({...latest, id: require('node:crypto').randomUUID()}));
+ full.images = Array.from({length: 639}, () => ({...latest, id: require('node:crypto').randomUUID()}));
  full.trashedImageIds = full.images.slice(1).map(image => image.id);
  const manifest = path.join(profile, 'projects-v1', full.id, 'project.json');
  fs.writeFileSync(manifest, JSON.stringify(full, null, 2) + '\n');
  await click('[data-testid=project-list]');
  await until(() => evaluate(`!!document.querySelector('[data-project-open="${full.id}"]')`));
  await click(`[data-project-open="${full.id}"]`);
- await until(() => evaluate("document.querySelector('.connected-history-heading').innerText.includes('휴지통 118 / 120')"));
+ await until(() => evaluate("document.querySelector('.connected-history-heading').innerText.includes('휴지통 638 / 640')"));
  await click('[data-queue-scene]');
  await fill('#live-repeats', '2');
  await click('[data-testid=prepare-live-queue]');
- await until(() => evaluate("document.querySelector('[data-testid=generation-status]').innerText.includes('120장') && document.querySelector('[data-testid=generation-capacity-copy]')?.disabled === false"));
+ await until(() => evaluate("document.querySelector('[data-testid=generation-status]').innerText.includes('640장') && document.querySelector('[data-testid=generation-capacity-copy]')?.disabled === false"));
  const beforeCopy = fs.readFileSync(manifest);
  await click('[data-testid=generation-capacity-copy]');
  await until(() => evaluate("!document.querySelector('[data-testid=generation-capacity-copy]') && document.querySelector('.connected-history-heading span').textContent.trim()==='0'"));
@@ -132,13 +132,13 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  assert.equal(fresh.images.length, 0);
  assert.deepEqual(fs.readFileSync(manifest), beforeCopy);
  assert.equal(requestCount(), 2);
- checks.push('119 results including 118 trashed block two reservations; inline input-only continuation retains scenes, source bytes and request count');
+ checks.push('639 results including 638 trashed block two reservations; inline input-only continuation retains scenes, source bytes and request count');
 
  // Reopen the original capacity fixture, leaving the ordinary reopen fixture intact.
  await click('[data-testid=project-list]');
  await until(() => evaluate(`!!document.querySelector('[data-project-open="${full.id}"]')`));
  await click(`[data-project-open="${full.id}"]`);
- await until(() => evaluate("document.querySelector('.connected-history-heading').innerText.includes('휴지통 118 / 120')"));
+ await until(() => evaluate("document.querySelector('.connected-history-heading').innerText.includes('휴지통 638 / 640')"));
  await until(() => evaluate("document.querySelector('#live-prompt')?.disabled === false"));
  await fill('#live-prompt','unsaved cleanup edit');
  await until(() => evaluate("document.querySelector('[data-testid=project-dirty]').textContent.includes('미저장')"));
@@ -154,7 +154,7 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  checks.push('cancelling empty keeps every hidden record and the orphan file');
  await click('[data-testid=empty-result-trash]');
  await click('[data-testid=confirm-empty-result-trash]');
- await until(() => evaluate("document.querySelector('[data-testid=result-trash-report]')?.textContent.includes('118개 확보')"));
+ await until(() => evaluate("document.querySelector('[data-testid=result-trash-report]')?.textContent.includes('638개 확보')"));
  const receipt = await evaluate("document.querySelector('[data-testid=result-trash-report]').textContent");
  assert.ok(receipt.includes('PNG 파일 1개 정리') && receipt.includes(orphan.length + '바이트'));
  assert.equal(fs.existsSync(orphanPath),false);
@@ -163,14 +163,14 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  const oldRevision = require('node:crypto').createHash('sha256').update(beforeCopy).digest('hex');
  const recovered = await evaluate(`window.electron.projects.recover('${full.id}','${oldRevision}')`);
  assert.equal(recovered.ok,true);
- assert.equal(recovered.value.project.trashedImageIds.length,118);
+ assert.equal(recovered.value.project.trashedImageIds.length,638);
  assert.equal(requestCount(),2);
  await click('[data-testid=result-trash-close]');
  assert.notEqual(JSON.parse(fs.readFileSync(manifest)).scenes[0].draft.prompt,'unsaved cleanup edit');
  await until(() => evaluate("document.querySelector('[data-testid=project-save]')?.disabled === false"));
  await click('[data-testid=project-save]');
  await until(() => JSON.parse(fs.readFileSync(manifest)).scenes.some(scene => scene.id === full.selectedSceneId && scene.draft.prompt === 'unsaved cleanup edit'));
- checks.push('empty frees 118 slots, reports exact orphan bytes, keeps unsaved input and restores the previous 119-result snapshot without another request');
+ checks.push('empty frees 638 slots, reports exact orphan bytes, keeps unsaved input and restores the previous 639-result snapshot without another request');
 
  // Export one scene without clearing the retained choice in another scene.
  const split = await evaluate(`window.electron.projects.copy('${id}', '${final.revision}', ${JSON.stringify({...content,name:'Scene picks fixture'})})`);

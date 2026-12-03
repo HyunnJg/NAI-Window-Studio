@@ -59,7 +59,7 @@ export const projectErrorMessage = (code: ProjectErrorCode): string =>
     PROJECT_LIMIT:
       '보관 한도에 도달했습니다. 이력을 지우지 않고 새 복사본으로 계속하거나 입력만 새 프로젝트로 저장하세요.',
     PROJECT_RESULT_LIMIT:
-      '휴지통을 포함해 결과는 120장까지 보관할 수 있습니다. 요청한 장수를 담을 자리가 부족합니다.',
+      `휴지통을 포함해 결과는 ${PROJECT_LIMITS.results}장까지 보관할 수 있습니다. 요청한 장수를 담을 자리가 부족합니다.`,
     PROJECT_GENERATION_SPACE:
       `결과·참조 자산의 ${(PROJECT_LIMITS.totalPNGBytes / (1024 * 1024)).toLocaleString('ko-KR')} MiB 한도에서 다음 PNG에 필요한 여유 공간 32 MiB를 확보할 수 없습니다.`,
     PROJECT_HISTORY_LIMIT:

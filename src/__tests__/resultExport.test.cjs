@@ -394,20 +394,20 @@ test('a result hidden while choosing a destination stops the export before any P
   assert.deepEqual(await fs.readdir(f.directory), ['profile']);
 });
 
-test('a full gallery keeps distinct records even when all 120 use the same PNG and seed', async (t) => {
+test('a full gallery keeps distinct records even when all 640 use the same PNG and seed', async (t) => {
   const f = await fixture(t);
   const original = f.images[0];
   f.images.splice(
     0,
     f.images.length,
-    ...Array.from({ length: 120 }, () => ({ ...original, id: randomUUID() })),
+    ...Array.from({ length: 640 }, () => ({ ...original, id: randomUUID() })),
   );
   assert.deepEqual(await f.save(), { ok: true, value: true });
   const zip = await JSZip.loadAsync(
     await fs.readFile(path.join(f.directory, 'export.zip')),
     { checkCRC32: true },
   );
-  assert.equal(Object.keys(zip.files).length, 120);
+  assert.equal(Object.keys(zip.files).length, 640);
   assert.deepEqual(
     await Object.values(zip.files).at(-1).async('nodebuffer'),
     f.data[0],
