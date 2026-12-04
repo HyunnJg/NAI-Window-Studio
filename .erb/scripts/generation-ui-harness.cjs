@@ -40,6 +40,18 @@ if (phase === 'recipe') {
   };
 }
 const profile = process.env.SDSTUDIO_USER_DATA_DIR;
+if (phase === 'theme') {
+  const handle = ipcMain.handle.bind(ipcMain);
+  let rejectOnce = true;
+  ipcMain.handle = (channel, listener) => channel !== 'set-config' ? handle(channel, listener) :
+    handle(channel, (event, config) => {
+      if (rejectOnce && config.workspaceTheme === 'neutral') {
+        rejectOnce = false;
+        throw Error('synthetic config write failure');
+      }
+      return listener(event, config);
+    });
+}
 if (phase === 'credentials') {
   let modelChecks = 0;
   global.fetch = async (url, options) => {
@@ -327,6 +339,11 @@ app.on('web-contents-created', (_event, contents) => {
       if (selector === '[data-testid=project-list]')
         await until(() => evaluate("!!document.querySelector('[data-testid=project-dialog][open] [data-testid=project-dialog-close]:enabled')"));
     };
+    const chooseTheme = async theme => {
+      await click('[data-testid=toggle-workspace-theme]');
+      await click('[data-theme-option="' + theme + '"]');
+      await until(() => evaluate(`!!document.querySelector('[data-workspace-theme="${theme}"]') && !document.querySelector('.workspace-theme-picker[open]')`));
+    };
     const fill = async (selector, value) => {
       assert.ok(await evaluate(`!!document.querySelector(${JSON.stringify(selector)})`), 'Missing input ' + selector);
       await evaluate(
@@ -425,6 +442,34 @@ app.on('web-contents-created', (_event, contents) => {
         checks.push('image-only generation sends the chosen strength and noise with its PNG');
       } else if (phase === 'inpaint') {
         await require('./inpaint-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,requestCount:()=>requests});
+      } else if (phase === 'theme' || phase === 'theme-reopen') {
+        const light = () => evaluate("document.querySelector('.connected-workspace').classList.contains('pw-light')");
+        const saved = await evaluate("window.electron.ipcRenderer.invoke('get-config')");
+        if (phase === 'theme') {
+          assert.equal(saved.whiteMode, true);
+          assert.equal(await light(), true);
+          await chooseTheme('system');
+          const { nativeTheme } = require('electron');
+          for (const mode of ['dark', 'light']) {
+            nativeTheme.themeSource = mode;
+            await until(async () => (await light()) === (mode === 'light'));
+          }
+          await click('[data-testid=toggle-workspace-theme]');
+          await click('[data-theme-option=neutral]');
+          await until(() => evaluate("!!document.querySelector('.workspace-theme-picker[open] [role=alert]')"));
+          assert.equal(await evaluate("document.querySelector('[data-workspace-theme]').dataset.workspaceTheme"), 'system');
+          await click('[data-theme-option=neutral]');
+          await until(() => evaluate("!!document.querySelector('[data-workspace-theme=neutral]') && !document.querySelector('.workspace-theme-picker[open]')"));
+          checks.push('legacy light preference loads and system theme follows live OS changes');
+        } else {
+          assert.equal(saved.workspaceTheme, 'neutral');
+          await until(() => evaluate("!!document.querySelector('[data-workspace-theme=neutral]')"));
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('.connected-canvas')).backgroundColor"), 'rgb(69, 69, 69)');
+          await click('[data-testid=toggle-workspace-theme]');
+          assert.equal(await evaluate("document.querySelector('[data-theme-option=neutral]').getAttribute('aria-pressed')"), 'true');
+          await click('[aria-label="테마 선택 닫기"]');
+          checks.push('fresh process reopens the saved neutral palette and selected option');
+        }
       } else if (phase === 'credentials' || phase === 'credentials-reopen') {
         await require('./credential-status-probe.cjs')({phase,evaluate,click,fill,until,checks});
       } else if (phase === 'recipe') {
@@ -1253,7 +1298,7 @@ app.on('web-contents-created', (_event, contents) => {
         checks.push(
           '390px character editor and controls have no horizontal overflow',
         );
-        await click('[data-testid=toggle-workspace-theme]');
+        await chooseTheme('light');
         await pause();
         assert.equal(
           await evaluate('document.documentElement.scrollWidth<=innerWidth'),
@@ -1322,6 +1367,27 @@ app.on('web-contents-created', (_event, contents) => {
         if (process.env.SDSTUDIO_TRASH_SMOKE === '1') {
           await until(() => evaluate("document.querySelector('.gallery-export button[aria-pressed]')?.textContent.includes('(1)')"));
           assert.equal(await evaluate("document.querySelectorAll('.gallery-mark[data-picked=true]').length"), 1);
+          const original = await evaluate("document.querySelector('[data-testid=generated-png]').currentSrc");
+          for (const theme of ['system', 'dark', 'light', 'neutral']) {
+            await chooseTheme(theme);
+            const appearance = await evaluate(`(() => {
+              const input = document.querySelector('#live-prompt');
+              input.focus({focusVisible: true});
+              const field = getComputedStyle(input);
+              const mark = document.querySelector('.gallery-mark[data-picked=true]');
+              const badge = getComputedStyle(mark);
+              const image = document.querySelector('[data-testid=generated-png]');
+              return { src: image.currentSrc, filter: getComputedStyle(image).filter,
+                field: field.backgroundColor, border: field.borderTopColor, focus: field.outlineStyle,
+                mark: mark.textContent, ink: badge.color, fill: badge.backgroundColor };
+            })()`);
+            assert.equal(appearance.src, original);
+            assert.equal(appearance.filter, 'none');
+            assert.notEqual(appearance.border, appearance.field);
+            assert.equal(appearance.focus, 'solid');
+            assert.equal(appearance.mark, '✓');
+            assert.notEqual(appearance.ink, appearance.fill);
+          }
           assert.equal(data.value.project.version,6);assert.equal(data.value.project.trashedImageIds.length,1);assert.equal(await evaluate("document.querySelectorAll('[data-image-id]').length"),1);checks.push('new PID restores v6 visibility and original bytes without resurrecting a hidden image'); }
         if (img2img) {
           assert.equal(data.value.project.version, 9);
@@ -1396,7 +1462,7 @@ app.on('web-contents-created', (_event, contents) => {
                 "document.querySelector('[data-testid=connected-workspace]').classList.contains('pw-light')",
               )) !== light
             )
-              await click('[data-testid=toggle-workspace-theme]');
+              await chooseTheme(light ? 'light' : 'dark');
             await pause();
             const colors = await evaluate(
               `(()=>{const b=document.querySelector('[data-testid=prepare-generation]');const s=getComputedStyle(b);return {background:s.backgroundColor,color:s.color,disabled:b.matches(':disabled')};})()`,

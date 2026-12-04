@@ -122,18 +122,23 @@ module.exports = async function exerciseWorkspace(contents) {
     `document.querySelectorAll('.pw-history-strip button').length === 2 && !document.querySelector('[role="alert"]')`,
   );
   // Theme, scenes and queue remain synthetic; no account or disk backend is involved.
-  const darkBefore = await evaluate(
-    "!document.querySelector('.preview-workspace').classList.contains('pw-light')",
-  );
-  await click('[aria-label="테마 전환"]');
-  await until(
-    `document.querySelector('.preview-workspace').classList.contains('pw-light') === ${darkBefore}`,
-  );
-  await click('[aria-label="테마 전환"]');
-  await until(
-    `document.querySelector('.preview-workspace').classList.contains('pw-light') !== ${darkBefore}`,
-  );
-  checks.push('theme toggle follows the shared application setting');
+  const chooseTheme = async theme => {
+    await click('[data-testid="toggle-workspace-theme"]');
+    await click('[data-theme-option="' + theme + '"]');
+    await until(`!!document.querySelector('[data-workspace-theme="${theme}"]') && !document.querySelector('.workspace-theme-picker[open]')`);
+  };
+  const initialTheme = await evaluate("document.querySelector('[data-workspace-theme]').dataset.workspaceTheme");
+  const imageAppearance = () => evaluate(`(() => {
+    const image = document.querySelector('.pw-canvas > img');
+    return [image.currentSrc, getComputedStyle(image).filter, getComputedStyle(image).opacity];
+  })()`);
+  const originalAppearance = await imageAppearance();
+  for (const theme of ['light', 'neutral', 'system', 'dark']) {
+    await chooseTheme(theme);
+    assert.deepEqual(await imageAppearance(), originalAppearance);
+  }
+  await chooseTheme(initialTheme);
+  checks.push('all four themes preserve the displayed result image');
   await click('[aria-label="캐릭터 삭제"]');
   await evaluate(
     "Array.from(document.querySelectorAll('.pw-prompts button')).find(b=>b.textContent==='캐릭터 삭제 취소').click()",
@@ -283,7 +288,7 @@ module.exports = async function exerciseWorkspace(contents) {
       (await contents.capturePage()).toPNG(),
     );
   if (process.env.SDSTUDIO_SMOKE_LIGHT_SCREENSHOT) {
-    await click('[aria-label="테마 전환"]');
+    await chooseTheme('light');
     await until(
       "document.querySelector('.preview-workspace').classList.contains('pw-light')",
     );
@@ -291,7 +296,7 @@ module.exports = async function exerciseWorkspace(contents) {
       process.env.SDSTUDIO_SMOKE_LIGHT_SCREENSHOT,
       (await contents.capturePage()).toPNG(),
     );
-    await click('[aria-label="테마 전환"]');
+    await chooseTheme(initialTheme);
   }
   const window = BrowserWindow.fromWebContents(contents);
   window.setMinimumSize(360, 500);

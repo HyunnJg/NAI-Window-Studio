@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   Dispatch,
   SetStateAction,
+  type ReactNode,
 } from 'react';
 import WorkspaceManager from './WorkspaceManager';
 import type { ManagementTab } from './WorkspaceManager';
@@ -123,7 +124,7 @@ interface Props {
   darkMode: boolean;
   onBusyChange: (busy: boolean) => void;
   onOpenAuth: () => void;
-  onToggleTheme: () => void;
+  themePicker: ReactNode;
 }
 // Approval is scoped to the per-output reference count within this renderer session.
 const acknowledgedReferenceCounts = new Set<number>();
@@ -144,7 +145,7 @@ export default function ConnectedWorkspace({
   darkMode,
   onBusyChange,
   onOpenAuth,
-  onToggleTheme,
+  themePicker,
 }: Props) {
   const client: GenerationClient = window.electron.generation;
   const { projects }: { projects: ProjectClient } = window.electron;
@@ -1302,9 +1303,7 @@ export default function ConnectedWorkspace({
           <button type="button" data-testid="open-image-converter" onClick={() => setConversionIds([])}>
             형식 변환
           </button>
-          <button type="button" data-testid="toggle-workspace-theme" onClick={onToggleTheme}>
-            {darkMode ? '밝은 테마' : '어두운 테마'}
-          </button>
+          {themePicker}
           <button type="button" data-testid="open-api-settings" onClick={onOpenAuth}>API 관리</button>
         </nav>
       </header>

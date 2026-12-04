@@ -20,6 +20,7 @@ export interface Config {
   refreshImage?: boolean;
   uuid?: string;
   whiteMode?: boolean;
+  workspaceTheme?: 'system' | 'dark' | 'light' | 'neutral';
   disableQuality?: boolean;
   useAnimalModel?: boolean;
 }
