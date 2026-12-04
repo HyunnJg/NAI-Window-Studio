@@ -1031,6 +1031,8 @@
 .result-trash-history .connected-thumbnail { min-width:0; }
 
 .gallery-export { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px 12px 0; }
+.gallery-primary-actions { padding:4px 8px; }
+.gallery-export:empty { display:none; }
 .gallery-export small { flex-basis:100%; }
 .connected-thumbnail { position:relative; }
 .gallery-mark { position:absolute; top:8px; left:8px; width:20px; height:20px; display:grid; place-items:center; background:var(--pw-panel); color:var(--pw-text); border:1px solid var(--pw-muted); border-radius:4px; }

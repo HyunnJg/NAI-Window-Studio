@@ -2175,28 +2175,30 @@ export default function ConnectedWorkspace({
                 {view.remainingBytes < 32 * 1024 * 1024 && ' · 새 생성에 32 MiB 필요'}
               </span>
             </summary>
-            <div className="result-list-actions">
-              <button
-                type="button"
-                disabled={locked}
-                data-testid="open-result-trash"
-                onClick={() => {
-                  setMessage('');
-                  setTrashReport(undefined);
-                  setResultTrashOpen(true);
-                }}
-              >
-                휴지통 {view.trashedImages.length}
-              </button>
-              {undoImageIds.length > 0 && (
+            {undoImageIds.length > 0 && (
+              <div className="result-list-actions">
                 <button type="button" disabled={locked} data-testid="undo-result-trash"
                   onClick={() => setResultDeleted(undoImageIds, false)}>
                   {undoImageIds.length}장 이동 되돌리기
                 </button>
-              )}
-            </div>
+              </div>
+            )}
             <div className="workspace-result-scroll">
               <ConnectedImageHistory
+                trashButton={
+                  <button
+                    type="button"
+                    disabled={locked}
+                    data-testid="open-result-trash"
+                    onClick={() => {
+                      setMessage('');
+                      setTrashReport(undefined);
+                      setResultTrashOpen(true);
+                    }}
+                  >
+                    휴지통 {view.trashedImages.length}
+                  </button>
+                }
                 onRemove={id => setResultDeleted([id], 'remove')}
                 onBatch={(ids) => setResultDeleted(ids, true)}
                 batchLocked={locked}

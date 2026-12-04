@@ -143,6 +143,23 @@ exports.checkGallery = async ({
       evaluate("document.querySelectorAll('[data-image-id]').length===30"),
     );
     const scroller = '.workspace-result-scroll';
+    const toolbarLayout = () => evaluate(`(() => {
+      const bar = document.querySelector('.workspace-results-tray .gallery-primary-actions');
+      const buttons = Array.from(bar.querySelectorAll('button'));
+      const bounds = bar.getBoundingClientRect();
+      const rects = buttons.map(button => button.getBoundingClientRect());
+      return {
+        labels: buttons.map(button => button.textContent.trim()),
+        rows: new Set(rects.map(rect => Math.round(rect.top + rect.height / 2))).size,
+        fits: rects.every(rect => rect.width > 0 && rect.left >= bounds.left && rect.right <= bounds.right + 1),
+      };
+    })()`);
+    const wide = await toolbarLayout();
+    const actionNames = labels => labels.map(label => label.replace(/ \(\d+\)$| \d+$/g, ''));
+    assert.deepEqual(actionNames(wide.labels),
+      ['이미지 선별기', '목록에서 선별', 'PNG 저장', '여러 컷 정리', '휴지통']);
+    assert.equal(wide.rows, 1);
+    assert.ok(wide.fits);
     const visibleThumbnailIds = () => evaluate(`(() => {
       const root = document.querySelector('${scroller}').getBoundingClientRect();
       return Array.from(document.querySelectorAll('${scroller} [data-image-id]'))
@@ -200,6 +217,10 @@ exports.checkGallery = async ({
     await until(() => evaluate('innerWidth===390'));
     if (await evaluate("getComputedStyle(document.querySelector('.connected-results')).display === 'none'"))
       await click('.connected-mobile-switch');
+    const narrow = await toolbarLayout();
+    assert.deepEqual(actionNames(narrow.labels), actionNames(wide.labels));
+    assert.ok(narrow.fits && narrow.rows > 1, '390px result buttons wrap within the tray');
+    checks.push('five result actions share one row at 1400px and wrap at 390px in the same order');
     await click('[data-testid=image-picker-open]');
     await until(() => evaluate("document.querySelector('.workspace-image-picker[open]')?.getBoundingClientRect().width === innerWidth"));
     await click('.workspace-image-picker nav button:nth-child(2)');

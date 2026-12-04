@@ -2,6 +2,14 @@
 
 갱신일: 2026-12-04 (Asia/Seoul)
 
+## 개발판 · 결과 목록의 기본 작업 한 줄 배치
+
+3.1.13 공개 후 `90e17b9`를 기준으로 작업실 결과 목록의 선별기·목록 선별·저장·여러 컷 정리·휴지통을 한 줄에 모았다. 선별 모드의 필터와 추가 내보내기 옵션은 아래에 표시한다. [결과 목록 #144](https://github.com/HyunnJg/SDStudio/issues/144)
+
+Windows 빌드와 단위 559건 통과(플랫폼 조건 2건 생략). Electron에서 1400px 한 줄, 390px 줄바꿈과 버튼 순서·너비를 확인했다. 생성·재열기·오프라인 36+5+15항목, 휴지통·선별·재열기 시나리오 16+4+15항목 통과. 실계정 호출 0건. 독립 타입 검사의 기존 진단 16건은 동일하다.
+
+이 변경의 리뷰 뒤에는 [와일드카드 후보별 촬영 #145](https://github.com/HyunnJg/SDStudio/issues/145), [벚꽃·하늘·연두 테마 #146](https://github.com/HyunnJg/SDStudio/issues/146), [미사용 코드와 더미 자료 점검 #147](https://github.com/HyunnJg/SDStudio/issues/147) 순서로 진행한다.
+
 ## Windows x64 3.1.13 정식 배포 완료
 
 [3.1.13 정식 릴리스](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.13)를 최신판으로 공개했다. 태그 커밋 `331d62b`와 [#142 병합본](https://github.com/HyunnJg/SDStudio/pull/142)의 소스 트리가 일치한다. 설치본·대응 소스 ZIP·체크섬을 공개 URL에서 다시 내려받아 업로드 전 SHA-256과 대조했다.
