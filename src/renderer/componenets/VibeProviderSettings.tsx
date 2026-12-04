@@ -177,7 +177,7 @@ export function ModelFields({
         </label>
       )}
       <details className="vibe-extra-body">
-        <summary>추가 요청값 (JSON)</summary>
+        <summary>고급 설정 · 추가 요청값 (JSON)</summary>
         <label>
           요청 본문 옵션
           <textarea

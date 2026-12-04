@@ -24,12 +24,13 @@ if (phase === 'recipe') {
     assert.ok(new URL(url).pathname.endsWith('/gemini-3.8-flash:generateContent'));
     const input = JSON.parse(body.contents[0].parts[0].text);
     if (['한 컷. 맑은 하늘.', '취소할 컷'].includes(input.instruction)) {
+      assert.equal(input.sharedInstruction, input.instruction === '취소할 컷' ? '인물의 얼굴과 복장 유지' : undefined);
       options.signal.throwIfAborted();
       return new Promise((_, reject) => {
         options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
       });
     }
-    assert.deepEqual(input, { instruction: '표정 세 컷, 각 두 장', style: '', characters: [] });
+    assert.deepEqual(input, { instruction: '표정 세 컷, 각 두 장', sharedInstruction: '인물의 얼굴과 복장 유지', style: '', characters: [] });
     const cuts = ['tense', 'smile', 'relieved'].map((emotion) => ({
       name: emotion, setting: 'courtyard', emotion,
     }));
@@ -323,7 +324,7 @@ app.on('web-contents-created', (_event, contents) => {
       await until(() => evaluate("!document.querySelector('[data-testid=nai-auth-dialog]')"));
       checks.push('new workspace opens and closes API settings from its toolbar');
       // Reused profiles can restore the scenes left by the previous phase.
-      if (!['reopen', 'offline', 'scope-open'].includes(phase))
+      if (!['reopen', 'offline', 'scope-open', 'recipe-reopen'].includes(phase))
         assert.deepEqual(await evaluate("[document.querySelector('#live-scene').length, document.querySelector('#live-prompt').value]"), [1, '']);
       if (['queue', 'queue-errors'].includes(phase)) {
         const seed = await evaluate(`window.electron.projects.create({
@@ -406,6 +407,19 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./inpaint-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,requestCount:()=>requests});
       } else if (phase === 'recipe') {
         await require('./scene-recipe-probe.cjs')({evaluate,click,fill,until,checks,requests:()=>requests});
+      } else if (phase === 'recipe-reopen') {
+        await click('[data-testid=open-vibe-editor]');
+        await click('.vibe-shared-instruction summary');
+        assert.equal(await evaluate("document.querySelector('[data-testid=vibe-shared-instruction]').value"), '인물의 얼굴과 복장 유지');
+        await fill('[data-testid=cut-instruction]', '이번 컷만');
+        await click('.vibe-shared-instruction button');
+        assert.equal(await evaluate("document.querySelector('[data-testid=cut-instruction]').value"), '이번 컷만');
+        assert.equal(await evaluate("localStorage.getItem('vibe.sharedInstruction')"), null);
+        await click('[data-testid=recipe-assistant] header button');
+        await click('[data-testid=open-vibe-editor]');
+        assert.equal(await evaluate("document.querySelector('[data-testid=vibe-shared-instruction]').value"), '');
+        await click('[data-testid=recipe-assistant] header button');
+        checks.push('a new process reopens the shared instruction and clearing it preserves the current cut request');
       } else if (phase === 'trash') {
         await require('./workspace-trash-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,profile,requestCount:()=>requests});
       } else if (phase === 'img2img') {

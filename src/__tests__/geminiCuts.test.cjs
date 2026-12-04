@@ -15,6 +15,7 @@ const request = {
   style: 'watercolor',
   characters: ['A'],
 };
+const sharedInstruction = '인물의 얼굴과 복장 유지';
 const cuts = ['긴장', '웃음', '안도'].map((name, i) => ({
   name,
   setting: i === 2 ? 'close-up' : 'hall',
@@ -217,6 +218,22 @@ test('an older Gemini store containing a NovelAI token cannot send a request', a
   assert.equal(sends, 0);
 });
 
+test('blank shared instructions are omitted and invalid values are rejected before authorization', async () => {
+  let reads = 0;
+  const suggest = handler({
+    read: async () => { reads++; return 'fixture-key'; },
+    send: async (_, options) => {
+      const body = JSON.parse(options.body);
+      assert.deepEqual(JSON.parse(body.contents[0].parts[0].text), request);
+      return reply({ cuts, repeats: 1 });
+    },
+  });
+  for (const invalid of [null, 42, 'x'.repeat(4097), 'x\0y'])
+    assert.equal((await suggest({ ...request, sharedInstruction: invalid })).ok, false);
+  assert.equal(reads, 0);
+  assert.equal((await suggest({ ...request, sharedInstruction: '  ' })).ok, true);
+});
+
 test('a truncated response prompts smaller batches and supplies no partial cuts', async () => {
   const result = await handler({
     send: async () => reply({ cuts, repeats: 2 }, 'MAX_TOKENS'),
@@ -259,6 +276,10 @@ test('selected provider binds its own key, exact model, endpoint, and reply form
         assert.equal(new URL(url).origin, origin);
         assert.equal(options.redirect, 'error');
         const body = JSON.parse(options.body);
+        const text = provider === 'vertex'
+          ? body.contents[0].parts[0].text
+          : body.messages.at(-1).content;
+        assert.deepEqual(JSON.parse(text), { ...request, sharedInstruction });
         if (provider === 'vertex') {
           assert.equal(
             new URL(url).pathname,
@@ -288,7 +309,7 @@ test('selected provider binds its own key, exact model, endpoint, and reply form
         });
       },
     });
-    const result = await suggest({ ...request, provider, model });
+    const result = await suggest({ ...request, provider, model, sharedInstruction });
     assert.equal(result.ok, true);
     assert.equal(result.httpStatus, 200);
     assert.deepEqual(result.suggestion, plan);
@@ -415,6 +436,7 @@ test('a Vertex service account signs a short-lived assertion for Google and send
         'flex',
       );
       const b = JSON.parse(options.body);
+      assert.deepEqual(JSON.parse(b.contents[0].parts[0].text), { ...request, sharedInstruction });
       assert.equal(b.generationConfig.topP, 0.9);
       assert.equal(b.generationConfig.responseMimeType, 'application/json');
       assert.doesNotMatch(options.body, /PRIVATE KEY|gserviceaccount/);
@@ -427,6 +449,7 @@ test('a Vertex service account signs a short-lived assertion for Google and send
         ...request,
         provider: 'vertexAccount',
         tier: 'flex',
+        sharedInstruction,
         extraBody: '{"generationConfig":{"topP":0.9}}',
       })
     ).ok,

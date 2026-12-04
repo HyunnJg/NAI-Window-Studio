@@ -52,12 +52,14 @@ export function validModelId(
     );
   return /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(value);
 }
+export const SHARED_INSTRUCTION_LIMIT = 4096;
 export interface CutRequest {
   provider?: Provider;
   model?: string;
   tier?: string;
   extraBody?: string;
   instruction: string;
+  sharedInstruction?: string;
   style: string;
   characters: string[];
 }

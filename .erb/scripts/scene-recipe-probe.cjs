@@ -198,6 +198,13 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   const assistant = '[data-testid=recipe-assistant]';
   await until(() => evaluate("!!document.querySelector('[data-testid=cut-instruction]')"));
   await fill('[data-testid=cut-instruction]', '표정 세 컷, 각 두 장');
+  await click('.vibe-shared-instruction summary');
+  await fill('[data-testid=vibe-shared-instruction]', '인물의 얼굴과 복장 유지');
+  const editorProvider = assistant + ' .vibe-model-fields select';
+  await select(editorProvider, 'anthropic');
+  assert.equal(await evaluate("document.querySelector('[data-testid=vibe-shared-instruction]').value"), '인물의 얼굴과 복장 유지');
+  assert.equal(await evaluate("document.querySelector('[data-testid=cut-instruction]').value"), '표정 세 컷, 각 두 장');
+  await select(editorProvider, 'gemini');
   await click(assistant + ' fieldset button');
   await click('.vibe-api-settings summary');
   const keys = '[data-testid=provider-key-settings]';
