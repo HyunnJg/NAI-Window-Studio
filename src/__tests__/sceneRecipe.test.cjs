@@ -121,6 +121,31 @@ test('first reference shows workspace scene and card positions while selection f
   assert.deepEqual(prepared[0].draft.reference, copiedFace);
 });
 
+test('a scoped reservation keeps the original cut number and its character reference', () => {
+  const card = { id: 'face', role: 'character', strength: 1 };
+  const source = { ...base, id: 'studio', draft: { ...base.draft, reference: card } };
+  const presets = ['a', 'b'].map((id) => ({
+    kind: 'character', id, name: id, prompt: 'portrait', negativePrompt: '',
+  }));
+  const recipe = {
+    name: '촬영', styleId: '', characterIds: ['a', 'b'],
+    referenceByCharacter: { a: 'none', b: 'studio/face' },
+    situations: [
+      { name: '공통', setting: '', emotion: 'smile' },
+      { name: '', setting: '', emotion: 'frown', characterId: 'b' },
+    ],
+  };
+  const build = (limit, scope) =>
+    buildRecipeScenes(recipe, source, presets, limit, () => 'test-id', [source], scope);
+  const all = build(3);
+  assert.equal(all.length, 3);
+  const [selected] = build(1, { characterId: 'b', cutIndex: 1 });
+  assert.deepEqual(selected, all[2]);
+  assert.equal(selected.name, '촬영 · b · 2');
+  assert.deepEqual(selected.draft.reference, card);
+  assert.deepEqual(build(0, { characterId: 'a', cutIndex: 1 }), []);
+});
+
 test('recipe review reuses identical scenes once each and preserves queue order', () => {
   const scene = (id, prompt = 'same') => ({
     ...base,

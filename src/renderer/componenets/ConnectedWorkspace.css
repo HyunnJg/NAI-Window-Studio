@@ -1045,6 +1045,8 @@
   min-width: 0;
 }
 .workspace-saved-presets > fieldset { gap: .6rem; padding: .6rem; }
+.recipe-scope summary { cursor: pointer; overflow-wrap: anywhere; }
+.recipe-scope[open] > :not(summary) { margin-top: .5rem; }
 .workspace-saved-presets > fieldset label[for='recipe-repeats'] {
   grid-template-columns: minmax(0, 1fr) 4.5em;
   align-items: center;

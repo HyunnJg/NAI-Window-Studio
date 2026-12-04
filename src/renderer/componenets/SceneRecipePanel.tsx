@@ -4,6 +4,7 @@ import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { PROJECT_LIMITS } from '../../workspaceProject';
 import RecipeAssistant from './RecipeAssistant';
+import RecipeScopePicker from './RecipeScopePicker';
 import RecipeSourceSummary from './RecipeSourceSummary';
 import { characterLimit } from '../../workspaceCatalog';
 import {
@@ -30,6 +31,7 @@ import {
   resolveCutActor,
   SceneRecipe,
   type RecipeReferenceChoice,
+  type RecipeScope,
 } from '../generation/sceneRecipe';
 
 function referenceLabel(choice: RecipeReferenceChoice | undefined) {
@@ -85,7 +87,7 @@ export default function SceneRecipePanel({
 }) {
   const repeats = Number(repeatsText);
   const validRepeats = Number.isInteger(repeats) && repeats >= 1 && repeats <= 60;
-  const [recipe, setRecipe] = useState(blankRecipe);
+  const [recipe, setCurrentRecipe] = useState(blankRecipe);
   const [emotions, setEmotions] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(0);
   const panel = useRef<HTMLElement>(null);
@@ -105,7 +107,13 @@ export default function SceneRecipePanel({
       return [];
     }
   });
+  const [scope, setScope] = useState<RecipeScope>();
+  const isStored = saved.includes(recipe);
   const [error, setError] = useState('');
+  const setRecipe = (next: SceneRecipe) => {
+    setCurrentRecipe(next);
+    setScope(undefined);
+  };
   const loadRecipe = (item?: SceneRecipe) => {
     setRecipe(item ?? blankRecipe());
     setStorageName(item?.name ?? '');
@@ -123,8 +131,10 @@ export default function SceneRecipePanel({
     refresh(items) {
       setSaved(items);
       const match = items.find(r => r.name === storageName);
-      if (!match) setStorageName('');
-      else if (saved.includes(recipe)) setRecipe(match);
+      if (!match) {
+        setStorageName('');
+        setScope(undefined);
+      } else if (saved.includes(recipe)) setRecipe(match);
     },
   }));
   useImperativeHandle(usageReader, () => (token: string) => {
@@ -188,7 +198,7 @@ export default function SceneRecipePanel({
   }
   const start = sourcePrompt ? cutParagraphStart(sourcePrompt) : undefined;
   const hasCuts = recipe.situations.some((row) => row.cutMode);
-  const jobs = recipeJobs(recipe);
+  const jobs = recipeJobs(recipe, scope);
   const count = jobs.length;
   const preview = useMemo(() => {
     if (!count || count > 60) return undefined;
@@ -200,13 +210,14 @@ export default function SceneRecipePanel({
         60,
         () => '',
         sources,
+        scope,
       );
       const added = matchRecipeScenes(sources, scenes).additions.length;
       return { scenes, added };
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [count, recipe, base, presets, sources]);
+  }, [count, recipe, base, presets, sources, scope]);
   const remaining = PROJECT_LIMITS.scenes - sources.length;
   const exceedsCapacity =
     preview?.added !== undefined && preview.added > remaining;
@@ -275,9 +286,8 @@ export default function SceneRecipePanel({
         : '방금 추가한 컷 되돌리기'}
     </button>
   );
-  const includedCuts = recipe.situations.filter(
-    (row) => row.included !== false,
-  );
+  const selectedRows = new Set(jobs.map(job => job.index));
+  const includedCuts = recipe.situations.filter((_, index) => selectedRows.has(index));
   const cutNames = includedCuts
     .slice(0, 3)
     .map((row) => row.name || '이름 없는 컷');
@@ -311,6 +321,7 @@ export default function SceneRecipePanel({
                   const shelf = readRecipeShelf();
                   const index = shelf.active.findIndex(r => r.name === deleteName);
                   setSaved(changeRecipeShelf(shelf, [index], 'delete-active').active);
+                  setScope(undefined);
                   setStorageName('');
                   setDeleteName('');
                   setError('');
@@ -702,6 +713,8 @@ export default function SceneRecipePanel({
       <h3>조합으로 예약</h3>
       <fieldset disabled={disabled}>
         {recipeSelector}
+        {isStored && <RecipeScopePicker recipe={recipe} presets={visible} scope={scope}
+          onChange={setScope} />}
         <RecipeSourceSummary label={baseLabel} draft={base.draft} />
         <p>
           포함한 컷 {includedCuts.length}개
@@ -766,6 +779,7 @@ export default function SceneRecipePanel({
             }
           }}
         >
+          {(scope?.characterId || scope?.cutIndex !== undefined) && '선택 범위 · '}
           {validRepeats && `${count * repeats}장 `}예약 검토
         </button>
         {offline && <p id="offline-recipe-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
