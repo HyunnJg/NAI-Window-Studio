@@ -82,15 +82,15 @@ export function ResultBatchPicker({
   onApply: (ids: string[]) => Promise<string | undefined>;
 }) {
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
-  const [submitting, setSubmitting] = useState(false);
+  const [submittedCount, setSubmittedCount] = useState(0);
   const [error, setError] = useState('');
   const ids = images
     .filter((image) => selection.has(image.id))
     .map((image) => image.id);
-  const busy = locked || submitting;
+  const busy = locked || submittedCount > 0;
   async function apply() {
     if (busy || !ids.length) return;
-    setSubmitting(true);
+    setSubmittedCount(ids.length);
     setError('');
     try {
       const failure = await onApply(ids);
@@ -99,7 +99,7 @@ export function ResultBatchPicker({
     } catch {
       setError('처리하지 못했습니다. 다시 시도하세요.');
     } finally {
-      setSubmitting(false);
+      setSubmittedCount(0);
     }
   }
   return (
@@ -132,6 +132,11 @@ export function ResultBatchPicker({
         >
           {ids.length}장 {restore ? '복원' : '휴지통으로 이동'}
         </button>
+      </div>
+      <div role="status">
+        {submittedCount > 0 && (restore
+          ? `원본 PNG를 확인하고 ${submittedCount}장을 복원하는 중…`
+          : `${submittedCount}장을 휴지통으로 옮기는 중…`)}
       </div>
       {error && <p role="alert">{error}</p>}
       <div className="image-picker-grid">
@@ -205,7 +210,7 @@ export default function WorkspaceImagePicker({
         {candidates && !paired
           ? `비교할 컷 두 장을 고르세요 (${candidates.length}/2).`
           : paired
-            ? '각 컷을 누르면 그 컷의 선별만 바뀝니다. 두 장 모두 남길 수 있습니다.'
+            ? '컷을 눌러 선별하고, 다시 눌러 해제하세요. 두 컷 모두 선별할 수 있습니다.'
             : '남길 컷을 누르세요. 다시 누르면 선별이 해제됩니다.'}
       </p>
       {error && (

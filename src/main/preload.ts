@@ -238,12 +238,12 @@ const electronHandler = {
         revision,
         confirmed,
       ),
-    setImageDeleted: (id, revision, imageId, deleted) =>
+    setImageDeleted: (id, revision, imageIds, deleted) =>
       ipcRenderer.invoke(
         'workspace-project-image-deleted',
         id,
         revision,
-        imageId,
+        imageIds,
         deleted,
       ),
     create: (content, referenceSourceId) =>

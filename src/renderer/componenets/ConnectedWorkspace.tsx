@@ -1872,6 +1872,12 @@ export default function ConnectedWorkspace({
                   </button>
                 </>
               )}
+              {undoImageIds.length === 1 && (
+                <button type="button" disabled={locked} data-testid="canvas-undo-trash"
+                  onClick={() => setResultDeleted(undoImageIds, false)}>
+                  1장 이동 되돌리기
+                </button>
+              )}
               <small>{images.length}장</small>
             </div>
           </header>
