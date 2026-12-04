@@ -2,6 +2,7 @@ import './App.css';
 import { runtimeOptions } from '../runtime';
 import { useEffect, useState, useSyncExternalStore, useRef } from 'react';
 import { prepareRestart } from '../network/restartPreparation';
+import WorkspaceThemePicker, { readWorkspaceTheme, type WorkspaceTheme } from './WorkspaceThemePicker';
 import type { Config } from '../../main/config';
 import PreviewWorkspace from './PreviewWorkspace';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
@@ -150,38 +151,56 @@ export function App() {
       !!projectView.operation || projectClosing,
     );
   }, [projectView.operation, projectClosing]);
-  const [darkMode, setDarkMode] = useState(true);
+  const [theme, setTheme] = useState<WorkspaceTheme>('dark');
+  const [themeBusy, setThemeBusy] = useState(true);
+  const [colorScheme] = useState(() => window.matchMedia('(prefers-color-scheme: dark)'));
+  const [systemDark, setSystemDark] = useState(colorScheme.matches);
+  const darkMode = theme === 'system' ? systemDark : theme !== 'light';
+  useEffect(() => {
+    const update = () => setSystemDark(colorScheme.matches);
+    colorScheme.addEventListener('change', update);
+    update();
+    return () => colorScheme.removeEventListener('change', update);
+  }, [colorScheme]);
   const configClient = window.electron?.ipcRenderer;
+  const previewThemeKey = 'sdstudio.preview.theme';
   useEffect(() => {
     let active = true;
-    if (!preview && configClient) {
-      configClient
-        .invoke('get-config')
-        .then((config: Config) => {
-          if (active) setDarkMode(!config.whiteMode);
-        })
-        .catch(() => {
-          if (active) setAlert('테마 설정을 읽지 못했습니다.');
-        });
+    async function loadTheme() {
+      try {
+        const config: Config = !preview && configClient ? await configClient.invoke('get-config') : {};
+        const saved = preview ? localStorage.getItem(previewThemeKey) : config.workspaceTheme;
+        if (active) setTheme(readWorkspaceTheme(saved, config.whiteMode));
+      } catch {
+        if (active) setAlert('테마 설정을 읽지 못했습니다.');
+      } finally {
+        if (active) setThemeBusy(false);
+      }
     }
-    return () => {
-      active = false;
-    };
+    loadTheme();
+    return () => { active = false; };
   }, [preview, configClient]);
-  const toggleTheme = async () => {
+  const chooseTheme = async (value: WorkspaceTheme) => {
+    if (value === theme) return true;
+    setThemeBusy(true);
     try {
-      if (!preview && configClient) {
+      if (preview) {
+        localStorage.setItem(previewThemeKey, value);
+      } else {
         const config = await configClient.invoke('get-config');
         await configClient.invoke('set-config', {
-          ...config,
-          whiteMode: darkMode,
+          ...config, workspaceTheme: value, whiteMode: value === 'light' || (value === 'system' && !colorScheme.matches),
         });
       }
-      setDarkMode(!darkMode);
+      setTheme(value);
+      return true;
     } catch {
-      setAlert('테마 설정을 저장하지 못했습니다.');
+      return false;
+    } finally {
+      setThemeBusy(false);
     }
   };
+  const themePicker = <WorkspaceThemePicker theme={theme} busy={themeBusy} choose={chooseTheme} />;
   useEffect(() => {
     const preventNavigation = (event: DragEvent) => event.preventDefault();
     window.addEventListener('dragover', preventNavigation);
@@ -203,7 +222,7 @@ export function App() {
       queue={workspaceQueue}
       onResult={recordPreviewResult}
       darkMode={darkMode}
-      onToggleTheme={toggleTheme}
+      themePicker={themePicker}
       onOpenAuth={() => setAuthOpen(true)}
       renderPreview={renderDraftPreview}
     />
@@ -218,11 +237,11 @@ export function App() {
         singlePreviewBusy.current = value;
       }}
       onOpenAuth={() => setAuthOpen(true)}
-      onToggleTheme={toggleTheme}
+      themePicker={themePicker}
     />
   );
   return (
-    <div className={darkMode ? 'dark' : ''}>
+    <div className={darkMode ? 'dark' : ''} data-workspace-theme={theme}>
       <div ref={projectContentRoot} style={{ display: 'contents' }}>
         {content}
       </div>

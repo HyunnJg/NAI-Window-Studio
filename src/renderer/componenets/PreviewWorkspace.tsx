@@ -1,6 +1,7 @@
 import {
   Dispatch,
   SetStateAction,
+  type ReactNode,
   useRef,
   useState,
   useSyncExternalStore,
@@ -36,7 +37,7 @@ interface Props {
     sceneName: string,
   ) => number;
   darkMode: boolean;
-  onToggleTheme: () => void;
+  themePicker: ReactNode;
   state: WorkspaceState;
   setState: Dispatch<SetStateAction<WorkspaceState>>;
   onOpenAuth: () => void;
@@ -55,7 +56,7 @@ export default function PreviewWorkspace({
   queue,
   onResult,
   darkMode,
-  onToggleTheme,
+  themePicker,
   onOpenAuth,
   renderPreview,
 }: Props) {
@@ -183,9 +184,7 @@ export default function PreviewWorkspace({
         </div>
         <nav aria-label="작업 화면">
           <span className="pw-current">새 입력 초안</span>
-          <button type="button" onClick={onToggleTheme} aria-label="테마 전환">
-            {darkMode ? '밝게' : '어둡게'}
-          </button>
+          {themePicker}
 
         </nav>
         <span className="pw-offline">

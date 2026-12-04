@@ -15,11 +15,17 @@ const scenario = process.argv[2];
 const specialPhases = new Map([
   ['scope', ['scope-start', 'scope-open']],
   ['recipe', ['recipe', 'recipe-reopen']],
+  ['theme', ['theme', 'theme-reopen']],
   ['credentials', ['credentials', 'credentials-reopen']],
   ['inpaint', ['inpaint']],
   ['empty', ['empty']],
 ]);
 try {
+  if (scenario === 'theme') {
+    const appDirectory = path.join(root, 'profile', 'SDStudio');
+    fs.mkdirSync(appDirectory, {recursive: true});
+    fs.writeFileSync(path.join(appDirectory, 'config.json'), JSON.stringify({whiteMode: true}));
+  }
   for (const phase of specialPhases.get(scenario) ?? [
     ['queue', 'queue-errors', 'characters', 'reference', 'img2img', 'trash'].includes(scenario)
       ? scenario
