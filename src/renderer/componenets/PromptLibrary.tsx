@@ -3,10 +3,12 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import type { MutableRefObject } from 'react';
+import { readRecipeShelf, recipesUsingPreset } from '../generation/savedRecipes';
 import type { PresetUse } from '../generation/presetPresentation';
 import type { WorkspaceDraft } from '../preview/workspaceDraft';
 import type {
@@ -102,6 +104,13 @@ export default function PromptLibrary({
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const selected = snapshot?.entries.find((p) => p.id === editorId);
+  const usage = useMemo(() => {
+    if (!editorId) return '';
+    try {
+      return recipesUsingPreset(readRecipeShelf(), editorId)
+        .map(item => item.name + (item.deleted ? ' (휴지통)' : ' (사용 중)')).join(', ');
+    } catch { return '사용 관계를 읽을 수 없습니다.'; }
+  }, [editorId]);
   const blocked = locked || working || !!confirm;
   useEffect(() => {
     guard.current(working || dirty);
@@ -510,6 +519,7 @@ export default function PromptLibrary({
                 )}
               </fieldset>
             )}
+            {usage && <p>사용하는 조합 · {usage}</p>}
             {selected?.deleted && (
               <fieldset disabled={blocked}>
                 <legend>휴지통 항목</legend>
@@ -526,7 +536,7 @@ export default function PromptLibrary({
                     checked={purgeConfirmed}
                     onChange={(e) => setPurgeConfirmed(e.target.checked)}
                   />
-                  이 항목을 영구 삭제합니다.
+                  이 항목을 영구 삭제합니다.{usage && ' 연결된 조합은 촬영·백업 전에 프리셋을 다시 지정해야 합니다.'}
                 </label>
                 <button
                   type="button"

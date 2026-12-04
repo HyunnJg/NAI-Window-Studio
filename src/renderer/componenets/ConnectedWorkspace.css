@@ -1103,6 +1103,35 @@
 .workspace-result-scroll .connected-history .connected-thumbnail-preview { height:88px; }
 .workspace-result-scroll .connected-history .connected-thumbnail-caption { padding:4px 8px; }
 .workspace-manager > header { position:sticky; top:0; z-index:1; background:var(--pw-panel); padding:8px 0; }
+.prompt-library-dialog.workspace-manager {
+  inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  box-sizing: border-box; border-radius: 0; padding: clamp(10px, 2vw, 28px);
+}
+.workspace-manager .library-browser-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.workspace-manager header > button { flex: none; }
+.workspace-manager .library-browser-filters input { width: min(100%, 20rem); }
+.workspace-manager .library-browser-filters select { width: auto; }
+.library-browser-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; }
+.library-browser-row { display: flex; align-items: center; gap: 8px; margin-block: 4px; }
+.library-browser-row > button { flex: 1; text-align: left; overflow-wrap: anywhere; }
+.result-card { position: relative; min-width: 0; }
+.result-card > .quick-delete { position: absolute; top: 4px; right: 4px; }
+.quick-delete { flex: none; }
+.result-card .quick-delete-button, .library-browser-row .quick-delete-button {
+  min-width: 28px; min-height: 28px; padding: 2px 6px; line-height: 1;
+  background: var(--pw-panel); color: var(--pw-text);
+}
+.quick-delete small { display: block; max-width: min(32ch, 36vw); overflow-wrap: anywhere; }
+:is(.result-card, .library-browser-row) .quick-delete-button[data-confirming='true'] { background: #952e32; color: white; }
+@media (hover: hover) {
+  :is(.result-card, .library-browser-row):not(:hover):not(:focus-within) .quick-delete-button { opacity: 0; }
+}
+.library-browser button[aria-pressed=true] { border-color: var(--pw-accent); }
+.library-browser-columns section { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .library-browser-columns { grid-template-columns: minmax(0, 1fr); }
+  .library-browser-columns > section:first-child { max-height: 40vh; overflow: auto; }
+}
 .workspace-manager > header nav { display:flex; flex-wrap:wrap; gap:4px; }
 .workspace-manager nav [aria-pressed='true'] { border-color:var(--pw-accent); box-shadow:inset 0 -2px var(--pw-accent); }
 .workspace-manager .workspace-pieces { display:grid; gap:10px; }

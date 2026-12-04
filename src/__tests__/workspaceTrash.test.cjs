@@ -37,6 +37,21 @@ test('result trash adds v6 state and immutable history while preserving original
  assert.deepEqual(restored.project.trashedImageIds,[]);assert.equal(restored.project.version,6);
  assert.deepEqual(restored.project.images,f.snapshot.project.images);
 });
+test('direct deletion removes only the confirmed active cut and its pick from the current project', t => {
+  const f = fixture(t);
+  const both = f.store.addPNG(f.id, f.snapshot.revision, f.input, png());
+  const other = both.project.images[1].id;
+  const hidden = f.store.setImageDeleted(f.id, both.revision, other, true);
+  f.store.setResultPicks(f.id, hidden.revision, [f.image.id], true);
+  assert.throws(() => f.store.setImageDeleted(f.id, hidden.revision, [f.image.id,other], 'remove'));
+  assert.deepEqual(f.store.open(f.id), hidden);
+  const removed = f.store.setImageDeleted(f.id, hidden.revision, f.image.id, 'remove');
+  assert.deepEqual(removed.project.images.map(image => image.id), [other]);
+  assert.deepEqual(removed.project.trashedImageIds, [other]);
+  assert.deepEqual(f.store.resultPicks(f.id), []);
+  assert.deepEqual(new ProjectStore(f.profile).open(f.id), removed);
+  assert.deepEqual(Buffer.from(f.store.image(f.id, other)), png());
+});
 test('result mutation rejects stale revisions, unknown IDs, nonboolean flags and invalid v6 ID sets',t=>{
  const f=fixture(t), hidden=f.store.setImageDeleted(f.id,f.snapshot.revision,f.image.id,true);
  assert.throws(()=>f.store.setImageDeleted(f.id,f.snapshot.revision,f.image.id,false),{code:'PROJECT_CONFLICT'});

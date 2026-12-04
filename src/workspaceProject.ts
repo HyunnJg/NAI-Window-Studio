@@ -169,7 +169,7 @@ export interface ProjectClient {
     id: string,
     revision: string,
     imageIds: string | string[],
-    deleted: boolean,
+    deleted: boolean | 'remove',
   ): Promise<ProjectReply<ProjectSnapshot>>;
   create(
     content: ProjectContent,

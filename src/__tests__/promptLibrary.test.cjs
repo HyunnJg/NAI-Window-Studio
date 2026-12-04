@@ -60,6 +60,35 @@ test('an empty library is local and main/character entries reopen with stable UU
   if (process.platform !== 'win32')
     assert.equal(fs.statSync(f.file).mode & 0o777, 0o600);
 });
+test('batch actions validate all preset IDs before changing the library', async (t) => {
+  const { store } = fixture(t);
+  const a = await store.save((await store.read()).revision, main());
+  const b = await store.save(a.revision, character);
+  const ids = b.entries.map(p => p.id);
+  await assert.rejects(store.setDeleted(b.revision, [ids[0], require('node:crypto').randomUUID()], true));
+  assert.deepEqual(await store.read(), b);
+  const partial = await store.setDeleted(b.revision, ids[0], true);
+  await assert.rejects(store.remove(partial.revision, ids));
+  assert.deepEqual(await store.read(), partial);
+  const hidden = await store.setDeleted(partial.revision, ids, true);
+  const restored = await store.setDeleted(hidden.revision, ids, false);
+  assert.deepEqual(restored.entries, b.entries);
+  const again = await store.setDeleted(restored.revision, ids, true);
+  assert.deepEqual((await store.remove(again.revision, ids)).entries, []);
+});
+
+test('direct preset deletion checks the active state and keeps unrelated trash', async t => {
+  const {store} = fixture(t);
+  const a = await store.save((await store.read()).revision, main());
+  const both = await store.save(a.revision, character);
+  const [first, second] = both.entries;
+  const hidden = await store.setDeleted(both.revision, second.id, true);
+  await assert.rejects(store.remove(hidden.revision, [first.id, second.id], 'active'));
+  assert.deepEqual(await store.read(), hidden);
+  const removed = await store.remove(hidden.revision, first.id, 'active');
+  assert.deepEqual(removed.entries, hidden.entries.filter(p => p.id === second.id));
+});
+
 test('serialized concurrent edits and stale revisions cannot silently overwrite another preset', async (t) => {
   const f = fixture(t),
     before = await f.store.read();

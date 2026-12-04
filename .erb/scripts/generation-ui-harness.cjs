@@ -307,6 +307,7 @@ app.on('web-contents-created', (_event, contents) => {
         await until(() => evaluate("!!document.querySelector('[data-testid=project-dialog][open] [data-testid=project-dialog-close]:enabled')"));
     };
     const fill = async (selector, value) => {
+      assert.ok(await evaluate(`!!document.querySelector(${JSON.stringify(selector)})`), 'Missing input ' + selector);
       await evaluate(
         `(()=>{const c=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(c.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(c,${JSON.stringify(value)});c.dispatchEvent(new Event('input',{bubbles:true}));})()`,
       );
@@ -1339,6 +1340,8 @@ app.on('web-contents-created', (_event, contents) => {
         checks.push(
           'new PID reopens the result-only project and decodes byte-identical PNG with no generation request',
         );
+        if (process.env.SDSTUDIO_LIBRARY_REOPEN === '1')
+          await require('./library-browser-probe.cjs')({ contents, evaluate, click, until, checks });
       } else {
         const set = await evaluate(
           "window.electron.naiAuth.setToken('synthetic-never-a-real-token',false)",

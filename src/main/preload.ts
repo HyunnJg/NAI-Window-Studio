@@ -102,8 +102,8 @@ const electronHandler = {
       ipcRenderer.invoke('prompt-library-save', revision, content, id),
     setDeleted: (revision, id, deleted) =>
       ipcRenderer.invoke('prompt-library-deleted', revision, id, deleted),
-    remove: (revision, id) =>
-      ipcRenderer.invoke('prompt-library-remove', revision, id),
+    remove: (revision, id, source) =>
+      ipcRenderer.invoke('prompt-library-remove', revision, id, source),
   } satisfies LibraryClient,
   networkMode: {
     status: (): Promise<NetworkModeResult> =>

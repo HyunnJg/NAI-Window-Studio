@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 const tabs = {
-  presets: '프리셋',
+  browse: '자료 찾기',
+  presets: '프리셋 편집',
+  recipes: '조합 편집',
   wildcards: '와일드카드',
-  recipes: '조합',
 };
 export type ManagementTab = keyof typeof tabs;
 
@@ -29,7 +30,7 @@ export default function WorkspaceManager({
     <dialog
       ref={dialog}
       className="prompt-library-dialog workspace-manager"
-      aria-label="작업 자료 관리"
+      aria-label="라이브러리"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -55,7 +56,7 @@ export default function WorkspaceManager({
           닫기
         </button>
       </header>
-      <p>
+      {tab !== 'browse' && <p>
         {
           {
             presets: '자주 쓰는 프롬프트를 저장해 현재 씬에 적용합니다.',
@@ -63,7 +64,7 @@ export default function WorkspaceManager({
             recipes: '인물과 상황을 조합해 각 컷을 대기열에 예약합니다.',
           }[tab]
         }
-      </p>
+      </p>}
       {children}
     </dialog>
   );
