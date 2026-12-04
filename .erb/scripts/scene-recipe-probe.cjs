@@ -96,6 +96,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   const beforeReview = await evaluate("document.querySelector('#live-scene').length");
   await click('[data-testid=prepare-recipe]');
   await until(() => evaluate("!!document.querySelector('[data-testid=queue-confirm]')"));
+  assert.match(await evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent"), /확인 대기 2건/);
   assert.ok(await evaluate("['add-scene','duplicate-scene'].every(id => document.querySelector('[data-testid=' + id + ']').disabled)"));
   await click('[data-testid=queue-confirm] button:last-of-type');
   await until(async () => (await counts())?.includes('새 씬 0개 · 기존 씬 1개 재사용'));

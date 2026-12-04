@@ -148,7 +148,7 @@ export default function WorkspaceBackupDialog({ controller, state }: Props) {
       {backup.kind === 'done' && backup.restoredRecipes && <>
         <p>참조 이미지는 복원한 프로젝트에서 해당 씬의 ‘이미지 입력’을 열어 확인하세요.</p>
         {backup.restoredRecipes.length > 0 && <>
-          <p>복원한 촬영 조합 {backup.restoredRecipes.length}개 · 자동화 → 조합으로 예약 → 저장한 조합</p>
+          <p>백업에 담긴 촬영 조합 {backup.restoredRecipes.length}개 · 자동화 → 조합으로 예약 → 저장한 조합</p>
           <ul>{backup.restoredRecipes.map(name => <li key={name}>{name}</li>)}</ul>
         </>}
       </>}

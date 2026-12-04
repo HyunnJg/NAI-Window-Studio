@@ -2290,6 +2290,7 @@ export default function ConnectedWorkspace({
               }}
             />
             <ConnectedQueueControls
+              reviewing={!!queuePlan && queuePlan.queueId === queue?.id}
               offline={runtimeOptions.offline}
               scenes={state.scenes}
               selected={availableSceneIds}

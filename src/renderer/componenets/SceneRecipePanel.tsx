@@ -768,7 +768,7 @@ export default function SceneRecipePanel({
         >
           {validRepeats && `${count * repeats}장 `}예약 검토
         </button>
-        {offline && <p id="offline-recipe-hint">조합을 예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
+        {offline && <p id="offline-recipe-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
         {!manage && error && <p role="alert">{error}</p>}
       </fieldset>
       {manage && createPortal(editor, manage)}
