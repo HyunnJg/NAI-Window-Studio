@@ -358,6 +358,9 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     await evaluate("document.querySelector('#live-repeats').value"),
     '1',
   );
+  await fill('[data-testid=vibe-shared-instruction]', '다음 요청에는 배경도 유지');
+  assert.ok(await evaluate("document.querySelector('[data-testid=recipe-assistant]').textContent.includes('다음 컷 요청부터 적용')"));
+  assert.equal(await evaluate("document.querySelectorAll('[data-testid=recipe-assistant] li').length"), 3);
   await click('[data-testid=apply-vibe]');
   assert.equal(
     await evaluate("document.querySelector('#live-repeats').value"),

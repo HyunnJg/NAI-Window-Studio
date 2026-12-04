@@ -30,9 +30,9 @@ export default function RecipeAssistant({
   const [request, setRequest] = useState('');
   const [shared, setShared] = useState(() => localStorage.getItem(sharedInstructionKey) ?? '');
   const [storageError, setStorageError] = useState(false);
+  const [requestedShared, setRequestedShared] = useState('');
   const { run, cancel, reset, pending, result } = useCutRequest();
   const editShared = (text: string) => {
-    reset();
     setShared(text);
     try {
       if (text.trim()) localStorage.setItem(sharedInstructionKey, text);
@@ -59,8 +59,9 @@ export default function RecipeAssistant({
     choice.options.extraBody,
     reset,
   ]);
-  const suggest = () =>
-    run({
+  const suggest = () => {
+    setRequestedShared(shared.trim());
+    return run({
       provider: choice.provider,
       model: choice.model,
       tier: choice.options.tier,
@@ -70,6 +71,7 @@ export default function RecipeAssistant({
       style,
       characters,
     });
+  };
   return (
     <dialog
       className="nai-auth vibe-editor"
@@ -167,6 +169,7 @@ export default function RecipeAssistant({
       </p>
       {plan && (
         <>
+          {requestedShared !== shared.trim() && <p>변경한 공통 지침은 다음 컷 요청부터 적용됩니다.</p>}
           <ol>
             {plan.cuts.map((cut, i) => (
               // eslint-disable-next-line react/no-array-index-key

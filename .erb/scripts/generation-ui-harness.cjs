@@ -410,7 +410,7 @@ app.on('web-contents-created', (_event, contents) => {
       } else if (phase === 'recipe-reopen') {
         await click('[data-testid=open-vibe-editor]');
         await click('.vibe-shared-instruction summary');
-        assert.equal(await evaluate("document.querySelector('[data-testid=vibe-shared-instruction]').value"), '인물의 얼굴과 복장 유지');
+        assert.equal(await evaluate("document.querySelector('[data-testid=vibe-shared-instruction]').value"), '다음 요청에는 배경도 유지');
         await fill('[data-testid=cut-instruction]', '이번 컷만');
         await click('.vibe-shared-instruction button');
         assert.equal(await evaluate("document.querySelector('[data-testid=cut-instruction]').value"), '이번 컷만');
