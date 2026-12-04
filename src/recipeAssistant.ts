@@ -84,4 +84,4 @@ export type CutResult =
       responseModel?: string;
       servedTier?: string;
     }
-  | { ok: false; message: string; cancelled?: true };
+  | { ok: false; message: string; attempted?: true };

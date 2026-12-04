@@ -15,6 +15,8 @@ function balanceMessage(state: BalanceState) {
       return '잔액을 조회하려면 NovelAI API 토큰을 등록해 주세요.';
     case 'CANCELLED':
       return '조회 중 토큰 상태가 바뀌었습니다. 잔액을 다시 조회해 주세요.';
+    case 'OFFLINE':
+      return '온라인 모드에서 잔액을 조회할 수 있습니다.';
     case 'NETWORK':
       return '잔액을 조회하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.';
     default:
@@ -41,10 +43,15 @@ export default function ImageAnlasBalance({ client, onOpenAuth, checkConnection 
     setState('loading');
     let reply: ImageBalanceResult;
     try { reply = await client.balance(); }
-    catch { reply = { ok: false, code: 'NETWORK' }; }
+    catch {
+      if (mounted.current) setState({ ok: false, code: 'NETWORK' });
+      return;
+    }
     if (!mounted.current) return;
     setState(reply);
-    if (checkConnection && (reply.ok || reply.code !== 'CANCELLED')) history.record(reply.ok);
+    if (reply.ok || ['BALANCE_ACCESS_DENIED', 'HTTP_ERROR', 'RESPONSE_FORMAT', 'NETWORK'].includes(reply.code)) {
+      history.record(reply.ok);
+    }
   }
 
   return <>

@@ -120,4 +120,19 @@ test('a denied balance opens token settings on demand and retry replaces the mes
   reply = { ok: true, balance: 0 };
   await refresh();
   assert.equal(message(), '조회한 잔액 0 Anlas');
+  let settingsView;
+  await act(async () => {
+    settingsView = create(React.createElement(Balance, { client: { balance: async () => reply }, checkConnection: true }));
+  });
+  t.after(() => act(() => settingsView.unmount()));
+  const receipt = () => settingsView.root.findByProps({ 'data-testid': 'nai-connection-result' }).children.join('');
+  assert.match(receipt(), /성공/);
+  for (const code of ['OFFLINE', 'TOKEN_MISSING', 'CANCELLED']) {
+    reply = { ok: false, code };
+    await refresh();
+    assert.match(receipt(), /성공/);
+  }
+  reply = { ok: false, code: 'BALANCE_ACCESS_DENIED' };
+  await refresh();
+  assert.match(receipt(), /실패/);
 });

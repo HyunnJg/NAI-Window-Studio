@@ -250,7 +250,7 @@ function ModelResponseCheck({
               characters: [],
               instruction: '한 컷. 맑은 하늘.',
             });
-            if (reply && (reply.ok || !reply.cancelled))
+            if (reply && (reply.ok || reply.attempted))
               history.record(reply.ok, model);
           }}
         >

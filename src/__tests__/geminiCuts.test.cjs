@@ -108,7 +108,9 @@ test('cancel aborts an in-flight Flex fetch and discards a late successful respo
   assert.equal(suggest.cancel(id), true);
   assert.equal(signal.aborted, true);
   finish(reply({ cuts, repeats: 2 }));
-  assert.match((await pending).message, /취소/);
+  const result = await pending;
+  assert.match(result.message, /취소/);
+  assert.equal(result.attempted, undefined);
   assert.equal(suggest.cancel(id), false);
 });
 
@@ -189,7 +191,9 @@ test('offline, untrusted, invalid and duplicate calls cannot start a provider re
       });
     },
   };
-  assert.equal((await handler({ ...opts, offline: () => true })()).ok, false);
+  const offline = await handler({ ...opts, offline: () => true })();
+  assert.equal(offline.ok, false);
+  assert.equal(offline.attempted, undefined);
   assert.equal((await handler({ ...opts, trusted: () => false })()).ok, false);
   assert.equal(
     (await handler(opts)({ ...request, instruction: ' ' })).ok,
@@ -253,6 +257,7 @@ test('oversized, malformed and rate limited replies produce only local error mes
   ]) {
     const result = await handler({ send: async () => response })();
     assert.equal(result.ok, false);
+    assert.equal(result.attempted, true);
     assert.doesNotMatch(result.message, /sensitive/);
     if (response.status === 429) assert.match(result.message, /429/);
   }
