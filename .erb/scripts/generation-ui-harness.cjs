@@ -319,7 +319,9 @@ app.on('web-contents-created', (_event, contents) => {
       await click('[data-testid=nai-auth-dialog] header button');
       await until(() => evaluate("!document.querySelector('[data-testid=nai-auth-dialog]')"));
       checks.push('new workspace opens and closes API settings from its toolbar');
-      assert.deepEqual(await evaluate("[document.querySelector('#live-scene').length, document.querySelector('#live-prompt').value]"), [1, '']);
+      // Reused profiles can restore the scenes left by the previous phase.
+      if (!['reopen', 'offline', 'scope-open'].includes(phase))
+        assert.deepEqual(await evaluate("[document.querySelector('#live-scene').length, document.querySelector('#live-prompt').value]"), [1, '']);
       if (['queue', 'queue-errors'].includes(phase)) {
         const seed = await evaluate(`window.electron.projects.create({
           name: 'Synthetic queue', selectedSceneId: 'scene-1',

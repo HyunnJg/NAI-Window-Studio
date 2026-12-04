@@ -166,7 +166,7 @@ export interface ProjectClient {
   setImageDeleted(
     id: string,
     revision: string,
-    imageId: string,
+    imageIds: string | string[],
     deleted: boolean,
   ): Promise<ProjectReply<ProjectSnapshot>>;
   create(

@@ -326,3 +326,30 @@ test('purging a trash directory containing a link leaves the external target int
  f.store.purgeProject(f.id,true);
  assert.equal(fs.readFileSync(path.join(outside,'keep'),'utf8'),'keep');
 });
+
+
+test('a batch moves in one revision, keeps picks, and validates every restore before committing', t => {
+  const f = fixture(t);
+  const extra = png(2, 1, Buffer.from('second file'));
+  const snapshot = f.store.addPNG(f.id, f.snapshot.revision, f.input, extra);
+  const ids = snapshot.project.images.map(image => image.id);
+  f.store.setResultPicks(f.id, snapshot.revision, [ids[0]], true);
+  const before = f.store.history(f.id).length;
+  const move = (revision, keys, deleted) => f.store.setImageDeleted(f.id, revision, keys, deleted);
+  for (const invalid of [[], [ids[0], ids[0]], [ids[0], crypto.randomUUID()]]) {
+    assert.throws(() => move(snapshot.revision, invalid, true));
+    assert.equal(f.store.open(f.id).revision, snapshot.revision);
+  }
+  const hidden = move(snapshot.revision, ids, true);
+  assert.deepEqual(hidden.project.trashedImageIds, ids);
+  assert.equal(f.store.history(f.id).length, before + 1);
+  assert.equal(move(hidden.revision, ids, true).revision, hidden.revision);
+  assert.throws(() => move(snapshot.revision, ids, false), { code: 'PROJECT_CONFLICT' });
+  const file = path.join(f.folder, 'images', snapshot.project.images[1].sha256 + '.png');
+  fs.writeFileSync(file, 'damaged');
+  assert.throws(() => move(hidden.revision, ids, false), { code: 'PROJECT_CORRUPT' });
+  assert.deepEqual(f.store.readManifest(f.id), hidden);
+  fs.writeFileSync(file, extra);
+  assert.deepEqual(move(hidden.revision, ids, false).project.trashedImageIds, []);
+  assert.deepEqual(f.store.resultPicks(f.id), [ids[0]]);
+});

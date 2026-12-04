@@ -200,6 +200,18 @@ exports.checkGallery = async ({
     await until(() => evaluate('innerWidth===390'));
     if (await evaluate("getComputedStyle(document.querySelector('.connected-results')).display === 'none'"))
       await click('.connected-mobile-switch');
+    await click('[data-testid=image-picker-open]');
+    await until(() => evaluate("document.querySelector('.workspace-image-picker[open]')?.getBoundingClientRect().width === innerWidth"));
+    await click('.workspace-image-picker nav button:nth-child(2)');
+    for (const image of fixture.images.slice(0, 2))
+      await click(`.workspace-image-picker [data-image-id="${image.id}"]`);
+    await until(() => evaluate("Array.from(document.querySelectorAll('.image-picker-pair img')).filter(img => img.naturalWidth > 0).length === 2"));
+    assert.ok(await evaluate("Array.from(document.querySelectorAll('.image-picker-pair button'), b => b.getBoundingClientRect()).every(r => r.left >= 0 && r.right <= innerWidth)"));
+    contents.sendInputEvent({type:'keyDown',keyCode:'Escape'});
+    contents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
+    await until(() => evaluate("!document.querySelector('.workspace-image-picker[open]')"));
+    assert.equal(await evaluate("document.activeElement.dataset.testid"), 'image-picker-open');
+    checks.push('fullscreen grid and comparison fit desktop and 390px viewports; closing returns to the result list');
     await click(`[data-image-id="${fixture.images[0].id}"]`);
     assert.equal(
       await evaluate(

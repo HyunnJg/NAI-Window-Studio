@@ -775,23 +775,32 @@ export class ProjectStore {
   setImageDeleted(
     id: string,
     revision: string,
-    imageId: string,
+    imageIds: string | string[],
     deleted: boolean,
   ): ProjectSnapshot {
-    projectId(imageId);
-    projectCheck(typeof deleted === 'boolean');
+    const requested = Array.isArray(imageIds) ? imageIds : [imageIds];
+    projectCheck(typeof deleted === 'boolean' && requested.length > 0 &&
+      requested.length <= PROJECT_LIMITS.results && new Set(requested).size === requested.length);
+    requested.forEach(projectId);
     return this.update(id, revision, (current) => {
-      projectCheck(
-        current.images.some((image) => image.id === imageId),
-        'PROJECT_NOT_FOUND',
-      );
-      const ids = new Set(current.trashedImageIds ?? []);
-      if (ids.has(imageId) === deleted) return current;
-      if (deleted) ids.add(imageId);
-      else {
-        this.image(id, imageId);
-        ids.delete(imageId);
+      const images = new Map(current.images.map((image) => [image.id, image]));
+      const ids = new Set(current.trashedImageIds);
+      const verifiedSizes = new Map<string, number>();
+      let changed = false;
+      for (const key of requested) {
+        const image = images.get(key);
+        projectCheck(image, 'PROJECT_NOT_FOUND');
+        if (ids.has(key) === deleted) continue;
+        changed = true;
+        if (deleted) ids.add(key);
+        else {
+          const size = verifiedSizes.get(image.sha256) ?? this.readPNG(id, image.sha256).length;
+          projectCheck(size === image.pngBytes, 'PROJECT_CORRUPT');
+          verifiedSizes.set(image.sha256, size);
+          ids.delete(key);
+        }
       }
+      if (!changed) return current;
       return {
         ...current,
         version: Math.max(current.version, 6) as WorkspaceProject['version'],
