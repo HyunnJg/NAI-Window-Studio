@@ -231,7 +231,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     private_key: privateKey,
   };
   const savedAccount = async () => {
-    await click(keys + ' button');
+    await click('[data-testid=provider-save]');
     await until(() =>
       evaluate(
         "document.querySelector('[data-testid=provider-key-settings] [role=status]').textContent.includes('보관했습니다')",
@@ -247,6 +247,8 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
     }),
   );
   await savedAccount();
+  assert.equal(await evaluate("!!document.querySelector('[name=json]')"), false);
+  await click('[data-testid=provider-replace]');
   assert.equal(
     await evaluate("document.querySelector('[name=json]').value"),
     '',
@@ -255,10 +257,8 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   for (const [field, value] of Object.entries(fixtureAccount))
     await fill(keys + ' [name=' + field + ']', value);
   await savedAccount();
-  assert.equal(
-    await evaluate("document.querySelector('[name=private_key]').value"),
-    '',
-  );
+  assert.equal(await evaluate("!!document.querySelector('[name=private_key]')"), false);
+  await click('[data-testid=provider-replace]');
   await select(keys + ' select', 'file');
   await evaluate(
     `(()=>{const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(JSON.stringify(fixtureAccount))}], 'synthetic.json'));document.querySelector('[name=file]').files=dt.files;})()`,

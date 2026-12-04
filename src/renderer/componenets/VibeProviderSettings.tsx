@@ -10,6 +10,10 @@ import {
 import type { Provider } from '../../recipeAssistant';
 import type { NaiAuthResult, NaiTokenStatus } from '../../naiAuth';
 import { authErrorMessage } from '../auth/tokenInput';
+import {
+  forgetConnection,
+  useConnectionHistory,
+} from '../auth/connectionHistory';
 
 import {
   extraFields,
@@ -223,8 +227,10 @@ function ModelResponseCheck({
 }) {
   const { provider, model, options, optionError } = choice;
   const { run, cancel, pending, result } = useCutRequest();
+  const history = useConnectionHistory(provider);
   return (
     <>
+      <p data-testid="provider-connection-result">{history.label}</p>
       {pending ? (
         <button type="button" data-testid="cancel-vibe" onClick={cancel}>
           요청 취소
@@ -234,8 +240,8 @@ function ModelResponseCheck({
           type="button"
           data-testid="probe-vibe"
           disabled={!!optionError || !validModelId(model, provider)}
-          onClick={() =>
-            run({
+          onClick={async () => {
+            const reply = await run({
               provider,
               model,
               tier: options.tier,
@@ -243,8 +249,10 @@ function ModelResponseCheck({
               style: '',
               characters: [],
               instruction: '한 컷. 맑은 하늘.',
-            })
-          }
+            });
+            if (reply && (reply.ok || reply.attempted))
+              history.record(reply.ok, model);
+          }}
         >
           모델 응답 확인 (API 1회)
         </button>
@@ -272,6 +280,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const update = useCallback(
     (result: NaiAuthResult) => {
       if (result.ok) setStatus(result.status);
@@ -289,7 +298,10 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
     async function load() {
       try {
         const result = await client.status(provider);
-        if (alive) update(result);
+        if (alive) {
+          update(result);
+          if (result.ok) setRemember(result.status.storage === 'encrypted');
+        }
       } catch {
         if (alive) setMessage('키 상태를 읽지 못했습니다.');
       } finally {
@@ -325,70 +337,102 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
       {provider === 'vertex' && (
         <small>Vertex AI Express 모드에서 발급한 API 키를 입력하세요.</small>
       )}
-      <p>
-        {
-          {
-            none: '등록된 키 없음',
-            encrypted: '기기에 암호화해 키 보관 중',
-            session: '이번 실행에만 키 보관 중',
-          }[status?.storage ?? 'none']
-        }
+      <p data-testid="provider-key-status">
+        {status?.configured && <span aria-label="등록된 키">•••••••• · </span>}
+        {status
+          ? {
+              none: '등록된 키 없음',
+              encrypted: '기기에 암호화해 키 보관 중',
+              session: '이번 실행에만 키 보관 중',
+            }[status.storage]
+          : '보관 상태 미확인'}
       </p>
-      {provider === 'vertexAccount' ? (
-        <VertexAccountFields form={account} />
-      ) : (
-        <label>
-          API 키
-          <input
-            type="password"
-            ref={key}
-            maxLength={4096}
-            autoComplete="off"
-          />
-        </label>
+      {status?.configured && (
+        <button
+          type="button"
+          data-testid="provider-replace"
+          onClick={() => {
+            setReplacing(!replacing);
+            setConfirm(false);
+            setMessage('');
+          }}
+        >
+          {replacing ? '교체 취소' : '키 교체'}
+        </button>
       )}
-      <label className="nai-choice">
-        <input
-          type="checkbox"
-          disabled={!status?.secureStorageAvailable}
-          checked={remember}
-          onChange={(e) => setRemember(e.target.checked)}
-        />
-        이 기기에 암호화해 보관
-      </label>
-      <button
-        type="button"
-        onClick={() =>
-          act(async () => {
-            const result = await client.set(
-              provider,
-              account.current
-                ? await readAccountFields(account.current)
-                : (key.current?.value.trim() ?? ''),
-              remember,
-            );
-            update(result);
-            if (result.ok) {
-              if (key.current) key.current.value = '';
-              account.current?.reset();
-              setMessage('키를 보관했습니다.');
+      {(replacing || (status ? !status.configured : !busy && !!message)) && (
+        <>
+          {provider === 'vertexAccount' ? (
+            <VertexAccountFields form={account} />
+          ) : (
+            <label>
+              API 키
+              <input
+                type="password"
+                ref={key}
+                maxLength={4096}
+                autoComplete="off"
+              />
+            </label>
+          )}
+          <label className="nai-choice">
+            <input
+              type="checkbox"
+              disabled={!status?.secureStorageAvailable}
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            이 기기에 암호화해 보관
+          </label>
+          <button
+            type="button"
+            data-testid="provider-save"
+            onClick={() =>
+              act(async () => {
+                const result = await client.set(
+                  provider,
+                  account.current
+                    ? await readAccountFields(account.current)
+                    : (key.current?.value.trim() ?? ''),
+                  remember,
+                );
+                update(result);
+                if (result.ok) {
+                  forgetConnection(provider);
+                  setReplacing(false);
+                  if (key.current) key.current.value = '';
+                  account.current?.reset();
+                  setMessage('키를 보관했습니다.');
+                }
+              })
             }
-          })
-        }
-      >
-        키 보관
-      </button>
+          >
+            키 보관
+          </button>
+        </>
+      )}
       {status?.configured && (
         <>
-          <button type="button" onClick={() => setConfirm(!confirm)}>
+          <button
+            type="button"
+            data-testid="provider-delete"
+            onClick={() => setConfirm(!confirm)}
+          >
             {confirm ? '취소' : '키 삭제'}
           </button>
           {confirm && (
             <button
               type="button"
+              data-testid="provider-confirm-delete"
               onClick={() =>
                 act(async () => {
-                  update(await client.clear(provider));
+                  const reply = await client.clear(provider);
+                  update(reply);
+                  if (reply.ok) {
+                    forgetConnection(provider);
+                    setReplacing(false);
+                    setRemember(false);
+                  }
                   setConfirm(false);
                 })
               }
@@ -396,10 +440,12 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
               삭제 확인
             </button>
           )}
-          <ModelResponseCheck
-            key={JSON.stringify([model, options.tier, options.extraBody])}
-            choice={choice}
-          />
+          {!replacing && (
+            <ModelResponseCheck
+              key={JSON.stringify([model, options.tier, options.extraBody])}
+              choice={choice}
+            />
+          )}
         </>
       )}
       <p role="status">{busy ? '처리 중…' : message}</p>

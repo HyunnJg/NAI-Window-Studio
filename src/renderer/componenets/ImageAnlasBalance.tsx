@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ImageBalanceResult, NaiAuthClient } from '../../naiAuth';
+import { useConnectionHistory } from '../auth/connectionHistory';
 
 type BalanceState = ImageBalanceResult | 'loading' | undefined;
 
@@ -14,6 +15,8 @@ function balanceMessage(state: BalanceState) {
       return '잔액을 조회하려면 NovelAI API 토큰을 등록해 주세요.';
     case 'CANCELLED':
       return '조회 중 토큰 상태가 바뀌었습니다. 잔액을 다시 조회해 주세요.';
+    case 'OFFLINE':
+      return '온라인 모드에서 잔액을 조회할 수 있습니다.';
     case 'NETWORK':
       return '잔액을 조회하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.';
     default:
@@ -21,26 +24,40 @@ function balanceMessage(state: BalanceState) {
   }
 }
 
-export default function ImageAnlasBalance({ client, onOpenAuth }: {
+export default function ImageAnlasBalance({ client, onOpenAuth, checkConnection = false }: {
   client: NaiAuthClient;
   onOpenAuth?: () => void;
+  checkConnection?: boolean;
 }) {
   const [state, setState] = useState<BalanceState>();
+  const history = useConnectionHistory('novelai');
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const showTokenSettings = state && state !== 'loading' && !state.ok &&
     (state.code === 'BALANCE_ACCESS_DENIED' || state.code === 'TOKEN_MISSING');
 
   async function refresh() {
     setState('loading');
-    try {
-      setState(await client.balance());
-    } catch {
-      setState({ ok: false, code: 'NETWORK' });
+    let reply: ImageBalanceResult;
+    try { reply = await client.balance(); }
+    catch {
+      if (mounted.current) setState({ ok: false, code: 'NETWORK' });
+      return;
+    }
+    if (!mounted.current) return;
+    setState(reply);
+    if (reply.ok || ['BALANCE_ACCESS_DENIED', 'HTTP_ERROR', 'RESPONSE_FORMAT', 'NETWORK'].includes(reply.code)) {
+      history.record(reply.ok);
     }
   }
 
   return <>
+    {checkConnection && <p data-testid="nai-connection-result">{history.label}</p>}
     <button type="button" onClick={refresh} disabled={state === 'loading'} data-testid="image-balance-read">
-      {state === undefined ? '이미지 Anlas 잔액 조회' : '잔액 다시 조회'}
+      {checkConnection ? '연결 확인 · Anlas 잔액 조회' : state === undefined ? '이미지 Anlas 잔액 조회' : '잔액 다시 조회'}
     </button>
     <span role="status" data-testid="image-balance-value">
       {balanceMessage(state)}

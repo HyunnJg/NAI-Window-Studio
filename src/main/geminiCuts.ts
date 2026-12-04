@@ -275,6 +275,11 @@ export default function registerGeminiCuts(
         controller.signal,
         AbortSignal.timeout(tier === 'flex' ? 600_000 : 60_000),
       ]);
+      let attempted = false;
+      const sendRequest: typeof send = (url, options) => {
+        attempted = true;
+        return send(url, options);
+      };
       let message = `${label} API 키를 읽을 수 없습니다. 메뉴의 API 설정을 확인하세요.`;
       try {
         const key = await readKey(provider);
@@ -293,7 +298,7 @@ export default function registerGeminiCuts(
         if (provider === 'vertexAccount') {
           message =
             'Vertex 서비스 계정 인증에 실패했습니다. 개인 키와 계정 상태를 확인하세요.';
-          account = await vertexAuthorization(key, send, signal);
+          account = await vertexAuthorization(key, sendRequest, signal);
           signal.throwIfAborted();
           if (!allowed()) throw Error();
           message = 'Vertex 연결에 실패했거나 시간이 초과됐습니다.';
@@ -307,7 +312,7 @@ export default function registerGeminiCuts(
           tier,
           account?.project,
         );
-        const response = await send(spec.url, {
+        const response = await sendRequest(spec.url, {
           method: 'POST',
           redirect: 'error',
           signal,
@@ -319,6 +324,7 @@ export default function registerGeminiCuts(
           await response.body?.cancel();
           return {
             ok: false,
+            attempted: true,
             message: `${label} 요청 실패 (HTTP ${response.status}). ${response.status === 400 || response.status === 404 ? '모델 ID, 처리 등급과 추가 요청값을 확인하세요.' : '키 권한과 사용 한도를 확인하세요.'}`,
           };
         }
@@ -330,6 +336,7 @@ export default function registerGeminiCuts(
         if (output.limited)
           return {
             ok: false,
+            attempted: true,
             message: `${label} 출력 한도에 도달했습니다. 컷 수를 줄여 나누어 요청하세요.`,
           };
         const reported = reply.modelVersion ?? reply.model;
@@ -365,6 +372,7 @@ export default function registerGeminiCuts(
       } catch {
         return {
           ok: false,
+          ...(attempted && !controller.signal.aborted ? { attempted: true as const } : {}),
           message: controller.signal.aborted ? '요청을 취소했습니다.' : message,
         };
       } finally {

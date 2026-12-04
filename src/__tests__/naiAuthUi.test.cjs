@@ -29,10 +29,10 @@ test('stored and locally readable credentials are never presented as authenticat
       secureStorageAvailable: true,
       locallyReadable: true,
     });
-    assert.match(label, /서버 인증 미확인/);
+    assert.match(label, /보관 중/);
     assert.doesNotMatch(label, /로그인됨|인증 완료/);
   }
-  assert.match(tokenStatusLabel(), /없음/);
+  assert.match(tokenStatusLabel(), /미확인/);
 });
 test('version/corruption/offline errors give recovery guidance without echoing server text', () => {
   for (const code of ['STORE_VERSION', 'STORE_UNREADABLE'])

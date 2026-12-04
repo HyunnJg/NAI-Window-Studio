@@ -15,6 +15,7 @@ const scenario = process.argv[2];
 const specialPhases = new Map([
   ['scope', ['scope-start', 'scope-open']],
   ['recipe', ['recipe', 'recipe-reopen']],
+  ['credentials', ['credentials', 'credentials-reopen']],
   ['inpaint', ['inpaint']],
   ['empty', ['empty']],
 ]);

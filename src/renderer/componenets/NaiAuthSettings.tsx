@@ -16,6 +16,7 @@ import VibeProviderSettings from './VibeProviderSettings';
 import NetworkModeSettings from './NetworkModeSettings';
 import ImageAnlasBalance from './ImageAnlasBalance';
 import type { NetworkModeClient } from '../../networkMode';
+import { forgetConnection } from '../auth/connectionHistory';
 
 interface Props {
   onClose: () => void;
@@ -43,6 +44,7 @@ export default function NaiAuthSettings({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [networkBusy, setNetworkBusy] = useState(false);
   const enabled = !!client && !offline;
 
@@ -101,7 +103,11 @@ export default function NaiAuthSettings({
     run(
       async () => {
         const result = await client!.setToken(prepared.token, remember);
-        if (result.ok && input.current) input.current.value = '';
+        if (result.ok) {
+          forgetConnection('novelai');
+          if (input.current) input.current.value = '';
+          setReplacing(false);
+        }
         return result;
       },
       prepared.trimmed
@@ -143,67 +149,90 @@ export default function NaiAuthSettings({
       )}
       <h3>NovelAI 이미지 생성</h3>
       <p role="status" data-testid="nai-auth-status">
+        {status?.configured && (
+          <span aria-label="등록된 토큰">•••••••• · </span>
+        )}
         {tokenStatusLabel(status)}
       </p>
-      {client && !offline && status?.configured && !busy && !networkBusy && (
-        <ImageAnlasBalance client={client} />
+      {status?.configured && (
+        <button
+          type="button"
+          data-testid="nai-auth-replace"
+          disabled={!enabled || busy || networkBusy}
+          onClick={() => {
+            setReplacing(!replacing);
+            setConfirmDelete(false);
+            setError('');
+            setNotice('');
+          }}
+        >
+          {replacing ? '교체 취소' : '토큰 교체'}
+        </button>
       )}
+      {client &&
+        !offline &&
+        status?.configured &&
+        !replacing &&
+        !busy &&
+        !networkBusy && <ImageAnlasBalance client={client} checkConnection />}
       {offline && (
         <p>오프라인 모드에서는 토큰을 확인하거나 변경할 수 없습니다.</p>
       )}
       {!client && <p>토큰 보관은 데스크톱 앱에서 사용할 수 있습니다.</p>}
-      <fieldset disabled={!enabled || busy || networkBusy}>
-        <legend>새 토큰 보관</legend>
-        <p>
-          계정 비밀번호가 아닙니다. NovelAI 사용자 설정의 Account에서 Get
-          Persistent API Token으로 발급한 값을 입력해 주세요.
-        </p>
-        <label htmlFor="nai-token-input">
-          Persistent API token
-          <input
-            ref={input}
-            id="nai-token-input"
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            aria-describedby="nai-token-help"
-          />
-        </label>
-        <p id="nai-token-help">
-          붙여넣은 값의 앞뒤 공백·줄바꿈은 제거하고 안내합니다. 보관한 토큰은
-          다시 표시하지 않습니다.
-        </p>
-        <label className="nai-choice" htmlFor="nai-session">
-          <input
-            type="radio"
-            id="nai-session"
-            name="nai-storage"
-            checked={!remember}
-            onChange={() => setRemember(false)}
-          />
-          이번 실행에만 보관
-        </label>
-        <label className="nai-choice" htmlFor="nai-persistent">
-          <input
-            type="radio"
-            id="nai-persistent"
-            name="nai-storage"
-            checked={remember}
-            disabled={!status?.secureStorageAvailable}
-            onChange={() => setRemember(true)}
-          />
-          이 기기의 보안 저장에 보관
-        </label>
-        {enabled && status && !status.secureStorageAvailable && (
+      {(replacing || (status ? !status.configured : !enabled || !!error)) && (
+        <fieldset disabled={!enabled || busy || networkBusy}>
+          <legend>새 토큰 보관</legend>
           <p>
-            이 기기의 보안 저장을 사용할 수 없어 이번 실행에만 보관할 수
-            있습니다.
+            계정 비밀번호가 아닙니다. NovelAI 사용자 설정의 Account에서 Get
+            Persistent API Token으로 발급한 값을 입력해 주세요.
           </p>
-        )}
-        <button type="button" data-testid="nai-auth-save" onClick={save}>
-          토큰 보관
-        </button>
-      </fieldset>
+          <label htmlFor="nai-token-input">
+            Persistent API token
+            <input
+              ref={input}
+              id="nai-token-input"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby="nai-token-help"
+            />
+          </label>
+          <p id="nai-token-help">
+            붙여넣은 값의 앞뒤 공백·줄바꿈은 제거하고 안내합니다. 보관한 토큰은
+            다시 표시하지 않습니다.
+          </p>
+          <label className="nai-choice" htmlFor="nai-session">
+            <input
+              type="radio"
+              id="nai-session"
+              name="nai-storage"
+              checked={!remember}
+              onChange={() => setRemember(false)}
+            />
+            이번 실행에만 보관
+          </label>
+          <label className="nai-choice" htmlFor="nai-persistent">
+            <input
+              type="radio"
+              id="nai-persistent"
+              name="nai-storage"
+              checked={remember}
+              disabled={!status?.secureStorageAvailable}
+              onChange={() => setRemember(true)}
+            />
+            이 기기의 보안 저장에 보관
+          </label>
+          {enabled && status && !status.secureStorageAvailable && (
+            <p>
+              이 기기의 보안 저장을 사용할 수 없어 이번 실행에만 보관할 수
+              있습니다.
+            </p>
+          )}
+          <button type="button" data-testid="nai-auth-save" onClick={save}>
+            토큰 보관
+          </button>
+        </fieldset>
+      )}
       <div className="nai-actions">
         <button
           type="button"
@@ -258,7 +287,11 @@ export default function NaiAuthSettings({
               setConfirmDelete(false);
               run(async () => {
                 const result = await client!.clear();
-                if (result.ok && input.current) input.current.value = '';
+                if (result.ok) {
+                  forgetConnection('novelai');
+                  setReplacing(false);
+                  if (input.current) input.current.value = '';
+                }
                 return result;
               }, '이 앱에 보관된 토큰을 삭제했습니다.');
             }}
