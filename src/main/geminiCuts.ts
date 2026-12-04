@@ -12,6 +12,7 @@ import {
   isProvider,
   validModelId,
   providerLabels,
+  SHARED_INSTRUCTION_LIMIT,
 } from '../recipeAssistant';
 
 import { googleProvider, parseExtraBody, serviceTiers } from '../vibeOptions';
@@ -20,6 +21,7 @@ import { vertexAuthorization } from './vertexAccount';
 
 const instruction = [
   'Draft editable NovelAI image cuts for the user. Preserve requested order and pairs.',
+  'Use sharedInstruction, when present, as the user’s standing preferences. Follow the current instruction if the two conflict.',
   'Use Korean cut names. Write concise English image tags for setting (background, composition) and emotion (expression, pose). Either can be empty.',
   'Style and character names are labels only. Their saved prompts will already apply. Do not invent their appearance.',
   'For explicitly random alternatives within a shot use {choice A|choice B} in one row. For coverage of every alternative use separate rows.',
@@ -52,6 +54,7 @@ function validRequest(r: CutRequest) {
   return (
     r &&
     boundedText(r.instruction, 4096) &&
+    (r.sharedInstruction === undefined || boundedText(r.sharedInstruction, SHARED_INSTRUCTION_LIMIT)) &&
     r.instruction.trim() &&
     boundedText(r.style, 200) &&
     Array.isArray(r.characters) &&
@@ -240,7 +243,7 @@ export default function registerGeminiCuts(
       if (!validRequest(r) || (id !== undefined && !validId(id)))
         return {
           ok: false,
-          message: '요청문과 선택한 프리셋 이름을 확인하세요.',
+          message: '컷 요청문, 공통 작업 지침과 선택한 프리셋 이름을 확인하세요.',
         };
       const provider = r.provider === undefined ? 'gemini' : r.provider;
       if (!isProvider(provider))
@@ -281,6 +284,7 @@ export default function registerGeminiCuts(
           return { ok: false, message: wrongGeminiKeyMessage };
         message = `${label} 연결에 실패했거나 시간이 초과됐습니다.`;
         const input = JSON.stringify({
+          ...(r.sharedInstruction?.trim() ? { sharedInstruction: r.sharedInstruction.trim() } : {}),
           instruction: r.instruction,
           style: r.style,
           characters: r.characters,

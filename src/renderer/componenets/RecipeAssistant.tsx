@@ -1,10 +1,12 @@
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useEffect, useRef, useState } from 'react';
 import type { CutSuggestion } from '../../recipeAssistant';
-import { providerLabels, validModelId } from '../../recipeAssistant';
+import { providerLabels, SHARED_INSTRUCTION_LIMIT, validModelId } from '../../recipeAssistant';
 import { ModelFields, useVibeModel } from './VibeProviderSettings';
 import useCutRequest from '../generation/useCutRequest';
 import './NaiAuthSettings.css';
+
+const sharedInstructionKey = 'vibe.sharedInstruction';
 
 export default function RecipeAssistant({
   style,
@@ -26,7 +28,20 @@ export default function RecipeAssistant({
   const choice = useVibeModel();
   const modal = useRef<HTMLDialogElement>(null);
   const [request, setRequest] = useState('');
+  const [shared, setShared] = useState(() => localStorage.getItem(sharedInstructionKey) ?? '');
+  const [storageError, setStorageError] = useState(false);
+  const [requestedShared, setRequestedShared] = useState('');
   const { run, cancel, reset, pending, result } = useCutRequest();
+  const editShared = (text: string) => {
+    setShared(text);
+    try {
+      if (text.trim()) localStorage.setItem(sharedInstructionKey, text);
+      else localStorage.removeItem(sharedInstructionKey);
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  };
   const plan = result?.ok ? result.suggestion : undefined;
   useEffect(() => {
     const dialog = modal.current;
@@ -44,16 +59,19 @@ export default function RecipeAssistant({
     choice.options.extraBody,
     reset,
   ]);
-  const suggest = () =>
-    run({
+  const suggest = () => {
+    setRequestedShared(shared.trim());
+    return run({
       provider: choice.provider,
       model: choice.model,
       tier: choice.options.tier,
       extraBody: choice.options.extraBody,
       instruction: request.trim(),
+      sharedInstruction: shared.trim() || undefined,
       style,
       characters,
     });
+  };
   return (
     <dialog
       className="nai-auth vibe-editor"
@@ -102,8 +120,25 @@ export default function RecipeAssistant({
             }}
           />
         </label>
+        <details className="vibe-shared-instruction">
+          <summary>공통 작업 지침{shared.trim() && ' · 적용 중'}</summary>
+          <label>
+            모든 공급자의 컷 초안에 함께 보낼 지침
+            <textarea
+              data-testid="vibe-shared-instruction"
+              rows={3}
+              maxLength={SHARED_INSTRUCTION_LIMIT}
+              placeholder="예: 모든 컷에서 인물의 얼굴과 복장을 유지해 주세요."
+              value={shared}
+              onChange={e => editShared(e.target.value)}
+            />
+          </label>
+          <small>이 프로필에 자동 저장됩니다.</small>
+          <button type="button" disabled={!shared} onClick={() => editShared('')}>지침 비우기</button>
+        </details>
+        {storageError && <p role="alert">공통 지침을 저장하지 못했습니다. 현재 입력은 이번 요청에 적용됩니다.</p>}
         <small>
-          {providerLabels[choice.provider]}에 요청문과 선택한 프리셋 이름을
+          {providerLabels[choice.provider]}에 컷 요청문{shared.trim() && ', 공통 지침'}과 선택한 프리셋 이름을
           보냅니다. API 이용료가 발생할 수 있습니다.
         </small>
         <button
@@ -134,6 +169,7 @@ export default function RecipeAssistant({
       </p>
       {plan && (
         <>
+          {requestedShared !== shared.trim() && <p>변경한 공통 지침은 다음 컷 요청부터 적용됩니다.</p>}
           <ol>
             {plan.cuts.map((cut, i) => (
               // eslint-disable-next-line react/no-array-index-key

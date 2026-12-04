@@ -11,10 +11,17 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sdstudio-generation-ui-'));
 const original = path.join(root, 'original');
 fs.mkdirSync(original);
 const reports = [];
+const scenario = process.argv[2];
+const specialPhases = new Map([
+  ['scope', ['scope-start', 'scope-open']],
+  ['recipe', ['recipe', 'recipe-reopen']],
+  ['inpaint', ['inpaint']],
+  ['empty', ['empty']],
+]);
 try {
-  for (const phase of process.argv[2] === 'scope' ? ['scope-start','scope-open'] : ['recipe','inpaint','empty'].includes(process.argv[2]) ? [process.argv[2]] : [
-    ['queue', 'queue-errors', 'characters', 'reference', 'img2img', 'trash'].includes(process.argv[2])
-      ? process.argv[2]
+  for (const phase of specialPhases.get(scenario) ?? [
+    ['queue', 'queue-errors', 'characters', 'reference', 'img2img', 'trash'].includes(scenario)
+      ? scenario
       : 'create',
     'reopen',
     'offline',
