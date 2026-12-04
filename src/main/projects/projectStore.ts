@@ -36,6 +36,7 @@ import {
   projectReferences,
   draftAssets,
   remainingProjectBytes,
+  copyAssetBytes,
 } from '../../workspaceProject';
 import type {
   BackupProgressListener,
@@ -147,6 +148,17 @@ function checkedDirectory(folder: string) {
   return folder;
 }
 
+function checkFreeSpace(target: string, required: number) {
+  let space: fs.StatsFs | undefined;
+  try {
+    space = fs.statfsSync(target);
+  } catch {
+    // Some mounts cannot report free space. Actual writes still handle ENOSPC.
+  }
+  if (space && space.bsize > 0 && space.bavail >= 0)
+    projectCheck(space.bavail * space.bsize >= required, 'PROJECT_DISK_FULL');
+}
+
 // Paths come exclusively from validated project hashes and a closed set of extensions.
 // Keep only descriptions in memory, verify and write one image at a time.
 function backupAssets(
@@ -199,14 +211,7 @@ function backupAssets(
     let required = metadataBytes;
     for (const [, group] of groups)
       for (const asset of group.values()) required += asset.size;
-    let space: fs.StatsFs | undefined;
-    try {
-      space = fs.statfsSync(target);
-    } catch {
-      // Some mounts cannot report free space. Actual writes still handle ENOSPC.
-    }
-    if (space && space.bsize > 0 && space.bavail >= 0)
-      projectCheck(space.bavail * space.bsize >= required, 'PROJECT_DISK_FULL');
+    checkFreeSpace(target, required);
   }
   const total = images.size + refs.size;
   let completed = 0;
@@ -388,8 +393,10 @@ export class ProjectStore {
   private listing(id: string, folder: string): ProjectListing {
     const file = path.join(folder, 'project.json');
     const { project, revision } = this.readSnapshot(id, file, false);
+    const picks = fs.lstatSync(path.join(folder, 'result-picks.v1.json'), { throwIfNoEntry: false });
     return {
-      id, name: project.name, revision, modifiedAt: fs.lstatSync(file).mtimeMs,
+      id, name: project.name, revision,
+      modifiedAt: Math.max(fs.lstatSync(file).mtimeMs, picks?.isFile() ? picks.mtimeMs : 0),
       resultCount: project.images.length,
     };
   }
@@ -862,28 +869,23 @@ export class ProjectStore {
     };
     const bytes = encode(project);
     projectCheck(sourceId || projectReferences(project, images).length === 0);
-    const folder = this.folder(id, true);
-    this.directory([id, 'images'], true);
-    this.directory([id, 'history'], true);
-    if (sourceId) {
-      this.copyReferences(sourceId, project);
-      for (const image of images) {
-        const original = this.readPNG(sourceId, image.sha256);
-        projectCheck(original.length === image.pngBytes, 'PROJECT_CORRUPT');
-        ProjectStore.immutable(
-          path.join(folder, 'images', `${image.sha256}.png`),
-          original,
-        );
+    const picks = Buffer.from(JSON.stringify(copiedPicks));
+    ProjectStore.publishDirectory(root, id, stage => {
+      fs.mkdirSync(path.join(stage, 'images'), { mode: 0o700 });
+      if (sourceId) {
+        checkFreeSpace(stage, copyAssetBytes(content, images) + bytes.length + (copiedPicks.length ? picks.length : 0));
+        this.copyReferences(sourceId, project, stage);
+        for (const image of images) {
+          const original = this.readPNG(sourceId, image.sha256);
+          projectCheck(original.length === image.pngBytes, 'PROJECT_CORRUPT');
+          ProjectStore.immutable(path.join(stage, 'images', image.sha256 + '.png'), original);
+        }
+        syncDirectory(path.join(stage, 'images'));
       }
-    }
-    if (copiedPicks.length)
-      writeNew(
-        path.join(folder, 'result-picks.v1.json'),
-        Buffer.from(JSON.stringify(copiedPicks)),
-      );
-    writeNew(path.join(folder, 'project.json'), bytes);
-    syncDirectory(path.join(folder, 'images'));
-    syncDirectory(folder);
+      fs.mkdirSync(path.join(stage, 'history'), { mode: 0o700 });
+      if (copiedPicks.length) writeNew(path.join(stage, 'result-picks.v1.json'), picks);
+      writeNew(path.join(stage, 'project.json'), bytes);
+    });
     return { project: structuredClone(project), revision: hash(bytes) };
   }
 
@@ -1271,10 +1273,11 @@ export class ProjectStore {
     }
   }
 
-  private copyReferences(sourceId: string, project: WorkspaceProject) {
+  private copyReferences(sourceId: string, project: WorkspaceProject, stage: string) {
     const refs = projectReferences(project, project.images);
     if (!refs.length) return;
-    const target = this.directory([project.id, 'references'], true);
+    const target = path.join(stage, 'references');
+    fs.mkdirSync(target, { mode: 0o700 });
     for (const r of new Map(
       refs.map((item) => [JSON.stringify(item), item]),
     ).values()) {

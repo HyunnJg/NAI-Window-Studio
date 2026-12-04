@@ -4,7 +4,7 @@ import {
   ProjectController,
   projectErrorMessage,
 } from '../projects/projectController';
-import { isProjectCapacityCode } from '../../workspaceProject';
+import { copyAssetBytes, isProjectCapacityCode } from '../../workspaceProject';
 import WorkspaceBackupDialog from './WorkspaceBackupDialog';
 import ProjectTrashSelection, { projectDetails } from './ProjectTrashSelection';
 import './WorkspaceProjectControls.css';
@@ -68,6 +68,7 @@ export default function WorkspaceProjectControls({
     if (!state.confirm && confirm.current?.open) confirm.current.close();
   }, [state.confirm]);
   const unavailable = !controller.available();
+  const copyImages = copying && includeResults ? [...state.imageRecords, ...state.trashedImages] : [];
   const nameInput = (
     <label htmlFor="workspace-project-name">
       프로젝트 이름
@@ -497,7 +498,8 @@ export default function WorkspaceProjectControls({
                 ))}
               </div>
             )}
-            {matches.length === 0 && (
+            {state.operation && <p role="status">{state.operation}</p>}
+            {!state.operation && matches.length === 0 && (
               <p>{query.trim() ? '검색 결과가 없습니다.' : emptyList}</p>
             )}
             {state.showTrash && (
@@ -551,6 +553,7 @@ export default function WorkspaceProjectControls({
                 />{' '}
                 결과 이미지 포함
               </label>
+              <p>결과 {copyImages.length}장 · 참조 포함 이미지 약 {Math.ceil(copyAssetBytes(controller.content(), copyImages) / 1024 / 1024).toLocaleString()} MiB</p>
               {state.error && (
                 <p role="alert">{projectErrorMessage(state.error)}</p>
               )}

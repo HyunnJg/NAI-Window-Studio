@@ -514,7 +514,9 @@ export class ProjectController {
 
   async list(showTrash = false) {
     return this.execute('목록 읽는 중', async () => {
-      this.update({ panel: true, showTrash, projects: [], target: '', history: [] });
+      this.update({ panel: true, showTrash,
+        projects: this.state.panel && this.state.showTrash === showTrash ? this.state.projects : [],
+        target: '', history: [] });
       this.update({
         projects: unwrap(
           await (showTrash ? this.client().listTrash() : this.client().list()),
@@ -629,7 +631,8 @@ export class ProjectController {
     return this.execute(action === 'restore' ? '프로젝트 복원 중' : '영구 삭제 중', async () => {
       if (!this.state.showTrash || !ids.length) throw new ProjectError('PROJECT_INPUT');
       try {
-        for (const id of ids) {
+        for (const [index, id] of ids.entries()) {
+          this.update({ operation: `${action === 'restore' ? '복원' : '영구 삭제'} 중 · ${index + 1} / ${ids.length}` });
           if (action === 'restore') unwrap(await this.client().restoreProject(id));
           else unwrap(await this.client().purgeProject(id, true));
           if (this.state.lastTrashedProject?.id === id)
