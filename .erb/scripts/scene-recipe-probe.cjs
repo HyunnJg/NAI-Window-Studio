@@ -44,7 +44,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   const panel = '[data-testid=scene-recipe-editor]';
   const openEditor = () => click('[data-testid=manage-recipe]');
   const closeEditor = () => click('[data-testid=library-close]');
-  assert.equal(await evaluate("!!document.querySelector('[data-testid=scene-recipe] input')"), false);
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-testid=scene-recipe] input'), input => input.id)"), ['recipe-repeats']);
   await openEditor();
   assert.equal(await evaluate("document.querySelector('[data-testid=manage-tab-recipes]').getAttribute('aria-pressed')"), 'true');
   await require('./recipe-layout-probe.cjs')(evaluate);
@@ -86,7 +86,11 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   await closeEditor();
   checks.push('named recipe reloads from profile storage');
   await fill('#live-interval', '0');
-  await fill('#live-repeats', '2');
+  await fill('#recipe-repeats', '');
+  assert.equal(await evaluate("document.querySelector('#live-repeats').value"), '');
+  assert.equal(await evaluate("document.querySelector('[data-testid=prepare-recipe]').disabled"), true);
+  await fill('#recipe-repeats', '2');
+  assert.equal(await evaluate("document.querySelector('#live-repeats').value"), '2');
   const counts = () => evaluate("document.querySelector('[data-testid=recipe-scene-counts]')?.textContent");
   assert.match(await counts(), /새 씬 1개 · 기존 씬 0개 재사용.*전송을 취소해도 씬은 남습니다/);
   const beforeReview = await evaluate("document.querySelector('#live-scene').length");
@@ -97,6 +101,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   await until(async () => (await counts())?.includes('새 씬 0개 · 기존 씬 1개 재사용'));
   assert.equal(await evaluate("document.querySelector('#live-scene').length"), beforeReview + 1);
   assert.equal(requests(), 0);
+  assert.match(await evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent"), /미전송 2건/);
   await until(() => evaluate("!document.querySelector('[data-testid=queue-confirm]') && document.querySelector('[data-testid=prepare-recipe]')?.disabled === false"));
   await click('[data-testid=prepare-recipe]');
   await until(() =>

@@ -180,6 +180,7 @@ test('restore is reachable on first launch, respects unsaved cancel, then opens 
   ]);
   assert.equal(f.controller.getSnapshot().id, 'restored');
   assert.deepEqual(f.recipes(), [saved, incoming]);
+  assert.deepEqual(f.byId('project-backup-dialog').findAllByType('li').map(item => item.children[0]), [incoming.name]);
   assert.equal(f.controller.getSnapshot().restoredLibraryEpoch, 1);
 });
 
@@ -240,10 +241,10 @@ test('failed native restore preserves local recipes and stays on the current pro
 });
 
 test('recipe storage failure offers a recipes-only retry and preserves intervening additions', async (t) => {
-  const incoming = recipe('백업 조합'),
+  const incoming = recipe('백업 조합'), second = recipe('둘째 조합'),
     extra = recipe('새로 저장한 조합');
   const f = workspace(t, {
-    incoming: [incoming],
+    incoming: [incoming, second],
     afterImport: (values) => values.set(storageKey, JSON.stringify([extra])),
   });
   f.allowWrites(false);
@@ -254,7 +255,8 @@ test('recipe storage failure offers a recipes-only retry and preserves interveni
   assert.match(f.controller.getSnapshot().backupNotice, /저장 공간/);
   f.allowWrites(true);
   await f.click('project-backup-retry');
-  assert.deepEqual(f.recipes(), [extra, incoming]);
+  assert.deepEqual(f.recipes(), [extra, incoming, second]);
+  assert.deepEqual(f.byId('project-backup-dialog').findAllByType('li').map(item => item.children[0]), [incoming.name, second.name]);
   assert.deepEqual(f.calls, [['restore', 'chosen']]);
   assert.equal(f.controller.getSnapshot().restoredLibraryEpoch, 2);
 });

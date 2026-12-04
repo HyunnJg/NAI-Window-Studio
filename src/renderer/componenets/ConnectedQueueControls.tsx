@@ -12,6 +12,7 @@ interface Props {
   queue: GenerationQueueState | undefined;
   disabled: boolean;
   canPrepare: boolean;
+  offline: boolean;
   running: boolean;
   canResume: boolean;
   onSelection: (ids: string[]) => void;
@@ -43,6 +44,7 @@ export default function ConnectedQueueControls({
   queue,
   disabled,
   canPrepare,
+  offline,
   running,
   canResume,
   onSelection,
@@ -63,7 +65,7 @@ export default function ConnectedQueueControls({
   );
   const completed =
     queue?.items.filter((item) => item.status === 'done').length ?? 0;
-  const unsent = queue?.stopped && !running
+  const unsent = queue && !running
     ? queue.items.filter((item) => item.status === 'pending').length
     : 0;
   let status = queue?.stopped ? '중지' : '준비';
@@ -187,11 +189,13 @@ export default function ConnectedQueueControls({
           <button
             type="button"
             data-testid="prepare-live-queue"
+            aria-describedby={offline ? 'offline-queue-hint' : undefined}
             disabled={!canPrepare || !selected.length}
             onClick={onPrepare}
           >
             선택한 씬 반복 생성
           </button>
+          {offline && <p id="offline-queue-hint">반복 생성은 온라인 모드에서 실행할 수 있습니다.</p>}
           <button
             type="button"
             data-testid="resume-live-queue"

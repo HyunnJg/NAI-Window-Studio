@@ -1314,6 +1314,13 @@ app.on('web-contents-created', (_event, contents) => {
         );
         checks.push('light-theme character cards remain readable at390px');
       } else if (phase === 'offline') {
+        for (const id of ['prepare-recipe', 'prepare-live-queue']) {
+          const hint = await evaluate(`(() => {
+            const button = document.querySelector('[data-testid="${id}"]');
+            return button.disabled && document.getElementById(button.getAttribute('aria-describedby'))?.textContent;
+          })()`);
+          assert.match(hint, /온라인 모드/);
+        }
         assert.equal(
           await evaluate(
             "document.querySelector('[data-testid=prepare-generation]').disabled",
@@ -1329,12 +1336,20 @@ app.on('web-contents-created', (_event, contents) => {
         const target = process.env.SDSTUDIO_IMG2IMG_SMOKE === '1' ? listing.value[0] : listing.value.find((p) =>
           p.name.includes('(이번 결과)'),
         );
+        const twin = await evaluate(`window.electron.projects.create({name:${JSON.stringify(target.name)}, selectedSceneId:'scene-1',
+          scenes:[{id:'scene-1',name:'동명 프로젝트',draft:{family:'v5',prompt:'',negativePrompt:'',characters:[],
+          placement:'auto',resolution:'portrait',seedMode:'random',seed:'0',steps:'23',guidance:'7',qualityTags:'standard',ucPreset:'heavy'}}]})`);
+        assert.equal(twin.ok, true);
         await click('[data-testid=project-list]');
         await until(() =>
           evaluate(
             `!!document.querySelector('[data-project-open="${target.id}"]')`,
           ),
         );
+        for (const [id, count] of [[target.id, target.resultCount], [twin.value.project.id, 0]]) {
+          const text = await evaluate(`document.querySelector('[data-project-open="${id}"]').textContent`);
+          assert.ok(text.includes(target.name) && text.includes(`결과 ${count}장`) && text.includes(id.slice(0, 8)));
+        }
         await click(`[data-project-open="${target.id}"]`);
         await until(() =>
           evaluate(
