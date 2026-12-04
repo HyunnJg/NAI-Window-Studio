@@ -42,7 +42,7 @@ export interface LibraryClient {
     id: string | string[],
     deleted: boolean,
   ) => Promise<LibraryReply>;
-  remove: (revision: string, id: string | string[]) => Promise<LibraryReply>;
+  remove: (revision: string, id: string | string[], source?: 'active') => Promise<LibraryReply>;
 }
 export const LIBRARY_LIMITS = Object.freeze({
   bytes: 2 * 1024 * 1024,

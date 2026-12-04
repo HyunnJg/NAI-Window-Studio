@@ -1113,7 +1113,19 @@
 .workspace-manager .library-browser-filters select { width: auto; }
 .library-browser-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; }
 .library-browser-row { display: flex; align-items: center; gap: 8px; margin-block: 4px; }
-.library-browser-row button { flex: 1; text-align: left; overflow-wrap: anywhere; }
+.library-browser-row > button { flex: 1; text-align: left; overflow-wrap: anywhere; }
+.result-card { position: relative; min-width: 0; }
+.result-card > .quick-delete { position: absolute; top: 4px; right: 4px; }
+.quick-delete { flex: none; }
+.result-card .quick-delete-button, .library-browser-row .quick-delete-button {
+  min-width: 28px; min-height: 28px; padding: 2px 6px; line-height: 1;
+  background: var(--pw-panel); color: var(--pw-text);
+}
+.quick-delete small { display: block; max-width: min(32ch, 36vw); overflow-wrap: anywhere; }
+:is(.result-card, .library-browser-row) .quick-delete-button[data-confirming='true'] { background: #952e32; color: white; }
+@media (hover: hover) {
+  :is(.result-card, .library-browser-row):not(:hover):not(:focus-within) .quick-delete-button { opacity: 0; }
+}
 .library-browser button[aria-pressed=true] { border-color: var(--pw-accent); }
 .library-browser-columns section { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) {

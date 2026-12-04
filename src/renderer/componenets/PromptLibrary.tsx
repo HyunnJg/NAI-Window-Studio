@@ -108,7 +108,7 @@ export default function PromptLibrary({
     if (!editorId) return '';
     try {
       return recipesUsingPreset(readRecipeShelf(), editorId)
-        .map(item => item.name + (item.deleted ? ' (휴지통)' : '')).join(', ');
+        .map(item => item.name + (item.deleted ? ' (휴지통)' : ' (사용 중)')).join(', ');
     } catch { return '사용 관계를 읽을 수 없습니다.'; }
   }, [editorId]);
   const blocked = locked || working || !!confirm;
@@ -536,7 +536,7 @@ export default function PromptLibrary({
                     checked={purgeConfirmed}
                     onChange={(e) => setPurgeConfirmed(e.target.checked)}
                   />
-                  이 항목을 영구 삭제합니다.
+                  이 항목을 영구 삭제합니다.{usage && ' 연결된 조합은 촬영·백업 전에 프리셋을 다시 지정해야 합니다.'}
                 </label>
                 <button
                   type="button"

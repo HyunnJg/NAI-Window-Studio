@@ -782,15 +782,21 @@ export class ProjectStore {
     id: string,
     revision: string,
     imageIds: string | string[],
-    deleted: boolean,
+    deleted: boolean | 'remove',
   ): ProjectSnapshot {
     const requested = Array.isArray(imageIds) ? imageIds : [imageIds];
-    projectCheck(typeof deleted === 'boolean' && requested.length > 0 &&
+    projectCheck((typeof deleted === 'boolean' || deleted === 'remove') && requested.length > 0 &&
       requested.length <= PROJECT_LIMITS.results && new Set(requested).size === requested.length);
     requested.forEach(projectId);
     return this.update(id, revision, (current) => {
       const images = new Map(current.images.map((image) => [image.id, image]));
       const ids = new Set(current.trashedImageIds);
+      if (deleted === 'remove') {
+        const removing = new Set(requested);
+        for (const key of removing)
+          projectCheck(images.has(key) && !ids.has(key), 'PROJECT_NOT_FOUND');
+        return { ...current, images: current.images.filter(image => !removing.has(image.id)) };
+      }
       const verifiedSizes = new Map<string, number>();
       let changed = false;
       for (const key of requested) {

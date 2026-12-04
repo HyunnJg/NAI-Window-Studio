@@ -6,7 +6,7 @@ module.exports = async function checkLibraryBrowser({ contents, evaluate, click,
   const actor = library.entries.find(p => p.name === 'Synthetic library character');
   const recipe = { name: 'Browser portrait', styleId: '', characterIds: [actor.id],
     situations: [{ name: 'Portrait', setting: 'garden', emotion: 'smile' }] };
-  await evaluate(`localStorage.setItem('sdstudio.scene-recipes.v2', ${JSON.stringify(JSON.stringify([recipe]))})`);
+  await evaluate(`localStorage.setItem('sdstudio.scene-recipes.v2', ${JSON.stringify(JSON.stringify([recipe, { ...recipe, name: 'Disposable recipe' }]))})`);
   await click('[data-testid=project-list]');
   await click('[data-testid=project-new]');
   const open = () => click('[data-testid=open-prompt-library]');
@@ -26,6 +26,14 @@ module.exports = async function checkLibraryBrowser({ contents, evaluate, click,
   await until(() => evaluate('innerWidth === 390'));
   assert.ok(await evaluate("(()=>{const d=document.querySelector('.workspace-manager');const r=d.getBoundingClientRect();return r.width===innerWidth && r.height===innerHeight && d.scrollWidth<=d.clientWidth})()"));
   win.setContentSize(...previousSize);
+  const quick = name => click(root + ' [aria-label="' + name + ' 바로 삭제"]');
+  const confirm = name => click(root + ' [aria-label="' + name + ' 삭제 확인"]');
+  await quick('인물 ' + actor.name);
+  assert.ok((await evaluate("document.querySelector('.quick-delete small').textContent")).includes(recipe.name));
+  await evaluate("document.activeElement.blur()");
+  await quick('조합 Disposable recipe');
+  await confirm('조합 Disposable recipe');
+  await until(() => evaluate("JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2')).length === 1"));
   await press('인물 ' + actor.name);
   await press(recipe.name, chosen);
   await press('조합 열기', chosen);
@@ -43,6 +51,14 @@ module.exports = async function checkLibraryBrowser({ contents, evaluate, click,
   await mark('인물', actor.name); await mark('조합', recipe.name);
   await press('2개 휴지통으로…');
   assert.ok((await evaluate("document.querySelector('[aria-label=\"자료 정리 확인\"]').textContent")).includes('사용하는 조합: ' + recipe.name));
+  // Force a revision conflict after selection. The recipe commits first; only the preset needs retrying.
+  const other = library.entries.find(p => !p.deleted && p.id !== actor.id);
+  const changeOther = deleted => evaluate("window.electron.promptLibrary.read().then(r => window.electron.promptLibrary.setDeleted(r.value.revision, " + JSON.stringify(other.id) + ", " + deleted + "))");
+  assert.ok((await changeOther(true)).ok);
+  await press('이동 확인');
+  await until(() => evaluate("document.querySelector('.library-browser [role=status]')?.textContent.includes('조합 1개 처리 완료')"));
+  await until(() => evaluate("!!document.querySelector('.library-browser input[type=checkbox]:checked')"));
+  await press('1개 휴지통으로…');
   await press('이동 확인');
   await until(inTrash);
   await press('휴지통');
@@ -59,6 +75,7 @@ module.exports = async function checkLibraryBrowser({ contents, evaluate, click,
   await until(() => evaluate("document.querySelector('.library-browser [role=status]')?.textContent.includes('영구 삭제했습니다')"));
   await click('[data-testid=library-close]');
   assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2'))"), []);
+  assert.ok((await changeOther(false)).ok);
   assert.deepEqual((await evaluate('window.electron.promptLibrary.read()')).value.entries, library.entries);
   await click('[data-testid=project-save]');
   await until(() => evaluate("!!document.querySelector('[aria-label=저장됨]')"));

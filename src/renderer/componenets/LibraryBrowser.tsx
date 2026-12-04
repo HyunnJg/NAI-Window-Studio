@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import QuickDelete from './QuickDelete';
 import type {
   LibraryClient,
   LibrarySnapshot,
@@ -107,12 +108,21 @@ export default function LibraryBrowser({
   }
   const related = (id: string) => (shelf ? recipesUsingPreset(shelf, id) : []);
 
-  async function apply(action: ShelfAction) {
-    if (!ready || !chosen.length) return;
-    const recipeIndices = chosen.flatMap((row) =>
+  function deletionImpact(id: string) {
+    const uses = related(id);
+    const active = uses.filter(r => !r.deleted).map(r => r.name);
+    const trashed = uses.filter(r => r.deleted).map(r => r.name);
+    return [
+      active.length && ('촬영·조합 백업 전에 프리셋을 다시 지정해야 합니다. 사용 중인 조합: ' + active.join(', ')),
+      trashed.length && ('복원 후 프리셋을 다시 지정할 조합: ' + trashed.join(', ')),
+    ].filter(Boolean).join(' ');
+  }
+  async function apply(action: ShelfAction, targets = chosen) {
+    if (!ready || !targets.length) return;
+    const recipeIndices = targets.flatMap((row) =>
       'index' in row ? [row.index] : [],
     );
-    const ids = chosen.flatMap((row) => ('preset' in row ? [row.key] : []));
+    const ids = targets.flatMap((row) => ('preset' in row ? [row.key] : []));
     setBusy(true);
     onBusy(true);
     setNotice('');
@@ -126,8 +136,8 @@ export default function LibraryBrowser({
       }
       if (ids.length) {
         const reply =
-          action === 'purge'
-            ? await client.remove(library!.revision, ids)
+          action === 'purge' || action === 'delete-active'
+            ? await client.remove(library!.revision, ids, action === 'delete-active' ? 'active' : undefined)
             : await client.setDeleted(
                 library!.revision,
                 ids,
@@ -140,17 +150,19 @@ export default function LibraryBrowser({
         setLibrary(reply.value);
         onLibrary(reply.value);
       }
+      resetSelection();
       setNotice(
-        `${chosen.length}개 ${action === 'restore' ? '복원했습니다.' : action === 'purge' ? '영구 삭제했습니다.' : '휴지통으로 옮겼습니다.'}`,
+        `${targets.length}개 ${action === 'restore' ? '복원했습니다.' : action !== 'trash' ? '영구 삭제했습니다.' : '휴지통으로 옮겼습니다.'}`,
       );
     } catch (error) {
       setNotice(
         (recipeCount ? `조합 ${recipeCount}개 처리 완료. ` : '') +
           (error instanceof Error ? error.message : '처리하지 못했습니다.'),
       );
+      setSelection(bulk ? ids : []);
+      setConfirm(undefined);
       setReload((n) => n + 1);
     } finally {
-      resetSelection();
       setFocus('');
       setBusy(false);
       onBusy(false);
@@ -254,6 +266,10 @@ export default function LibraryBrowser({
               >
                 <small>{row.kind}</small> {row.name}
               </button>
+              {!bulk && <QuickDelete key={trash + ':' + row.key + ':' + row.name}
+                name={row.kind + ' ' + row.name} disabled={!ready}
+                warning={'preset' in row ? () => deletionImpact(row.key) : undefined}
+                onDelete={() => void apply(trash ? 'purge' : 'delete-active', [row])} />}
             </div>
           ))}
         </section>
@@ -336,31 +352,30 @@ export default function LibraryBrowser({
               >
                 {chosen.length}개 {trash ? '복원' : '휴지통으로…'}
               </button>
-              {trash && (
-                <button
-                  type="button"
-                  disabled={!ready || !chosen.length}
-                  onClick={() => setConfirm('purge')}
-                >
-                  {chosen.length}개 영구 삭제…
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={!ready || !chosen.length}
+                onClick={() => setConfirm(trash ? 'purge' : 'delete-active')}
+              >
+                {chosen.length}개 영구 삭제…
+              </button>
             </div>
           )}
           {confirm && (
             <section aria-label="자료 정리 확인">
               <h3>
                 {chosen.length}개{' '}
-                {confirm === 'purge' ? '영구 삭제' : '휴지통 이동'}
+                {confirm === 'trash' ? '휴지통 이동' : '영구 삭제'}
               </h3>
-              {confirm === 'purge' && (
+              {confirm !== 'trash' && (
                 <p>영구 삭제한 자료는 복원할 수 없습니다.</p>
               )}
               <ul>
                 {chosen.map((row) => (
                   <li key={row.key}>
                     {row.kind} · {row.name}
-                    {'preset' in row &&
+                    {'preset' in row && confirm !== 'trash' && <p>{deletionImpact(row.key)}</p>}
+                    {'preset' in row && confirm === 'trash' &&
                       related(row.key).length > 0 &&
                       ` — 사용하는 조합: ${related(row.key)
                         .map((r) => r.name)
@@ -380,7 +395,7 @@ export default function LibraryBrowser({
                 disabled={!ready}
                 onClick={() => apply(confirm)}
               >
-                {confirm === 'purge' ? '영구 삭제 확인' : '이동 확인'}
+                {confirm === 'trash' ? '이동 확인' : '영구 삭제 확인'}
               </button>
             </section>
           )}

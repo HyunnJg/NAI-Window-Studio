@@ -1006,7 +1006,7 @@ export default function ConnectedWorkspace({
       setPhase('');
     }
   };
-  const setResultDeleted = async (imageIds: string[], deleted: boolean) => {
+  const setResultDeleted = async (imageIds: string[], deleted: boolean | 'remove') => {
     if (operation.current || locked || !view.id) return '다른 작업이 끝난 뒤 다시 시도하세요.';
     operation.current = true;
     generationEpoch.current += 1;
@@ -1030,7 +1030,7 @@ export default function ConnectedWorkspace({
       if (!reply.ok) throw new ProjectError(reply.code);
       if (!mounted.current || project.getSnapshot().id !== saved.id) return '프로젝트가 변경되었습니다.';
       project.acceptGenerated(reply.value);
-      if (deleted) setLastTrashedImage({ projectId: saved.id!, imageIds });
+      if (deleted === true) setLastTrashedImage({ projectId: saved.id!, imageIds });
       else setLastTrashedImage(previous => previous && {
         ...previous, imageIds: previous.imageIds.filter(key => !imageIds.includes(key)),
       });
@@ -2193,6 +2193,7 @@ export default function ConnectedWorkspace({
             </div>
             <div className="workspace-result-scroll">
               <ConnectedImageHistory
+                onRemove={id => setResultDeleted([id], 'remove')}
                 onBatch={(ids) => setResultDeleted(ids, true)}
                 batchLocked={locked}
                 onConvertPicks={setConversionIds}

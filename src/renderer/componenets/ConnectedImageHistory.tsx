@@ -2,6 +2,7 @@
 /* eslint no-void: off -- Local image loading effects handle fixed UI failures. */
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import QuickDelete from './QuickDelete';
 import type { GenerationClient } from '../../workspaceGeneration';
 import { projectErrorMessage } from '../projects/projectController';
 import type { ProjectClient, ProjectImage } from '../../workspaceProject';
@@ -138,6 +139,7 @@ function Thumbnail({
   );
 }
 interface Props {
+  onRemove?: (id: string) => Promise<string | undefined>;
   onBatch?: (ids: string[]) => Promise<string | undefined>;
   batchLocked?: boolean;
   onConvertPicks?: (ids: string[]) => void;
@@ -164,6 +166,7 @@ interface Props {
   disabled?: boolean;
 }
 export default function ConnectedImageHistory({
+  onRemove = undefined,
   onConvertPicks = undefined,
   onBatch = undefined,
   batchLocked = false,
@@ -671,34 +674,41 @@ export default function ConnectedImageHistory({
           <p className="connected-history-empty">선별한 결과가 없습니다.</p>
         )}
         {projectId &&
-          [...visible].reverse().map((image) => (
-            <Thumbnail
-              key={`${projectId}:${image.id}`}
-              image={image}
-              number={images.indexOf(image) + 1}
-              selected={selected === image.id}
-              selectedURL={selectedURL}
-              load={getLoader(image.id)}
-              queue={queue}
-              marked={picks?.has(image.id)}
-              editingPicks={selecting}
-              onSelect={(pointer) => {
-                if (selecting) {
-                  void changePicks([image.id], !picks?.has(image.id));
-                } else {
-                  onSelect(image.id);
-                  if (pointer)
-                    reviewControls.current?.focus({ preventScroll: true });
-                }
-              }}
-              actionLabel={actionLabel}
-              disabled={
-                disabled ||
-                saving ||
-                (selecting && (writing || !picks || !!pickError))
-              }
-            />
-          ))}
+          [...visible].reverse().map((image) => {
+            const number = images.indexOf(image) + 1;
+            return (
+              <div className="result-card" key={projectId + ':' + image.id}>
+                <Thumbnail
+                  image={image}
+                  number={number}
+                  selected={selected === image.id}
+                  selectedURL={selectedURL}
+                  load={getLoader(image.id)}
+                  queue={queue}
+                  marked={picks?.has(image.id)}
+                  editingPicks={selecting}
+                  onSelect={(pointer) => {
+                    if (selecting) {
+                      void changePicks([image.id], !picks?.has(image.id));
+                    } else {
+                      onSelect(image.id);
+                      if (pointer)
+                        reviewControls.current?.focus({ preventScroll: true });
+                    }
+                  }}
+                  actionLabel={actionLabel}
+                  disabled={
+                    disabled ||
+                    saving ||
+                    (selecting && (writing || !picks || !!pickError))
+                  }
+                />
+                {onRemove && <QuickDelete name={'결과 ' + number}
+                  disabled={disabled || batchLocked || writing || saving}
+                  onDelete={async () => setExportError((await onRemove(image.id)) ?? '')} />}
+              </div>
+            );
+          })}
       </div>
     </>
   );

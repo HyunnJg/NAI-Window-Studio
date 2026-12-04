@@ -270,11 +270,26 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  await click('[data-testid=queue-confirm] button:last-of-type');
  await idle();
 
+ // Cancel one confirmation, then delete only that result without entering the trash.
+ const quick = '.result-card:has([data-image-id="' + sample.images[1].id + '"]) .quick-delete-button';
+ await click(quick);
+ assert.equal(await evaluate("document.querySelector('.quick-delete-button[data-confirming=true]').textContent"), '삭제?');
+ await evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+ assert.equal(await evaluate("!!document.querySelector('.quick-delete-button[data-confirming=true]')"), false);
+ await click(quick);
+ await click(quick);
+ await until(() => evaluate("document.querySelectorAll('[data-image-id]').length === 1"));
+ const direct = (await evaluate("window.electron.projects.open('" + sample.id + "')")).value.project;
+ assert.deepEqual(direct.images.map(image => image.id), [sample.images[0].id]);
+ assert.deepEqual(direct.trashedImageIds, []);
+ assert.equal(requestCount(),2);
+ checks.push('thumbnail confirmation cancels on Escape and removes just the intended cut without trash or another generation');
+
  // Two disposable projects share a name but have different contents.
  const twin = (await evaluate(`window.electron.projects.create(${JSON.stringify({...content, name:sample.name})})`)).value.project;
  await click('[data-testid=project-list]');
  await until(()=>evaluate(`!!document.querySelector('[data-project-trash="${sample.id}"]')`));
- for (const [projectId, count] of [[sample.id, 2], [twin.id, 0]]) {
+ for (const [projectId, count] of [[sample.id, 1], [twin.id, 0]]) {
    const row = await evaluate(`document.querySelector('[data-project-open="${projectId}"]').textContent`);
    assert.ok(row.includes(sample.name) && row.includes('결과 ' + count + '장') && row.includes(projectId.slice(0,8)));
  }

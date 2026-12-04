@@ -193,6 +193,9 @@ test('saved recipes load in the sidebar and are edited only in the manager', (t)
   const confirm = editor().findByProps({ 'aria-label': '조합 삭제 확인' });
   act(() => confirm.findAllByType('button')[1].props.onClick());
   assert.deepEqual(storedNames(), [legacy.name]);
+  assert.deepEqual(readRecipeShelf().trash, []);
+  writeRecipes([...readRecipes(), { ...legacy, name: '아침 촬영' }]);
+  changeRecipeShelf(readRecipeShelf(), [1], 'trash');
   assert.deepEqual(readRecipeShelf().trash.map(r => r.name), ['아침 촬영']);
   writeRecipes([...readRecipes(), { ...legacy, name: '아침 촬영' }]);
   assert.throws(() => changeRecipeShelf(readRecipeShelf(), [0], 'restore'), /이름/);

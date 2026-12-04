@@ -296,7 +296,7 @@ export default function SceneRecipePanel({
         )}
         {deleteName && (
           <div role="group" aria-label="조합 삭제 확인">
-            <p>‘{deleteName}’을 라이브러리 휴지통으로 옮길까요?</p>
+            <p>‘{deleteName}’을 영구 삭제할까요?</p>
             <button type="button" onClick={() => setDeleteName('')}>
               취소
             </button>
@@ -306,7 +306,7 @@ export default function SceneRecipePanel({
                 try {
                   const shelf = readRecipeShelf();
                   const index = shelf.active.findIndex(r => r.name === deleteName);
-                  setSaved(changeRecipeShelf(shelf, [index], 'trash').active);
+                  setSaved(changeRecipeShelf(shelf, [index], 'delete-active').active);
                   setStorageName('');
                   setDeleteName('');
                   setError('');

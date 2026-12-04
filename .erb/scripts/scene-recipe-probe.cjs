@@ -382,7 +382,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   await click('[data-testid=delete-recipe]');
   await click('[aria-label="조합 삭제 확인"] button:last-child');
   const stored = await evaluate(
-    "JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2')).active.map(row => row.name)",
+    "JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2')).map(row => row.name)",
   );
   assert.ok(!stored.includes('Named cuts') && stored.includes('Legacy'));
   await closeEditor();

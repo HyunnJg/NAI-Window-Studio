@@ -41,7 +41,7 @@ export function writeRecipes(active: SceneRecipe[]) {
   writeShelf({ active, trash: readRecipeShelf().trash });
 }
 
-export type ShelfAction = 'trash' | 'restore' | 'purge';
+export type ShelfAction = 'trash' | 'restore' | 'purge' | 'delete-active';
 export function changeRecipeShelf(
   before: RecipeShelf,
   indices: number[],
@@ -49,7 +49,8 @@ export function changeRecipeShelf(
 ) {
   if (JSON.stringify(before) !== JSON.stringify(readRecipeShelf()))
     throw Error('저장 조합이 변경됐습니다. 목록을 새로 읽어 주세요.');
-  const source = action === 'trash' ? before.active : before.trash;
+  const fromActive = action === 'trash' || action === 'delete-active';
+  const source = fromActive ? before.active : before.trash;
   const selected = new Set(indices);
   const moved = source.filter((_, i) => selected.has(i));
   if (!moved.length || moved.length !== selected.size)
@@ -66,8 +67,8 @@ export function changeRecipeShelf(
     }
   }
   const next =
-    action === 'trash'
-      ? { active: remaining, trash: [...before.trash, ...moved] }
+    fromActive
+      ? { active: remaining, trash: action === 'trash' ? [...before.trash, ...moved] : before.trash }
       : {
           active:
             action === 'restore' ? [...before.active, ...moved] : before.active,

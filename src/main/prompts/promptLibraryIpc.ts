@@ -21,8 +21,8 @@ export function registerPromptLibrary(
       id: string | string[],
       deleted: boolean,
     ) => store.setDeleted(revision, id, deleted),
-    'prompt-library-remove': (revision: string, id: string | string[]) =>
-      store.remove(revision, id),
+    'prompt-library-remove': (revision: string, id: string | string[], source?: 'active') =>
+      store.remove(revision, id, source),
   };
   Object.entries(actions).forEach(([channel, action]) =>
     ipc.handle(channel, async (event, ...args): Promise<LibraryReply> => {

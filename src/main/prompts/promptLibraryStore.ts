@@ -261,10 +261,11 @@ export class PromptLibraryStore {
     });
   }
 
-  remove(revision: string, ids: string | string[]) {
+  remove(revision: string, ids: string | string[], source?: 'active') {
+    libraryCheck(source === undefined || source === 'active');
     const targets = this.targets(ids);
     return this.change(revision, (entries) => {
-      libraryCheck(entries.filter(p => p.deleted && targets.has(p.id)).length === targets.size);
+      libraryCheck(entries.filter(p => p.deleted === (source !== 'active') && targets.has(p.id)).length === targets.size);
       entries.splice(0, entries.length, ...entries.filter(p => !targets.has(p.id)));
     });
   }
