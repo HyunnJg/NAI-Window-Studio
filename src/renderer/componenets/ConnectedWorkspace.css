@@ -237,8 +237,18 @@
   font-size: 11px;
   color: var(--pw-muted);
 }
-.connected-project-menu {
-  margin-left: auto;
+.connected-workspace .pw-header .workspace-project-controls {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-width: 0;
+  max-width: 100%;
+}
+.project-name-button {
+  max-width: min(26vw, 220px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .connected-body {
   min-height: 0;

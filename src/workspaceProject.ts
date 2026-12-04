@@ -123,6 +123,8 @@ export interface ResultTrashReport {
   cleanupIncomplete: boolean;
 }
 export interface ProjectListing {
+  modifiedAt?: number;
+  resultCount?: number;
   deleting?: true;
   id: string;
   name?: string;

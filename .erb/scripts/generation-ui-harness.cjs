@@ -303,6 +303,8 @@ app.on('web-contents-created', (_event, contents) => {
         `document.querySelector(${JSON.stringify(selector)}).click()`,
       );
       await pause();
+      if (selector === '[data-testid=project-list]')
+        await until(() => evaluate("!!document.querySelector('[data-testid=project-dialog][open] [data-testid=project-dialog-close]:enabled')"));
     };
     const fill = async (selector, value) => {
       await evaluate(
@@ -899,7 +901,9 @@ app.on('web-contents-created', (_event, contents) => {
           `(()=>{const c=document.querySelector('#live-scene');c.value=${JSON.stringify(changedScene)};c.dispatchEvent(new Event('change',{bubbles:true}));})()`,
         );
         await pause();
+        await click('[data-testid=project-list]');
         await fill('#workspace-project-name', 'renamed synthetic project');
+        await click('[data-testid=project-dialog-close]');
         const originalPrompt = await evaluate(
           "document.querySelector('[data-testid=live-prompt]').value",
         );

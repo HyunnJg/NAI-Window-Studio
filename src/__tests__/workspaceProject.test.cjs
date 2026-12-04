@@ -58,6 +58,8 @@ test('empty list creates no folder; three scenes preserve unfinished input, orde
       id: created.project.id,
       name: created.project.name,
       revision: created.revision,
+      modifiedAt: fs.statSync(f.file(created.project.id)).mtimeMs,
+      resultCount: 0,
     },
   ]);
   if (process.platform !== 'win32')

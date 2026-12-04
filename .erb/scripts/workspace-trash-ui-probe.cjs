@@ -6,7 +6,9 @@ const {BrowserWindow,ipcMain}=require('electron');
 module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestCount})=>{
  const win=BrowserWindow.fromWebContents(contents);win.setContentSize(1400,950);await until(()=>evaluate('innerWidth===1400'));
  assert.equal((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token',false)")).ok,true);
+ await click('[data-testid=project-list]');
  await fill('#workspace-project-name','Synthetic trash (이번 결과)');
+ await click('[data-testid=project-dialog-close]');
  await fill('#live-prompt','synthetic illustration');
  await evaluate("(()=>{const e=document.querySelector('#live-seed-mode');e.value='fixed';e.dispatchEvent(new Event('change',{bubbles:true}));})()");await fill('#live-seed','42');
  const idle=()=>until(()=>evaluate("!document.querySelector('[data-testid=prepare-generation]').disabled"));
@@ -143,7 +145,7 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  checks.push('dirty project trash can be cancelled; explicit discard moves its intact directory, and undo restores/reopens the saved identity');
  await click('[data-testid=project-list]');await until(()=>evaluate(`!!document.querySelector('[data-project-trash="${id}"]')`));await click(`[data-project-trash="${id}"]`);await click(`[data-project-trash-confirm="${id}"]`);
  await until(()=>fs.existsSync(trash));await until(()=>evaluate("!document.querySelector('[data-testid=project-list]').disabled"));await click('[data-testid=project-list]');await click('[data-testid=project-trash-tab]');
- await until(()=>evaluate(`!!document.querySelector('[data-project-restore="${id}"]')`));await click(`[data-project-restore="${id}"]`);await until(()=>!fs.existsSync(trash));
+ await until(()=>evaluate(`!!document.querySelector('[data-project-choice="${id}"]')`));await click(`[data-project-choice="${id}"]`);await click('[data-testid=project-restore-selection]');await until(()=>!fs.existsSync(trash));
  await until(()=>evaluate("!document.querySelector('[data-testid=project-active-tab]').disabled"));await click('[data-testid=project-active-tab]');await until(()=>evaluate(`!!document.querySelector('[data-project-open="${id}"]')`));await click(`[data-project-open="${id}"]`);
  await until(()=>evaluate("document.querySelector('[data-testid=generated-png]')?.naturalWidth===2"));await idle();
  await click('[data-testid=trash-result]');await until(async()=> (await snapshot()).project.trashedImageIds.length===1);await idle();
@@ -268,23 +270,48 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  await click('[data-testid=queue-confirm] button:last-of-type');
  await idle();
 
- // Delete only the disposable scene fixture through the actual trash picker.
+ // Two disposable projects share a name but have different contents.
+ const twin = (await evaluate(`window.electron.projects.create(${JSON.stringify({...content, name:sample.name})})`)).value.project;
  await click('[data-testid=project-list]');
  await until(()=>evaluate(`!!document.querySelector('[data-project-trash="${sample.id}"]')`));
- assert.equal(await evaluate("Array.from(document.querySelectorAll('.project-picker-tools button')).some(b=>b.textContent.trim()==='새 프로젝트')"),false);
+ for (const [projectId, count] of [[sample.id, 2], [twin.id, 0]]) {
+   const row = await evaluate(`document.querySelector('[data-project-open="${projectId}"]').textContent`);
+   assert.ok(row.includes(sample.name) && row.includes('결과 ' + count + '장') && row.includes(projectId.slice(0,8)));
+ }
  await click(`[data-project-trash="${sample.id}"]`);
  await click(`[data-project-trash-confirm="${sample.id}"]`);
  await until(()=>fs.existsSync(path.join(profile,'projects-v1','.trash',sample.id)));
+ if (!await evaluate("document.querySelector('[data-testid=project-dialog]').open")) await click('[data-testid=project-list]');
+ await until(()=>evaluate(`!!document.querySelector('[data-project-trash="${twin.id}"]')`));
+ await click(`[data-project-trash="${twin.id}"]`);
+ await click(`[data-project-trash-confirm="${twin.id}"]`);
+ await until(()=>evaluate(`!document.querySelector('[data-project-open="${twin.id}"]')`));
  await click('[data-testid=project-trash-tab]');
- const purge=`[data-project-purge="${sample.id}"]`, confirmPurge=`[data-project-purge-confirm="${sample.id}"]`;
- await until(()=>evaluate(`!!document.querySelector('${purge}')`));
- await click(purge);
+ const pair = [sample.id, twin.id];
+ const selectBoth = async () => {
+   for (const key of pair) {
+     await until(()=>evaluate(`!!document.querySelector('[data-project-choice="${key}"]')`));
+     await click(`[data-project-choice="${key}"]`);
+   }
+ };
+ await selectBoth();
+ await click('[data-testid=project-restore-selection]');
+ await until(()=>evaluate(`!document.querySelector('[data-project-choice="${twin.id}"]')`));
+ for (const key of pair) {
+   assert.ok(fs.existsSync(path.join(profile,'projects-v1',key,'project.json')));
+   assert.equal((await evaluate(`window.electron.projects.trashProject('${key}')`)).ok,true);
+ }
+ await click('[aria-label="목록 새로 고침"]');
+ await selectBoth();
+ await click('[data-testid=project-purge-selection]');
+ const warning = await evaluate("document.querySelector('.project-delete-check').textContent");
+ assert.ok(warning.includes('2개') && pair.every(key => warning.includes(key.slice(0,8))));
  await click('.project-delete-check button:first-of-type');
- assert.ok(fs.existsSync(path.join(profile,'projects-v1','.trash',sample.id)));
- await click(purge);
- await click(confirmPurge);
- await until(()=>evaluate(`!document.querySelector('${purge}')`));
- assert.equal((await evaluate('window.electron.projects.listTrash()')).value.some(p=>p.id===sample.id),false);
+ assert.ok(pair.every(key => fs.existsSync(path.join(profile,'projects-v1','.trash',key))));
+ await click('[data-testid=project-purge-selection]');
+ await click('[data-testid=project-purge-confirm]');
+ await until(()=>evaluate(`!document.querySelector('[data-project-choice="${twin.id}"]')`));
+ assert.equal((await evaluate('window.electron.projects.listTrash()')).value.some(p=>pair.includes(p.id)),false);
  assert.ok(fs.existsSync(folder));
- checks.push('project picker has one creation entry in toolbar only; cancel preserves the fixture and confirmed purge removes only its trashed project');
+ checks.push('same-name projects show distinct result counts and IDs; both restore together and purge only after reviewing both targets');
 };

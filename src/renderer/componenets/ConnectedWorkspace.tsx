@@ -1252,11 +1252,11 @@ export default function ConnectedWorkspace({
       <header className="pw-header">
         <div className="pw-brand">
           <strong>SDStudio</strong>
-          <span>이미지 작업실</span>
         </div>
         <span className="connected-connection">
           {runtimeOptions.offline ? '오프라인' : '온라인'}
         </span>
+        <WorkspaceProjectControls controller={project} locked={locked} mode="bar" connected />
         <nav aria-label="작업실 화면">
           <button
             type="button"
@@ -1309,12 +1309,6 @@ export default function ConnectedWorkspace({
         <ImageConverter key={view.id} initialIds={conversionIds} projectId={view.id} images={images} scenes={state.scenes} selected={selected}
           onBusyChange={setConverterBusy} onClose={() => setConversionIds(null)} />
       )}
-      <WorkspaceProjectControls
-        controller={project}
-        locked={locked}
-        mode="bar"
-        connected
-      />
       <main className="connected-body">
         <WorkspaceSplitter side="left" />
         <WorkspaceSplitter side="right" />

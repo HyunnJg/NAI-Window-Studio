@@ -254,8 +254,13 @@ exports.checkGallery = async ({
     checks.push(
       '390px editor/canvas switch and sidebar drawer retain reachable fixed Generate with no horizontal overflow',
     );
+    await click('[data-testid=project-list]');
+    await until(() => evaluate("document.querySelector('.project-manager[open]')?.getBoundingClientRect().width === innerWidth"));
+    assert.ok(await evaluate("document.querySelector('.project-manager').scrollWidth <= innerWidth && document.querySelector('[data-testid=project-backup-restore]').checkVisibility()"));
+    await click('[data-testid=project-dialog-close]');
     window.setContentSize(1400, 900);
     await until(() => evaluate('innerWidth===1400'));
+    assert.ok(await evaluate("document.querySelector('[data-testid=project-list]').getBoundingClientRect().bottom >= document.querySelector('[data-testid=open-api-settings]').getBoundingClientRect().top"));
     // Let resize/intersection-triggered reads settle before measuring the copy transition.
     let stable = 0;
     let readCount = allReads.length;
@@ -270,7 +275,9 @@ exports.checkGallery = async ({
       await evaluate('window.electron.projects.list()')
     ).value.map((p) => p.id);
     const copyStart = allReads.length;
+    await click('[data-testid=project-list]');
     await click('[data-testid=project-copy]');
+    await click('[data-testid=project-copy-apply]');
     let copied;
     await until(async () => {
       copied = (await evaluate('window.electron.projects.list()')).value.find(
@@ -297,9 +304,18 @@ exports.checkGallery = async ({
     checks.push(
       'copy keeps image UUIDs but unkeyed gallery prop transition reads only the new project, not cached old project loaders',
     );
+    await click('[data-testid=project-list]');
+    await click('[data-testid=project-copy]');
+    await click('[aria-label="현재 프로젝트 복제"] input[type=checkbox]');
+    await click('[data-testid=project-copy-apply]');
+    await until(() => evaluate("!document.querySelector('.project-manager[open]') && document.querySelector('.connected-history-heading span').textContent.trim()==='0'"));
+    const inputs = (await evaluate('window.electron.projects.list()')).value.find(p => !beforeCopy.includes(p.id) && p.id !== copied.id);
+    assert.deepEqual((await evaluate(`window.electron.projects.open('${inputs.id}')`)).value.project.scenes, fixture.scenes);
+    checks.push('project manager opens at 390px; the desktop toolbar fits one line and an input-only copy retains scenes without results');
     await evaluate(
       "document.querySelector('.workspace-result-scroll').scrollTop=0",
     );
+    await click('[data-testid=project-list]');
     await click('[data-testid=project-new]');
     await until(() => evaluate('window.__layoutURLs.size===0'));
     checks.push(

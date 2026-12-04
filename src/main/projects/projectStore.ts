@@ -385,6 +385,15 @@ export class ProjectStore {
     return { project, revision: hash(bytes) };
   }
 
+  private listing(id: string, folder: string): ProjectListing {
+    const file = path.join(folder, 'project.json');
+    const { project, revision } = this.readSnapshot(id, file, false);
+    return {
+      id, name: project.name, revision, modifiedAt: fs.lstatSync(file).mtimeMs,
+      resultCount: project.images.length,
+    };
+  }
+
   list(): ProjectListing[] {
     return io(() => {
       let root: string;
@@ -402,12 +411,7 @@ export class ProjectStore {
       projectCheck(names.length <= 1000, 'PROJECT_LIMIT');
       return names.map((id) => {
         try {
-          const { project, revision } = this.readSnapshot(
-            id,
-            path.join(this.folder(id), 'project.json'),
-            false,
-          );
-          return { id, name: project.name, revision };
+          return this.listing(id, this.folder(id));
         } catch (error) {
           return {
             id,
@@ -438,12 +442,7 @@ export class ProjectStore {
         try {
           projectId(id);
           if (entry !== id) return { id, deleting: true as const };
-          const { project, revision } = this.readSnapshot(
-            id,
-            path.join(this.directory(['.trash', id]), 'project.json'),
-            false,
-          );
-          return { id, name: project.name, revision };
+          return this.listing(id, this.directory(['.trash', id]));
         } catch (error) {
           return {
             id,

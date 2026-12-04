@@ -251,6 +251,7 @@ export function App() {
         controller={project}
         locked={!!projectView.operation || projectClosing}
         mode="dialogs"
+        connected={!preview}
       />
       {alert && (
         <div className="fixed top-0 left-0 flex justify-center w-full alert-window">

@@ -120,3 +120,29 @@
 .project-row-actions summary { cursor:pointer; padding:8px; }
 .project-delete-check,.workspace-project-dialog .project-list article p { flex-basis:100%; }
 .project-backup-recipe { display: flex; align-items: center; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+.workspace-project-dialog.project-manager {
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  border-radius: 0;
+  padding: clamp(12px, 3vw, 40px);
+}
+.project-manager > * { max-width: 1000px; margin-inline: auto; }
+.project-manager .project-search { display: block; box-sizing: border-box; }
+.project-manager-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.project-manager-actions label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.project-manager-actions input {
+  color: inherit;
+  background: transparent;
+  border: 1px solid #617181;
+  border-radius: 4px;
+  padding: 7px;
+  max-width: 100%;
+}
+.project-manager label, .project-manager li { overflow-wrap: anywhere; }
+.project-manager .project-list label { cursor: pointer; }
+.project-manager .project-list input { margin-right: 8px; }

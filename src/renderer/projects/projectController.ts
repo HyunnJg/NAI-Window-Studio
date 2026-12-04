@@ -316,8 +316,9 @@ export class ProjectController {
   }
 
   closeBackup() {
-    if (!this.state.operation && !this.state.confirm)
-      this.update({ backupDialog: undefined, backupNotice: undefined });
+    if (this.state.operation || this.state.confirm) return;
+    this.update({ backupDialog: undefined, backupNotice: undefined });
+    if (this.state.panel) void this.list(this.state.showTrash);
   }
 
   async chooseBackupRecipes() {
@@ -503,6 +504,7 @@ export class ProjectController {
           : await this.client().create(content, this.state.id);
       this.bind(unwrap(result), baseline);
       this.update({
+        panel: false,
         message: inputOnly
           ? '입력·씬만 새 프로젝트에 저장했습니다. 이전 PNG는 복사하지 않았습니다.'
           : '새 복사본에 저장했습니다. 원본·이력·잠금은 그대로입니다.',
@@ -511,8 +513,8 @@ export class ProjectController {
   }
 
   async list(showTrash = false) {
-    this.update({ panel: true, showTrash, target: '', history: [] });
     return this.execute('목록 읽는 중', async () => {
+      this.update({ panel: true, showTrash, projects: [], target: '', history: [] });
       this.update({
         projects: unwrap(
           await (showTrash ? this.client().listTrash() : this.client().list()),
@@ -623,23 +625,28 @@ export class ProjectController {
     return move();
   }
 
-  async purgeProject(id: string) {
-    return this.execute('영구 삭제 중', async () => {
-      if (!this.state.showTrash) throw new ProjectError('PROJECT_INPUT');
+  async changeTrashedProjects(ids: string[], action: 'restore' | 'purge') {
+    return this.execute(action === 'restore' ? '프로젝트 복원 중' : '영구 삭제 중', async () => {
+      if (!this.state.showTrash || !ids.length) throw new ProjectError('PROJECT_INPUT');
       try {
-        unwrap(await this.client().purgeProject(id, true));
-        if (this.state.lastTrashedProject?.id === id)
-          this.update({ lastTrashedProject: undefined });
+        for (const id of ids) {
+          if (action === 'restore') unwrap(await this.client().restoreProject(id));
+          else unwrap(await this.client().purgeProject(id, true));
+          if (this.state.lastTrashedProject?.id === id)
+            this.update({ lastTrashedProject: undefined });
+        }
       } finally {
         const projects = unwrap(await this.client().listTrash());
         this.update({ projects });
-        if (
-          this.state.lastTrashedProject?.id === id &&
-          !projects.some((entry) => entry.id === id && !entry.deleting)
-        )
+        const last = this.state.lastTrashedProject;
+        if (last && !projects.some((entry) => entry.id === last.id && !entry.deleting))
           this.update({ lastTrashedProject: undefined });
       }
     });
+  }
+
+  async purgeProject(id: string) {
+    return this.changeTrashedProjects([id], 'purge');
   }
 
   async restoreProject(id: string, open = false) {
