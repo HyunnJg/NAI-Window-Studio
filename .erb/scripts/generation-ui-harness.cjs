@@ -480,6 +480,8 @@ app.on('web-contents-created', (_event, contents) => {
         }
       } else if (phase === 'credentials' || phase === 'credentials-reopen') {
         await require('./credential-status-probe.cjs')({phase,evaluate,click,fill,until,checks});
+      } else if (phase === 'saved-recipe-seed' || phase === 'saved-recipe-review') {
+        await require('./saved-recipe-scope-probe.cjs')({phase, evaluate, click, until, checks, requests: () => requests});
       } else if (phase === 'recipe') {
         await require('./scene-recipe-probe.cjs')({evaluate,click,fill,until,checks,requests:()=>requests});
       } else if (phase === 'recipe-reopen') {

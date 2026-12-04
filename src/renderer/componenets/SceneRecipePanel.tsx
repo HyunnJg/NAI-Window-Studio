@@ -4,6 +4,7 @@ import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { PROJECT_LIMITS } from '../../workspaceProject';
 import RecipeAssistant from './RecipeAssistant';
+import RecipeScopePicker from './RecipeScopePicker';
 import RecipeSourceSummary from './RecipeSourceSummary';
 import { characterLimit } from '../../workspaceCatalog';
 import {
@@ -30,6 +31,7 @@ import {
   resolveCutActor,
   SceneRecipe,
   type RecipeReferenceChoice,
+  type RecipeScope,
 } from '../generation/sceneRecipe';
 
 function referenceLabel(choice: RecipeReferenceChoice | undefined) {
@@ -105,8 +107,12 @@ export default function SceneRecipePanel({
       return [];
     }
   });
+  const [selection, setSelection] = useState<{ recipe: SceneRecipe; scope: RecipeScope }>();
+  const isStored = saved.includes(recipe);
+  const scope = isStored && selection?.recipe === recipe ? selection.scope : undefined;
   const [error, setError] = useState('');
   const loadRecipe = (item?: SceneRecipe) => {
+    setSelection(undefined);
     setRecipe(item ?? blankRecipe());
     setStorageName(item?.name ?? '');
     setDeleteName('');
@@ -188,7 +194,7 @@ export default function SceneRecipePanel({
   }
   const start = sourcePrompt ? cutParagraphStart(sourcePrompt) : undefined;
   const hasCuts = recipe.situations.some((row) => row.cutMode);
-  const jobs = recipeJobs(recipe);
+  const jobs = recipeJobs(recipe, scope);
   const count = jobs.length;
   const preview = useMemo(() => {
     if (!count || count > 60) return undefined;
@@ -200,13 +206,14 @@ export default function SceneRecipePanel({
         60,
         () => '',
         sources,
+        scope,
       );
       const added = matchRecipeScenes(sources, scenes).additions.length;
       return { scenes, added };
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [count, recipe, base, presets, sources]);
+  }, [count, recipe, base, presets, sources, scope]);
   const remaining = PROJECT_LIMITS.scenes - sources.length;
   const exceedsCapacity =
     preview?.added !== undefined && preview.added > remaining;
@@ -275,9 +282,8 @@ export default function SceneRecipePanel({
         : '방금 추가한 컷 되돌리기'}
     </button>
   );
-  const includedCuts = recipe.situations.filter(
-    (row) => row.included !== false,
-  );
+  const selectedRows = new Set(jobs.map(job => job.index));
+  const includedCuts = recipe.situations.filter((_, index) => selectedRows.has(index));
   const cutNames = includedCuts
     .slice(0, 3)
     .map((row) => row.name || '이름 없는 컷');
@@ -702,6 +708,8 @@ export default function SceneRecipePanel({
       <h3>조합으로 예약</h3>
       <fieldset disabled={disabled}>
         {recipeSelector}
+        {isStored && <RecipeScopePicker recipe={recipe} presets={visible} scope={scope}
+          onChange={next => setSelection(next ? { recipe, scope: next } : undefined)} />}
         <RecipeSourceSummary label={baseLabel} draft={base.draft} />
         <p>
           포함한 컷 {includedCuts.length}개

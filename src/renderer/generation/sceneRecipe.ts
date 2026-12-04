@@ -132,11 +132,17 @@ export function validRecipe(r: SceneRecipe) {
   );
 }
 
-export function recipeJobs(recipe: SceneRecipe) {
+export interface RecipeScope {
+  characterId?: string;
+  cutIndex?: number;
+}
+
+export function recipeJobs(recipe: SceneRecipe, scope?: RecipeScope) {
   const ids = recipe.characterIds.length ? recipe.characterIds : [''];
-  return ids.flatMap((characterId) =>
+  return ids.filter(id => !scope?.characterId || id === scope.characterId).flatMap((characterId) =>
     recipe.situations.flatMap((row, index) =>
       row.included === false ||
+      (scope?.cutIndex !== undefined && index !== scope.cutIndex) ||
       (row.characterId && row.characterId !== characterId)
         ? []
         : [{ characterId, row, index }],
@@ -222,9 +228,10 @@ export function buildRecipeScenes(
   remaining: number,
   uuid: () => string,
   sources: WorkspaceScene[] = [],
+  scope?: RecipeScope,
 ): WorkspaceScene[] {
   if (!validRecipe(recipe)) throw Error('조합 입력을 확인하세요.');
-  const jobs = recipeJobs(recipe);
+  const jobs = recipeJobs(recipe, scope);
   if (jobs.length > remaining)
     throw Error('프로젝트의 남은 씬 수를 초과합니다.');
   const preset = (id: string, kind: PromptPreset['kind']) => {
