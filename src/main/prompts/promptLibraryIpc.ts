@@ -18,10 +18,10 @@ export function registerPromptLibrary(
     ) => store.save(revision, content, id),
     'prompt-library-deleted': (
       revision: string,
-      id: string,
+      id: string | string[],
       deleted: boolean,
     ) => store.setDeleted(revision, id, deleted),
-    'prompt-library-remove': (revision: string, id: string) =>
+    'prompt-library-remove': (revision: string, id: string | string[]) =>
       store.remove(revision, id),
   };
   Object.entries(actions).forEach(([channel, action]) =>

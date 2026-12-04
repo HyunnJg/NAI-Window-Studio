@@ -4,14 +4,77 @@ import type { SceneRecipe } from './sceneRecipe';
 
 export const storageKey = 'sdstudio.scene-recipes.v2';
 const legacyKey = 'sdstudio.scene-recipes.v1';
+export interface RecipeShelf {
+  active: SceneRecipe[];
+  trash: SceneRecipe[];
+}
 
-export function readRecipes(): SceneRecipe[] {
+export const recipesUsingPreset = (shelf: RecipeShelf, id: string) =>
+  (['active', 'trash'] as const).flatMap((area) =>
+    shelf[area].flatMap((recipe, index) =>
+      recipe.styleId === id || recipe.characterIds.includes(id)
+        ? [{ name: recipe.name, index, deleted: area === 'trash' }]
+        : [],
+    ),
+  );
+
+export function readRecipeShelf(): RecipeShelf {
   const items = JSON.parse(
     localStorage.getItem(storageKey) ?? localStorage.getItem(legacyKey) ?? '[]',
   );
-  if (!Array.isArray(items) || !items.every(validRecipe))
-    throw Error('저장된 조합을 읽을 수 없습니다.');
-  return items;
+  if (Array.isArray(items) && items.every(validRecipe)) return { active: items, trash: [] };
+  if (items?.version === 3 && Array.isArray(items.active) && items.active.every(validRecipe) &&
+      Array.isArray(items.trash) && items.trash.every(validRecipe))
+    return { active: items.active, trash: items.trash };
+  throw Error('저장된 조합을 읽을 수 없습니다.');
+}
+
+export function readRecipes(): SceneRecipe[] {
+  return readRecipeShelf().active;
+}
+
+function writeShelf(shelf: RecipeShelf) {
+  localStorage.setItem(storageKey, JSON.stringify(shelf.trash.length ? {version: 3, ...shelf} : shelf.active));
+}
+
+export function writeRecipes(active: SceneRecipe[]) {
+  writeShelf({ active, trash: readRecipeShelf().trash });
+}
+
+export type ShelfAction = 'trash' | 'restore' | 'purge';
+export function changeRecipeShelf(
+  before: RecipeShelf,
+  indices: number[],
+  action: ShelfAction,
+) {
+  if (JSON.stringify(before) !== JSON.stringify(readRecipeShelf()))
+    throw Error('저장 조합이 변경됐습니다. 목록을 새로 읽어 주세요.');
+  const source = action === 'trash' ? before.active : before.trash;
+  const selected = new Set(indices);
+  const moved = source.filter((_, i) => selected.has(i));
+  if (!moved.length || moved.length !== selected.size)
+    throw Error('선택한 조합을 확인하세요.');
+  const remaining = source.filter((_, i) => !selected.has(i));
+  if (action === 'restore') {
+    const names = new Set(before.active.map((item) => item.name));
+    for (const item of moved) {
+      if (names.has(item.name))
+        throw Error(
+          `‘${item.name}’ 이름이 겹칩니다. 저장 목록에서 그 이름을 비우고 한 개씩 복원하세요.`,
+        );
+      names.add(item.name);
+    }
+  }
+  const next =
+    action === 'trash'
+      ? { active: remaining, trash: [...before.trash, ...moved] }
+      : {
+          active:
+            action === 'restore' ? [...before.active, ...moved] : before.active,
+          trash: remaining,
+        };
+  writeShelf(next);
+  return next;
 }
 
 // JSON objects ignore property order; the order of cuts and characters matters.

@@ -244,22 +244,28 @@ export class PromptLibraryStore {
     });
   }
 
-  setDeleted(revision: string, id: string, deleted: boolean) {
-    libraryId(id);
+  private targets(ids: string | string[]) {
+    const list = Array.isArray(ids) ? ids : [ids];
+    libraryCheck(list.length > 0 && list.length <= LIBRARY_LIMITS.entries);
+    list.forEach(libraryId);
+    return new Set(list);
+  }
+
+  setDeleted(revision: string, ids: string | string[], deleted: boolean) {
+    const targets = this.targets(ids);
     libraryCheck(typeof deleted === 'boolean');
     return this.change(revision, (entries) => {
-      const p = entries.find((entry) => entry.id === id);
-      libraryCheck(p);
-      p.deleted = deleted;
+      const found = entries.filter(entry => targets.has(entry.id));
+      libraryCheck(found.length === targets.size);
+      found.forEach(p => { p.deleted = deleted; });
     });
   }
 
-  remove(revision: string, id: string) {
-    libraryId(id);
+  remove(revision: string, ids: string | string[]) {
+    const targets = this.targets(ids);
     return this.change(revision, (entries) => {
-      const index = entries.findIndex((p) => p.id === id);
-      libraryCheck(index >= 0 && entries[index].deleted);
-      entries.splice(index, 1);
+      libraryCheck(entries.filter(p => p.deleted && targets.has(p.id)).length === targets.size);
+      entries.splice(0, entries.length, ...entries.filter(p => !targets.has(p.id)));
     });
   }
 }

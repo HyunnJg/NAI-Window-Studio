@@ -8,7 +8,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   const select = (selector, value) => evaluate(`(()=>{const input=document.querySelector(${JSON.stringify(selector)});input.value=${JSON.stringify(value)};input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   const waitReady = () => until(() => evaluate("!!document.querySelector('dialog[open] [data-testid=prompt-library] fieldset:enabled')"));
   const close = async () => { await click('[data-testid=library-close]'); await until(() => evaluate("!document.querySelector('[data-testid=prompt-library]')")); };
-  await click('[data-testid=open-prompt-library]'); await waitReady();
+  await click('[data-testid=open-prompt-library]'); await click('[data-testid=manage-tab-presets]'); await waitReady();
   await click('[data-testid=library-new]');
   await fill('[data-testid=library-name]', 'Synthetic library main');
   await fill('[data-testid=library-prompt]', 'synthetic reusable garden');
@@ -72,7 +72,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   assert.deepEqual((await evaluate('window.electron.promptLibrary.read()')).value, savedBeforeQuickApply);
   await click('[data-testid=undo-scene-preset]');
   assert.equal(await evaluate("document.querySelector('#live-prompt').value"), promptBeforeQuickApply);
-  await click('[data-testid=open-prompt-library]'); await waitReady();
+  await click('[data-testid=open-prompt-library]'); await click('[data-testid=manage-tab-presets]'); await waitReady();
   await select('select[aria-label="프리셋 종류"]', 'character');
   await click('[data-testid=library-new]');
   await fill('[data-testid=library-name]', 'Synthetic library character');
@@ -97,7 +97,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   await until(() => evaluate('innerWidth === 390'));
   assert.equal(await evaluate("(()=>{const d=document.querySelector('[data-testid=prompt-library]').closest('dialog');return d.scrollWidth<=d.clientWidth && d.getBoundingClientRect().right<=innerWidth})()"), true);
   await close();
-  await click('[data-testid=open-prompt-library]'); await waitReady();
+  await click('[data-testid=open-prompt-library]'); await click('[data-testid=manage-tab-presets]'); await waitReady();
   assert.equal(await evaluate("!!document.querySelector('[aria-label=\"기존 V3 세션 JSON\"]')"), false);
   await click('[data-testid=library-new]');
   await fill('[data-testid=library-name]', 'Synthetic garden background');
@@ -115,7 +115,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   await click('[data-testid=project-confirm-discard]');
   await until(() => evaluate("document.querySelectorAll('[data-character-id]').length===0"));
   assert.equal(await evaluate("!!document.querySelector('[data-testid=applied-main-preset]')"),false);
-  await click('[data-testid=open-prompt-library]'); await waitReady();
+  await click('[data-testid=open-prompt-library]'); await click('[data-testid=manage-tab-presets]'); await waitReady();
   assert.equal((await evaluate('window.electron.promptLibrary.read()')).value.entries.length, initialEntries + 3);
   await close();
   assert.deepEqual((await evaluate('window.electron.projects.list()')).value.map(p => [p.id, p.revision]), beforeProjects);

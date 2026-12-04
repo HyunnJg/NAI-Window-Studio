@@ -19,7 +19,7 @@ import type { SceneRecipe } from '../generation/sceneRecipe';
 import {
   mergeBackupRecipes,
   readRecipes,
-  storageKey,
+  writeRecipes,
 } from '../generation/savedRecipes';
 
 function restoredSceneName(source: string | undefined, cut: number, seed: number) {
@@ -424,7 +424,7 @@ export class ProjectController {
       const current = readRecipes();
       const merged = mergeBackupRecipes(current, recipes);
       if (merged.length !== current.length)
-        localStorage.setItem(storageKey, JSON.stringify(merged));
+        writeRecipes(merged);
       return true;
     } catch (error) {
       this.update({

@@ -13,7 +13,7 @@ import {
 } from '../../workspaceReference';
 import type { PromptPreset } from '../../promptLibrary';
 import type { WorkspaceScene } from '../preview/workspaceDraft';
-import { readRecipes, storageKey } from '../generation/savedRecipes';
+import { changeRecipeShelf, readRecipeShelf, readRecipes, writeRecipes } from '../generation/savedRecipes';
 import {
   blankRecipe,
   appendSuggestedCuts,
@@ -38,7 +38,12 @@ function referenceLabel(choice: RecipeReferenceChoice | undefined) {
   return `${sceneLabel} · 참조 ${cardNumber} · ${REFERENCE_ROLES[card.role]} · 강도 ${card.strength}`;
 }
 
+export interface RecipeBrowserControls {
+  open: (items: SceneRecipe[], index: number) => void;
+  refresh: (items: SceneRecipe[]) => void;
+}
 export default function SceneRecipePanel({
+  browserControls,
   manage,
   onManage,
   draftReceiver,
@@ -57,6 +62,7 @@ export default function SceneRecipePanel({
   canPrepare,
   onCreate,
 }: {
+  browserControls?: Ref<RecipeBrowserControls>;
   manage: HTMLElement | null;
   onManage: () => void;
   usageReader?: Ref<(token: string) => string[]>;
@@ -96,6 +102,27 @@ export default function SceneRecipePanel({
     }
   });
   const [error, setError] = useState('');
+  const loadRecipe = (item?: SceneRecipe) => {
+    setRecipe(item ?? blankRecipe());
+    setStorageName(item?.name ?? '');
+    setDeleteName('');
+    setEmotions([]);
+    setApplied(undefined);
+    setLoaded(n => n + 1);
+    setError('');
+  };
+  useImperativeHandle(browserControls, () => ({
+    open(items, index) {
+      setSaved(items);
+      loadRecipe(items[index]);
+    },
+    refresh(items) {
+      setSaved(items);
+      const match = items.find(r => r.name === storageName);
+      if (!match) setStorageName('');
+      else if (saved.includes(recipe)) setRecipe(match);
+    },
+  }));
   useImperativeHandle(usageReader, () => (token: string) => {
     const uses = (r: SceneRecipe) => r.situations.some(row => row.setting.includes(token) || row.emotion.includes(token));
     return [...(uses(recipe) ? ['편집 중인 조합'] : []), ...saved.filter(uses).map(r => r.name)];
@@ -198,7 +225,7 @@ export default function SceneRecipePanel({
       }
       const items = readRecipes().filter((r) => r.name !== recipe.name);
       items.push(recipe);
-      localStorage.setItem(storageKey, JSON.stringify(items));
+      writeRecipes(items);
       setSaved(items);
       setStorageName(recipe.name);
       setDeleteName('');
@@ -214,13 +241,7 @@ export default function SceneRecipePanel({
         value={saved.includes(recipe) ? storageName : ''}
         onChange={(e) => {
           const r = saved.find((s) => s.name === e.target.value);
-          setRecipe(r ?? blankRecipe());
-          setStorageName(r?.name ?? '');
-          setDeleteName('');
-          setEmotions([]);
-          setApplied(undefined);
-          setLoaded((n) => n + 1);
-          setError('');
+          loadRecipe(r);
         }}
       >
         <option value="" disabled>
@@ -275,7 +296,7 @@ export default function SceneRecipePanel({
         )}
         {deleteName && (
           <div role="group" aria-label="조합 삭제 확인">
-            <p>‘{deleteName}’을 저장 목록에서 삭제할까요?</p>
+            <p>‘{deleteName}’을 라이브러리 휴지통으로 옮길까요?</p>
             <button type="button" onClick={() => setDeleteName('')}>
               취소
             </button>
@@ -283,11 +304,9 @@ export default function SceneRecipePanel({
               type="button"
               onClick={() => {
                 try {
-                  const next = readRecipes().filter(
-                    (r) => r.name !== deleteName,
-                  );
-                  localStorage.setItem(storageKey, JSON.stringify(next));
-                  setSaved(next);
+                  const shelf = readRecipeShelf();
+                  const index = shelf.active.findIndex(r => r.name === deleteName);
+                  setSaved(changeRecipeShelf(shelf, [index], 'trash').active);
                   setStorageName('');
                   setDeleteName('');
                   setError('');

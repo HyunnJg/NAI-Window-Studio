@@ -56,7 +56,8 @@ import { selectWorkspaceScene } from '../preview/workspaceDraft';
 import { runtimeOptions } from '../runtime';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
 import ImageAnlasBalance from './ImageAnlasBalance';
-import SceneRecipePanel from './SceneRecipePanel';
+import SceneRecipePanel, { type RecipeBrowserControls } from './SceneRecipePanel';
+import LibraryBrowser from './LibraryBrowser';
 import { matchRecipeScenes, sceneOptionLabels } from '../generation/sceneRecipe';
 import type { SceneRecipe } from '../generation/sceneRecipe';
 import ConnectedQueueControls from './ConnectedQueueControls';
@@ -304,6 +305,7 @@ export default function ConnectedWorkspace({
   const presetLeave = useRef<PresetLibraryLeave | null>(null);
   const [recipeHost, setRecipeHost] = useState<HTMLDivElement | null>(null);
   const leaveManager = (next: () => void) => {
+    if (libraryRequest?.tab === 'browse' && libraryBlocking) return;
     if (presetLeave.current) presetLeave.current(next);
     else next();
   };
@@ -312,6 +314,7 @@ export default function ConnectedWorkspace({
   const [presets, setPresets] = useState<PromptPreset[]>([]);
   const recipeUses = useRef<(token: string) => string[]>(null);
   const copyRecipe = useRef<(draft: SceneRecipe) => void>(null);
+  const recipeBrowser = useRef<RecipeBrowserControls>(null);
   const [presetUndo, setPresetUndo] = useState<{
     scene: string;
     epoch: number;
@@ -1270,9 +1273,9 @@ export default function ConnectedWorkspace({
             type="button"
             data-testid="open-prompt-library"
             disabled={locked}
-            onClick={() => setLibraryRequest({ kind: 'main' })}
+            onClick={() => setLibraryRequest({ tab: 'browse', kind: 'main' })}
           >
-            프리셋
+            라이브러리
           </button>
           <button type="button" data-testid="open-wildcards" disabled={locked}
             onClick={() => setLibraryRequest({ tab: 'wildcards', kind: 'main' })}>
@@ -2242,6 +2245,7 @@ export default function ConnectedWorkspace({
             data-testid="sidebar-scroll"
           >
             <SceneRecipePanel
+              browserControls={recipeBrowser}
               key={`${view.inputEpoch}:${view.restoredLibraryEpoch}`}
               manage={recipeHost}
               onManage={() => setLibraryRequest({ tab: 'recipes', kind: 'main' })}
@@ -2433,7 +2437,15 @@ export default function ConnectedWorkspace({
           }
           onClose={() => leaveManager(() => setLibraryRequest(undefined))}
         >
-          {libraryRequest.tab === 'recipes' ? (
+          {libraryRequest.tab === 'browse' ? (
+            <LibraryBrowser client={window.electron.promptLibrary} onLibrary={acceptLibrary}
+              onBusy={setLibraryBlocking} onRecipes={items => recipeBrowser.current?.refresh(items)}
+              onOpenPreset={p => setLibraryRequest({ ...libraryRequest, tab: 'presets', kind: p.kind, initialId: p.id })}
+              onOpenRecipe={(items, index) => {
+                recipeBrowser.current?.open(items, index);
+                setLibraryRequest({ ...libraryRequest, tab: 'recipes' });
+              }} />
+          ) : libraryRequest.tab === 'recipes' ? (
             <div ref={setRecipeHost} />
           ) : libraryRequest.tab === 'wildcards' ? (
             <PromptPiecePanel

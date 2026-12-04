@@ -193,8 +193,10 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   await click('[data-testid=queue-confirm] button:last-of-type');
   await select('[data-testid=scene-recipe] select', ' ');
   await fill('#live-repeats', '1');
+  await until(() => evaluate("!!document.querySelector('[data-testid=open-vibe-editor]:enabled')"));
   await click('[data-testid=open-vibe-editor]');
   const assistant = '[data-testid=recipe-assistant]';
+  await until(() => evaluate("!!document.querySelector('[data-testid=cut-instruction]')"));
   await fill('[data-testid=cut-instruction]', '표정 세 컷, 각 두 장');
   await click(assistant + ' fieldset button');
   await click('.vibe-api-settings summary');
@@ -380,7 +382,7 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   await click('[data-testid=delete-recipe]');
   await click('[aria-label="조합 삭제 확인"] button:last-child');
   const stored = await evaluate(
-    "JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2')).map(row => row.name)",
+    "JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2')).active.map(row => row.name)",
   );
   assert.ok(!stored.includes('Named cuts') && stored.includes('Legacy'));
   await closeEditor();
@@ -485,6 +487,8 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   assert.equal(await evaluate("document.querySelector('#live-prompt').value"), '');
   assert.deepEqual(JSON.parse(require('node:fs').readFileSync(manifest)).images, updated.images);
   assert.equal(requests(), beforeCreation);
+  await click('[data-testid=project-save]');
+  await until(() => evaluate("!!document.querySelector('[aria-label=저장됨]')"));
   checks.push('blank scene and independent copy reopen in the same project without generating images');
 
 };

@@ -186,12 +186,19 @@ test('saved recipes load in the sidebar and are edited only in the manager', (t)
   act(() => byId('manage-recipe').props.onClick());
   assert.equal(name().props.value, '아침 촬영');
   act(() => byId('save-recipe').props.onClick());
-  const storedNames = () => JSON.parse(values.get('sdstudio.scene-recipes.v2')).map((r) => r.name);
+  const { readRecipes, readRecipeShelf, changeRecipeShelf, writeRecipes } = require('../renderer/generation/savedRecipes');
+  const storedNames = () => readRecipes().map(r => r.name);
   assert.deepEqual(storedNames(), [legacy.name, '아침 촬영']);
   act(() => byId('delete-recipe').props.onClick());
   const confirm = editor().findByProps({ 'aria-label': '조합 삭제 확인' });
   act(() => confirm.findAllByType('button')[1].props.onClick());
   assert.deepEqual(storedNames(), [legacy.name]);
+  assert.deepEqual(readRecipeShelf().trash.map(r => r.name), ['아침 촬영']);
+  writeRecipes([...readRecipes(), { ...legacy, name: '아침 촬영' }]);
+  assert.throws(() => changeRecipeShelf(readRecipeShelf(), [0], 'restore'), /이름/);
+  writeRecipes([legacy]);
+  changeRecipeShelf(readRecipeShelf(), [0], 'restore');
+  assert.deepEqual(storedNames(), [legacy.name, '아침 촬영']);
   assert.deepEqual(JSON.parse(values.get('sdstudio.scene-recipes.v1')), [legacy]);
 });
 
