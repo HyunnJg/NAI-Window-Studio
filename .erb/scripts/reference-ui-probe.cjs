@@ -94,6 +94,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   assert.equal(copy.project.version, 5); assert.equal(copy.project.images.length, 1);
   assert.equal((await evaluate(`window.electron.generation.referenceImage('${copied.id}', '${copy.project.selectedSceneId}')`)).ok, true);
   checks.push('queue confirmation includes reference settings/cost; third synthetic response save failure recovers PNG and reference to a new project without a fourth request');
+  await click('[data-testid=project-list]');
   await click('[data-testid=project-new]');
   await until(() => evaluate("!document.querySelector('[data-testid=reference-card]')"));
   await fill('[data-testid=live-prompt]', 'three references');
@@ -113,6 +114,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click('[data-testid=cancel-high-steps]');
   const scratch = await evaluate(`(async()=>{for(const item of (await window.electron.projects.list()).value){const r=await window.electron.projects.open(item.id);if(r.ok && r.value.project.scenes.some(s=>s.draft.additionalReferences?.length===2)) return item.id;}return '';})()`);
   assert.ok(scratch);
+  await click('[data-testid=project-list]');
   await click('[data-testid=project-new]');
   await until(() => evaluate("!document.querySelector('[data-testid=reference-card]')"));
   await click('[data-testid=project-list]');

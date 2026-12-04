@@ -55,6 +55,7 @@ function workspace(
       };
     },
     client: {
+      list: async () => ok([]),
       onBackupProgress(listener) {
         progress = listener;
         return () => { progress = undefined; };
@@ -103,6 +104,7 @@ function workspace(
         React.createElement(Controls, {
           controller,
           mode: 'dialogs',
+          connected: true,
           locked: false,
         }),
       ),
@@ -130,12 +132,13 @@ function workspace(
   };
 }
 
-test('project menu backs up the saved revision with only checked recipes', async (t) => {
+test('project manager backs up the saved revision with only checked recipes', async (t) => {
   const used = recipe('이 프로젝트'),
     unrelated = recipe('다른 프로젝트');
   const f = workspace(t, { saved: [used, unrelated] });
   await f.click('project-save');
   act(() => f.controller.setName('편집한 씬 작업'));
+  await f.click('project-list');
   await f.click('project-backup');
   const checks = f
     .byId('project-backup-dialog')
@@ -160,6 +163,7 @@ test('restore is reachable on first launch, respects unsaved cancel, then opens 
     incoming = recipe('복원');
   const f = workspace(t, { saved: [saved], incoming: [incoming] });
   assert.equal(f.controller.getSnapshot().id, undefined);
+  await f.click('project-list');
   assert.equal(f.byId('project-backup-restore').props.disabled, false);
   act(() => f.controller.setName('새 입력 편집'));
   await f.click('project-backup-restore');

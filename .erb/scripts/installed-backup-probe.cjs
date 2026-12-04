@@ -30,13 +30,14 @@ async function selectFolder(pid, folder) {
 async function exportProject(evaluate, pid, folder) {
   fs.mkdirSync(folder);
   const { wait, click } = workspaceUI(evaluate);
-  await click('.connected-project-menu summary');
+  await click('[data-testid=project-list]');
   await click('[data-testid=project-backup]');
   await wait('document.querySelector("[data-testid=project-backup-dialog] input:checked") !== null');
   await click('[data-testid=project-backup-write]');
   await selectFolder(pid, folder);
   await wait('document.querySelector("#workspace-backup-title")?.textContent === "완료"');
   await click('[data-testid=project-backup-dialog] header button');
+  await click('[data-testid=project-dialog-close]');
   assert.equal(fs.readdirSync(folder).length, 1);
 }
 
@@ -46,7 +47,7 @@ async function restoreProject(evaluate, pid, folder, expected) {
   assert.deepEqual((await evaluate('window.electron.projects.list()')).value, []);
   assert.deepEqual((await evaluate('window.electron.promptLibrary.read()')).value.entries, []);
   assert.equal(await evaluate('localStorage.getItem(' + JSON.stringify(recipeKey) + ')'), null);
-  await click('.connected-project-menu summary');
+  await click('[data-testid=project-list]');
   await click('[data-testid=project-backup-restore]');
   const entries = fs.readdirSync(folder);
   assert.equal(entries.length, 1);

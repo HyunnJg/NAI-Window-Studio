@@ -2,6 +2,28 @@ const { test } = require('node:test'),
   assert = require('node:assert/strict');
 const { ProjectController } = require('../renderer/projects/projectController');
 const { createWorkspaceState } = require('../renderer/preview/workspaceDraft');
+test('a partial project purge refreshes the remaining targets and preserves the dirty editor', async () => {
+  const remaining = new Set(['one', 'two', 'three']);
+  const attempted = [];
+  const f = fixture({
+    listTrash: async () => ({ ok: true, value: [...remaining].map(id => ({ id })) }),
+    purgeProject: async (id, confirmed) => {
+      assert.equal(confirmed, true);
+      attempted.push(id);
+      if (id === 'two') return { ok: false, code: 'PROJECT_IO' };
+      remaining.delete(id);
+      return { ok: true };
+    },
+  });
+  f.edit();
+  await f.controller.list(true);
+  assert.equal(await f.controller.changeTrashedProjects([...remaining], 'purge'), false);
+  assert.deepEqual(attempted, ['one', 'two']);
+  assert.deepEqual(f.controller.getSnapshot().projects.map(p => p.id), ['two', 'three']);
+  assert.equal(f.controller.getSnapshot().error, 'PROJECT_IO');
+  assert.equal(f.controller.dirty(), true);
+});
+
 function fixture(overrides = {}) {
   let workspace = createWorkspaceState(),
     tasks = false,

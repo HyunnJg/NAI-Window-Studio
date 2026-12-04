@@ -123,6 +123,8 @@ export interface ResultTrashReport {
   cleanupIncomplete: boolean;
 }
 export interface ProjectListing {
+  modifiedAt?: number;
+  resultCount?: number;
   deleting?: true;
   id: string;
   name?: string;
@@ -317,7 +319,7 @@ export function projectReferences(
     ...images.flatMap((i) => (i.origin ? [] : [i.draft])),
   ].flatMap(draftAssets);
 }
-export function referenceAssetBytes(project: WorkspaceProject): number {
+export function referenceAssetBytes(project: ProjectContent & { images: ProjectImage[] }): number {
   const sizes = new Map<string, number>();
   for (const r of projectReferences(project, project.images)) {
     for (const [hash, size] of [
@@ -332,6 +334,11 @@ export function referenceAssetBytes(project: WorkspaceProject): number {
     }
   }
   return [...sizes.values()].reduce((n, size) => n + size, 0);
+}
+
+export function copyAssetBytes(content: ProjectContent, images: ProjectImage[]) {
+  const files = new Map(images.map(image => [image.sha256, image.pngBytes]));
+  return referenceAssetBytes({ ...content, images }) + [...files.values()].reduce((sum, bytes) => sum + bytes, 0);
 }
 
 export function remainingProjectBytes(project: WorkspaceProject): number {

@@ -55,6 +55,10 @@ test('picks survive reopening and project restore; each matching result UUID sta
   store.setResultPicks(id, revision, [ids[0]], false);
   assert.deepEqual(store.history(id), history);
   assert.equal(store.open(id).revision, revision);
+  const picksFile = path.join(profile, 'projects-v1', id, 'result-picks.v1.json');
+  const later = new Date(Date.now() + 60_000);
+  fs.utimesSync(picksFile, later, later);
+  assert.equal(store.list()[0].modifiedAt, fs.statSync(picksFile).mtimeMs);
   store.trashProject(id);
   const reopened = new ProjectStore(profile);
   reopened.restoreProject(id);

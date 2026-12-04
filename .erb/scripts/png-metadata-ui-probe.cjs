@@ -221,6 +221,7 @@ module.exports = async ({ contents, evaluate, click, until, checks }) => {
   checks.push(
     'invalid file exposes fixed local error without changing imported/current input',
   );
+  await click('[data-testid=project-list]');
   await click('[data-testid=project-new]');
   await until(() =>
     evaluate("document.querySelector('[data-testid=project-confirm]')?.open"),

@@ -4,8 +4,9 @@ import {
   ProjectController,
   projectErrorMessage,
 } from '../projects/projectController';
-import { isProjectCapacityCode } from '../../workspaceProject';
+import { copyAssetBytes, isProjectCapacityCode } from '../../workspaceProject';
 import WorkspaceBackupDialog from './WorkspaceBackupDialog';
+import ProjectTrashSelection, { projectDetails } from './ProjectTrashSelection';
 import './WorkspaceProjectControls.css';
 
 interface Props {
@@ -26,6 +27,12 @@ export default function WorkspaceProjectControls({
   );
   const [query, setQuery] = useState('');
   const [deleteId, setDeleteId] = useState('');
+  const [copying, setCopying] = useState(false);
+  const [includeResults, setIncludeResults] = useState(true);
+  const copyDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (copying) copyDialog.current?.showModal();
+  }, [copying]);
   useEffect(() => {
     setQuery('');
     setDeleteId('');
@@ -61,28 +68,58 @@ export default function WorkspaceProjectControls({
     if (!state.confirm && confirm.current?.open) confirm.current.close();
   }, [state.confirm]);
   const unavailable = !controller.available();
+  const copyImages = copying && includeResults ? [...state.imageRecords, ...state.trashedImages] : [];
+  const nameInput = (
+    <label htmlFor="workspace-project-name">
+      프로젝트 이름
+      <input
+        id="workspace-project-name"
+        aria-label="프로젝트 이름"
+        value={state.name}
+        maxLength={120}
+        onChange={(e) => controller.setName(e.target.value)}
+        disabled={locked || unavailable}
+      />
+    </label>
+  );
   const extraActions = (
     <>
-      <button
-        type="button"
-        data-testid="project-copy"
-        onClick={() => {
-          controller.copy();
-        }}
-        disabled={locked || unavailable}
-      >
-        결과 포함 복제
-      </button>
-      <button
-        type="button"
-        data-testid="project-input-copy"
-        onClick={() => {
-          controller.copy(true);
-        }}
-        disabled={locked || unavailable}
-      >
-        입력만 복제
-      </button>
+      {connected ? (
+        <button
+          type="button"
+          data-testid="project-copy"
+          disabled={locked || unavailable}
+          onClick={() => {
+            setIncludeResults(true);
+            setCopying(true);
+          }}
+        >
+          현재 프로젝트 복제…
+        </button>
+      ) : (
+        <>
+          <button
+            type="button"
+            data-testid="project-copy"
+            onClick={() => {
+              controller.copy();
+            }}
+            disabled={locked || unavailable}
+          >
+            결과 포함 복제
+          </button>
+          <button
+            type="button"
+            data-testid="project-input-copy"
+            onClick={() => {
+              controller.copy(true);
+            }}
+            disabled={locked || unavailable}
+          >
+            입력만 복제
+          </button>
+        </>
+      )}
       {connected && controller.canBackup() && (
         <button
           type="button"
@@ -113,27 +150,34 @@ export default function WorkspaceProjectControls({
           aria-label="작업실 프로젝트"
           data-testid="project-controls"
         >
-          <button
-            type="button"
-            data-testid="project-new"
-            onClick={() => {
-              controller.newProject();
-            }}
-            disabled={locked}
-          >
-            새 프로젝트
-          </button>
-          <label htmlFor="workspace-project-name">
-            프로젝트{' '}
-            <input
-              id="workspace-project-name"
-              aria-label="프로젝트 이름"
-              value={state.name}
-              maxLength={120}
-              onChange={(e) => controller.setName(e.target.value)}
+          {connected ? (
+            <button
+              type="button"
+              className="project-name-button"
+              data-testid="project-list"
+              aria-label={`${state.name || '새 프로젝트'} · 프로젝트 관리`}
+              title="프로젝트 관리"
+              aria-haspopup="dialog"
               disabled={locked || unavailable}
-            />
-          </label>
+              onClick={() => controller.list()}
+            >
+              {state.name || '새 프로젝트'} ▾
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                data-testid="project-new"
+                onClick={() => {
+                  controller.newProject();
+                }}
+                disabled={locked}
+              >
+                새 프로젝트
+              </button>
+              {nameInput}
+            </>
+          )}
           <strong data-testid="project-dirty">
             {controller.dirty() && '미저장 변경'}
             {!controller.dirty() &&
@@ -150,7 +194,7 @@ export default function WorkspaceProjectControls({
               </span>
             )}
             {state.error && '확인 필요'}
-            {!controller.dirty() && !state.id && '새 프로젝트'}
+            {!connected && !controller.dirty() && !state.id && '새 프로젝트'}
           </strong>
           <button
             type="button"
@@ -162,23 +206,20 @@ export default function WorkspaceProjectControls({
           >
             저장
           </button>
-          <button
-            type="button"
-            data-testid="project-list"
-            onClick={() => {
-              controller.list();
-            }}
-            disabled={locked || unavailable}
-          >
-            프로젝트 열기
-          </button>
-          {connected ? (
-            <details className="connected-menu connected-project-menu">
-              <summary>더 보기</summary>
-              <div>{extraActions}</div>
-            </details>
-          ) : (
-            extraActions
+          {!connected && (
+            <>
+              <button
+                type="button"
+                data-testid="project-list"
+                onClick={() => {
+                  controller.list();
+                }}
+                disabled={locked || unavailable}
+              >
+                프로젝트 열기
+              </button>
+              {extraActions}
+            </>
           )}
           {state.lastTrashedProject && (
             <button
@@ -213,11 +254,15 @@ export default function WorkspaceProjectControls({
               입력만 새 프로젝트로
             </button>
           )}
-          {(!connected || state.error || (state.backupProgress && !state.backupDialog)) && (
+          {(!connected ||
+            state.error ||
+            (state.backupProgress && !state.backupDialog)) && (
             <p role={state.error ? 'alert' : 'status'}>
               {unavailable && '데스크톱에서 사용할 수 있습니다.'}
               {!unavailable && state.error && projectErrorMessage(state.error)}
-              {!unavailable && !state.error && (state.backupProgress ?? state.operation)}
+              {!unavailable &&
+                !state.error &&
+                (state.backupProgress ?? state.operation)}
             </p>
           )}
           {!connected && state.images > 0 && (
@@ -236,9 +281,9 @@ export default function WorkspaceProjectControls({
             <WorkspaceBackupDialog controller={controller} state={state} />
           )}
           <dialog
-            className="workspace-project-dialog"
+            className={`workspace-project-dialog${connected ? ' project-manager' : ''}`}
             ref={panel}
-            aria-label="프로젝트 열기와 복구"
+            aria-label={connected ? '프로젝트 관리' : '프로젝트 열기와 복구'}
             data-testid="project-dialog"
             onCancel={(e) => {
               e.preventDefault();
@@ -246,7 +291,7 @@ export default function WorkspaceProjectControls({
             }}
           >
             <header className="project-picker-header">
-              <h2>프로젝트 열기</h2>
+              <h2>{connected ? '프로젝트 관리' : '프로젝트 열기'}</h2>
               <button
                 type="button"
                 data-testid="project-dialog-close"
@@ -256,6 +301,33 @@ export default function WorkspaceProjectControls({
                 닫기
               </button>
             </header>
+            {connected && (
+              <section
+                className="project-manager-actions"
+                aria-label="현재 작업 프로젝트"
+              >
+                {nameInput}
+                <button
+                  type="button"
+                  disabled={locked || !controller.dirty()}
+                  onClick={async () => {
+                    if (await controller.save())
+                      await controller.list(state.showTrash);
+                  }}
+                >
+                  저장
+                </button>
+                <button
+                  type="button"
+                  data-testid="project-new"
+                  disabled={locked}
+                  onClick={() => controller.newProject()}
+                >
+                  새 프로젝트
+                </button>
+                {extraActions}
+              </section>
+            )}
             <input
               type="search"
               ref={search}
@@ -300,114 +372,134 @@ export default function WorkspaceProjectControls({
                 ↻
               </button>
             </nav>
-            <div className="project-list">
-              {matches.map((p) => (
-                <article key={p.id}>
-                  {state.showTrash ? (
-                    <>
-                      <strong>{label(p)}</strong>{' '}
-                      <small>{p.id.slice(0, 8)}</small>
-                      {!p.deleting && (
-                        <button
-                          type="button"
-                          data-project-restore={p.id}
-                          disabled={locked || !!state.operation}
-                          onClick={() => controller.restoreProject(p.id)}
-                        >
-                          복원
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        data-project-purge={p.id}
-                        disabled={locked || !!state.operation}
-                        onClick={() => setDeleteId(p.id)}
-                      >
-                        {p.deleting ? '삭제 마치기' : '영구 삭제'}
-                      </button>
-                      {deleteId === p.id && (
-                        <div className="project-delete-check">
-                          <span>
-                            이 프로젝트의 이미지·입력·저장 이력을 영구
-                            삭제할까요? 복원할 수 없습니다.
-                          </span>
-                          <button type="button" onClick={() => setDeleteId('')}>
-                            취소
-                          </button>
+            {connected && state.showTrash ? (
+              state.panel && (
+                <ProjectTrashSelection
+                  key={query}
+                  projects={matches}
+                  controller={controller}
+                  locked={locked || !!state.operation}
+                />
+              )
+            ) : (
+              <div className="project-list">
+                {matches.map((p) => (
+                  <article key={p.id}>
+                    {state.showTrash ? (
+                      <>
+                        <strong>{label(p)}</strong>{' '}
+                        <small>{p.id.slice(0, 8)}</small>
+                        {!p.deleting && (
                           <button
                             type="button"
-                            data-project-purge-confirm={p.id}
+                            data-project-restore={p.id}
                             disabled={locked || !!state.operation}
-                            onClick={() => {
-                              setDeleteId('');
-                              controller.purgeProject(p.id);
-                            }}
+                            onClick={() => controller.restoreProject(p.id)}
                           >
-                            영구 삭제
+                            복원
                           </button>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        className="project-open-row"
-                        type="button"
-                        data-project-open={p.id}
-                        onClick={() => controller.open(p.id)}
-                        disabled={!!state.operation}
-                      >
-                        <strong>{label(p)}</strong>
-                        <small>
-                          {p.id === state.id ? '현재 프로젝트 · ' : ''}
-                          {p.id.slice(0, 8)}
-                        </small>
-                      </button>
-                      <details className="project-row-actions">
-                        <summary aria-label={`${label(p)} 관리`}>관리</summary>
+                        )}
                         <button
                           type="button"
-                          data-project-history={p.id}
-                          disabled={!!state.operation}
-                          onClick={() => controller.inspect(p.id)}
-                        >
-                          이력 확인
-                        </button>
-                        <button
-                          type="button"
-                          data-project-trash={p.id}
+                          data-project-purge={p.id}
                           disabled={locked || !!state.operation}
                           onClick={() => setDeleteId(p.id)}
                         >
-                          삭제
+                          {p.deleting ? '삭제 마치기' : '영구 삭제'}
                         </button>
-                      </details>
-                      {deleteId === p.id && (
-                        <div className="project-delete-check">
-                          <span>이 프로젝트를 휴지통으로 옮길까요?</span>
-                          <button type="button" onClick={() => setDeleteId('')}>
-                            취소
+                        {deleteId === p.id && (
+                          <div className="project-delete-check">
+                            <span>
+                              이 프로젝트의 이미지·입력·저장 이력을 영구
+                              삭제할까요? 복원할 수 없습니다.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteId('')}
+                            >
+                              취소
+                            </button>
+                            <button
+                              type="button"
+                              data-project-purge-confirm={p.id}
+                              disabled={locked || !!state.operation}
+                              onClick={() => {
+                                setDeleteId('');
+                                controller.purgeProject(p.id);
+                              }}
+                            >
+                              영구 삭제
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          className="project-open-row"
+                          type="button"
+                          data-project-open={p.id}
+                          onClick={() => controller.open(p.id)}
+                          disabled={!!state.operation}
+                        >
+                          <strong>{label(p)}</strong>
+                          <small>
+                            {p.id === state.id ? '현재 프로젝트 · ' : ''}
+                            {connected ? projectDetails(p) : p.id.slice(0, 8)}
+                          </small>
+                        </button>
+                        <details className="project-row-actions">
+                          <summary aria-label={`${label(p)} 관리`}>
+                            관리
+                          </summary>
+                          <button
+                            type="button"
+                            data-project-history={p.id}
+                            disabled={!!state.operation}
+                            onClick={() => controller.inspect(p.id)}
+                          >
+                            이력 확인
                           </button>
                           <button
                             type="button"
-                            data-project-trash-confirm={p.id}
+                            data-project-trash={p.id}
                             disabled={locked || !!state.operation}
-                            onClick={() => {
-                              setDeleteId('');
-                              controller.trashProject(p.id);
-                            }}
+                            onClick={() => setDeleteId(p.id)}
                           >
-                            휴지통으로 이동
+                            삭제
                           </button>
-                        </div>
-                      )}
-                    </>
-                  )}
-                  {p.error && <p>{projectErrorMessage(p.error)}</p>}
-                </article>
-              ))}
-            </div>
-            {matches.length === 0 && (
+                        </details>
+                        {deleteId === p.id && (
+                          <div className="project-delete-check">
+                            <span>이 프로젝트를 휴지통으로 옮길까요?</span>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteId('')}
+                            >
+                              취소
+                            </button>
+                            <button
+                              type="button"
+                              data-project-trash-confirm={p.id}
+                              disabled={locked || !!state.operation}
+                              onClick={() => {
+                                setDeleteId('');
+                                controller.trashProject(p.id);
+                              }}
+                            >
+                              휴지통으로 이동
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {p.error && <p>{projectErrorMessage(p.error)}</p>}
+                  </article>
+                ))}
+              </div>
+            )}
+            {state.operation && <p role="status">{state.operation}</p>}
+            {!state.operation && matches.length === 0 && (
               <p>{query.trim() ? '검색 결과가 없습니다.' : emptyList}</p>
             )}
             {state.showTrash && (
@@ -440,6 +532,53 @@ export default function WorkspaceProjectControls({
               <p role="alert">{projectErrorMessage(state.error)}</p>
             )}
           </dialog>
+          {copying && (
+            <dialog
+              className="workspace-project-dialog"
+              ref={copyDialog}
+              aria-label="현재 프로젝트 복제"
+              onCancel={(e) => {
+                e.preventDefault();
+                if (!locked) setCopying(false);
+              }}
+            >
+              <h2>현재 프로젝트 복제</h2>
+              <p>{state.name}의 현재 입력과 씬을 새 프로젝트로 복제합니다.</p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={includeResults}
+                  disabled={locked}
+                  onChange={(e) => setIncludeResults(e.target.checked)}
+                />{' '}
+                결과 이미지 포함
+              </label>
+              <p>결과 {copyImages.length}장 · 참조 포함 이미지 약 {Math.ceil(copyAssetBytes(controller.content(), copyImages) / 1024 / 1024).toLocaleString()} MiB</p>
+              {state.error && (
+                <p role="alert">{projectErrorMessage(state.error)}</p>
+              )}
+              <div>
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => setCopying(false)}
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  data-testid="project-copy-apply"
+                  disabled={locked}
+                  onClick={async () => {
+                    if (await controller.copy(!includeResults))
+                      setCopying(false);
+                  }}
+                >
+                  복제하고 열기
+                </button>
+              </div>
+            </dialog>
+          )}
           <dialog
             className="workspace-project-dialog"
             ref={confirm}

@@ -64,7 +64,8 @@ test('ordinary save, append, full copy and chosen history recovery preserve hidd
 test('whole-project trash and restore preserve manifest bytes, PNG and every history file across a fresh store',t=>{
  const f=fixture(t),before=fs.readFileSync(path.join(f.folder,'project.json')), history=f.store.history(f.id);
  f.store.trashProject(f.id);assert.deepEqual(f.store.list(),[]);assert.equal(fs.existsSync(f.folder),false);
- assert.deepEqual(new ProjectStore(f.profile).listTrash(),[{id:f.id,name:f.content.name,revision:f.snapshot.revision}]);
+ assert.deepEqual(new ProjectStore(f.profile).listTrash(),[{id:f.id,name:f.content.name,revision:f.snapshot.revision,
+   modifiedAt:fs.statSync(path.join(f.trash,'project.json')).mtimeMs,resultCount:1}]);
  assert.deepEqual(fs.readFileSync(path.join(f.trash,'project.json')),before);
  assert.deepEqual(fs.readFileSync(path.join(f.trash,'images',f.image.sha256+'.png')),png());
  assert.throws(()=>f.store.generationSnapshot(f.id,f.snapshot.revision),{code:'PROJECT_NOT_FOUND'});

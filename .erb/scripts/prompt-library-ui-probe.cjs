@@ -109,6 +109,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   await close();
   win.setContentSize(1400, 900);
   await until(() => evaluate('innerWidth === 1400'));
+  await click('[data-testid=project-list]');
   await click('[data-testid=project-new]');
   await until(() => evaluate("document.querySelector('[data-testid=project-confirm]')?.open"));
   await click('[data-testid=project-confirm-discard]');
@@ -131,6 +132,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
     await click(`[data-character-enabled="${ids[22]}"]`);
     assert.equal(await evaluate("document.querySelector('[data-testid=prepare-generation]').matches(':disabled')"), false);
     assert.equal(await evaluate(`document.querySelector('[data-character-prompt="${ids[22]}"]').value`), 'synthetic last person');
+    await click('[data-testid=project-list]');
     await click('[data-testid=project-new]'); await until(() => evaluate("document.querySelector('[data-testid=project-confirm]')?.open"));
     await click('[data-testid=project-confirm-discard]'); await until(() => evaluate("document.querySelectorAll('[data-character-id]').length===0"));
     checks.push('22 ready cards plus a waiting card remain generatable; typing the23rd warns and disables Generate, disabling the card restores it without losing text');

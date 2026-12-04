@@ -187,10 +187,13 @@ test('space checks count each physical file once and reopening a restore needs n
   available = required;
   assert.ok(fs.existsSync(f.bundle(duplicate.revision)));
   available = 0;
+  assert.throws(() => f.store.copy(f.id, duplicate.revision, f.content), { code: 'PROJECT_DISK_FULL' });
+  assert.equal(f.store.list().length, 1);
   assert.throws(() => f.dest.restoreBackup(folder, preview.revision), { code: 'PROJECT_DISK_FULL' });
   assert.deepEqual(f.dest.list(), []);
   assert.deepEqual(fs.readdirSync(path.join(f.restoreProfile, 'projects-v1')), []);
   available = required;
+  assert.equal(f.store.copy(f.id, duplicate.revision, f.content).project.images.length, 2);
   const restored = f.dest.restoreBackup(folder, preview.revision);
   available = 0;
   assert.equal(f.dest.restoreBackup(folder, preview.revision).project.id, restored.project.id);
