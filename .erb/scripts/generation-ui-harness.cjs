@@ -464,7 +464,15 @@ app.on('web-contents-created', (_event, contents) => {
         } else {
           assert.equal(saved.workspaceTheme, 'neutral');
           await until(() => evaluate("!!document.querySelector('[data-workspace-theme=neutral]')"));
-          assert.equal(await evaluate("getComputedStyle(document.querySelector('.connected-canvas')).backgroundColor"), 'rgb(69, 69, 69)');
+          const background = selector => evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).backgroundColor`);
+          assert.equal(await background('.connected-canvas'), 'rgb(128, 128, 128)');
+          assert.equal(await background('.connected-empty'), 'rgb(48, 48, 48)');
+          await click('[data-testid=open-api-settings]');
+          assert.equal(await background('[data-testid=nai-auth-dialog][open]'), 'rgb(48, 48, 48)');
+          await click('[data-testid=nai-auth-dialog] header button');
+          await click('[data-testid=project-list]');
+          assert.equal(await background('[data-testid=project-dialog][open]'), 'rgb(48, 48, 48)');
+          await click('[data-testid=project-dialog-close]');
           await click('[data-testid=toggle-workspace-theme]');
           assert.equal(await evaluate("document.querySelector('[data-theme-option=neutral]').getAttribute('aria-pressed')"), 'true');
           await click('[aria-label="테마 선택 닫기"]');

@@ -136,6 +136,13 @@ module.exports = async function exerciseWorkspace(contents) {
   for (const theme of ['light', 'neutral', 'system', 'dark']) {
     await chooseTheme(theme);
     assert.deepEqual(await imageAppearance(), originalAppearance);
+    if (theme === 'neutral' && process.env.SDSTUDIO_SMOKE_NEUTRAL_SCREENSHOT) {
+      const rect = await evaluate(`(() => {
+        const {x, y, width, height} = document.querySelector('.pw-canvas').getBoundingClientRect();
+        return {x: Math.ceil(x), y: Math.ceil(y), width: Math.floor(width), height: Math.floor(height)};
+      })()`);
+      fs.writeFileSync(process.env.SDSTUDIO_SMOKE_NEUTRAL_SCREENSHOT, (await contents.capturePage(rect)).toPNG());
+    }
   }
   await chooseTheme(initialTheme);
   checks.push('all four themes preserve the displayed result image');
