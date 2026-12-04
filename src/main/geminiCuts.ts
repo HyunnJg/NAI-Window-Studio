@@ -365,6 +365,7 @@ export default function registerGeminiCuts(
       } catch {
         return {
           ok: false,
+          ...(controller.signal.aborted ? { cancelled: true as const } : {}),
           message: controller.signal.aborted ? '요청을 취소했습니다.' : message,
         };
       } finally {

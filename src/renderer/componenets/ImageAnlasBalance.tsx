@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ImageBalanceResult, NaiAuthClient } from '../../naiAuth';
+import { useConnectionHistory } from '../auth/connectionHistory';
 
 type BalanceState = ImageBalanceResult | 'loading' | undefined;
 
@@ -21,26 +22,35 @@ function balanceMessage(state: BalanceState) {
   }
 }
 
-export default function ImageAnlasBalance({ client, onOpenAuth }: {
+export default function ImageAnlasBalance({ client, onOpenAuth, checkConnection = false }: {
   client: NaiAuthClient;
   onOpenAuth?: () => void;
+  checkConnection?: boolean;
 }) {
   const [state, setState] = useState<BalanceState>();
+  const history = useConnectionHistory('novelai');
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const showTokenSettings = state && state !== 'loading' && !state.ok &&
     (state.code === 'BALANCE_ACCESS_DENIED' || state.code === 'TOKEN_MISSING');
 
   async function refresh() {
     setState('loading');
-    try {
-      setState(await client.balance());
-    } catch {
-      setState({ ok: false, code: 'NETWORK' });
-    }
+    let reply: ImageBalanceResult;
+    try { reply = await client.balance(); }
+    catch { reply = { ok: false, code: 'NETWORK' }; }
+    if (!mounted.current) return;
+    setState(reply);
+    if (checkConnection && (reply.ok || reply.code !== 'CANCELLED')) history.record(reply.ok);
   }
 
   return <>
+    {checkConnection && <p data-testid="nai-connection-result">{history.label}</p>}
     <button type="button" onClick={refresh} disabled={state === 'loading'} data-testid="image-balance-read">
-      {state === undefined ? '이미지 Anlas 잔액 조회' : '잔액 다시 조회'}
+      {checkConnection ? '연결 확인 · Anlas 잔액 조회' : state === undefined ? '이미지 Anlas 잔액 조회' : '잔액 다시 조회'}
     </button>
     <span role="status" data-testid="image-balance-value">
       {balanceMessage(state)}

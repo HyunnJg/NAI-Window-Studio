@@ -75,15 +75,15 @@ module.exports = async function (contents, offline) {
       `document.querySelector('[data-testid=nai-auth-notice]')?.textContent.includes('앞뒤 공백')`,
     );
     assert.equal(
-      await evaluate(`document.querySelector('#nai-token-input').value`),
-      '',
+      await evaluate(`document.querySelector('#nai-token-input')`),
+      null,
     );
     assert.equal(fs.existsSync(realFile), false);
     assert.match(
       await evaluate(
         `document.querySelector('[data-testid=nai-auth-status]').textContent`,
       ),
-      /이번 실행에만.*서버 인증 미확인/,
+      /••••••••.*이번 실행에만/,
     );
     checks.push(
       'paste trimming is disclosed; token is cleared from input and never written in session mode',
@@ -122,6 +122,8 @@ module.exports = async function (contents, offline) {
     await until(
       `document.querySelector('[data-testid=nai-auth-error]')?.textContent.includes('더 새로운 형식')`,
     );
+    await click('[data-testid=nai-auth-replace]');
+    assert.equal(await evaluate("document.querySelector('#nai-token-input').value"), '');
     await fill('synthetic-replacement');
     await click('[data-testid=nai-auth-save]');
     await until(

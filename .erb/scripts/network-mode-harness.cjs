@@ -217,7 +217,7 @@ app.on('web-contents-created', (_event, contents) => {
           'actual native child reads saved online mode without a mode environment variable',
         );
         await until(
-          `!document.querySelector('[data-testid=nai-auth-save]').matches(':disabled')`,
+          `!!document.querySelector('[data-testid=nai-auth-save]:enabled')`,
         );
         await click('#nai-session');
         await evaluate(

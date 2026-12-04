@@ -16,7 +16,7 @@ export default function useCutRequest() {
     [],
   );
 
-  const run = async (request: CutRequest) => {
+  const run = async (request: CutRequest): Promise<CutResult | undefined> => {
     if (current.current) return;
     const id = crypto.randomUUID();
     current.current = id;
@@ -24,10 +24,16 @@ export default function useCutRequest() {
     setPending(true);
     try {
       const reply = await window.electron.recipeAssistant.suggest(request, id);
-      if (current.current === id) setResult(reply);
+      if (current.current === id) {
+        setResult(reply);
+        return reply;
+      }
     } catch {
-      if (current.current === id)
-        setResult({ ok: false, message: '응답을 받지 못했습니다.' });
+      if (current.current === id) {
+        const failure = { ok: false as const, message: '응답을 받지 못했습니다.' };
+        setResult(failure);
+        return failure;
+      }
     } finally {
       if (current.current === id) {
         current.current = undefined;

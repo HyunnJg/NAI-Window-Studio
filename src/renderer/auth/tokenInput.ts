@@ -11,10 +11,11 @@ export function prepareTokenInput(raw: string) {
 }
 
 export function tokenStatusLabel(status?: NaiTokenStatus): string {
-  if (!status?.configured) return '보관된 토큰 없음';
+  if (!status) return '보관 상태 미확인';
+  if (!status.configured) return '보관된 토큰 없음';
   return status.storage === 'session'
-    ? '이번 실행에만 보관 중 · 서버 인증 미확인'
-    : '저장된 토큰 있음 · 서버 인증 미확인';
+    ? '이번 실행에만 보관 중'
+    : '저장된 토큰 있음 · 이 기기에 암호화해 보관 중';
 }
 
 export function authErrorMessage(code: NaiErrorCode): string {

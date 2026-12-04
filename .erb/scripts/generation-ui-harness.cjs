@@ -40,6 +40,26 @@ if (phase === 'recipe') {
   };
 }
 const profile = process.env.SDSTUDIO_USER_DATA_DIR;
+if (phase === 'credentials') {
+  let modelChecks = 0;
+  global.fetch = async (url, options) => {
+    assert.equal(new URL(url).origin, 'https://generativelanguage.googleapis.com');
+    assert.equal(options.headers['x-goog-api-key'], 'synthetic-key');
+    if (++modelChecks === 2) return new Response(null, {status: 429});
+    return Response.json({candidates: [{finishReason: 'STOP', content: {parts: [
+      {text: JSON.stringify({cuts: [{name:'테스트', setting:'sky', emotion:''}], repeats:0})},
+    ]}}]});
+  };
+  app.once('ready', () => {
+    let balanceChecks = 0;
+    session.defaultSession.fetch = async (url, options) => {
+      assert.equal(url, 'https://image.novelai.net/user/subscription');
+      assert.equal(options.headers.Authorization, 'Bearer synthetic-token');
+      if (++balanceChecks === 2) return new Response(null, {status:403});
+      return Response.json({trainingStepsLeft: {fixedTrainingStepsLeft:12, purchasedTrainingSteps:0}});
+    };
+  });
+}
 const checks = [],
   remote = [],
   errors = [];
@@ -405,6 +425,8 @@ app.on('web-contents-created', (_event, contents) => {
         checks.push('image-only generation sends the chosen strength and noise with its PNG');
       } else if (phase === 'inpaint') {
         await require('./inpaint-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,requestCount:()=>requests});
+      } else if (phase === 'credentials' || phase === 'credentials-reopen') {
+        await require('./credential-status-probe.cjs')({phase,evaluate,click,fill,until,checks});
       } else if (phase === 'recipe') {
         await require('./scene-recipe-probe.cjs')({evaluate,click,fill,until,checks,requests:()=>requests});
       } else if (phase === 'recipe-reopen') {
