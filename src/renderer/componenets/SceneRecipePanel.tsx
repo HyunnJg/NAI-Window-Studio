@@ -87,7 +87,7 @@ export default function SceneRecipePanel({
 }) {
   const repeats = Number(repeatsText);
   const validRepeats = Number.isInteger(repeats) && repeats >= 1 && repeats <= 60;
-  const [recipe, setRecipe] = useState(blankRecipe);
+  const [recipe, setCurrentRecipe] = useState(blankRecipe);
   const [emotions, setEmotions] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(0);
   const panel = useRef<HTMLElement>(null);
@@ -107,12 +107,14 @@ export default function SceneRecipePanel({
       return [];
     }
   });
-  const [selection, setSelection] = useState<{ recipe: SceneRecipe; scope: RecipeScope }>();
+  const [scope, setScope] = useState<RecipeScope>();
   const isStored = saved.includes(recipe);
-  const scope = isStored && selection?.recipe === recipe ? selection.scope : undefined;
   const [error, setError] = useState('');
+  const setRecipe = (next: SceneRecipe) => {
+    setCurrentRecipe(next);
+    setScope(undefined);
+  };
   const loadRecipe = (item?: SceneRecipe) => {
-    setSelection(undefined);
     setRecipe(item ?? blankRecipe());
     setStorageName(item?.name ?? '');
     setDeleteName('');
@@ -129,8 +131,10 @@ export default function SceneRecipePanel({
     refresh(items) {
       setSaved(items);
       const match = items.find(r => r.name === storageName);
-      if (!match) setStorageName('');
-      else if (saved.includes(recipe)) setRecipe(match);
+      if (!match) {
+        setStorageName('');
+        setScope(undefined);
+      } else if (saved.includes(recipe)) setRecipe(match);
     },
   }));
   useImperativeHandle(usageReader, () => (token: string) => {
@@ -317,6 +321,7 @@ export default function SceneRecipePanel({
                   const shelf = readRecipeShelf();
                   const index = shelf.active.findIndex(r => r.name === deleteName);
                   setSaved(changeRecipeShelf(shelf, [index], 'delete-active').active);
+                  setScope(undefined);
                   setStorageName('');
                   setDeleteName('');
                   setError('');
@@ -709,7 +714,7 @@ export default function SceneRecipePanel({
       <fieldset disabled={disabled}>
         {recipeSelector}
         {isStored && <RecipeScopePicker recipe={recipe} presets={visible} scope={scope}
-          onChange={next => setSelection(next ? { recipe, scope: next } : undefined)} />}
+          onChange={setScope} />}
         <RecipeSourceSummary label={baseLabel} draft={base.draft} />
         <p>
           포함한 컷 {includedCuts.length}개
@@ -774,6 +779,7 @@ export default function SceneRecipePanel({
             }
           }}
         >
+          {(scope?.characterId || scope?.cutIndex !== undefined) && '선택 범위 · '}
           {validRepeats && `${count * repeats}장 `}예약 검토
         </button>
         {offline && <p id="offline-recipe-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}

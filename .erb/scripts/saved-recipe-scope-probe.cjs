@@ -46,13 +46,13 @@ module.exports = async ({ phase, evaluate, click, until, checks, requests }) => 
   await click('[data-testid=recipe-scope] summary');
   await select(cut, '2');
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(actor)}).options[1].disabled`), true);
-  assert.equal(await count(), '2장 예약 검토');
+  assert.equal(await count(), '선택 범위 · 2장 예약 검토');
   await select(cut, '');
   await select(actor, recipe.characterIds[0]);
   assert.deepEqual(await evaluate(`Array.from(document.querySelector(${JSON.stringify(cut)}).options, o => o.value)`), ['', '0', '1']);
   await select(cut, '1');
   await click('[data-testid=recipe-scope] summary');
-  assert.equal(await count(), '2장 예약 검토');
+  assert.equal(await count(), '선택 범위 · 2장 예약 검토');
   await click('[data-testid=prepare-recipe]');
   await until(() => evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length === 2"));
   assert.ok(await evaluate("Array.from(document.querySelectorAll('[data-testid=queue-confirm] li')).every(row => row.textContent.includes('red coat · 분노'))"));
@@ -61,6 +61,19 @@ module.exports = async ({ phase, evaluate, click, until, checks, requests }) => 
   await select(sidebar + ' select', ' ');
   await select(sidebar + ' select', recipe.name);
   assert.equal(await count(), '10장 예약 검토');
-  assert.equal(requests(), 0);
   checks.push('direct character and cut choices prepare only their two repetitions; pairs, excluded cuts and saved recipe survive reselection');
+  await click('[data-testid=recipe-scope] summary');
+  await select(cut, '2');
+  await click('[data-testid=manage-recipe]');
+  await click('[data-testid=emotion-cuts] summary');
+  await click('[data-testid=emotion-cuts] input[type=checkbox]');
+  await click('[data-testid=emotion-cuts] button');
+  await click('[data-testid=library-close]');
+  await evaluate(`Array.from(document.querySelectorAll('${sidebar} button'))
+    .find(button => button.textContent.trim() === '방금 추가한 컷 되돌리기').click()`);
+  assert.equal(await count(), '10장 예약 검토');
+  assert.equal(await evaluate("document.querySelector('[data-testid=recipe-scope] summary').textContent"), '이번 예약 범위 · 전체');
+  assert.equal(await evaluate(`localStorage.getItem('${key}')`), stored);
+  assert.equal(requests(), 0);
+  checks.push('undoing an emotion edit returns to the full saved recipe with no previous scope');
 };
