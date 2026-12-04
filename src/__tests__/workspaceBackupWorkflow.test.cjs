@@ -20,8 +20,9 @@ test('portable backup opens in a fresh profile and repeats the same selected rec
   let chosen = archives;
   const source = profile('source');
   const target = profile('target');
+  const secondTarget = profile('multiple-recipes');
   t.after(async () => {
-    await Promise.all([source.store.close(), target.store.close()]);
+    await Promise.all([source.store.close(), target.store.close(), secondTarget.store.close()]);
     fs.rmSync(root, { recursive: true, force: true });
   });
 
@@ -107,6 +108,18 @@ test('portable backup opens in a fresh profile and repeats the same selected rec
     assert.ok(body.length);
     return body;
   }
+  // Restore a second archive in a separate profile before generating changes to the source revision.
+  const alternate = { ...recipe, name: 'evening portrait', situations: [{ name: 'evening', setting: 'sunset', emotion: 'smile' }] };
+  chosen = archives;
+  const multiple = await source.invoke('create', id, next.revision, [recipe, alternate]);
+  assert.equal(multiple.ok, true);
+  chosen = path.join(archives, multiple.value);
+  const inspected = await secondTarget.invoke('inspect');
+  assert.deepEqual(inspected.value.recipes, [recipe, alternate]);
+  const secondCopy = await secondTarget.invoke('restore', inspected.value.ticket);
+  assert.equal(secondCopy.ok, true);
+  assert.deepEqual(secondCopy.value.project.scenes, copy.project.scenes);
+  await generate(secondTarget, secondCopy.value, alternate);
   assert.deepEqual(await generate(target, copy, loadedRecipe), await generate(source, next, recipe));
 });
 

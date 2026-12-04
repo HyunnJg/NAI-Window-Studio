@@ -1045,6 +1045,10 @@
   min-width: 0;
 }
 .workspace-saved-presets > fieldset { gap: .6rem; padding: .6rem; }
+.workspace-saved-presets > fieldset label[for='recipe-repeats'] {
+  grid-template-columns: minmax(0, 1fr) 4.5em;
+  align-items: center;
+}
 .workspace-saved-presets > fieldset label:has(input[type="checkbox"]) {
   display: flex;
   align-items: center;

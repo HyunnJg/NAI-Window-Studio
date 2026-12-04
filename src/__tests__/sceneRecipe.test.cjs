@@ -60,7 +60,7 @@ test('first reference shows workspace scene and card positions while selection f
       sources,
       presets: [actor],
       canPrepare: true,
-      repeats: 1,
+      repeats: '1',
       draftReceiver,
       onReveal() {},
       onRepeats() {},
@@ -165,7 +165,7 @@ test('saved recipes load in the sidebar and are edited only in the manager', (t)
   });
   let renderer, prepared;
   const render = (manage) => React.createElement(Panel, {
-    manage, base, baseLabel: base.name, sources: [base], presets: [], canPrepare: true, repeats: 1,
+    manage, base, baseLabel: base.name, sources: [base], presets: [], canPrepare: true, repeats: '1',
     onManage: () => renderer.update(render(host)),
     onCreate: (rows) => { prepared = rows; },
   });
@@ -173,7 +173,7 @@ test('saved recipes load in the sidebar and are edited only in the manager', (t)
   t.after(() => act(() => renderer.unmount()));
   const byId = (id) => renderer.root.findByProps({ 'data-testid': id });
   const editor = () => byId('scene-recipe-editor');
-  assert.equal(renderer.root.findAllByType('input').length, 0);
+  assert.deepEqual(renderer.root.findAllByType('input').map(input => input.props.id), ['recipe-repeats']);
   act(() => renderer.root.findByType('select').props.onChange({ target: { value: legacy.name } }));
   act(() => byId('prepare-recipe').props.onClick());
   assert.match(prepared[0].draft.prompt, /sunrise/);
@@ -247,7 +247,7 @@ test('a full project can review a reused scene and blocks a new scene before sav
       sources: [...sources],
       presets: [],
       canPrepare: true,
-      repeats: 2,
+      repeats: '2',
     });
   let renderer;
   act(() => {
@@ -311,7 +311,7 @@ test('built-in emotions add editable cuts to a fresh workspace, and only to the 
           presets: [],
           sources: [scene],
           base: scene,
-          repeats: 2,
+          repeats: '2',
           canPrepare: true,
           onCreate: (rows) => {
             result = rows;

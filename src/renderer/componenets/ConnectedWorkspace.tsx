@@ -823,6 +823,10 @@ export default function ConnectedWorkspace({
       showGenerationFailure(error);
     } else setMessage(value.queue?.stopped ? '중지됨' : '완료');
   };
+  const editRepeats = (value: string) => {
+    setRepeats(value);
+    setQueuePlan(undefined);
+  };
   const prepareQueue = async (
     remaining = false,
     selectedIds = availableSceneIds,
@@ -2004,6 +2008,7 @@ export default function ConnectedWorkspace({
                 >
                   확인한 {queuePlan.total}회 실행
                 </button>
+                <p>예약을 변경해도 미전송 목록은 남습니다. 새 예약을 검토하면 새 목록으로 바뀝니다.</p>
                 <button type="button" onClick={cancel}>
                   취소·예약 변경
                 </button>
@@ -2254,7 +2259,8 @@ export default function ConnectedWorkspace({
               presets={presets}
               base={recipeBase}
               baseLabel={selectedSceneLabel}
-              repeats={Number(repeats)}
+              repeats={repeats}
+              offline={runtimeOptions.offline}
               vibeOpen={vibeOpen}
               onVibeClose={() => setVibeOpen(false)}
               onSettings={onOpenAuth}
@@ -2262,10 +2268,7 @@ export default function ConnectedWorkspace({
                 setSidebarOpen(true);
                 setMobilePane('result');
               }}
-              onRepeats={(count) => {
-                setRepeats(String(count));
-                setQueuePlan(undefined);
-              }}
+              onRepeats={editRepeats}
               sources={recipeSources}
               disabled={locked}
               canPrepare={
@@ -2287,6 +2290,8 @@ export default function ConnectedWorkspace({
               }}
             />
             <ConnectedQueueControls
+              reviewing={!!queuePlan && queuePlan.queueId === queue?.id}
+              offline={runtimeOptions.offline}
               scenes={state.scenes}
               selected={availableSceneIds}
               repeats={repeats}
@@ -2311,10 +2316,7 @@ export default function ConnectedWorkspace({
                 setSceneIds(ids);
                 setQueuePlan(undefined);
               }}
-              onRepeats={(value) => {
-                setRepeats(value);
-                setQueuePlan(undefined);
-              }}
+              onRepeats={editRepeats}
               onPrepare={() => prepareQueue()}
               onResume={() => prepareQueue(true)}
               onStop={cancel}

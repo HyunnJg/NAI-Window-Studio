@@ -51,8 +51,9 @@ export default function SceneRecipePanel({
   presets,
   base,
   baseLabel,
-  repeats,
+  repeats: repeatsText,
   onRepeats,
+  offline,
   vibeOpen,
   onVibeClose,
   onSettings,
@@ -72,8 +73,9 @@ export default function SceneRecipePanel({
   baseLabel: string;
   sources: WorkspaceScene[];
   canPrepare: boolean;
-  repeats: number;
-  onRepeats: (count: number) => void;
+  repeats: string;
+  onRepeats: (count: string) => void;
+  offline: boolean;
   vibeOpen: boolean;
   onVibeClose: () => void;
   onSettings: () => void;
@@ -81,6 +83,8 @@ export default function SceneRecipePanel({
   disabled: boolean;
   onCreate: (scenes: WorkspaceScene[]) => void;
 }) {
+  const repeats = Number(repeatsText);
+  const validRepeats = Number.isInteger(repeats) && repeats >= 1 && repeats <= 60;
   const [recipe, setRecipe] = useState(blankRecipe);
   const [emotions, setEmotions] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(0);
@@ -89,8 +93,8 @@ export default function SceneRecipePanel({
   const [applied, setApplied] = useState<{
     before: SceneRecipe;
     after: SceneRecipe;
-    beforeRepeats: number;
-    afterRepeats: number;
+    beforeRepeats: string;
+    afterRepeats: string;
     beforeStorageName?: string;
   }>();
   const [storageName, setStorageName] = useState('');
@@ -131,8 +135,8 @@ export default function SceneRecipePanel({
     setApplied({
       before: recipe,
       after: next,
-      beforeRepeats: repeats,
-      afterRepeats: 1,
+      beforeRepeats: repeatsText,
+      afterRepeats: '1',
       beforeStorageName: storageName,
     });
     setRecipe(next);
@@ -141,7 +145,7 @@ export default function SceneRecipePanel({
     setError('');
     setStorageName('');
     setDeleteName('');
-    onRepeats(1);
+    onRepeats('1');
     onReveal();
     panel.current?.scrollIntoView({ block: 'nearest' });
   });
@@ -261,7 +265,7 @@ export default function SceneRecipePanel({
         setRecipe(applied.before);
         if (applied.beforeStorageName !== undefined)
           setStorageName(applied.beforeStorageName);
-        if (repeats === applied.afterRepeats) onRepeats(applied.beforeRepeats);
+        if (repeatsText === applied.afterRepeats) onRepeats(applied.beforeRepeats);
         setApplied(undefined);
         setError('');
       }}
@@ -473,8 +477,8 @@ export default function SceneRecipePanel({
                   setApplied({
                     before: recipe,
                     after: next,
-                    beforeRepeats: repeats,
-                    afterRepeats: repeats,
+                    beforeRepeats: repeatsText,
+                    afterRepeats: repeatsText,
                   });
                   setRecipe(next);
                   setEmotions([]);
@@ -709,14 +713,19 @@ export default function SceneRecipePanel({
           조합 편집
         </button>
         {undo}
+        <label htmlFor="recipe-repeats">
+          씬마다 생성할 장수
+          <input id="recipe-repeats" type="number" min="1" max="60"
+            value={repeatsText} onChange={(event) => onRepeats(event.target.value)} />
+        </label>
         <p>
-          {count}씬 × {repeats}회 · {count * repeats}장
-          {!missingReference &&
+          {validRepeats ? `${count}씬 × ${repeats}회 · ${count * repeats}장` : '씬마다 1~60 사이의 정수를 입력하세요.'}
+          {validRepeats && !missingReference &&
             refCount > 0 &&
             ` · 참조 추가분 ${REFERENCE_ANLAS * refCount * repeats} Anlas`}
           {missingReference &&
             ' · 찾을 수 없는 참조가 있습니다. 사용할 이미지를 다시 선택하세요.'}
-          {count * repeats > 60 &&
+          {validRepeats && count * repeats > 60 &&
             ' · 한 번에 60장까지 예약할 수 있습니다. 감정·인물 또는 반복 횟수를 줄이세요.'}
         </p>
         {preview?.added !== undefined && (
@@ -730,6 +739,7 @@ export default function SceneRecipePanel({
         )}
         {preview?.error && <p role="alert">{preview.error}</p>}
         <button
+          aria-describedby={offline ? 'offline-recipe-hint' : undefined}
           data-testid="prepare-recipe"
           type="button"
           disabled={
@@ -738,8 +748,7 @@ export default function SceneRecipePanel({
             exceedsCapacity ||
             missingReference ||
             !count ||
-            !Number.isInteger(repeats) ||
-            repeats < 1 ||
+            !validRepeats ||
             count * repeats > 60
           }
           onClick={() => {
@@ -757,8 +766,9 @@ export default function SceneRecipePanel({
             }
           }}
         >
-          {count * repeats}장 예약 검토
+          {validRepeats && `${count * repeats}장 `}예약 검토
         </button>
+        {offline && <p id="offline-recipe-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
         {!manage && error && <p role="alert">{error}</p>}
       </fieldset>
       {manage && createPortal(editor, manage)}
@@ -792,13 +802,13 @@ export default function SceneRecipePanel({
               setApplied({
                 before: recipe,
                 after: next,
-                beforeRepeats: repeats,
-                afterRepeats: plan.repeats || repeats,
+                beforeRepeats: repeatsText,
+                afterRepeats: plan.repeats ? String(plan.repeats) : repeatsText,
               });
               setRecipe(next);
               setError('');
               onReveal();
-              if (plan.repeats) onRepeats(plan.repeats);
+              if (plan.repeats) onRepeats(String(plan.repeats));
             }}
           />,
           document.querySelector('.connected-workspace') ?? document.body,

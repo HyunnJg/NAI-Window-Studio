@@ -88,7 +88,7 @@ type BackupDialog =
   | { kind: 'export'; recipes: SceneRecipe[] }
   | { kind: 'import'; ticket: string; name: string; recipes: SceneRecipe[] }
   | { kind: 'retry'; recipes: SceneRecipe[] }
-  | { kind: 'done'; message: string };
+  | { kind: 'done'; message: string; restoredRecipes?: string[] };
 
 export interface ProjectView {
   inputEpoch: number;
@@ -410,7 +410,8 @@ export class ProjectController {
           backupDialog: complete
             ? {
                 kind: 'done',
-                message: `${result} 촬영 조합 ${backup.recipes.length}개를 복원했습니다.`,
+                message: result,
+                restoredRecipes: backup.recipes.map(recipe => recipe.name),
               }
             : { kind: 'retry', recipes: backup.recipes },
         });
@@ -445,7 +446,7 @@ export class ProjectController {
         this.update({
           restoredLibraryEpoch: this.state.restoredLibraryEpoch + 1,
           backupNotice: undefined,
-          backupDialog: { kind: 'done', message: '촬영 조합을 복원했습니다.' },
+          backupDialog: { kind: 'done', message: '촬영 조합을 다시 저장했습니다.', restoredRecipes: backup.recipes.map(recipe => recipe.name) },
         });
     });
   }

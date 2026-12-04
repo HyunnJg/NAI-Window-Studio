@@ -12,6 +12,8 @@ interface Props {
   queue: GenerationQueueState | undefined;
   disabled: boolean;
   canPrepare: boolean;
+  offline: boolean;
+  reviewing: boolean;
   running: boolean;
   canResume: boolean;
   onSelection: (ids: string[]) => void;
@@ -43,6 +45,8 @@ export default function ConnectedQueueControls({
   queue,
   disabled,
   canPrepare,
+  offline,
+  reviewing,
   running,
   canResume,
   onSelection,
@@ -63,9 +67,10 @@ export default function ConnectedQueueControls({
   );
   const completed =
     queue?.items.filter((item) => item.status === 'done').length ?? 0;
-  const unsent = queue?.stopped && !running
+  const unsent = queue && !running
     ? queue.items.filter((item) => item.status === 'pending').length
     : 0;
+  const pendingLabel = reviewing ? '확인 대기' : labels.pending;
   let status = queue?.stopped ? '중지' : '준비';
   if (running) status = '실행 중';
   if (running && queue?.nextRequestAt) {
@@ -85,7 +90,7 @@ export default function ConnectedQueueControls({
         <strong>반복 생성</strong>
         <span data-testid="live-queue-progress">
           {completed} / {queue?.items.length ?? 0} · {status}
-          {unsent > 0 && ` · 미전송 ${unsent}건`}
+          {unsent > 0 && ` · ${pendingLabel} ${unsent}건`}
         </span>
         {running && (
           <button type="button" data-testid="stop-live-queue" onClick={onStop}>
@@ -187,11 +192,13 @@ export default function ConnectedQueueControls({
           <button
             type="button"
             data-testid="prepare-live-queue"
+            aria-describedby={offline ? 'offline-queue-hint' : undefined}
             disabled={!canPrepare || !selected.length}
             onClick={onPrepare}
           >
             선택한 씬 반복 생성
           </button>
+          {offline && <p id="offline-queue-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
           <button
             type="button"
             data-testid="resume-live-queue"
@@ -207,7 +214,7 @@ export default function ConnectedQueueControls({
               <li key={item.id} data-queue-status={item.status}>
                 <span>
                   {item.sceneName} · {item.repeat}회 · 시드 {item.seed} ·{' '}
-                  {labels[item.status]}
+                  {item.status === 'pending' ? pendingLabel : labels[item.status]}
                 </span>
                 {item.imageId && hasResult(item.imageId) && (
                   <button type="button" onClick={() => onResult(item.imageId!)}>

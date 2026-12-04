@@ -54,6 +54,8 @@ async function restoreProject(evaluate, pid, folder, expected) {
   await selectFolder(pid, path.join(folder, entries[0]));
   await click('[data-testid=project-backup-apply]');
   await wait('document.querySelector("#workspace-backup-title")?.textContent === "완료"');
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-testid=project-backup-dialog] li'), li => li.textContent)"),
+    expected.recipes.map(recipe => recipe.name));
   await click('[data-testid=project-backup-dialog] header button');
   await wait('document.querySelector("#workspace-project-name")?.value === ' + JSON.stringify(expected.project.name));
   const projects = (await evaluate('window.electron.projects.list()')).value;
