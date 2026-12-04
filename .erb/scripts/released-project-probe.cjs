@@ -105,7 +105,7 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
     const opened = await evaluate(`window.electron.projects.open(${id})`);
     assert.deepEqual(opened.value.project, original.project);
     const { selectedSceneId, scenes } = original.project;
-    const content = { name: 'rc.6 작업실에서 저장한 사본', selectedSceneId, scenes };
+    const content = { name: baselineVersion + ' 작업실에서 저장한 사본', selectedSceneId, scenes };
     const copy = await evaluate(`window.electron.projects.copy(${id}, ${JSON.stringify(opened.value.revision)}, ${JSON.stringify(content)})`);
     assert.ok(copy.ok, copy.code);
     const project = copy.value.project;
@@ -131,7 +131,7 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
     await backup.prepareShot(evaluate, expected.recipes[0].name);
     await evaluate('document.querySelector("[data-testid=queue-confirm] > button:last-of-type").click()');
     await backup.workspaceUI(evaluate).wait('!document.querySelector("[data-testid=queue-confirm]")');
-    console.log('Fresh profile opened the rc.6 backup with the same picks, reference and recipe presets and prepared one shot.');
+    console.log('Fresh profile opened the ' + baselineVersion + ' backup with the same picks, reference and recipe presets and prepared one shot.');
     return;
   }
   const id = JSON.stringify(expected.project.id);

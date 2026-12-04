@@ -2,9 +2,9 @@
 
 NovelAI로 여러 씬을 반복 생성하고, 마음에 드는 컷을 선별해 PNG·WebP·JPG나 ZIP으로 저장하는 데스크톱 작업실입니다.
 
-Windows x64용 정식판은 **3.1.12**입니다. Android 화면은 개발용으로 유지합니다. [Windows 3.1.12 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12)
+Windows x64용 정식판은 **3.1.13**입니다. Android 화면은 개발용으로 유지합니다. [Windows 3.1.13 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.13)
 
-공개 rc.6에서 3.1.12로 덮어 설치한 뒤 기존 프로젝트를 열고 선별 컷을 내보내는 흐름을 검증했습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.6)
+정식 3.1.12 사용자는 같은 위치에 덮어 설치해 기존 프로젝트와 저장한 촬영 조합을 이어서 사용할 수 있습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.6)
 
 덮어 설치 후에도 구 세션 JSON과 원본 PNG는 기존 저장 폴더에 남습니다. 포크의 기본 Windows 경로는 `%APPDATA%\SDStudio-HyunnJg\SDStudio`이며, 세션은 `projects`, 생성 이미지는 `outs`에 있습니다.
 
@@ -43,13 +43,13 @@ Windows x64용 정식판은 **3.1.12**입니다. Android 화면은 개발용으�
 
 개인 PC에 설치할 때는 **현재 사용자**를 선택하세요. 기본 경로는 `%LOCALAPPDATA%\Programs\sdstudio-hyunnjg`입니다. 이전 설치를 업데이트할 때는 기존 설치와 같은 사용자 범위와 폴더를 선택하세요.
 
-설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.12 설치본·대응 소스·체크섬](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12)
+설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.13 설치본·대응 소스·체크섬](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.13)
 
 다운로드한 폴더에서 아래 PowerShell 명령을 실행하고, 출력된 해시가 `SHA256SUMS.txt`의 같은 파일명 옆 값과 일치하는지 확인하세요.
 
 ```powershell
-Get-FileHash .\SDStudio-Setup-3.1.12-win-x64.exe -Algorithm SHA256
-Get-FileHash .\SDStudio-corresponding-sources-3.1.12-win-x64.zip -Algorithm SHA256
+Get-FileHash .\SDStudio-Setup-3.1.13-win-x64.exe -Algorithm SHA256
+Get-FileHash .\SDStudio-corresponding-sources-3.1.13-win-x64.zip -Algorithm SHA256
 ```
 
 내장 태그 자동완성은 영문 태그를 기준으로 합니다. 씬과 프리셋에는 한글을 입력하고 저장할 수 있습니다. [소스에서 실행하거나 설치 파일 만들기](docs/DEVELOPMENT.md)

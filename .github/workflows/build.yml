@@ -86,6 +86,6 @@ jobs:
         with:
           name: windows-x64-installer
           path: release/build/candidate
-      - name: Upgrade rc.6, convert its selected cut, restore its backup and prepare the same shot
+      - name: Upgrade stable 3.1.12, convert its selected cut, restore its backup and prepare the same shot
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1
