@@ -112,7 +112,13 @@ test('edited PNGs survive reopen, selection and WebP export; a malformed batch s
       ]),
     code('PROJECT_CONFLICT'),
   );
+  assert.deepEqual(f.store.addEditedCuts(id, reopened.revision, scene, source, 'lineart', [cut]), reopened);
+  assert.throws(() => f.store.addEditedCuts(id, reopened.revision, scene, source, 'colorize', [cut]), code('PROJECT_CONFLICT'));
+  const mixed = { ...cut, id: require('node:crypto').randomUUID() };
+  assert.throws(() => f.store.addEditedCuts(id, reopened.revision, scene, source, 'lineart', [cut, mixed]), code('PROJECT_CONFLICT'));
+  assert.deepEqual(f.store.open(id), reopened);
   const [first, second] = reopened.project.images;
+  assert.equal(second.editNumber, 1);
   assert.deepEqual(first, original.project.images[0]);
   assert.equal(second.sourceId, first.id);
   assert.equal(second.origin, 'edited');

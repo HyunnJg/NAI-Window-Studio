@@ -105,6 +105,7 @@ export interface ImportedImage extends ImageFile {
 }
 export interface EditedImage extends ImageFile {
   origin: 'edited';
+  editNumber?: number;
   tool: EditTool;
   sourceId?: string;
 }
@@ -711,7 +712,9 @@ export function validateWorkspaceProject(value: unknown): WorkspaceProject {
       projectCheck(!ids.has(id));
       ids.add(id);
       if (input.origin === 'edited') {
-        record(input, ['origin', 'tool', 'sceneId', ...(Object.hasOwn(input, 'sourceId') ? ['sourceId'] : [])]);
+        const numbered = Object.hasOwn(input, 'editNumber');
+        record(input, ['origin', 'tool', 'sceneId', ...(numbered ? ['editNumber'] : []), ...(Object.hasOwn(input, 'sourceId') ? ['sourceId'] : [])]);
+        if (numbered) projectCheck(Number.isSafeInteger(input.editNumber) && Number(input.editNumber) > 0);
         projectCheck(Number(v.version) >= 15 && typeof input.tool === 'string' && Object.hasOwn(editToolNames, input.tool));
         localId(input.sceneId);
         if (Object.hasOwn(input, 'sourceId')) projectId(input.sourceId);

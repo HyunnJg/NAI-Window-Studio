@@ -1,5 +1,5 @@
 import type { ProjectImage } from './workspaceProject';
-import { convertedFilename } from './imageConversion';
+import { convertedFilename, filenamePrefix } from './imageConversion';
 
 export interface NamingContext {
   recipe: string;
@@ -26,6 +26,8 @@ export function resultFilenames(
   const result = new Map<string, string>();
   const used = new Set<string>();
   const names = new Map(scenes.map((s) => [s.id, s.name]));
+  const ordinaryCounts = new Map<string, number>();
+  const legacyEditCounts = new Map<string, number>();
   for (const image of images) {
     const context = !image.origin ? image.naming : undefined;
     const scene =
@@ -35,13 +37,21 @@ export function resultFilenames(
     const parts = [prefix];
     if (rule !== 'scene' && context?.number)
       parts.push(String(context.number).padStart(2, '0'), context.situation);
-    const sequence = context ? String(context.shot).padStart(2, '0') : image.id;
-    const stem = convertedFilename(
-      parts.filter(Boolean).join('_') + '.png',
-      'png',
-    )
-      .slice(0, -4)
-      .slice(0, 78);
+    let sequence = context ? String(context.shot).padStart(2, '0') : image.id;
+    if (rule === 'scene') {
+      if (image.origin === 'edited') {
+        const number = image.editNumber ?? (legacyEditCounts.get(image.sceneId) ?? 0) + 1;
+        if (image.editNumber === undefined) legacyEditCounts.set(image.sceneId, number);
+        sequence = '편집_' + String(number).padStart(2, '0');
+      } else {
+        const group = image.origin === 'v3-pick' ? image.sceneId + '/' + image.sourceScene : image.sceneId;
+        const number = context?.shot ?? (ordinaryCounts.get(group) ?? 0) + 1;
+        ordinaryCounts.set(group, Math.max(number, ordinaryCounts.get(group) ?? 0));
+        sequence = String(number).padStart(2, '0');
+      }
+    }
+    // Leave room for the full result ID in case two sanitized names collide.
+    const stem = filenamePrefix(convertedFilename(parts.filter(Boolean).join('_') + '.png', 'png').slice(0, -4), 78, 202);
     let filename = stem + '_' + sequence + '.png';
     if (used.has(filename.toLowerCase()))
       filename = stem + '_' + image.id + '.png';

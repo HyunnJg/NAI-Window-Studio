@@ -116,6 +116,14 @@ export default function PromptField({
             words.length &&
             ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)
           ) {
+            if (event.key === 'Enter') {
+              const el = event.currentTarget;
+              const range = tagAt(el.value, el.selectionStart);
+              if (event.shiftKey || (range && el.value.slice(range.start, range.end) === words[active])) {
+                close();
+                return;
+              }
+            }
             event.preventDefault();
             if (event.key === 'Enter') insert(words[active]);
             else if (event.key === 'Escape') close();

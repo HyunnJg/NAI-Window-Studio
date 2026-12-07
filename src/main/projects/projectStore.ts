@@ -1255,6 +1255,9 @@ export class ProjectStore {
     );
     try {
       return this.update(id, revision, (current, folder) => {
+        // A retry can arrive with the latest revision after another save refreshed the UI.
+        const existingIds = new Set(current.images.map(image => image.id));
+        projectCheck(records.every(record => !existingIds.has(record.id)), 'PROJECT_CONFLICT');
         const source = current.images.find((image) => image.id === sourceId);
         projectCheck(
           sourceId
@@ -1269,7 +1272,11 @@ export class ProjectStore {
             break;
           at++;
         }
-        images.splice(at, 0, ...records);
+        const editNumbers = images.flatMap(image =>
+          image.origin === 'edited' && image.sceneId === sceneId ? [image.editNumber ?? 0] : [],
+        );
+        const previousNumber = Math.max(editNumbers.length, ...editNumbers);
+        images.splice(at, 0, ...records.map((record, index) => ({ ...record, editNumber: previousNumber + index + 1 })));
         const next = { ...current, images, version: 15 as const };
         encode(next);
         this.directory([id, 'images'], true);

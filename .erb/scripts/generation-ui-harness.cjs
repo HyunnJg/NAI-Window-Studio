@@ -425,6 +425,16 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'portrait, ' + word + ', smile');
         await evaluate("document.querySelector('#live-prompt').focus(); document.execCommand('undo')");
         assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'portrait, blu, smile');
+        // A completed tag keeps Enter's native newline, and Shift+Enter also works on partial tags.
+        for (const [typed, shiftKey] of [['1girl', false], ['blu', true]]) {
+          await fill('#live-prompt', typed);
+          await until(() => evaluate("!!document.querySelector('#live-prompt-tags [role=option]')"));
+          if (!shiftKey) assert.equal(await evaluate("document.querySelector('#live-prompt-tags [role=option]').textContent"), typed);
+          assert.equal(await evaluate(`document.querySelector('#live-prompt').dispatchEvent(new KeyboardEvent('keydown', {
+            key:'Enter', shiftKey:${shiftKey}, bubbles:true, cancelable:true
+          }))`), true);
+          assert.equal(await evaluate("document.querySelector('#live-prompt').value"), typed);
+        }
         await fill('#live-prompt', '{red coat|blue coat}');
         await fill('#live-interval', '0');
         await click('[data-testid=prepare-wildcard-shots]');

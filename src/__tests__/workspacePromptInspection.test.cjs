@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { tagAt, inspectWeights } = require('../promptInspection');
 const { resultFilenames } = require('../resultNaming');
+const { convertedFilename } = require('../imageConversion');
 
 test('completing a partial tag replaces only the active tag inside a weighted range', () => {
   const input = 'portrait, 1.5::blue hair ::, smile';
@@ -67,4 +68,27 @@ test('recipe filenames retain the original situation number and handle collision
     resultFilenames([first], [scene], 'recipe').get('a'),
     names.get('a'),
   );
+});
+
+test('adding an edit beside an earlier source leaves existing scene filenames intact', () => {
+  const scenes = [{ id: 's', name: '정원' }];
+  const originals = ['a', 'b'].map(id => ({ id, sceneId: 's' }));
+  const edit = { id: 'e', origin: 'edited', editNumber: 1, sceneId: 's', sourceId: 'b' };
+  const later = { ...edit, id: 'f', sourceId: 'a', editNumber: 2 };
+  const before = resultFilenames([...originals, edit], scenes, 'scene');
+  const after = resultFilenames([originals[0], later, originals[1], edit], scenes, 'scene');
+  assert.deepEqual([...before.values()], ['정원_01.png', '정원_02.png', '정원_편집_01.png']);
+  for (const [id, name] of before) assert.equal(after.get(id), name);
+  assert.equal(after.get('f'), '정원_편집_02.png');
+});
+
+test('emoji survive stem truncation and collision names fit a filesystem component', () => {
+  const scene = { id: 's', name: 'x'.repeat(77) + '🎨' };
+  const img = { id: 'cut', sceneId: 's' };
+  const named = resultFilenames([img], [scene], 'scene').get('cut');
+  assert.equal(named, 'x'.repeat(77) + '_01.png');
+  assert.equal(convertedFilename('x'.repeat(119) + '🎨.png', 'webp'), 'x'.repeat(119) + '.webp');
+  const filename = convertedFilename('🌸'.repeat(120) + '.png', 'webp', 640);
+  assert.ok(Buffer.byteLength(filename) <= 255);
+  assert.equal(Buffer.from(filename).toString(), filename);
 });
