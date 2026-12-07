@@ -74,6 +74,29 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  fresh-start-menu:
+    needs: desktop
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v6
+        with:
+          name: windows-x64-installer
+          path: candidate
+      - name: Check the shell icon after a fresh per-user installation
+        shell: pwsh
+        run: |
+          $build = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).build
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs/sdstudio-hyunnjg'
+          if (Test-Path -LiteralPath $folder) { throw 'Expected a fresh installation directory' }
+          $setup = @(Get-ChildItem -LiteralPath candidate -Filter '*.exe' -File)
+          if ($setup.Count -ne 1) { throw 'Expected one Windows installer' }
+          $process = Start-Process -FilePath $setup[0].FullName -ArgumentList '/S','/currentuser' -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Setup failed ($($process.ExitCode))" }
+          $exe = Join-Path $folder ($build.win.executableName + '.exe')
+          if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installed executable missing' }
+          & ./.erb/scripts/windows-start-menu-check.ps1 -Executable $exe
+
   released-project-upgrade:
     needs: desktop
     runs-on: windows-2025
