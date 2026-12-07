@@ -96,6 +96,8 @@ jobs:
           $exe = Join-Path $folder ($build.win.executableName + '.exe')
           if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installed executable missing' }
           & ./.erb/scripts/windows-start-menu-check.ps1 -Executable $exe
+          powershell.exe -NoProfile -NonInteractive -File ./.erb/scripts/windows-start-menu-check.ps1 -Executable $exe
+          if ($LASTEXITCODE -ne 0) { throw 'Windows PowerShell 5.1 shortcut check failed' }
 
   released-project-upgrade:
     needs: desktop
