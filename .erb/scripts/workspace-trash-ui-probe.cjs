@@ -238,7 +238,12 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  await click(`[data-project-open="${sample.id}"]`);
  await until(()=>evaluate("document.querySelector('.gallery-export button[aria-pressed]')?.textContent.includes('(2)')"));
  await click('.gallery-export button[aria-pressed]');
- await evaluate("(()=>{const el=document.querySelector('.gallery-export select');el.value='synthetic-other';el.dispatchEvent(new Event('change',{bubbles:true}));})()");
+ const filterScene = value => evaluate(`(() => {
+   const select = document.querySelector('select[aria-label="선별할 씬"]');
+   select.value = ${JSON.stringify(value)};
+   select.dispatchEvent(new Event('change', {bubbles: true}));
+ })()`);
+ await filterScene('synthetic-other');
  await until(()=>evaluate("document.querySelectorAll('[data-image-id]').length===1"));
  assert.equal(await evaluate("document.querySelector('[data-testid=gallery-save]').textContent"),'PNG 저장');
  const singleDir=fs.mkdtempSync(path.join(require('os').tmpdir(),'sdstudio-pick-scope-'));
@@ -259,7 +264,7 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  assert.equal(await evaluate(`document.querySelector('${missingButton}').disabled`),true);
  await click(`[data-image-id="${sample.images[1].id}"]`);
  await until(()=>evaluate(`!document.querySelector('${missingButton}').disabled`));
- await evaluate("(()=>{const el=document.querySelector('.gallery-export select');el.value='';el.dispatchEvent(new Event('change',{bubbles:true}));})()");
+ await filterScene('');
  await fill('#live-repeats','2');
  await click(missingButton);
  await until(()=>evaluate("!!document.querySelector('[data-testid=queue-confirm]')"));
@@ -296,7 +301,8 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  await click(`[data-project-trash="${sample.id}"]`);
  await click(`[data-project-trash-confirm="${sample.id}"]`);
  await until(()=>fs.existsSync(path.join(profile,'projects-v1','.trash',sample.id)));
- if (!await evaluate("document.querySelector('[data-testid=project-dialog]').open")) await click('[data-testid=project-list]');
+ await until(() => evaluate("!!document.querySelector('[data-testid=project-list]:enabled') && !document.querySelector('[data-testid=project-dialog][open]')"));
+ await click('[data-testid=project-list]');
  await until(()=>evaluate(`!!document.querySelector('[data-project-trash="${twin.id}"]')`));
  await click(`[data-project-trash="${twin.id}"]`);
  await click(`[data-project-trash-confirm="${twin.id}"]`);

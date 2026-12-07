@@ -201,7 +201,7 @@ export default function registerResultExport(
             projectCheck(visible.length === ids.length, 'PROJECT_NOT_FOUND');
             if (options && typeof options === 'object' && 'format' in options && options.format === 'named') {
               projectCheck(Object.keys(options).length === 2 && 'rule' in options && validNameRule(options.rule) && options.rule !== 'default');
-              const names = resultFilenames(project.images.filter(image => !hidden.has(image.id)), project.scenes, options.rule as Exclude<NameRule,'default'>);
+              const names = resultFilenames(project.images, project.scenes, options.rule as Exclude<NameRule,'default'>);
               return {images: visible, game: undefined, names};
             }
             const game = gameOptions(

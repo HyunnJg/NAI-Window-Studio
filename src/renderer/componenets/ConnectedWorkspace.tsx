@@ -1324,7 +1324,7 @@ export default function ConnectedWorkspace({
         </nav>
       </header>
       {conversionIds && (
-        <ImageConverter key={view.id} initialIds={conversionIds} projectId={view.id} images={images} scenes={state.scenes} selected={selected}
+        <ImageConverter key={view.id} exportNameSource={view.exportNameSource} initialIds={conversionIds} projectId={view.id} images={images} scenes={state.scenes} selected={selected}
           onBusyChange={setConverterBusy} onClose={() => setConversionIds(null)} />
       )}
       <main className="connected-body">
@@ -2202,6 +2202,7 @@ export default function ConnectedWorkspace({
             )}
             <div className="workspace-result-scroll">
               <ConnectedImageHistory
+                exportNameSource={view.exportNameSource}
                 trashButton={
                   <button
                     type="button"

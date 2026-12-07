@@ -1,6 +1,11 @@
 import type { ProjectImage } from './workspaceProject';
 import { convertedFilename, filenamePrefix } from './imageConversion';
 
+export interface ResultNameSource {
+  images: readonly ProjectImage[];
+  scenes: readonly { id: string; name: string }[];
+}
+
 export interface NamingContext {
   recipe: string;
   preset: string;
@@ -9,7 +14,7 @@ export interface NamingContext {
 }
 export const nameRules = {
   default: '기본 파일명',
-  scene: '씬 이름 + 컷 번호',
+  scene: '저장된 씬 이름 + 컷 번호',
   recipe: '조합 + 상황 번호·이름 + 컷 번호',
   preset: '프리셋 + 상황 번호·이름 + 컷 번호',
 } as const;
@@ -19,8 +24,8 @@ export function validNameRule(value: unknown): value is NameRule {
 }
 
 export function resultFilenames(
-  images: readonly ProjectImage[],
-  scenes: readonly { id: string; name: string }[],
+  images: ResultNameSource['images'],
+  scenes: ResultNameSource['scenes'],
   rule: Exclude<NameRule, 'default'>,
 ) {
   const result = new Map<string, string>();

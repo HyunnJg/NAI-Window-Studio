@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import QuickDelete from './QuickDelete';
 import { ResultNameRule, useNameRule } from './ResultNameRule';
-import { resultFilenames } from '../../resultNaming';
+import type { ResultNameSource } from '../../resultNaming';
 import type { GenerationClient } from '../../workspaceGeneration';
 import { projectErrorMessage } from '../projects/projectController';
 import { resultLabel, type ProjectClient, type ProjectImage } from '../../workspaceProject';
@@ -142,6 +142,7 @@ function Thumbnail({
   );
 }
 interface Props {
+  exportNameSource?: ResultNameSource;
   trashButton?: ReactNode;
   onRemove?: (id: string) => Promise<string | undefined>;
   onBatch?: (ids: string[]) => Promise<string | undefined>;
@@ -170,6 +171,7 @@ interface Props {
   disabled?: boolean;
 }
 export default function ConnectedImageHistory({
+  exportNameSource,
   trashButton,
   onRemove = undefined,
   onConvertPicks = undefined,
@@ -335,8 +337,7 @@ export default function ConnectedImageHistory({
       }
     }
   };
-  const [rule,setRule] = useNameRule();
-  const names = useMemo(() => rule === 'default' ? undefined : resultFilenames(images, scenes, rule), [images,scenes,rule]);
+  const [rule, setRule, names] = useNameRule(exportNameSource);
   const saveLabel =
     saveIds.length > 1 ? `ZIP 저장 (${saveIds.length}장)` : 'PNG 저장';
   const save = async (rows?: GameAssetRow[], expectedEmotions: string[] = []) => {
