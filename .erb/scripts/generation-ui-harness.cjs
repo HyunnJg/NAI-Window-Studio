@@ -6,6 +6,7 @@ const http = require('node:http');
 const { app, net, session, BrowserWindow, ipcMain } = require('electron');
 const { png } = require('../../src/__tests__/fixtures/nai/png.cjs');
 const JSZip = require('jszip');
+const { pastelColors, checkResultToolbar } = require('./workspace-theme-probe.cjs');
 const expectedPNG = png();
 function queuePNG(number) {
   const pixels = Buffer.from([25 * number, 40, 220, 255, 0, 255, 25 * number, 255]);
@@ -563,18 +564,32 @@ app.on('web-contents-created', (_event, contents) => {
             return (Math.max(x,y) + .05) / (Math.min(x,y) + .05);
           }
           return {canvas:getComputedStyle(document.querySelector('.connected-canvas')).backgroundColor,
-            panel, outline:field.outlineStyle, focus:contrast(field.outlineColor,panel),
+            panel, buttonBorder:contrast(getComputedStyle(document.querySelector('[data-testid=open-result-trash]')).borderTopColor,panel),
+            outline:field.outlineStyle, focus:contrast(field.outlineColor,panel),
             border:contrast(field.borderTopColor,field.backgroundColor), ink:contrast(field.color,field.backgroundColor)};
         })()`);
-        assert.equal(appearance.canvas, 'rgb(128, 128, 128)');
+        assert.equal(appearance.canvas, pastelColors[theme].empty);
         assert.equal(appearance.panel, {blossom:'rgb(255, 245, 248)', sky:'rgb(241, 248, 255)', leaf:'rgb(246, 250, 238)'}[theme]);
         assert.equal(appearance.outline, 'solid');
-        assert.ok(appearance.focus >= 3 && appearance.border >= 3 && appearance.ink >= 4.5, JSON.stringify(appearance));
+        assert.ok(appearance.focus >= 3 && appearance.buttonBorder >= 3 && appearance.border >= 3 && appearance.ink >= 4.5, JSON.stringify(appearance));
+        await checkResultToolbar(evaluate, true);
+        if (theme === 'leaf') {
+          const window = BrowserWindow.fromWebContents(contents);
+          const size = window.getContentSize();
+          window.setMinimumSize(360, 500);
+          window.setContentSize(390, 844);
+          await until(() => evaluate('innerWidth === 390'));
+          await click('.connected-mobile-switch');
+          await until(() => evaluate("!!document.querySelector('[data-mobile-pane=result]')"));
+          await checkResultToolbar(evaluate, true);
+          window.setContentSize(...size);
+          await until(() => evaluate('innerWidth === ' + size[0]));
+        }
         if (process.env.SDSTUDIO_THEME_SCREENSHOTS) {
           const image = await contents.capturePage();
           fs.writeFileSync(path.join(process.env.SDSTUDIO_THEME_SCREENSHOTS, theme + '.png'), image.toPNG());
         }
-        checks.push(theme + ' reopens selected with neutral canvas, distinct panel and readable focused input');
+        checks.push(theme + ' reopens selected with themed empty canvas, distinct panel and readable focused input');
         if (theme === 'blossom') await chooseTheme('sky');
         if (theme === 'sky') await chooseTheme('leaf');
       } else if (phase === 'credentials' || phase === 'credentials-reopen') {
@@ -1503,14 +1518,18 @@ app.on('web-contents-created', (_event, contents) => {
               const image = document.querySelector('[data-testid=generated-png]');
               const preview = document.querySelector('.connected-thumbnail-preview:has(img)');
               return { src: image.currentSrc, filter: getComputedStyle(image).filter,
+                mat:getComputedStyle(image.parentElement).backgroundColor,
                 thumbnail:preview && getComputedStyle(preview).backgroundColor,
                 field: field.backgroundColor, border: field.borderTopColor, focus: field.outlineStyle,
                 mark: mark.textContent, ink: badge.color, fill: badge.backgroundColor };
             })()`);
             assert.equal(appearance.src, original);
             assert.equal(appearance.filter, 'none');
-            if (['blossom', 'sky', 'leaf'].includes(theme))
-              assert.equal(appearance.thumbnail, 'rgb(128, 128, 128)');
+            if (pastelColors[theme]) {
+              assert.equal(appearance.mat, pastelColors[theme].mat);
+              assert.equal(appearance.thumbnail, appearance.mat);
+            }
+            await checkResultToolbar(evaluate, false);
             assert.notEqual(appearance.border, appearance.field);
             assert.equal(appearance.focus, 'solid');
             assert.equal(appearance.mark, '✓');

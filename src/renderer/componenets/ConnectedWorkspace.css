@@ -170,7 +170,7 @@
 }
 .connected-workspace button {
   padding: 9px 12px;
-  border: 1px solid var(--pw-line);
+  border: 1px solid var(--field-edge);
   border-radius: 7px;
   color: var(--pw-text);
   background: var(--pw-panel);
@@ -475,6 +475,7 @@
   gap: 14px;
 }
 .connected-history-empty {
+  grid-column: 1 / -1;
   color: var(--pw-muted);
   line-height: 1.9;
   font-size: 12px;
@@ -977,6 +978,7 @@
 
 .gallery-export { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px 12px 0; }
 .gallery-primary-actions { padding:4px 8px; }
+.gallery-primary-actions .gallery-trash { margin-inline-start:auto; }
 .gallery-export:empty { display:none; }
 .gallery-export small { flex-basis:100%; }
 .connected-thumbnail { position:relative; }
