@@ -2190,6 +2190,7 @@ export default function ConnectedWorkspace({
                   <button
                     type="button"
                     disabled={locked}
+                    className="gallery-trash"
                     data-testid="open-result-trash"
                     onClick={() => {
                       setMessage('');
