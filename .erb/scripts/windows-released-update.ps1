@@ -34,7 +34,8 @@ $baseline = Get-ReleaseInstaller $baselineVersion 'f5bbcae5bc82b1e009d6d544d2353
 $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
-$defaultDirectory = Join-Path $env:LOCALAPPDATA 'Programs/sdstudio-hyunnjg'
+$build = (Get-Content -Raw -LiteralPath 'package.json' | ConvertFrom-Json).build
+$defaultDirectory = Join-Path $env:LOCALAPPDATA ('Programs/' + $build.win.executableName)
 if (Test-Path -LiteralPath $defaultDirectory) { throw 'First-install preview requires a clean installation directory' }
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory $defaultDirectory -PreviewFirstInstall
 $before = Install-PerUser $migration
@@ -53,21 +54,29 @@ if ((Install-PerUser $bridge) -ne $before) { throw 'Published rc.6 installation 
 if ((Install-PerUser $baseline) -ne $before) { throw "Published $baselineVersion installation path changed" }
 node .erb/scripts/installed-update-probe.cjs $before copy-release
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
-$installedIcon = Join-Path (Split-Path -Parent $before) 'resources/assets/icon.ico'
+$after = Join-Path (Split-Path -Parent $before) ($build.win.executableName + '.exe')
+if (!(Test-Path -LiteralPath $after)) { throw 'Renamed executable missing from the existing installation directory' }
+$setupInfo = $candidate[0].VersionInfo
+$appInfo = (Get-Item -LiteralPath $after).VersionInfo
+$description = (Get-Content -Raw -LiteralPath 'release/app/package.json' | ConvertFrom-Json).description
+if ($setupInfo.FileDescription -ne $description -or $setupInfo.ProductName -ne $build.productName -or
+    $appInfo.ProductName -ne $build.productName -or $setupInfo.LegalCopyright -ne $build.copyright -or
+    $appInfo.LegalCopyright -ne $build.copyright) { throw 'Windows file properties differ from the product metadata' }
+$installedIcon = Join-Path (Split-Path -Parent $after) 'resources/assets/icon.ico'
 if ((Get-FileHash -LiteralPath $installedIcon).Hash -ne (Get-FileHash -LiteralPath 'assets/icon.ico').Hash) { throw 'Installed window icon differs from the app icon' }
 $startMenu = [Environment]::GetFolderPath('Programs')
 $shell = New-Object -ComObject Shell.Application
 $shortcuts = New-Object -ComObject WScript.Shell
-$links = @(Get-ChildItem -LiteralPath $startMenu -Recurse -File -Filter '*SDStudio*.lnk' | Where-Object {
+$links = @(Get-ChildItem -LiteralPath $startMenu -Recurse -File -Filter ($build.productName + '.lnk') | Where-Object {
     $link = $shell.Namespace($_.DirectoryName).ParseName($_.Name)
-    $shortcuts.CreateShortcut($_.FullName).TargetPath -eq $before -and
+    $shortcuts.CreateShortcut($_.FullName).TargetPath -eq $after -and
         $link.ExtendedProperty('System.AppUserModel.ID') -eq 'io.github.hyunnjg.sdstudio'
 })
 if ($links.Count -lt 1) { throw 'Start menu shortcut does not identify the installed workspace' }
-node .erb/scripts/installed-update-probe.cjs $before open-release
+node .erb/scripts/installed-update-probe.cjs $after open-release
 $env:SDSTUDIO_USER_DATA_DIR = Join-Path $env:RUNNER_TEMP 'fresh-restored-workspace'
-node .erb/scripts/installed-update-probe.cjs $before restore-release
-node .erb/scripts/smoke-package.cjs (Split-Path -Parent $before) generation-wildcard
+node .erb/scripts/installed-update-probe.cjs $after restore-release
+node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-wildcard
 foreach ($original in $originals) {
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
         throw "Legacy fixture changed during update: $($original.Path)"

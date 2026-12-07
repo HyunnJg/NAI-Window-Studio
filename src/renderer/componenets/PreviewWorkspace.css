@@ -60,15 +60,10 @@
   letter-spacing: -0.5px;
 }
 .pw-brand-mark {
+  background: url('../../../assets/icons/64x64.png') center / contain no-repeat;
   width: 28px;
-  height: 30px;
-  border-radius: 8px 8px 8px 2px;
-  background: var(--pw-accent);
-  color: #163934;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 19px;
+  height: 28px;
+  flex: none;
 }
 .pw-brand-sub {
   color: var(--pw-muted);
@@ -792,9 +787,6 @@
 
 .pw-light .pw-result-caption {
   color: var(--pw-muted);
-}
-.pw-light .pw-brand-mark {
-  color: #ffffff;
 }
 .preview-workspace.pw-light .pw-generate:hover:not(:disabled) {
   color: #ffffff;

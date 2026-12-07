@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '../../appIdentity';
 import {
   Dispatch,
   SetStateAction,
@@ -176,10 +177,8 @@ export default function PreviewWorkspace({
           API 토큰
         </button>
         <div className="pw-brand">
-          <span className="pw-brand-mark" aria-hidden="true">
-            S
-          </span>
-          <strong>SDStudio</strong>
+          <span className="pw-brand-mark" aria-hidden="true" />
+          <strong>{PRODUCT_NAME}</strong>
           <span className="pw-brand-sub">작업실</span>
         </div>
         <nav aria-label="작업 화면">

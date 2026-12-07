@@ -9,7 +9,7 @@
  * `./src/main.js` using webpack. This gives us some performance wins.
  */
 import developmentProfile from './profileBootstrap';
-import { FORK_APP_ID } from '../appIdentity';
+import { FORK_APP_ID, PRODUCT_NAME } from '../appIdentity';
 import { storageDirectory } from './developmentProfile';
 import { usesDevelopmentAssets, resolvePreloadPath, startDesktop } from './desktopStartup';
 import { createRuntimeOptions } from '../runtimeOptions';
@@ -778,6 +778,7 @@ const createWindow = async () => {
 
   projectClose?.reset();
   mainWindow = new BrowserWindow({
+    title: PRODUCT_NAME,
     show: false,
     width: width,
     height: height,
@@ -1107,7 +1108,7 @@ if (!gotTheLock) {
         // dock icon is clicked and there are no other windows open.
         if (mainWindow === null) void createWindow().catch((error) => {
           log.error('Window activation failed', error);
-          dialog.showErrorBox('SDStudio 시작 실패', String(error));
+          dialog.showErrorBox(`${PRODUCT_NAME} 시작 실패`, String(error));
           app.exit(1);
         });
         // APP_DIR = app.getPath('userData');

@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '../../appIdentity';
 import { useContext, useEffect, useState } from 'react';
 import { runtimeOptions } from '../runtime';
 import { FloatView } from './FloatView';
@@ -39,7 +40,7 @@ const TobBar = () => {
   return (
     <div className={'flex border-b line-color px-2 py-2 items-center'}>
       <div className="gap-3 hidden md:flex text-sky-500 font-bold dark:text-white">
-        SDStudio · V3 도구
+        {PRODUCT_NAME} · V3 도구
       </div>
       <p className="ml-auto mr-2 hidden md:block">
         {runtimeOptions.offline ? <span className="round-tag back-yellow">{runtimeOptions.mockBackend ? '오프라인 예제 · 실제 생성 없음' : '오프라인 · 계정/API 연결 없음'}</span> : !loggedIn ? (

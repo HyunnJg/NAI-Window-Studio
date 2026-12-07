@@ -1,3 +1,4 @@
+const { build } = require('../../package.json');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -68,7 +69,7 @@ const childEnv = {
 };
 if (authMode) delete childEnv.SDSTUDIO_USER_DATA_DIR;
 const child = spawn(
-  path.join(directory, require('../../package.json').build.executableName + (windowsGeneration ? '.exe' : '')),
+  path.join(directory, (windowsGeneration ? build.win.executableName + '.exe' : build.executableName)),
   [
     '--inspect-brk=127.0.0.1:0',
     ...(!windowsGeneration ? [`--ozone-platform=${headless ? 'headless' : 'x11'}`] : []),

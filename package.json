@@ -1,6 +1,6 @@
 {
   "name": "sdstudio-hyunnjg",
-  "description": "NovelAI 이미지 생성과 씬별 반복 촬영·선별을 위한 데스크톱 작업실",
+  "description": "NovelAI 이미지 생성, 장면별 반복 촬영과 컷 선별을 위한 Windows 작업실",
   "keywords": [
     "electron",
     "boilerplate",
@@ -293,7 +293,8 @@
     "node-gyp": "12.2.0"
   },
   "build": {
-    "productName": "SDStudio-HyunnJg",
+    "productName": "NAI Window Studio",
+    "copyright": "Original SDStudio by Sunho Kim. Fork contributions © 2026 HyunnJg.",
     "executableName": "sdstudio-hyunnjg",
     "appId": "io.github.hyunnjg.sdstudio",
     "asar": true,
@@ -354,6 +355,7 @@
       ]
     },
     "win": {
+      "executableName": "NAI Window Studio",
       "icon": "assets/icon.ico",
       "target": [
         "nsis"

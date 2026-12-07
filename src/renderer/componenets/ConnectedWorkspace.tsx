@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '../../appIdentity';
 import { flushSync } from 'react-dom';
 import {
   useEffect,
@@ -1264,7 +1265,8 @@ export default function ConnectedWorkspace({
     >
       <header className="pw-header">
         <div className="pw-brand">
-          <strong>SDStudio</strong>
+          <span className="pw-brand-mark" aria-hidden="true" />
+          <strong>{PRODUCT_NAME}</strong>
         </div>
         <span className="connected-connection">
           {runtimeOptions.offline ? '오프라인' : '온라인'}

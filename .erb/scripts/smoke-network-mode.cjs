@@ -1,3 +1,4 @@
+const { build } = require('../../package.json');
 // Actual packaged native relaunch journey, instrumented only through a loopback inspector.
 const fs = require('node:fs'),
   path = require('node:path'),
@@ -67,7 +68,7 @@ function awaitPort() {
   ])
     delete env[key];
   const child = spawn(
-    path.join(directory, require('../../package.json').build.executableName + (windows ? '.exe' : '')),
+    path.join(directory, (windows ? build.win.executableName + '.exe' : build.executableName)),
     [
       `--inspect-brk=127.0.0.1:${selectedPort}`,
       ...(!windows ? ['--ozone-platform=x11'] : []),
