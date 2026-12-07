@@ -198,6 +198,16 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   await waitFor("!document.querySelector('[data-testid=queue-confirm]')");
   await require('./installed-webp-probe.cjs')(evaluate, appPid,
     path.join(process.env.RUNNER_TEMP, 'selected-webp'), expected.project, expected.picks);
+  for (const theme of ['blossom', 'sky', 'leaf']) {
+    await click('[data-testid=toggle-workspace-theme]');
+    await click(`[data-theme-option="${theme}"]`);
+    await waitFor(`!!document.querySelector('[data-workspace-theme="${theme}"] .pw-light') && !document.querySelector('.workspace-theme-picker[open]')`);
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.connected-canvas')).backgroundColor"), 'rgb(128, 128, 128)');
+    const config = await evaluate("window.electron.ipcRenderer.invoke('get-config')");
+    assert.equal(config.workspaceTheme, theme);
+    assert.equal(config.whiteMode, true);
+  }
+  console.log('Verified blossom, sky and leaf on the upgraded project with a neutral canvas and saved preference.');
   assert.deepEqual((await evaluate(`window.electron.projects.open(${id})`)).value.project.images, expected.project.images);
   console.log('Restored the selected PNG and saved recipe; reviewed and cancelled one missing expression request.');
   console.log(version + ' opened the ' + baselineVersion + ' project from the project list; scene data, preset, fixed seed 0 and reference preview verified');

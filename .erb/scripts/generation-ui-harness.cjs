@@ -167,6 +167,15 @@ const server = http.createServer(async (request, response) => {
   assert.equal(parsed.parameters.width, 832);
   assert.equal(parsed.parameters.height, 1216);
   assert.equal(parsed.parameters.n_samples, 1);
+  if (phase === 'wildcard') {
+    assert.equal(parsed.input, ['red coat', 'blue coat'][number - 1]);
+    assert.equal(parsed.parameters.seed, 7);
+    const zip = new JSZip();
+    zip.file('image.png', queuePNG(number));
+    response.writeHead(200, { 'Content-Type': 'application/zip' });
+    response.end(await zip.generateAsync({ type: 'nodebuffer' }));
+    return;
+  }
   if (phase === 'empty') {
     assert.equal(parsed.input, '');
     assert.deepEqual(parsed.parameters.v4_prompt.caption, { base_caption: '', char_captions: [] });
@@ -391,6 +400,36 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./runtime-ui-probe.cjs')(contents, profile);
       if (phase === 'scope-start' || phase === 'scope-open') {
         await require('./shoot-scope-probe.cjs')({phase,evaluate,click,fill,until,checks,requests:()=>requests});
+      } else if (phase === 'wildcard') {
+        assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token', false)")).ok);
+        await evaluate(`(() => {
+          for (const [id, value] of [['live-quality', 'none'], ['live-seed-mode', 'fixed']]) {
+            const control = document.getElementById(id);
+            control.value = value;
+            control.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        })()`);
+        await fill('#live-seed', '7');
+        await fill('#live-prompt', '{red coat|blue coat}');
+        await fill('#live-interval', '0');
+        await click('[data-testid=prepare-wildcard-shots]');
+        await until(() => evaluate("!!document.querySelector('[data-testid=send-live-queue]:enabled')"));
+        const labels = await evaluate("Array.from(document.querySelectorAll('[data-testid=queue-confirm] li'), row => row.textContent)");
+        assert.equal(labels.length, 2);
+        assert.match(labels[0], /후보 1 · red coat · 시드 7/);
+        assert.match(labels[1], /후보 2 · blue coat · 시드 7/);
+        assert.equal(requests, 0);
+        await click('[data-testid=send-live-queue]');
+        const readProject = () => evaluate(`(async () => {
+          const row = (await window.electron.projects.list()).value[0];
+          return row && (await window.electron.projects.open(row.id)).value?.project;
+        })()`);
+        await until(async () => (await readProject())?.images.length === 2);
+        const saved = await readProject();
+        assert.equal(saved.scenes[0].draft.prompt, '{red coat|blue coat}');
+        assert.deepEqual(saved.images.map(image => [image.draft.prompt, image.seed]), [['red coat', 7], ['blue coat', 7]]);
+        assert.notEqual(saved.images[0].sha256, saved.images[1].sha256);
+        checks.push('wildcard queue sends both ordered candidates at seed 7 and saves two distinct PNGs');
       } else if (phase === 'empty') {
         assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token',false)")).ok);
         await evaluate(`(() => {
