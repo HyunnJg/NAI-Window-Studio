@@ -477,7 +477,56 @@ app.on('web-contents-created', (_event, contents) => {
           assert.equal(await evaluate("document.querySelector('[data-theme-option=neutral]').getAttribute('aria-pressed')"), 'true');
           await click('[aria-label="테마 선택 닫기"]');
           checks.push('fresh process reopens the saved neutral palette and selected option');
+          await chooseTheme('blossom');
         }
+      } else if (['theme-blossom', 'theme-sky', 'theme-leaf'].includes(phase)) {
+        const theme = phase.slice('theme-'.length);
+        await until(() => evaluate(`!!document.querySelector('[data-workspace-theme="${theme}"] .pw-light')`));
+        const saved = await evaluate("window.electron.ipcRenderer.invoke('get-config')");
+        assert.equal(saved.workspaceTheme, theme);
+        assert.equal(saved.whiteMode, true);
+        await click('[data-testid=toggle-workspace-theme]');
+        const selected = await evaluate(`(() => {
+          const option = document.querySelector('.workspace-theme-options [aria-pressed=true]');
+          return [option.dataset.themeOption, getComputedStyle(option.firstElementChild).backgroundImage];
+        })()`);
+        assert.equal(selected[0], theme);
+        assert.match(selected[1], /linear-gradient/);
+        await click('[aria-label="테마 선택 닫기"]');
+        const appearance = await evaluate(`(() => {
+          const prompt = document.querySelector('#live-prompt');
+          prompt.focus({focusVisible:true});
+          const field = getComputedStyle(prompt);
+          const panel = getComputedStyle(document.querySelector('.pw-header')).backgroundColor;
+          const ctx = document.createElement('canvas').getContext('2d');
+          function luminance(color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            const [r,g,b] = Array.from(ctx.getImageData(0,0,1,1).data, n => {
+              const s = n / 255;
+              return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
+            });
+            return .2126*r + .7152*g + .0722*b;
+          }
+          function contrast(a,b) {
+            const x = luminance(a), y = luminance(b);
+            return (Math.max(x,y) + .05) / (Math.min(x,y) + .05);
+          }
+          return {canvas:getComputedStyle(document.querySelector('.connected-canvas')).backgroundColor,
+            panel, outline:field.outlineStyle, focus:contrast(field.outlineColor,panel),
+            border:contrast(field.borderTopColor,field.backgroundColor), ink:contrast(field.color,field.backgroundColor)};
+        })()`);
+        assert.equal(appearance.canvas, 'rgb(128, 128, 128)');
+        assert.equal(appearance.panel, {blossom:'rgb(255, 245, 248)', sky:'rgb(241, 248, 255)', leaf:'rgb(246, 250, 238)'}[theme]);
+        assert.equal(appearance.outline, 'solid');
+        assert.ok(appearance.focus >= 3 && appearance.border >= 3 && appearance.ink >= 4.5, JSON.stringify(appearance));
+        if (process.env.SDSTUDIO_THEME_SCREENSHOTS) {
+          const image = await contents.capturePage();
+          fs.writeFileSync(path.join(process.env.SDSTUDIO_THEME_SCREENSHOTS, theme + '.png'), image.toPNG());
+        }
+        checks.push(theme + ' reopens selected with neutral canvas, distinct panel and readable focused input');
+        if (theme === 'blossom') await chooseTheme('sky');
+        if (theme === 'sky') await chooseTheme('leaf');
       } else if (phase === 'credentials' || phase === 'credentials-reopen') {
         await require('./credential-status-probe.cjs')({phase,evaluate,click,fill,until,checks});
       } else if (phase === 'saved-recipe-seed' || phase === 'saved-recipe-review') {
@@ -1393,7 +1442,7 @@ app.on('web-contents-created', (_event, contents) => {
           await until(() => evaluate("document.querySelector('.gallery-export button[aria-pressed]')?.textContent.includes('(1)')"));
           assert.equal(await evaluate("document.querySelectorAll('.gallery-mark[data-picked=true]').length"), 1);
           const original = await evaluate("document.querySelector('[data-testid=generated-png]').currentSrc");
-          for (const theme of ['system', 'dark', 'light', 'neutral']) {
+          for (const theme of ['system', 'dark', 'light', 'neutral', 'blossom', 'sky', 'leaf']) {
             await chooseTheme(theme);
             const appearance = await evaluate(`(() => {
               const input = document.querySelector('#live-prompt');
@@ -1402,12 +1451,16 @@ app.on('web-contents-created', (_event, contents) => {
               const mark = document.querySelector('.gallery-mark[data-picked=true]');
               const badge = getComputedStyle(mark);
               const image = document.querySelector('[data-testid=generated-png]');
+              const preview = document.querySelector('.connected-thumbnail-preview:has(img)');
               return { src: image.currentSrc, filter: getComputedStyle(image).filter,
+                thumbnail:preview && getComputedStyle(preview).backgroundColor,
                 field: field.backgroundColor, border: field.borderTopColor, focus: field.outlineStyle,
                 mark: mark.textContent, ink: badge.color, fill: badge.backgroundColor };
             })()`);
             assert.equal(appearance.src, original);
             assert.equal(appearance.filter, 'none');
+            if (['blossom', 'sky', 'leaf'].includes(theme))
+              assert.equal(appearance.thumbnail, 'rgb(128, 128, 128)');
             assert.notEqual(appearance.border, appearance.field);
             assert.equal(appearance.focus, 'solid');
             assert.equal(appearance.mark, '✓');

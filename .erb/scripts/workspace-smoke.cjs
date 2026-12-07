@@ -133,7 +133,7 @@ module.exports = async function exerciseWorkspace(contents) {
     return [image.currentSrc, getComputedStyle(image).filter, getComputedStyle(image).opacity];
   })()`);
   const originalAppearance = await imageAppearance();
-  for (const theme of ['light', 'neutral', 'system', 'dark']) {
+  for (const theme of ['light', 'neutral', 'system', 'dark', 'blossom', 'sky', 'leaf']) {
     await chooseTheme(theme);
     assert.deepEqual(await imageAppearance(), originalAppearance);
     if (theme === 'neutral' && process.env.SDSTUDIO_SMOKE_NEUTRAL_SCREENSHOT) {
@@ -145,7 +145,7 @@ module.exports = async function exerciseWorkspace(contents) {
     }
   }
   await chooseTheme(initialTheme);
-  checks.push('all four themes preserve the displayed result image');
+  checks.push('all seven themes preserve the displayed result image');
   await click('[aria-label="캐릭터 삭제"]');
   await evaluate(
     "Array.from(document.querySelectorAll('.pw-prompts button')).find(b=>b.textContent==='캐릭터 삭제 취소').click()",

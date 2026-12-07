@@ -16,7 +16,7 @@ const specialPhases = new Map([
   ['scope', ['scope-start', 'scope-open']],
   ['recipe', ['recipe', 'recipe-reopen']],
   ['saved-recipe', ['saved-recipe-seed', 'saved-recipe-review']],
-  ['theme', ['theme', 'theme-reopen']],
+  ['theme', ['theme', 'theme-reopen', 'theme-blossom', 'theme-sky', 'theme-leaf']],
   ['credentials', ['credentials', 'credentials-reopen']],
   ['inpaint', ['inpaint']],
   ['empty', ['empty']],
