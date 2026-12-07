@@ -86,6 +86,11 @@ jobs:
         with:
           name: windows-x64-installer
           path: release/build/candidate
-      - name: Upgrade stable 3.1.12, convert its selected cut, restore its backup and prepare the same shot
+      - name: Install dependencies for the packaged loopback check
+        run: |
+          git submodule update --init externals/capacitor-background-mode
+          npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Upgrade stable 3.1.13, reopen project and recipe, verify themes and shoot wildcard candidates
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1

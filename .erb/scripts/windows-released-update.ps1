@@ -24,13 +24,13 @@ function Get-ReleaseInstaller([string]$version, [string]$sha256) {
 }
 
 $migrationVersion = '3.1.12-rc.5'
-$baselineVersion = '3.1.12'
+$baselineVersion = '3.1.13'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $migration = Get-ReleaseInstaller $migrationVersion '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662'
 $bridge = Get-ReleaseInstaller '3.1.12-rc.6' '379360e773e2b4f69b1791b152b49a9d2db8cc8377e77dd65e849e76b93ec0ed'
-$baseline = Get-ReleaseInstaller $baselineVersion '1e7e5c4ee9b6ce25289ec027db427f570a1e01a64147017e19691152b449e38a'
+$baseline = Get-ReleaseInstaller $baselineVersion 'bd9b586180b57a4f7caaa625a41901aae736b42784489c757ff155c6c397ae62'
 $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
@@ -50,7 +50,7 @@ $legacyFiles = @(
 )
 $originals = Get-FileHash -Algorithm SHA256 -LiteralPath $legacyFiles
 if ((Install-PerUser $bridge) -ne $before) { throw 'Published rc.6 installation path changed' }
-if ((Install-PerUser $baseline) -ne $before) { throw 'Published 3.1.12 installation path changed' }
+if ((Install-PerUser $baseline) -ne $before) { throw "Published $baselineVersion installation path changed" }
 node .erb/scripts/installed-update-probe.cjs $before copy-release
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
 $installedIcon = Join-Path (Split-Path -Parent $before) 'resources/assets/icon.ico'
@@ -67,6 +67,7 @@ if ($links.Count -lt 1) { throw 'Start menu shortcut does not identify the insta
 node .erb/scripts/installed-update-probe.cjs $before open-release
 $env:SDSTUDIO_USER_DATA_DIR = Join-Path $env:RUNNER_TEMP 'fresh-restored-workspace'
 node .erb/scripts/installed-update-probe.cjs $before restore-release
+node .erb/scripts/smoke-package.cjs (Split-Path -Parent $before) generation-wildcard
 foreach ($original in $originals) {
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
         throw "Legacy fixture changed during update: $($original.Path)"
