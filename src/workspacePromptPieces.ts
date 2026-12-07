@@ -139,13 +139,6 @@ export function inspectPieceImport(value: unknown) {
     return importError('pieces', '이름과 내용을 합쳐 131,072자를 넘었습니다.');
   return { pieces, ignored };
 }
-export function importPieces(value: unknown): PromptPiece[] {
-  try {
-    return inspectPieceImport(value).pieces;
-  } catch {
-    return invalid();
-  }
-}
 
 export interface WildcardChoice {
   key: string;

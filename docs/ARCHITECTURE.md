@@ -37,7 +37,7 @@
 2. **IP 확인:** `TaskQueueService.ts`의 생성 핸들러는 `https://ip.sunho.kim`에 `uuid` 헤더를 보낸다. 호출은 모바일 조건문 밖에 있고, IP 변경 처리만 모바일 분기에 있다. 필요성과 포크에서의 대체·제거 방향을 검토한다.
 3. **업데이트:** `AppUpdateNoticeService.ts`는 원본 릴리스를 조회한다. 생성자와 `models/index.ts` 양쪽에 `run()` 호출이 있고 각 호출이 루프를 시작한다. 중복 시작 경로는 소스로 확인했으며 실행 시 요청 횟수는 미실측이다. `App.tsx`의 다운로드 안내와 루트 `package.json`의 `build.publish`도 원본을 참조한다.
 4. **자격증명:** `LoginService.ts` 및 백엔드는 `TOKEN.txt`를 사용한다. 테스트는 가짜 값으로 수행한다.
-5. **기존 테스트:** `src/__tests__/App.test.tsx`는 기본 export를 import하지만 `App.tsx`는 named export를 제공한다. 원본 테스트를 현재 동작의 증거로 볼 수 없다. 루트에 `test` 스크립트도 없다.
+5. **기존 테스트:** 원본의 `App.test.tsx`는 기본 export를 가정했다. 포크에서는 이 템플릿을 제거했다. 현재 작업실 진입과 화면 동작은 Electron 검사에서 확인하며, 단위 검사는 `npm run test:unit`으로 실행한다.
 6. **CI:** `.github/workflows/build.yml`은 여러 OS 패키징과 릴리스 초안 생성, `static.yml`은 저장소 전체 Pages 업로드, `build-local-ai.yml`은 별도 Python 빌드를 정의한다. 초기 문서 작업에서 실행하거나 재설정하지 않았다.
 
 ## 독립 검토 후 추가 확인
