@@ -134,7 +134,7 @@ export function initialGameAssetRows(
     // Recipe scenes with a character preset are named "recipe · character · cut".
     // A card ID is an internal key. Only suggest the readable name for one actor.
     const oneActor =
-      image.origin !== 'v3-pick' &&
+      !image.origin &&
       image.draft.characters.filter((c) => c.enabled && c.prompt.trim())
         .length === 1;
     const characterId =

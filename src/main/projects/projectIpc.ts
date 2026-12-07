@@ -21,6 +21,7 @@ export type ProjectOperations = { restartStorage?: () => Promise<void> } & {
       | 'emptyResultTrash'
       | 'resultPicks'
       | 'setResultPicks'
+      | 'addEditedCuts'
       | 'setImageDeleted'
   ]: (
     ...args: Parameters<ProjectStore[K]>
@@ -80,6 +81,9 @@ export function registerProjects(
   );
   handle('workspace-project-image-deleted', (id, revision, imageIds, deleted) =>
     mutation(async () => store.setImageDeleted(id, revision, imageIds, deleted)),
+  );
+  handle('workspace-project-add-edits', (id, revision, scene, source, tool, cuts) =>
+    mutation(async () => store.addEditedCuts(id, revision, scene, source, tool, cuts)),
   );
   handle('workspace-project-create', (content, referenceSourceId) =>
     store.create(content, referenceSourceId),

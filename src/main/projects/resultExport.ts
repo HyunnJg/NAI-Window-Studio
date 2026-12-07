@@ -11,6 +11,7 @@ import {
   projectId,
 } from '../../workspaceProject';
 import type { ProjectImage, ProjectReply } from '../../workspaceProject';
+import { resultFilenames, validNameRule, type NameRule } from '../../resultNaming';
 import type { GameAssetRow } from '../../gameAssetExport';
 import {
   gameAssetFilename,
@@ -50,6 +51,10 @@ function gameOptions(options: unknown, imageIds: string[]) {
   return { rows: input.rows as GameAssetRow[], expected };
 }
 
+function resultFileTag(image: ProjectImage) {
+  if (image.origin === 'edited') return image.tool;
+  return image.origin === 'v3-pick' ? 'v3' : image.seed;
+}
 function assetRecord(image: ProjectImage, row: GameAssetRow) {
   return {
     file: gameAssetFilename(row),
@@ -194,24 +199,29 @@ export default function registerResultExport(
               (i) => selected.has(i.id) && !hidden.has(i.id),
             );
             projectCheck(visible.length === ids.length, 'PROJECT_NOT_FOUND');
+            if (options && typeof options === 'object' && 'format' in options && options.format === 'named') {
+              projectCheck(Object.keys(options).length === 2 && 'rule' in options && validNameRule(options.rule) && options.rule !== 'default');
+              const names = resultFilenames(project.images.filter(image => !hidden.has(image.id)), project.scenes, options.rule as Exclude<NameRule,'default'>);
+              return {images: visible, game: undefined, names};
+            }
             const game = gameOptions(
               options,
               visible.map((image) => image.id),
             );
-            return { images: visible, game };
+            return { images: visible, game, names: undefined };
           };
           const preview = await selection();
           const single = !preview.game && preview.images.length === 1;
           const ext = single ? 'png' : 'zip';
           const filename = single
-            ? `sdstudio-${preview.images[0].origin ? 'v3' : preview.images[0].seed}-${preview.images[0].id.slice(0, 8)}.png`
+            ? preview.names?.get(preview.images[0].id) ?? `sdstudio-${resultFileTag(preview.images[0])}-${preview.images[0].id.slice(0, 8)}.png`
             : `sdstudio-${preview.game ? 'game-assets-' : ''}${id.slice(0, 8)}-${preview.images.length}.zip`;
           guard();
           const destination = await choose(filename, ext);
           guard();
           if (!destination) return { ok: true, value: false };
           projectCheck(path.extname(destination).toLowerCase() === `.${ext}`);
-          const { images, game } = await selection();
+          const { images, game, names } = await selection();
           guard();
           const directory = await fs.realpath(path.dirname(destination));
           const relative = path.relative(await fs.realpath(profile), directory);
@@ -252,8 +262,8 @@ export default function registerResultExport(
                 }
                 const number = String(index + 1).padStart(3, '0');
                 archive.file(
-                  assets?.[index].file ??
-                    `${number}-${image.origin ? 'v3' : image.seed}-${image.id}.png`,
+                  assets?.[index].file ?? names?.get(image.id) ??
+                    `${number}-${resultFileTag(image)}-${image.id}.png`,
                   Readable.from(original()),
                 );
               });

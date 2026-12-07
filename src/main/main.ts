@@ -795,7 +795,7 @@ const createWindow = async () => {
   });
 
   if (process.platform === 'win32' && app.isPackaged)
-    mainWindow.setAppDetails({ appId: FORK_APP_ID, appIconPath: process.execPath, appIconIndex: 0 });
+    mainWindow.setAppDetails({ appId: FORK_APP_ID, appIconPath: getAssetPath('icon.ico'), appIconIndex: 0 });
 
   contextMenu({
     window: mainWindow,

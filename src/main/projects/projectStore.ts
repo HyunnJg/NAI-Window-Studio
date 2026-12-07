@@ -44,10 +44,12 @@ import type {
   WorkspaceProject,
   ProjectSnapshot,
   ProjectImageInput,
+  EditedCut,
   ProjectListing,
   ResultTrashReport,
 } from '../../workspaceProject';
-import { validatePNGBytes } from '../nai/imageResponse';
+import { IMAGE_RESPONSE_LIMITS, validatePNGBytes } from '../nai/imageResponse';
+import { editToolNames, type EditTool } from '../../directorTools';
 
 const hash = (bytes: Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex');
@@ -1196,7 +1198,10 @@ export class ProjectStore {
       for (const asset of draftAssets(info.draft))
         this.referenceBytes(id, asset);
       const sha256 = hash(png);
-      const image = { ...info, id: imageId, sha256, pngBytes: png.length };
+      const context = current.scenes.find(s => s.id === info.sceneId)?.naming;
+      const prior = current.images.filter(i => !i.origin && i.sceneId === info.sceneId);
+      const shot = 1 + Math.max(prior.length, ...prior.map(i => !i.origin ? i.naming?.shot ?? 0 : 0));
+      const image = { ...info, id: imageId, sha256, pngBytes: png.length, ...(context && { naming: { ...context, shot } }) };
       const next = {
         ...current,
         version: Math.max(
@@ -1208,6 +1213,40 @@ export class ProjectStore {
       encode(next); // Validate count/total/JSON bounds before any image write.
       this.directory([id, 'images'], true);
       ProjectStore.immutable(path.join(folder, 'images', `${sha256}.png`), png);
+      syncDirectory(path.join(folder, 'images'));
+      return next;
+    });
+  }
+
+  addEditedCuts(id: string, revision: string, sceneId: string, sourceId: string | undefined,
+    tool: EditTool, cuts: EditedCut[]): ProjectSnapshot {
+    projectCheck(typeof tool === 'string' && Object.hasOwn(editToolNames, tool));
+    projectCheck(Array.isArray(cuts) && cuts.length > 0 && cuts.length <= 16);
+    projectCheck(cuts.every(cut => cut?.bytes instanceof Uint8Array));
+    projectCheck(cuts.reduce((total, cut) => total + cut.bytes.byteLength, 0) <= IMAGE_RESPONSE_LIMITS.zipBytes, 'PROJECT_LIMIT');
+    if (sourceId !== undefined) projectId(sourceId);
+    const records = cuts.map((cut) => {
+      projectId(cut?.id);
+      const png = validatePNGBytes(cut.bytes);
+      return { origin: 'edited' as const, id: cut.id, sceneId, tool, ...(sourceId && { sourceId }),
+        sha256: hash(png), pngBytes: png.byteLength };
+    });
+    return this.update(id, revision, (current, folder) => {
+      const source = current.images.find(image => image.id === sourceId);
+      projectCheck(sourceId ? source?.sceneId === sceneId : current.scenes.some(scene => scene.id === sceneId));
+      const images = [...current.images];
+      let at = source ? images.indexOf(source) + 1 : images.length;
+      while (source && at < images.length) {
+        const sibling = images[at];
+        if (sibling.origin !== 'edited' || sibling.sourceId !== sourceId) break;
+        at++;
+      }
+      images.splice(at, 0, ...records);
+      const next = { ...current, images, version: 15 as const };
+      encode(next);
+      this.directory([id, 'images'], true);
+      for (const [index, image] of records.entries())
+        ProjectStore.immutable(path.join(folder, 'images', image.sha256 + '.png'), cuts[index].bytes);
       syncDirectory(path.join(folder, 'images'));
       return next;
     });

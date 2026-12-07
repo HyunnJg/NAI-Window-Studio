@@ -203,6 +203,7 @@ const electronHandler = {
       ipcRenderer.invoke('workspace-generation-image', id, imageId),
   } satisfies GenerationClient,
   projects: {
+    addEditedCuts: (...args) => ipcRenderer.invoke('workspace-project-add-edits', ...args),
     onBackupProgress: (callback) => {
       const listener = (_event: IpcRendererEvent, completed: number, total: number) => callback(completed, total);
       ipcRenderer.on('workspace-backup-progress', listener);

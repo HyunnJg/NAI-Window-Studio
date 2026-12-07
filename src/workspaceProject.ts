@@ -1,5 +1,7 @@
 import { V5_SIZES } from './workspaceGenerationSettings';
+import type { NamingContext, NameRule } from './resultNaming';
 import { validPieces } from './workspacePromptPieces';
+import { editToolNames, type EditTool } from './directorTools';
 import type { GameAssetRow } from './gameAssetExport';
 import type { SceneRecipe } from './renderer/generation/sceneRecipe';
 import { MODELS, resolveSize, allowedSize } from './workspaceCatalog';
@@ -88,6 +90,7 @@ interface ImageFile {
 }
 export interface GeneratedImage extends ImageFile {
   origin?: undefined;
+  naming?: NamingContext & { shot: number };
   binding?: ImageBinding;
   model: string;
   sampler: string;
@@ -100,14 +103,27 @@ export interface ImportedImage extends ImageFile {
   sourceScene: string;
   filename: string;
 }
-export type ProjectImage = GeneratedImage | ImportedImage;
+export interface EditedImage extends ImageFile {
+  origin: 'edited';
+  tool: EditTool;
+  sourceId?: string;
+}
+export interface EditedCut {
+  id: string;
+  bytes: Uint8Array;
+}
+export type ProjectImage = GeneratedImage | ImportedImage | EditedImage;
+export function resultLabel(image: ProjectImage) {
+  if (image.origin === 'edited') return '편집본 · ' + editToolNames[image.tool];
+  return image.origin === 'v3-pick' ? 'V3 선별 · ' + image.filename : '시드 ' + image.seed;
+}
 export type ProjectImageInput = Omit<
   GeneratedImage,
-  'id' | 'sha256' | 'pngBytes'
+  'id' | 'sha256' | 'pngBytes' | 'naming'
 >;
 export interface WorkspaceProject extends ProjectContent {
   format: typeof PROJECT_FORMAT;
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
   id: string;
   images: ProjectImage[];
   trashedImageIds?: string[];
@@ -136,6 +152,8 @@ export type ProjectReply<T> =
 export type BackupProgressListener = (completed: number, total: number) => void;
 
 export interface ProjectClient {
+  addEditedCuts(id: string, revision: string, sceneId: string, sourceId: string | undefined,
+    tool: EditTool, cuts: EditedCut[]): Promise<ProjectReply<ProjectSnapshot>>;
   onBackupProgress?(listener: BackupProgressListener): () => void;
   backupWorkspace?(id: string, revision: string, recipes: SceneRecipe[]): Promise<ProjectReply<string | null>>;
   inspectBackup?(): Promise<ProjectReply<{ ticket: string; name: string; recipes: SceneRecipe[] } | null>>;
@@ -150,7 +168,7 @@ export interface ProjectClient {
   exportResults(
     id: string,
     imageIds: string[],
-    options?: { format: 'game-assets'; rows: GameAssetRow[]; expectedEmotions?: string[] },
+    options?: { format: 'game-assets'; rows: GameAssetRow[]; expectedEmotions?: string[] } | { format: 'named'; rule: Exclude<NameRule, 'default'> },
   ): Promise<ProjectReply<boolean>>;
   restartStorage(): Promise<ProjectReply<void>>;
   list(): Promise<ProjectReply<ProjectListing[]>>;
@@ -312,7 +330,7 @@ export function draftAssets(d: WorkspaceDraft): ReferenceAsset[] {
 
 export function projectReferences(
   content: ProjectContent,
-  images: readonly (ProjectImageInput | ImportedImage)[] = [],
+  images: readonly (ProjectImageInput | ImportedImage | EditedImage)[] = [],
 ): ReferenceAsset[] {
   return [
     ...content.scenes.map((s) => s.draft),
@@ -459,6 +477,12 @@ function draft(value: unknown): number {
   }
   return textLength;
 }
+function validateNaming(value: unknown, result: boolean) {
+  const n = record(value, ['recipe','preset','situation','number', ...(result ? ['shot'] : [])]);
+  for (const key of ['recipe','preset','situation']) string(n[key], 120);
+  projectCheck(Number.isSafeInteger(n.number) && Number(n.number) >= 0 && Number(n.number) <= 60);
+  if (result) projectCheck(Number.isSafeInteger(n.shot) && Number(n.shot) > 0);
+}
 export function validateProjectContent(value: unknown): ProjectContent {
   const p = record(value, ['name', 'selectedSceneId', 'scenes']);
   string(p.name, 120);
@@ -472,7 +496,9 @@ export function validateProjectContent(value: unknown): ProjectContent {
   let textLength = 0;
   const ids = new Set<string>();
   for (const valueScene of p.scenes) {
-    const s = record(valueScene, ['id', 'name', 'draft']);
+    const named = valueScene && Object.hasOwn(valueScene, 'naming');
+    const s = record(valueScene, ['id', 'name', 'draft', ...(named ? ['naming'] : [])]);
+    if (named) validateNaming(s.naming, false);
     localId(s.id);
     projectCheck(!ids.has(s.id));
     ids.add(s.id);
@@ -556,8 +582,9 @@ export function validateImageInput(value: unknown): ProjectImageInput {
 }
 export function requiredProjectVersion(
   content: ProjectContent,
-  records: readonly (ProjectImageInput | ImportedImage)[] = [],
+  records: readonly (ProjectImageInput | ImportedImage | EditedImage)[] = [],
 ): WorkspaceProject['version'] {
+  if (content.scenes.some(s => s.naming) || records.some(i => i.origin === 'edited' || Object.hasOwn(i, 'naming'))) return 15;
   const images = records.filter((i): i is ProjectImageInput => !i.origin);
   if (
     [...content.scenes, ...images].some(
@@ -649,7 +676,7 @@ export function validateWorkspaceProject(value: unknown): WorkspaceProject {
       v.version === 11 ||
       v.version === 12 ||
       v.version === 13 ||
-      v.version === 14,
+      v.version === 14 || v.version === 15,
     'PROJECT_VERSION',
   );
   try {
@@ -683,7 +710,12 @@ export function validateWorkspaceProject(value: unknown): WorkspaceProject {
       projectHash(sha256);
       projectCheck(!ids.has(id));
       ids.add(id);
-      if (Object.hasOwn(input, 'origin')) {
+      if (input.origin === 'edited') {
+        record(input, ['origin', 'tool', 'sceneId', ...(Object.hasOwn(input, 'sourceId') ? ['sourceId'] : [])]);
+        projectCheck(Number(v.version) >= 15 && typeof input.tool === 'string' && Object.hasOwn(editToolNames, input.tool));
+        localId(input.sceneId);
+        if (Object.hasOwn(input, 'sourceId')) projectId(input.sourceId);
+      } else if (Object.hasOwn(input, 'origin')) {
         const imported = record(input, [
           'origin',
           'sourceScene',
@@ -702,7 +734,12 @@ export function validateWorkspaceProject(value: unknown): WorkspaceProject {
         projectCheck(
           !Object.hasOwn(input, 'binding') || Number(p.version) >= 2,
         );
-        validateImageInput(input);
+        const { naming, ...generation } = input;
+        if (Object.hasOwn(input, 'naming')) {
+          projectCheck(Number(v.version) >= 15);
+          validateNaming(naming, true);
+        }
+        validateImageInput(generation);
       }
       projectCheck(
         Number.isInteger(pngBytes) &&

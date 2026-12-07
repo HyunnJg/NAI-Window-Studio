@@ -1,0 +1,785 @@
+origin	classification	path
+upstream	repository/configuration/document	.editorconfig
+upstream	build/development/CI	.erb/configs/.eslintrc
+upstream	build/development/CI	.erb/configs/webpack.config.base.ts
+upstream	build/development/CI	.erb/configs/webpack.config.eslint.ts
+upstream	build/development/CI	.erb/configs/webpack.config.main.prod.ts
+upstream	build/development/CI	.erb/configs/webpack.config.preload.dev.ts
+upstream	build/development/CI	.erb/configs/webpack.config.renderer.dev.dll.ts
+upstream	build/development/CI	.erb/configs/webpack.config.renderer.dev.ts
+upstream	build/development/CI	.erb/configs/webpack.config.renderer.prod.ts
+upstream	desktop source/import	.erb/configs/webpack.paths.ts
+fork	build/development/CI	.erb/fixtures/nai-live-candidate.json
+upstream	remove	.erb/img/erb-banner.svg
+upstream	remove	.erb/img/erb-logo.png
+upstream	remove	.erb/img/palette-sponsor-banner.svg
+upstream	build/development/CI	.erb/mocks/fileMock.js
+upstream	build/development/CI	.erb/scripts/.eslintrc
+fork	build/development/CI	.erb/scripts/async-storage-probe.cjs
+fork	build/development/CI	.erb/scripts/auth-ui-smoke.cjs
+fork	build/development/CI	.erb/scripts/bundle-license-plugin.cjs
+upstream	build/development/CI	.erb/scripts/check-build-exists.ts
+upstream	previously removed	.erb/scripts/check-native-dep.js
+upstream	build/development/CI	.erb/scripts/check-node-env.js
+fork	build/development/CI	.erb/scripts/check-package-notices.cjs
+upstream	build/development/CI	.erb/scripts/check-port-in-use.js
+fork	build/development/CI	.erb/scripts/check-toolchain.cjs
+upstream	build/development/CI	.erb/scripts/clean.js
+fork	build/development/CI	.erb/scripts/collect-bundle-notices.cjs
+fork	build/development/CI	.erb/scripts/collect-license-evidence.py
+fork	build/development/CI	.erb/scripts/credential-status-probe.cjs
+upstream	build/development/CI	.erb/scripts/delete-source-maps.js
+upstream	previously removed	.erb/scripts/electron-rebuild.js
+fork	build/development/CI	.erb/scripts/generation-ui-harness.cjs
+fork	build/development/CI	.erb/scripts/inpaint-ui-probe.cjs
+fork	build/development/CI	.erb/scripts/inspect-nai-response.cjs
+fork	build/development/CI	.erb/scripts/inspect-package.cjs
+fork	build/development/CI	.erb/scripts/install-legacy-electron-fixture.ps1
+fork	build/development/CI	.erb/scripts/installed-backup-probe.cjs
+fork	build/development/CI	.erb/scripts/installed-update-probe.cjs
+fork	build/development/CI	.erb/scripts/installed-webp-probe.cjs
+fork	build/development/CI	.erb/scripts/isolated-profile.cjs
+fork	build/development/CI	.erb/scripts/library-browser-probe.cjs
+upstream	previously removed	.erb/scripts/link-modules.ts
+fork	build/development/CI	.erb/scripts/nai-live-entry.cjs
+fork	build/development/CI	.erb/scripts/nai-live-preload.cjs
+fork	build/development/CI	.erb/scripts/nai-live-renderer.js
+fork	build/development/CI	.erb/scripts/nai-live-smoke.cjs
+fork	build/development/CI	.erb/scripts/nai-live-window.html
+fork	build/development/CI	.erb/scripts/nai-main-harness.cjs
+fork	build/development/CI	.erb/scripts/nai-validate-live.cjs
+fork	build/development/CI	.erb/scripts/network-mode-harness.cjs
+upstream	build/development/CI	.erb/scripts/notarize.js
+fork	build/development/CI	.erb/scripts/notice-package-identity.cjs
+fork	build/development/CI	.erb/scripts/png-metadata-ui-probe.cjs
+fork	build/development/CI	.erb/scripts/project-resilience-smoke.cjs
+fork	build/development/CI	.erb/scripts/project-store-harness.cjs
+fork	build/development/CI	.erb/scripts/project-ui-smoke.cjs
+fork	build/development/CI	.erb/scripts/prompt-library-ui-probe.cjs
+fork	build/development/CI	.erb/scripts/recipe-layout-probe.cjs
+fork	build/development/CI	.erb/scripts/reference-ui-probe.cjs
+fork	build/development/CI	.erb/scripts/released-project-probe.cjs
+fork	build/development/CI	.erb/scripts/runtime-ui-probe.cjs
+fork	build/development/CI	.erb/scripts/saved-recipe-scope-probe.cjs
+fork	build/development/CI	.erb/scripts/scene-recipe-probe.cjs
+fork	build/development/CI	.erb/scripts/setup-desktop.cjs
+fork	build/development/CI	.erb/scripts/shoot-scope-probe.cjs
+fork	build/development/CI	.erb/scripts/smoke-auth-ui.cjs
+fork	build/development/CI	.erb/scripts/smoke-generation.cjs
+fork	build/development/CI	.erb/scripts/smoke-harness.cjs
+fork	build/development/CI	.erb/scripts/smoke-network-mode.cjs
+fork	build/development/CI	.erb/scripts/smoke-offline.cjs
+fork	build/development/CI	.erb/scripts/smoke-package.cjs
+fork	build/development/CI	.erb/scripts/smoke-project-ui.cjs
+fork	build/development/CI	.erb/scripts/start-main.cjs
+fork	build/development/CI	.erb/scripts/startup-failure-harness.cjs
+fork	build/development/CI	.erb/scripts/variation-ui-probe.cjs
+fork	build/development/CI	.erb/scripts/verify-desktop.cjs
+fork	build/development/CI	.erb/scripts/windows-conversion-folder.ps1
+fork	build/development/CI	.erb/scripts/windows-installer-wizard.ps1
+fork	build/development/CI	.erb/scripts/windows-released-update.ps1
+fork	build/development/CI	.erb/scripts/windows-update-check.ps1
+fork	build/development/CI	.erb/scripts/workspace-layout-probe.cjs
+fork	build/development/CI	.erb/scripts/workspace-selection-probe.cjs
+fork	build/development/CI	.erb/scripts/workspace-smoke.cjs
+fork	build/development/CI	.erb/scripts/workspace-theme-probe.cjs
+fork	build/development/CI	.erb/scripts/workspace-trash-ui-probe.cjs
+upstream	repository/configuration/document	.eslintignore
+upstream	repository/configuration/document	.eslintrc.js
+fork	repository/configuration/document	.gitattributes
+fork	build/development/CI	.github/PULL_REQUEST_TEMPLATE.md
+upstream	build/development/CI	.github/workflows/build-local-ai.yml
+upstream	build/development/CI	.github/workflows/build.yml
+upstream	build/development/CI	.github/workflows/static.yml
+upstream	repository/configuration/document	.gitignore
+upstream	repository/configuration/document	.gitmodules
+fork	repository/configuration/document	.nvmrc
+upstream	repository/configuration/document	.prettierignore
+upstream	repository/configuration/document	.prettierrc
+upstream	previously removed	1024x1024.png
+fork	repository/configuration/document	AGENTS.md
+fork	repository/configuration/document	CREDITS.md
+fork	repository/configuration/document	LICENSE
+fork	repository/configuration/document	LICENSES/dnd-multi-backend-c9d018e.txt
+fork	repository/configuration/document	LICENSES/electron-react-boilerplate.txt
+fork	repository/configuration/document	LICENSES/gpl-3.0.txt
+fork	repository/configuration/document	LICENSES/lgpl-3.0.txt
+fork	repository/configuration/document	LICENSES/libvips-8.18.7.txt
+fork	repository/configuration/document	LICENSES/react-dnd-641fd36.txt
+fork	repository/configuration/document	LICENSES/tagcomplete-MIT.txt
+upstream	repository/configuration/document	README.md
+upstream	native/mobile project	android/.gitignore
+upstream	native/mobile project	android/app/.gitignore
+upstream	native/mobile project	android/app/build.gradle
+upstream	native/mobile project	android/app/capacitor.build.gradle
+upstream	native/mobile project	android/app/proguard-rules.pro
+upstream	native/mobile project	android/app/release/output-metadata.json
+upstream	native/mobile project	android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java
+upstream	native/mobile project	android/app/src/main/1024x1024.png
+upstream	native/mobile project	android/app/src/main/AndroidManifest.xml
+upstream	native/mobile project	android/app/src/main/ic_launcher-playstore.png
+upstream	native/mobile project	android/app/src/main/icon.png
+upstream	native/mobile project	android/app/src/main/java/io/sunho/SDStudio/FetchService.kt
+upstream	native/mobile project	android/app/src/main/java/io/sunho/SDStudio/ImageResizer.kt
+upstream	native/mobile project	android/app/src/main/java/io/sunho/SDStudio/MainActivity.java
+upstream	native/mobile project	android/app/src/main/java/io/sunho/SDStudio/MyApplication.java
+upstream	native/mobile project	android/app/src/main/java/io/sunho/SDStudio/SDSNative.java
+upstream	native/mobile project	android/app/src/main/java/io/sunho/SDStudio/TagDB.kt
+upstream	native/mobile project	android/app/src/main/java/io/sunho/SDStudio/Word.java
+upstream	native/mobile project	android/app/src/main/java/io/sunho/SDStudio/ZipService.java
+upstream	native/mobile project	android/app/src/main/jni/CMakeLists.txt
+upstream	native/mobile project	android/app/src/main/jni/jni_def.h
+upstream	native/mobile project	android/app/src/main/jni/native.cpp
+upstream	native/mobile project	android/app/src/main/res/drawable-land-hdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-land-mdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-land-xhdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-land-xxhdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-land-xxxhdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-port-hdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-port-mdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-port-xhdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-port-xxhdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-port-xxxhdpi/splash.png
+upstream	native/mobile project	android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
+upstream	native/mobile project	android/app/src/main/res/drawable/ic_launcher_background.xml
+upstream	native/mobile project	android/app/src/main/res/drawable/splash.png
+upstream	native/mobile project	android/app/src/main/res/icon.png
+upstream	native/mobile project	android/app/src/main/res/layout/activity_main.xml
+upstream	native/mobile project	android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+upstream	native/mobile project	android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+upstream	native/mobile project	android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.webp
+upstream	native/mobile project	android/app/src/main/res/mipmap-hdpi/ic_launcher_round.webp
+upstream	native/mobile project	android/app/src/main/res/mipmap-hdpi/icon.png
+upstream	native/mobile project	android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+upstream	native/mobile project	android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.webp
+upstream	native/mobile project	android/app/src/main/res/mipmap-mdpi/ic_launcher_round.webp
+upstream	native/mobile project	android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+upstream	native/mobile project	android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.webp
+upstream	native/mobile project	android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.webp
+upstream	native/mobile project	android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+upstream	native/mobile project	android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.webp
+upstream	native/mobile project	android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.webp
+upstream	native/mobile project	android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+upstream	native/mobile project	android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.webp
+upstream	native/mobile project	android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp
+upstream	native/mobile project	android/app/src/main/res/values/ic_launcher_background.xml
+upstream	native/mobile project	android/app/src/main/res/values/strings.xml
+upstream	native/mobile project	android/app/src/main/res/values/styles.xml
+upstream	native/mobile project	android/app/src/main/res/xml/file_paths.xml
+upstream	native/mobile project	android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java
+upstream	native/mobile project	android/build.gradle
+upstream	native/mobile project	android/capacitor.settings.gradle
+upstream	native/mobile project	android/gradle.properties
+upstream	native/mobile project	android/gradle/wrapper/gradle-wrapper.jar
+upstream	native/mobile project	android/gradle/wrapper/gradle-wrapper.properties
+upstream	native/mobile project	android/gradlew
+upstream	native/mobile project	android/gradlew.bat
+upstream	native/mobile project	android/settings.gradle
+upstream	native/mobile project	android/variables.gradle
+upstream	resources/package/example	assets/assets.d.ts
+upstream	mobile source/import	assets/db.txt
+fork	resources/package/example	assets/desktop-icon.svg
+upstream	resources/package/example	assets/entitlements.mac.plist
+upstream	resources/package/example	assets/fonts/NotoSans-Bold.ttf
+upstream	resources/package/example	assets/fonts/NotoSans-Italic.ttf
+upstream	resources/package/example	assets/fonts/NotoSans-Regular.ttf
+fork	resources/package/example	assets/fonts/OFL.txt
+upstream	resources/package/example	assets/icon.icns
+upstream	resources/package/example	assets/icon.ico
+upstream	resources/package/example	assets/icon.png
+upstream	resources/package/example	assets/icons/1024x1024.png
+upstream	resources/package/example	assets/icons/128x128.png
+upstream	resources/package/example	assets/icons/16x16.png
+upstream	resources/package/example	assets/icons/24x24.png
+upstream	resources/package/example	assets/icons/256x256.png
+upstream	resources/package/example	assets/icons/32x32.png
+upstream	resources/package/example	assets/icons/48x48.png
+upstream	resources/package/example	assets/icons/512x512.png
+upstream	resources/package/example	assets/icons/64x64.png
+upstream	resources/package/example	assets/icons/96x96.png
+fork	resources/package/example	assets/installer.nsh
+upstream	native/mobile project	capacitor.config.deploy.ts
+upstream	native/mobile project	capacitor.config.ts
+fork	documentation/evidence	docs/ARCHITECTURE.md
+fork	documentation/evidence	docs/ASYNC_TOKEN_STORAGE.md
+fork	documentation/evidence	docs/DECISIONS.md
+fork	documentation/evidence	docs/DEVELOPMENT.md
+fork	documentation/evidence	docs/LICENSE_REVIEW.md
+fork	documentation/evidence	docs/NAI_AUTH_TRANSPORT.md
+fork	documentation/evidence	docs/NAI_LIVE_VALIDATION.md
+fork	documentation/evidence	docs/NAI_V5_BINDING.md
+fork	documentation/evidence	docs/NOVELAI_API.md
+fork	documentation/evidence	docs/PNG_METADATA_IMPORT.md
+fork	documentation/evidence	docs/PROJECT_STORAGE.md
+fork	documentation/evidence	docs/PROMPT_LIBRARY.md
+fork	documentation/evidence	docs/PROMPT_LIBRARY_PLAN.md
+fork	documentation/evidence	docs/ROADMAP.md
+fork	documentation/evidence	docs/RUNTIME_MODERNIZATION.md
+fork	documentation/evidence	docs/STATUS.md
+fork	documentation/evidence	docs/V5_CHARACTERS.md
+fork	documentation/evidence	docs/V5_REFERENCE.md
+fork	documentation/evidence	docs/V5_REFERENCE_RESEARCH.md
+fork	documentation/evidence	docs/WORKSPACE_BACKUP.md
+fork	documentation/evidence	docs/WORKSPACE_FLOW.md
+fork	documentation/evidence	docs/WORKSPACE_GENERATION.md
+fork	documentation/evidence	docs/WORKSPACE_LAYOUT.md
+fork	documentation/evidence	docs/WORKSPACE_LIVE_CHECK.md
+fork	documentation/evidence	docs/WORKSPACE_QUEUE.md
+fork	documentation/evidence	docs/WORKSPACE_TRASH.md
+fork	documentation/evidence	docs/images/desktop-workspace-blossom.png
+fork	documentation/evidence	docs/images/desktop-workspace.png
+fork	documentation/evidence	docs/images/offline-preview.png
+fork	documentation/evidence	docs/images/package-after.png
+fork	documentation/evidence	docs/images/package-before.png
+fork	documentation/evidence	docs/images/queue-collapsed.png
+fork	documentation/evidence	docs/images/queue-expanded.png
+fork	documentation/evidence	docs/images/scene-queue-desktop.png
+fork	documentation/evidence	docs/images/scene-queue-light.png
+fork	documentation/evidence	docs/images/scene-queue-mobile-controls.png
+fork	documentation/evidence	docs/images/scene-queue-narrow.png
+fork	documentation/evidence	docs/images/workspace-desktop.png
+fork	documentation/evidence	docs/images/workspace-narrow.png
+fork	documentation/evidence	docs/licenses/APP_LICENSE_STATUS.md
+fork	documentation/evidence	docs/licenses/BUNDLE_NOTICES.md
+fork	documentation/evidence	docs/licenses/README.md
+fork	documentation/evidence	docs/licenses/WINDOWS_RC2_SOURCES.md
+fork	documentation/evidence	docs/licenses/generated/installed-linux-x64.json
+fork	documentation/evidence	docs/licenses/generated/notices/exiftool-vendored-LICENSE
+fork	documentation/evidence	docs/licenses/generated/notices/exiftool-vendored.pl-LICENSE
+fork	documentation/evidence	docs/licenses/generated/notices/exiftool-vendored.pl-bin_LICENSE
+fork	documentation/evidence	docs/licenses/generated/notices/exiftool-vendored.pl-bin_README
+fork	documentation/evidence	docs/licenses/generated/notices/sharp-LICENSE
+fork	documentation/evidence	docs/licenses/generated/notices/sharp-vendor_8.14.5_linux-x64_THIRD-PARTY-NOTICES.md
+fork	documentation/evidence	docs/licenses/generated/notices/sharp-vendor_8.14.5_linux-x64_versions.json
+fork	documentation/evidence	docs/licenses/generated/tracked-inventory.json
+fork	documentation/evidence	docs/reviews/2026-11-20-claude-initial-review.md
+fork	documentation/evidence	docs/reviews/2026-11-20-gemini-initial-review.md
+fork	documentation/evidence	docs/reviews/2026-11-20-initial-request.md
+fork	documentation/evidence	docs/reviews/2026-11-20-pr1-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-20-pr2-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-20-pr3-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-20-pr4-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-20-review-resolution.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr10-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr11-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr12-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr13-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr14-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr5-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr6-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr7-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr8-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-21-pr9-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-22-pr15-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-22-pr16-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-22-pr17-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-22-pr18-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-22-pr19-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-22-pr20-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-23-pr21-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-23-pr22-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-23-pr23-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-23-pr24-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-23-pr25-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-24-pr26-28-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-24-pr29-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-24-pr30-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-24-pr31-32-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-25-pr33-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-25-pr34-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-25-pr35-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-25-pr36-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-25-pr37-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-25-pr38-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-25-pr39-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-25-pr40-followup.md
+fork	documentation/evidence	docs/reviews/2026-11-27-pre-release-ui-research.md
+fork	documentation/evidence	docs/reviews/2026-11-27-workspace-release-readiness.md
+fork	documentation/evidence	docs/reviews/2026-11-28-pr68-release-decisions.md
+fork	documentation/evidence	docs/reviews/2026-11-28-rc2-workflow.md
+fork	documentation/evidence	docs/reviews/2026-12-03-rc7-first-use-ux.md
+fork	documentation/evidence	docs/reviews/README.md
+fork	documentation/evidence	docs/reviews/TEMPLATE.md
+fork	documentation/evidence	docs/validation/2026-11-20-offline-mock.json
+fork	documentation/evidence	docs/validation/2026-11-20-offline-real.json
+fork	documentation/evidence	docs/validation/2026-11-20-p0-offline.md
+fork	documentation/evidence	docs/validation/2026-11-20-p0-profile.md
+fork	documentation/evidence	docs/validation/2026-11-20-p1-workspace.md
+fork	documentation/evidence	docs/validation/2026-11-20-workspace-dev-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-20-workspace-real-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-20-workspace-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-21-auth-settings-default-ui.json
+fork	documentation/evidence	docs/validation/2026-11-21-auth-settings-notices.json
+fork	documentation/evidence	docs/validation/2026-11-21-auth-settings-offline-ui.json
+fork	documentation/evidence	docs/validation/2026-11-21-auth-settings-package-ui.json
+fork	documentation/evidence	docs/validation/2026-11-21-auth-settings-package-workspace.json
+fork	documentation/evidence	docs/validation/2026-11-21-auth-settings-summary.json
+fork	documentation/evidence	docs/validation/2026-11-21-auth-settings.md
+fork	documentation/evidence	docs/validation/2026-11-21-bundle-notices.json
+fork	documentation/evidence	docs/validation/2026-11-21-image-response-runtime.json
+fork	documentation/evidence	docs/validation/2026-11-21-image-response-summary.json
+fork	documentation/evidence	docs/validation/2026-11-21-image-response.md
+fork	documentation/evidence	docs/validation/2026-11-21-license-evidence.json
+fork	documentation/evidence	docs/validation/2026-11-21-live-validation-runtime.json
+fork	documentation/evidence	docs/validation/2026-11-21-live-validation-summary.json
+fork	documentation/evidence	docs/validation/2026-11-21-live-validation.md
+fork	documentation/evidence	docs/validation/2026-11-21-main-auth-electron.json
+fork	documentation/evidence	docs/validation/2026-11-21-main-auth-file-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-21-main-auth-summary.json
+fork	documentation/evidence	docs/validation/2026-11-21-main-auth-workspace-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-21-main-auth.md
+fork	documentation/evidence	docs/validation/2026-11-21-network-mode-native.json
+fork	documentation/evidence	docs/validation/2026-11-21-network-mode-notices.json
+fork	documentation/evidence	docs/validation/2026-11-21-network-mode-regression.json
+fork	documentation/evidence	docs/validation/2026-11-21-network-mode-summary.json
+fork	documentation/evidence	docs/validation/2026-11-21-network-mode.md
+fork	documentation/evidence	docs/validation/2026-11-21-notices-file-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-21-notices-mock-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-21-p1-scene-queue.md
+fork	documentation/evidence	docs/validation/2026-11-21-package-after.jsonl
+fork	documentation/evidence	docs/validation/2026-11-21-package-before.jsonl
+fork	documentation/evidence	docs/validation/2026-11-21-package-comparison.json
+fork	documentation/evidence	docs/validation/2026-11-21-package-manifest.md
+fork	documentation/evidence	docs/validation/2026-11-21-package-notices-check.json
+fork	documentation/evidence	docs/validation/2026-11-21-packaged-after-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-21-packaged-before-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-21-packaged-real-smoke.json
+fork	documentation/evidence	docs/validation/2026-11-21-pr9-followup.json
+fork	documentation/evidence	docs/validation/2026-11-21-queue-collapse.json
+fork	documentation/evidence	docs/validation/2026-11-21-response-diagnostics-runtime.json
+fork	documentation/evidence	docs/validation/2026-11-21-response-diagnostics-summary.json
+fork	documentation/evidence	docs/validation/2026-11-21-response-diagnostics.md
+fork	documentation/evidence	docs/validation/2026-11-21-scene-queue-dev.json
+fork	documentation/evidence	docs/validation/2026-11-21-scene-queue-prod.json
+fork	documentation/evidence	docs/validation/2026-11-21-scene-queue-real.json
+fork	documentation/evidence	docs/validation/2026-11-22-first-live-observation.json
+fork	documentation/evidence	docs/validation/2026-11-22-live-recovery-runtime.json
+fork	documentation/evidence	docs/validation/2026-11-22-live-recovery-summary.json
+fork	documentation/evidence	docs/validation/2026-11-22-live-recovery.md
+fork	documentation/evidence	docs/validation/2026-11-22-live-success.md
+fork	documentation/evidence	docs/validation/2026-11-22-production-image-transport.json
+fork	documentation/evidence	docs/validation/2026-11-22-production-image-transport.md
+fork	documentation/evidence	docs/validation/2026-11-22-project-controls.json
+fork	documentation/evidence	docs/validation/2026-11-22-project-controls.md
+fork	documentation/evidence	docs/validation/2026-11-22-project-resilience.json
+fork	documentation/evidence	docs/validation/2026-11-22-project-resilience.md
+fork	documentation/evidence	docs/validation/2026-11-22-project-storage.json
+fork	documentation/evidence	docs/validation/2026-11-22-project-storage.md
+fork	documentation/evidence	docs/validation/2026-11-22-second-live-observation.json
+fork	documentation/evidence	docs/validation/2026-11-22-standalone-validation-summary.json
+fork	documentation/evidence	docs/validation/2026-11-22-standalone-validation.md
+fork	documentation/evidence	docs/validation/2026-11-22-workspace-generation.json
+fork	documentation/evidence	docs/validation/2026-11-22-workspace-generation.md
+fork	documentation/evidence	docs/validation/2026-11-23-connected-queue.json
+fork	documentation/evidence	docs/validation/2026-11-23-connected-queue.md
+fork	documentation/evidence	docs/validation/2026-11-23-dev-dll-start.md
+fork	documentation/evidence	docs/validation/2026-11-23-project-reads.json
+fork	documentation/evidence	docs/validation/2026-11-23-project-reads.md
+fork	documentation/evidence	docs/validation/2026-11-23-queue-resume.json
+fork	documentation/evidence	docs/validation/2026-11-23-queue-resume.md
+fork	documentation/evidence	docs/validation/2026-11-23-queue-stop-cause.json
+fork	documentation/evidence	docs/validation/2026-11-23-queue-stop-cause.md
+fork	documentation/evidence	docs/validation/2026-11-23-workspace-live-check.md
+fork	documentation/evidence	docs/validation/2026-11-24-async-storage.json
+fork	documentation/evidence	docs/validation/2026-11-24-async-storage.md
+fork	documentation/evidence	docs/validation/2026-11-24-async-token-store.md
+fork	documentation/evidence	docs/validation/2026-11-24-high-steps.json
+fork	documentation/evidence	docs/validation/2026-11-24-high-steps.md
+fork	documentation/evidence	docs/validation/2026-11-24-light-generate-button.md
+fork	documentation/evidence	docs/validation/2026-11-24-runtime-modernization.json
+fork	documentation/evidence	docs/validation/2026-11-24-runtime-modernization.md
+fork	documentation/evidence	docs/validation/2026-11-24-token-read-recovery.md
+fork	documentation/evidence	docs/validation/2026-11-24-v5-workspace.json
+fork	documentation/evidence	docs/validation/2026-11-24-v5-workspace.md
+fork	documentation/evidence	docs/validation/2026-11-24-windows-local-start.md
+fork	documentation/evidence	docs/validation/2026-11-25-character-input-flow.md
+fork	documentation/evidence	docs/validation/2026-11-25-png-metadata.md
+fork	documentation/evidence	docs/validation/2026-11-25-prompt-library.md
+fork	documentation/evidence	docs/validation/2026-11-25-v5-characters.md
+fork	documentation/evidence	docs/validation/2026-11-25-v5-reference.md
+fork	documentation/evidence	docs/validation/2026-11-25-workspace-flow.md
+fork	documentation/evidence	docs/validation/2026-11-25-workspace-layout.md
+fork	documentation/evidence	docs/validation/2026-11-25-workspace-trash.md
+fork	documentation/evidence	docs/validation/auth-settings-desktop.png
+fork	documentation/evidence	docs/validation/connected-queue-desktop.png
+fork	documentation/evidence	docs/validation/connected-queue-narrow.png
+fork	documentation/evidence	docs/validation/images/2026-11-22-generation-desktop.png
+fork	documentation/evidence	docs/validation/images/2026-11-22-generation-mobile.png
+fork	documentation/evidence	docs/validation/network-mode-settings.png
+upstream	resources/package/example	examples/48종감정.json
+upstream	resources/package/example	examples/48종감정_모든그림체.json
+upstream	resources/package/example	examples/basic_example.json
+upstream	resources/package/example	examples/chan_example.json
+upstream	resources/package/example	examples/기본예제.json
+upstream	resources/package/example	examples/신기본예제.json
+upstream	resources/package/example	examples/신기본예제_모든그림체.json
+upstream	native/mobile project	externals/capacitor-background-mode
+upstream	previously removed	gen.sh
+upstream	repository/configuration/document	get-version.js
+upstream	previously removed	icon copy.png
+upstream	previously removed	icon.icns
+upstream	previously removed	icon.ico
+upstream	previously removed	icon.png
+upstream	previously removed	icon2.png
+upstream	previously removed	images/img1.png
+upstream	previously removed	images/img10.png
+upstream	previously removed	images/img11.png
+upstream	previously removed	images/img111.png
+upstream	previously removed	images/img2.png
+upstream	previously removed	images/img3.png
+upstream	previously removed	images/img4.png
+upstream	previously removed	images/img5.png
+upstream	previously removed	images/img6.png
+upstream	previously removed	images/img7.png
+upstream	previously removed	images/img8.png
+upstream	previously removed	images/img9.png
+upstream	repository/configuration/document	index.html
+upstream	native/mobile project	ios/.gitignore
+upstream	native/mobile project	ios/App/App.xcodeproj/project.pbxproj
+upstream	native/mobile project	ios/App/App.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+upstream	native/mobile project	ios/App/App/AppDelegate.swift
+upstream	native/mobile project	ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+upstream	native/mobile project	ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json
+upstream	native/mobile project	ios/App/App/Assets.xcassets/Contents.json
+upstream	native/mobile project	ios/App/App/Assets.xcassets/Splash.imageset/Contents.json
+upstream	native/mobile project	ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-1.png
+upstream	native/mobile project	ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-2.png
+upstream	native/mobile project	ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732.png
+upstream	native/mobile project	ios/App/App/Base.lproj/LaunchScreen.storyboard
+upstream	native/mobile project	ios/App/App/Base.lproj/Main.storyboard
+upstream	native/mobile project	ios/App/App/Info.plist
+upstream	native/mobile project	ios/App/Podfile
+upstream	repository/configuration/document	json_download.html
+fork	repository/configuration/document	package-lock.json
+upstream	mobile source/import	package.json
+upstream	repository/configuration/document	postcss.config.js
+upstream	resources/package/example	release/app/.gitignore
+upstream	resources/package/example	release/app/data/db.csv
+fork	resources/package/example	release/app/package-lock.json
+upstream	resources/package/example	release/app/package.json
+upstream	resources/package/example	release/app/tsconfig.json
+upstream	previously removed	src/__tests__/App.test.tsx
+fork	test/fixture	src/__tests__/asyncStorage.electron.cjs
+fork	test/fixture	src/__tests__/bundleNotices.test.cjs
+fork	test/fixture	src/__tests__/characterInput.test.cjs
+fork	test/fixture	src/__tests__/desktopStartup.electron.cjs
+fork	test/fixture	src/__tests__/desktopStartup.test.cjs
+fork	test/fixture	src/__tests__/developmentProfile.electron.cjs
+fork	test/fixture	src/__tests__/developmentProfile.test.cjs
+fork	test/fixture	src/__tests__/directorTools.test.cjs
+fork	test/fixture	src/__tests__/directorToolsUi.test.cjs
+fork	test/fixture	src/__tests__/fixtures/nai/README.md
+fork	test/fixture	src/__tests__/fixtures/nai/metadataPNG.cjs
+fork	test/fixture	src/__tests__/fixtures/nai/modern-draft.json
+fork	test/fixture	src/__tests__/fixtures/nai/modern-request.json
+fork	test/fixture	src/__tests__/fixtures/nai/png.cjs
+fork	test/fixture	src/__tests__/forkIdentity.test.cjs
+fork	test/fixture	src/__tests__/gameAssetExport.test.cjs
+fork	test/fixture	src/__tests__/gameAssetExportUi.test.cjs
+fork	test/fixture	src/__tests__/geminiCuts.test.cjs
+fork	test/fixture	src/__tests__/generationPresentation.test.cjs
+fork	test/fixture	src/__tests__/generationQueue.test.cjs
+fork	test/fixture	src/__tests__/generationRestart.test.cjs
+fork	test/fixture	src/__tests__/imageAnlas.test.cjs
+fork	test/fixture	src/__tests__/imageConversion.test.cjs
+fork	test/fixture	src/__tests__/licenseEvidence.test.py
+fork	test/fixture	src/__tests__/naiAuth.test.cjs
+fork	test/fixture	src/__tests__/naiAuthUi.test.cjs
+fork	test/fixture	src/__tests__/naiImageResponse.test.cjs
+fork	test/fixture	src/__tests__/naiLiveValidation.electron.cjs
+fork	test/fixture	src/__tests__/naiLiveValidation.test.cjs
+fork	test/fixture	src/__tests__/naiMain.electron.cjs
+fork	test/fixture	src/__tests__/naiMediaType.test.cjs
+fork	test/fixture	src/__tests__/naiPreviewContract.test.cjs
+fork	test/fixture	src/__tests__/naiResponseInspection.test.cjs
+fork	test/fixture	src/__tests__/naiTransport.test.cjs
+fork	test/fixture	src/__tests__/networkMode.test.cjs
+fork	test/fixture	src/__tests__/offlineRuntime.test.cjs
+fork	test/fixture	src/__tests__/pixelSnap.test.cjs
+fork	test/fixture	src/__tests__/pngMetadata.test.cjs
+fork	test/fixture	src/__tests__/projectBackupStore.test.cjs
+fork	test/fixture	src/__tests__/projectController.test.cjs
+fork	test/fixture	src/__tests__/projectReads.test.cjs
+fork	test/fixture	src/__tests__/projectService.test.cjs
+fork	test/fixture	src/__tests__/promptLibrary.test.cjs
+fork	test/fixture	src/__tests__/promptLibraryUi.test.cjs
+fork	test/fixture	src/__tests__/resultExport.test.cjs
+fork	test/fixture	src/__tests__/resultPicks.test.cjs
+fork	test/fixture	src/__tests__/runtimeToolchain.test.cjs
+fork	test/fixture	src/__tests__/sceneRecipe.test.cjs
+fork	test/fixture	src/__tests__/tagCorpus.test.cjs
+fork	test/fixture	src/__tests__/thumbnailQueue.test.cjs
+fork	test/fixture	src/__tests__/v5Characters.test.cjs
+fork	test/fixture	src/__tests__/v5Generation.test.cjs
+fork	test/fixture	src/__tests__/wildcardImport.test.cjs
+fork	test/fixture	src/__tests__/workspaceBackupResources.test.cjs
+fork	test/fixture	src/__tests__/workspaceBackupUi.test.cjs
+fork	test/fixture	src/__tests__/workspaceBackupWorkflow.test.cjs
+fork	test/fixture	src/__tests__/workspaceDraft.test.cjs
+fork	test/fixture	src/__tests__/workspaceFlow.test.cjs
+fork	test/fixture	src/__tests__/workspaceGeneration.test.cjs
+fork	test/fixture	src/__tests__/workspaceProject.electron.cjs
+fork	test/fixture	src/__tests__/workspaceProject.test.cjs
+fork	test/fixture	src/__tests__/workspaceQueue.test.cjs
+fork	test/fixture	src/__tests__/workspaceReference.test.cjs
+fork	test/fixture	src/__tests__/workspaceReferenceUi.test.cjs
+fork	test/fixture	src/__tests__/workspaceTrash.test.cjs
+fork	test/fixture	src/__tests__/workspaceTrashUi.test.cjs
+fork	desktop source/import	src/appIdentity.ts
+fork	desktop source/import	src/directorTools.ts
+fork	desktop source/import	src/gameAssetExport.ts
+fork	desktop source/import	src/imageAnlas.ts
+fork	desktop source/import	src/imageConversion.ts
+upstream	optional local AI	src/localai/.gitignore
+upstream	optional local AI	src/localai/BiRefNet
+upstream	optional local AI	src/localai/Pipfile
+upstream	optional local AI	src/localai/Pipfile.lock
+upstream	optional local AI	src/localai/__init__.py
+upstream	optional local AI	src/localai/build.py
+upstream	remove	src/localai/input.jpg
+upstream	remove	src/localai/input.png
+upstream	optional local AI	src/localai/localai.spec
+upstream	optional local AI	src/localai/main.py
+upstream	remove	src/localai/ouput2.png
+upstream	remove	src/localai/output.png
+upstream	remove	src/localai/output3.png
+upstream	remove	src/localai/output_mask.png
+upstream	optional local AI	src/localai/requirements.txt
+upstream	desktop source/import	src/main/config.ts
+fork	desktop source/import	src/main/desktopStartup.ts
+fork	desktop source/import	src/main/developmentProfile.ts
+fork	desktop source/import	src/main/forkProfile.ts
+fork	desktop source/import	src/main/geminiCuts.ts
+fork	desktop source/import	src/main/imageClipboard.ts
+fork	desktop source/import	src/main/imageConversion.ts
+upstream	desktop source/import	src/main/localai.ts
+upstream	desktop source/import	src/main/main.ts
+upstream	desktop source/import	src/main/menu.ts
+fork	desktop source/import	src/main/nai/authIpc.ts
+fork	desktop source/import	src/main/nai/directorToolsIpc.ts
+fork	desktop source/import	src/main/nai/electronTransport.ts
+fork	desktop source/import	src/main/nai/errors.ts
+fork	desktop source/import	src/main/nai/generationDiagnostics.ts
+fork	desktop source/import	src/main/nai/generationIpc.ts
+fork	desktop source/import	src/main/nai/generationJournal.ts
+fork	desktop source/import	src/main/nai/imageResponse.ts
+fork	manual live-validation entry	src/main/nai/liveValidation.ts
+fork	desktop source/import	src/main/nai/responseMediaType.ts
+fork	desktop source/import	src/main/nai/responseReasons.ts
+fork	desktop source/import	src/main/nai/tokenStore.ts
+fork	desktop source/import	src/main/nai/transport.ts
+fork	desktop source/import	src/main/nai/workspaceBinding.ts
+fork	desktop source/import	src/main/nai/workspaceGeneration.ts
+fork	desktop source/import	src/main/networkMode.ts
+fork	desktop source/import	src/main/offlineNetwork.ts
+upstream	desktop source/import	src/main/preload.ts
+fork	desktop source/import	src/main/profileBootstrap.ts
+fork	desktop source/import	src/main/projects/projectClose.ts
+fork	desktop source/import	src/main/projects/projectIpc.ts
+fork	desktop source/import	src/main/projects/projectService.ts
+fork	desktop source/import	src/main/projects/projectStore.ts
+fork	desktop source/import	src/main/projects/projectWorker.ts
+fork	desktop source/import	src/main/projects/resultExport.ts
+fork	desktop source/import	src/main/projects/workspaceBackupIpc.ts
+fork	desktop source/import	src/main/prompts/promptLibraryIpc.ts
+fork	desktop source/import	src/main/prompts/promptLibraryStore.ts
+upstream	desktop source/import	src/main/util.ts
+fork	desktop source/import	src/main/vertexAccount.ts
+fork	desktop source/import	src/main/vibeResponse.ts
+fork	desktop source/import	src/naiAuth.ts
+upstream	native tag search	src/native/.editorconfig
+upstream	native tag search	src/native/binding.gyp
+upstream	native tag search	src/native/db.csv
+upstream	native tag search	src/native/index.js
+upstream	native tag search	src/native/lib.cpp
+fork	native tag search	src/native/package-lock.json
+upstream	native tag search	src/native/package.json
+upstream	native tag search	src/native/tagdb.hpp
+upstream	native tag search	src/native/test.js
+fork	desktop source/import	src/networkMode.ts
+fork	desktop source/import	src/pngCRC.ts
+fork	desktop source/import	src/promptLibrary.ts
+fork	desktop source/import	src/recipeAssistant.ts
+fork	desktop source/import	src/renderer/auth/connectionHistory.ts
+fork	desktop source/import	src/renderer/auth/tokenInput.ts
+upstream	desktop source/import	src/renderer/backend.ts
+upstream	mobile source/import	src/renderer/backends/androidBackend.ts
+upstream	mobile source/import	src/renderer/backends/electronBackend.ts
+upstream	mobile source/import	src/renderer/backends/fecthService.ts
+upstream	mobile source/import	src/renderer/backends/genVendors/nai.ts
+fork	desktop source/import	src/renderer/backends/genVendors/naiPreviewContract.ts
+upstream	desktop source/import	src/renderer/backends/imageGen.ts
+upstream	remove	src/renderer/backends/imageResizer.ts
+fork	mobile source/import	src/renderer/backends/mockBackend.ts
+upstream	mobile source/import	src/renderer/backends/tagDB.ts
+upstream	mobile source/import	src/renderer/backends/zipService.ts
+upstream	mobile source/import	src/renderer/circularQueue.ts
+upstream	mobile source/import	src/renderer/componenets/AlertWindow.tsx
+upstream	desktop source/import	src/renderer/componenets/App.css
+upstream	desktop source/import	src/renderer/componenets/App.tsx
+upstream	mobile source/import	src/renderer/componenets/AppContextMenu.tsx
+upstream	previously removed	src/renderer/componenets/BrushTool.tsx
+upstream	mobile source/import	src/renderer/componenets/ConfigScreen.tsx
+upstream	mobile source/import	src/renderer/componenets/ConfirmWindow.tsx
+fork	desktop source/import	src/renderer/componenets/ConnectedCharacters.tsx
+fork	desktop source/import	src/renderer/componenets/ConnectedImageHistory.tsx
+fork	desktop source/import	src/renderer/componenets/ConnectedQueueControls.tsx
+fork	desktop source/import	src/renderer/componenets/ConnectedReference.tsx
+fork	desktop source/import	src/renderer/componenets/ConnectedWorkspace.css
+fork	desktop source/import	src/renderer/componenets/ConnectedWorkspace.tsx
+fork	desktop source/import	src/renderer/componenets/ConversionPreview.tsx
+fork	desktop source/import	src/renderer/componenets/DirectorTools.css
+fork	desktop source/import	src/renderer/componenets/DirectorTools.tsx
+upstream	mobile source/import	src/renderer/componenets/ExternalImageView.tsx
+upstream	mobile source/import	src/renderer/componenets/FloatView.tsx
+fork	CSS import from ConnectedWorkspace.css	src/renderer/componenets/GameAssetExportEditor.css
+fork	desktop source/import	src/renderer/componenets/GameAssetExportEditor.tsx
+fork	desktop source/import	src/renderer/componenets/ImageAnlasBalance.tsx
+fork	desktop source/import	src/renderer/componenets/ImageConverter.css
+fork	desktop source/import	src/renderer/componenets/ImageConverter.tsx
+upstream	previously removed	src/renderer/componenets/ImageHistory.tsx
+upstream	mobile source/import	src/renderer/componenets/InPaintEditor.tsx
+upstream	mobile source/import	src/renderer/componenets/LayoutComponents.tsx
+fork	mobile source/import	src/renderer/componenets/LegacyWorkspace.tsx
+fork	desktop source/import	src/renderer/componenets/LibraryBrowser.tsx
+fork	desktop source/import	src/renderer/componenets/MissingExpressionDraft.tsx
+fork	desktop source/import	src/renderer/componenets/ModelSizeControls.tsx
+fork	desktop source/import	src/renderer/componenets/NaiAuthSettings.css
+fork	desktop source/import	src/renderer/componenets/NaiAuthSettings.tsx
+fork	desktop source/import	src/renderer/componenets/NetworkModeSettings.tsx
+fork	desktop source/import	src/renderer/componenets/PNGMetadataImport.tsx
+upstream	mobile source/import	src/renderer/componenets/PieceEditor.tsx
+upstream	mobile source/import	src/renderer/componenets/PreSetEdtior.tsx
+fork	desktop source/import	src/renderer/componenets/PreviewWorkspace.css
+fork	desktop source/import	src/renderer/componenets/PreviewWorkspace.tsx
+upstream	mobile source/import	src/renderer/componenets/ProgressWindow.tsx
+fork	desktop source/import	src/renderer/componenets/ProjectTrashSelection.tsx
+upstream	mobile source/import	src/renderer/componenets/PromptEditTextArea.tsx
+fork	desktop source/import	src/renderer/componenets/PromptLibrary.tsx
+fork	desktop source/import	src/renderer/componenets/PromptPiecePanel.tsx
+upstream	mobile source/import	src/renderer/componenets/PromptTooltip.tsx
+fork	desktop source/import	src/renderer/componenets/QuickDelete.tsx
+fork	desktop source/import	src/renderer/componenets/RecipeAssistant.tsx
+fork	desktop source/import	src/renderer/componenets/RecipeScopePicker.tsx
+fork	desktop source/import	src/renderer/componenets/RecipeSourceSummary.tsx
+upstream	mobile source/import	src/renderer/componenets/ResultViewer.tsx
+upstream	mobile source/import	src/renderer/componenets/SceneEditor.tsx
+upstream	mobile source/import	src/renderer/componenets/SceneQueueControl.tsx
+fork	desktop source/import	src/renderer/componenets/SceneRecipePanel.tsx
+upstream	mobile source/import	src/renderer/componenets/SceneSelector.tsx
+upstream	mobile source/import	src/renderer/componenets/SessionSelect.tsx
+upstream	mobile source/import	src/renderer/componenets/TaskQueueControl.tsx
+upstream	mobile source/import	src/renderer/componenets/TobBar.tsx
+upstream	mobile source/import	src/renderer/componenets/Tournament.tsx
+upstream	mobile source/import	src/renderer/componenets/UtilComponents.tsx
+fork	desktop source/import	src/renderer/componenets/VertexAccountFields.tsx
+fork	desktop source/import	src/renderer/componenets/VibeProviderSettings.tsx
+fork	desktop source/import	src/renderer/componenets/WildcardImporter.tsx
+fork	desktop source/import	src/renderer/componenets/WildcardShots.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceBackupDialog.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceImageChoice.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceImagePicker.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceManager.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceMaskEditor.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceProjectControls.css
+fork	desktop source/import	src/renderer/componenets/WorkspaceProjectControls.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspacePrompts.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceResultTrash.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceResults.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceScenes.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceSettings.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceSplitter.tsx
+fork	desktop source/import	src/renderer/componenets/WorkspaceThemePicker.tsx
+upstream	mobile source/import	src/renderer/componenets/contexify.css
+upstream	mobile source/import	src/renderer/defaultassets/anime.png
+upstream	mobile source/import	src/renderer/defaultassets/index.ts
+upstream	mobile source/import	src/renderer/defaultassets/round.png
+upstream	mobile source/import	src/renderer/defaultassets/sharpRound.png
+fork	desktop source/import	src/renderer/generation/connectedDraft.ts
+fork	desktop source/import	src/renderer/generation/directorInput.ts
+fork	desktop source/import	src/renderer/generation/gameAssetSession.ts
+fork	desktop source/import	src/renderer/generation/generationPresentation.ts
+fork	desktop source/import	src/renderer/generation/pixelSnap.ts
+fork	desktop source/import	src/renderer/generation/presetPresentation.ts
+fork	desktop source/import	src/renderer/generation/savedRecipes.ts
+fork	desktop source/import	src/renderer/generation/sceneRecipe.ts
+fork	desktop source/import	src/renderer/generation/thumbnailQueue.ts
+fork	desktop source/import	src/renderer/generation/useCutRequest.ts
+fork	desktop source/import	src/renderer/generation/workspaceUx.ts
+upstream	other source/declaration/entry	src/renderer/index.ejs
+upstream	desktop source/import	src/renderer/index.tsx
+fork	desktop source/import	src/renderer/metadata/imageMetadata.ts
+fork	desktop source/import	src/renderer/metadata/metadataImport.ts
+fork	desktop source/import	src/renderer/metadata/pngMetadata.ts
+fork	mobile source/import	src/renderer/mobile.tsx
+upstream	mobile source/import	src/renderer/models/AppService.ts
+upstream	mobile source/import	src/renderer/models/AppUpdateNoticeService.ts
+upstream	mobile source/import	src/renderer/models/GameService.ts
+upstream	mobile source/import	src/renderer/models/ImageService.ts
+upstream	mobile source/import	src/renderer/models/LocalAIService.ts
+upstream	mobile source/import	src/renderer/models/LoginService.ts
+upstream	mobile source/import	src/renderer/models/PromptService.ts
+upstream	mobile source/import	src/renderer/models/ResourceSyncService.ts
+upstream	mobile source/import	src/renderer/models/SessionService.ts
+upstream	mobile source/import	src/renderer/models/Tags.ts
+upstream	mobile source/import	src/renderer/models/TaskQueueService.ts
+upstream	mobile source/import	src/renderer/models/index.ts
+upstream	mobile source/import	src/renderer/models/legacy.ts
+fork	mobile source/import	src/renderer/models/pngData.ts
+upstream	mobile source/import	src/renderer/models/types.ts
+upstream	mobile source/import	src/renderer/models/util.ts
+upstream	mobile source/import	src/renderer/models/workflows/AugmentWorkFlow.ts
+upstream	mobile source/import	src/renderer/models/workflows/OneTimeFlows.ts
+upstream	mobile source/import	src/renderer/models/workflows/SDWorkFlow.ts
+upstream	mobile source/import	src/renderer/models/workflows/WorkFlow.ts
+upstream	mobile source/import	src/renderer/models/workflows/WorkFlowService.ts
+upstream	mobile source/import	src/renderer/models/workflows/index.ts
+fork	desktop source/import	src/renderer/network/restartPreparation.ts
+upstream	other source/declaration/entry	src/renderer/preload.d.ts
+fork	desktop source/import	src/renderer/preview/previewArtwork.ts
+fork	desktop source/import	src/renderer/preview/workspaceDraft.ts
+fork	desktop source/import	src/renderer/preview/workspaceQueue.ts
+fork	desktop source/import	src/renderer/projects/finishProjectClose.ts
+fork	desktop source/import	src/renderer/projects/projectController.ts
+fork	desktop source/import	src/renderer/runtime.ts
+upstream	other source/declaration/entry	src/renderer/type.d.ts
+fork	desktop source/import	src/runtimeOptions.ts
+fork	desktop source/import	src/vibeOptions.ts
+fork	desktop source/import	src/wildcardImport.ts
+fork	desktop source/import	src/workspaceBackup.ts
+fork	desktop source/import	src/workspaceCatalog.ts
+fork	desktop source/import	src/workspaceCharacterInput.ts
+fork	desktop source/import	src/workspaceEmotionCuts.ts
+fork	desktop source/import	src/workspaceGeneration.ts
+fork	desktop source/import	src/workspaceGenerationSettings.ts
+fork	desktop source/import	src/workspaceProject.ts
+fork	desktop source/import	src/workspacePromptPieces.ts
+fork	desktop source/import	src/workspaceReference.ts
+upstream	resources/package/example	styles/ixy.png
+upstream	resources/package/example	styles/고양이눈.png
+upstream	resources/package/example	styles/깔끔.png
+upstream	resources/package/example	styles/동글.png
+upstream	resources/package/example	styles/무광스타일.png
+upstream	resources/package/example	styles/무명.png
+upstream	resources/package/example	styles/무명2.png
+upstream	resources/package/example	styles/선명동글.png
+upstream	resources/package/example	styles/애니스타일.png
+upstream	resources/package/example	styles/연한고퀄.png
+upstream	resources/package/example	styles/연한애니.png
+upstream	resources/package/example	styles/조합단색.png
+upstream	resources/package/example	styles/조합단색성숙.png
+upstream	resources/package/example	styles/조합손그림.png
+upstream	resources/package/example	styles/조합애니.png
+upstream	resources/package/example	styles/중국스타일.png
+upstream	repository/configuration/document	tailwind.config.js
+fork	repository/configuration/document	tools/nai-validation/README.md
+fork	repository/configuration/document	tools/nai-validation/WINDOWS.md
+fork	repository/configuration/document	tools/nai-validation/electron.cjs
+fork	repository/configuration/document	tools/nai-validation/launch.cjs
+fork	repository/configuration/document	tools/nai-validation/package-lock.json
+fork	repository/configuration/document	tools/nai-validation/package.json
+fork	repository/configuration/document	tools/nai-validation/register.cjs
+fork	repository/configuration/document	tools/nai-validation/smoke.cjs
+fork	repository/configuration/document	tools/nai-validation/test.cjs
+upstream	repository/configuration/document	tsconfig.json
+upstream	remove	tsconfig.tsbuildinfo

@@ -65,6 +65,26 @@ test('empty list creates no folder; three scenes preserve unfinished input, orde
   if (process.platform !== 'win32')
     assert.equal(fs.statSync(f.file(created.project.id)).mode & 0o777, 0o600);
 });
+test('edited PNGs survive reopen with their source and a malformed batch saves no cut', t => {
+  const f = fixture(t);
+  const base = f.store.create(f.content);
+  const id = base.project.id, scene = f.content.selectedSceneId;
+  const original = f.store.addPNG(id, base.revision, imageInput(f.content), png());
+  const source = original.project.images[0].id;
+  const cut = { id: require('node:crypto').randomUUID(), bytes: png(2,1,Buffer.from('edited')) };
+  assert.throws(() => f.store.addEditedCuts(id, original.revision, scene, source, 'lineart', [cut, { ...cut, bytes: new Uint8Array(2) }]));
+  assert.deepEqual(f.store.open(id), original);
+  const edited = f.store.addEditedCuts(id, original.revision, scene, source, 'lineart', [cut]);
+  const reopened = new ProjectStore(f.profile).open(id);
+  assert.deepEqual(reopened, edited);
+  assert.equal(reopened.project.version, 15);
+  const [first, second] = reopened.project.images;
+  assert.deepEqual(first, original.project.images[0]);
+  assert.equal(second.sourceId, first.id);
+  assert.equal(second.origin, 'edited');
+  assert.deepEqual(Buffer.from(f.store.readPNG(id, second.sha256)), cut.bytes);
+});
+
 test('same-version saves preserve immutable history and stale revisions cannot overwrite newer edits', (t) => {
   const f = fixture(t),
     first = f.store.create(f.content),
@@ -296,7 +316,8 @@ test('offline local IPC checks trust before storage and returns fixed codes with
     await handlers.get('workspace-project-open')({}, '../../synthetic-private'),
     { ok: false, code: 'PROJECT_INPUT' },
   );
-  assert.equal(handlers.size, 16);
+  assert.equal(handlers.size, 17);
+  assert.ok(handlers.has('workspace-project-add-edits'));
   assert.equal(handlers.has('workspace-project-copy-legacy-scene'), false);
   assert.equal(handlers.has('workspace-project-copy-legacy-masks'), false);
   assert.ok(handlers.has('workspace-project-empty-result-trash'));

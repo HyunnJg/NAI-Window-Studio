@@ -50,6 +50,7 @@ export interface WorkspaceResult {
 }
 
 export interface WorkspaceScene {
+  naming?: import('../../resultNaming').NamingContext;
   id: string;
   name: string;
   draft: WorkspaceDraft;

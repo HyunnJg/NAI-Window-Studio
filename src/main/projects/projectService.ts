@@ -60,6 +60,7 @@ export class ProjectService implements ProjectOperations {
       | 'recover'
       | 'copy'
       | 'addPNG'
+      | 'addEditedCuts'
       | 'readPNG'
       | 'generationSnapshot'
       | 'readManifest'
@@ -234,6 +235,9 @@ export class ProjectService implements ProjectOperations {
     return this.call('generationSnapshot', args);
   }
 
+  addEditedCuts(...args: Parameters<ProjectStore['addEditedCuts']>) {
+    return this.call('addEditedCuts', args);
+  }
   addPNG(...args: Parameters<ProjectStore['addPNG']>) {
     return this.call('addPNG', args);
   }

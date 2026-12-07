@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DIRECTOR_EMOTIONS, DIRECTOR_PROMPT_LIMIT } from '../../directorTools';
-import type { DirectorTool } from '../../directorTools';
+import { editToolNames as tools, type EditTool as Tool } from '../../directorTools';
+import type { EditedCut } from '../../workspaceProject';
 import { pixelSnap, PIXEL_SNAP_MAX_SIDE } from '../generation/pixelSnap';
 import prepareDirectorInput from '../generation/directorInput';
 import './DirectorTools.css';
 
-type Tool = DirectorTool | 'pixel-snap';
+type SavedEdit = { tool: Tool; images: Blob[]; ids: string[]; sourceId?: string };
 type Palette = 'off' | 'auto' | 'custom';
 interface ActiveTransform {
   id: string;
@@ -17,15 +18,7 @@ function stopTransform(request: ActiveTransform) {
   if (request.dispatched)
     window.electron.directorTools.cancel(request.id).catch(() => false);
 }
-const tools: Record<Tool, string> = {
-  'bg-removal': '배경 제거',
-  lineart: '선화',
-  sketch: '스케치',
-  colorize: '채색',
-  emotion: '표정 변경',
-  declutter: '글자·잡물 제거',
-  'pixel-snap': '픽셀 스냅',
-};
+
 const emotionLevels = [
   '보통',
   '조금 약하게',
@@ -110,11 +103,17 @@ async function snapImage(
 
 export default function DirectorTools({
   source,
+  sourceId,
+  sceneName,
+  onSave,
   onClose,
   offline,
   onUse,
 }: {
   source: Blob;
+  sourceId?: string;
+  sceneName?: string;
+  onSave?: (tool: Tool, source: string | undefined, cuts: EditedCut[]) => Promise<void>;
   onClose: () => void;
   offline: boolean;
   onUse: (file: File) => void;
@@ -141,7 +140,7 @@ export default function DirectorTools({
     height: number;
   }>();
   const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [transforming, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const plan = useMemo(
@@ -149,7 +148,31 @@ export default function DirectorTools({
     [input, tool, prompt, emotion, defry, offline],
   );
   const [review, setReview] = useState<typeof plan>();
-  const [result, setResult] = useState<{ tool: Tool; images: Blob[] }>();
+  const [result, setResult] = useState<SavedEdit>();
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const busy = transforming || saving;
+  const writing = useRef(false);
+  const [workingId, setWorkingId] = useState<string>();
+  async function persist(edit: SavedEdit) {
+    if (!onSave || writing.current) return;
+    writing.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const cuts = await Promise.all(edit.images.map(async (blob, i) => ({
+        id: edit.ids[i], bytes: new Uint8Array(await blob.arrayBuffer()),
+      })));
+      await onSave(edit.tool, edit.sourceId, cuts);
+      setSaved(true);
+      setStatus('결과 목록에 편집본 ' + cuts.length + '장을 저장했습니다.');
+    } catch (e) {
+      setError('편집본을 결과 목록에 저장하지 못했습니다. ' + (e instanceof Error ? e.message : ''));
+    } finally {
+      writing.current = false;
+      setSaving(false);
+    }
+  }
   const [index, setIndex] = useState(0);
   const [outputs, setOutputs] = useState<{ url: string; blob: Blob }[]>([]);
   const [outputSize, setOutputSize] = useState<{
@@ -295,7 +318,10 @@ export default function DirectorTools({
       }
       request.controller.signal.throwIfAborted();
       setIndex(0);
-      setResult({ tool, images });
+      const edit = { tool, images, ids: images.map(() => crypto.randomUUID()), sourceId: workingSource ? workingId : sourceId };
+      setSaved(false);
+      setResult(edit);
+      await persist(edit);
     } catch {
       if (!request.controller.signal.aborted) {
         setError(
@@ -314,7 +340,7 @@ export default function DirectorTools({
 
   function cancel() {
     const request = pending.current;
-    if (!request) return;
+    if (!request || saving) return;
     pending.current = undefined;
     stopTransform(request);
     setBusy(false);
@@ -326,6 +352,7 @@ export default function DirectorTools({
   }
 
   function replaceInput(blob?: Blob) {
+    setWorkingId(blob && saved ? result?.ids[index] : undefined);
     setWorkingSource(blob);
     setReady(false);
     setResult(undefined);
@@ -341,7 +368,7 @@ export default function DirectorTools({
       onCancel={(e) => {
         e.preventDefault();
         if (reviewing) setReview(undefined);
-        else if (!pending.current) onClose();
+        else if (!pending.current && !saving) onClose();
       }}
     >
       <header>
@@ -350,6 +377,10 @@ export default function DirectorTools({
           닫기
         </button>
       </header>
+      {sceneName && <p>편집 결과를 저장할 씬 · {sceneName}</p>}
+      {result && onSave && !saved && !busy && (
+        <button type="button" onClick={() => persist(result)}>결과 목록에 다시 저장</button>
+      )}
       <div className="director-compare">
         <figure>
           <figcaption>
@@ -620,11 +651,12 @@ export default function DirectorTools({
         )}
         {busy && (
           <div className="director-actions">
-            <span role="status">변환 중…</span>
+            <span role="status">{saving ? '결과 목록에 저장 중…' : '변환 중…'}</span>
             <button
               type="button"
               className="director-secondary"
               data-testid="director-cancel"
+              disabled={saving}
               onClick={cancel}
             >
               변환 중단
