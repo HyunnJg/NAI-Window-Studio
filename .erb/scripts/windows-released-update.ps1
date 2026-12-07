@@ -35,7 +35,7 @@ $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
 $build = (Get-Content -Raw -LiteralPath 'package.json' | ConvertFrom-Json).build
-$defaultDirectory = Join-Path $env:LOCALAPPDATA ('Programs/' + $build.win.executableName)
+$defaultDirectory = Join-Path $env:LOCALAPPDATA 'Programs/sdstudio-hyunnjg'
 if (Test-Path -LiteralPath $defaultDirectory) { throw 'First-install preview requires a clean installation directory' }
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory $defaultDirectory -PreviewFirstInstall
 $before = Install-PerUser $migration
