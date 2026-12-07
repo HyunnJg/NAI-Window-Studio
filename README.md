@@ -2,11 +2,11 @@
 
 NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변형을 찍고, 마음에 드는 컷만 골라 저장하는 Windows 작업실입니다. 씬과 촬영 조합을 프로젝트에 저장해 다음 작업에서 다시 쓸 수 있습니다.
 
-[Windows x64 다운로드 · NAI Window Studio 3.1.16](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.16) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
+[Windows x64 다운로드 · NAI Window Studio 3.1.17](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.17) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
 ![벚꽃 테마 작업실. 왼쪽에는 씬과 생성 설정, 중앙에는 정원 그림과 결과 목록, 오른쪽에는 촬영 자동화가 보입니다.](docs/images/desktop-workspace-blossom.png)
 
-*NAI Window Studio 3.1.16 작업실입니다. 소개용 정원 그림을 넣은 예시 프로젝트를 열었습니다.*
+*NAI Window Studio 3.1.16에서 촬영한 작업실 화면입니다. 소개용 정원 그림을 넣은 예시 프로젝트를 열었습니다.*
 
 ## 첫 컷을 찍고 저장하기
 
@@ -14,6 +14,12 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 2. 왼쪽에서 씬의 모델과 해상도를 고르고 **이미지 생성**을 누릅니다. 프롬프트는 비워도 됩니다. 얼굴이나 복장을 이어가려면 **이미지 추가**에서 정밀 참조를 붙이세요.
 3. 중앙에서 그림을 확인하고 아래 **결과 목록**을 엽니다. **이미지 선별기**에서 두 컷을 비교하거나 **목록에서 선별**로 남길 컷을 표시합니다.
 4. 원본은 **PNG 저장**, 선별한 컷을 WebP나 JPG로 받을 때는 **선별 컷 내보내기…**에서 크기와 저장 폴더를 고릅니다.
+
+## 3.1.17에서 달라진 점
+
+- 이미지 편집본을 원본과 같은 씬의 결과 목록에 저장해 다시 선별하거나 내보낼 수 있습니다.
+- 프롬프트 입력 중 영문 태그 후보와 가중치 적용 범위를 확인할 수 있습니다.
+- PNG·ZIP·형식 변환에서 씬·조합·프리셋을 기준으로 파일명을 정할 수 있습니다. 씬 이름을 바꿨다면 프로젝트를 저장한 뒤 내보내세요. 앞 컷을 휴지통에 넣어도 남은 컷의 번호는 유지됩니다.
 
 ## 여러 컷을 만들 때
 
@@ -52,19 +58,21 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 
 ## 설치와 업데이트
 
-SDStudio 정식 3.1.15 사용자는 같은 위치에 덮어 설치해 기존 프로젝트와 저장한 촬영 조합을 이어서 사용할 수 있습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.6)
+나중에 3.1.16으로 되돌릴 수 있도록 업데이트 전에 **프로젝트 백업**을 만들어 두세요. 편집본 등 새 기능으로 v15 형식이 된 프로젝트는 3.1.16에서 열 수 없습니다. [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
+
+NAI Window Studio 정식 3.1.16 사용자는 같은 위치에 덮어 설치해 기존 프로젝트와 저장한 촬영 조합을 이어서 사용할 수 있습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.6)
 
 덮어 설치 후에도 구 세션 JSON과 원본 PNG는 기존 저장 폴더에 남습니다. 포크의 기본 Windows 경로는 `%APPDATA%\SDStudio-HyunnJg\SDStudio`이며, 세션은 `projects`, 생성 이미지는 `outs`에 있습니다.
 
 설치 후 시작 메뉴에서 **NAI Window Studio**를 열면 됩니다. 개인 PC에 설치할 때는 **현재 사용자**를 선택하세요. 기본 경로는 `%LOCALAPPDATA%\Programs\sdstudio-hyunnjg`입니다. 이전 설치를 업데이트할 때는 기존 설치와 같은 사용자 범위와 폴더를 선택하세요.
 
-설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.16 설치본·대응 소스·체크섬](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.16)
+설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.17 설치본·대응 소스·체크섬](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.17)
 
 다운로드한 폴더에서 아래 PowerShell 명령을 실행하고, 출력된 해시가 `SHA256SUMS.txt`의 같은 파일명 옆 값과 일치하는지 확인하세요.
 
 ```powershell
-Get-FileHash .\NAI-Window-Studio-Setup-3.1.16-win-x64.exe -Algorithm SHA256
-Get-FileHash .\NAI-Window-Studio-corresponding-sources-3.1.16-win-x64.zip -Algorithm SHA256
+Get-FileHash .\NAI-Window-Studio-Setup-3.1.17-win-x64.exe -Algorithm SHA256
+Get-FileHash .\NAI-Window-Studio-corresponding-sources-3.1.17-win-x64.zip -Algorithm SHA256
 ```
 
 Android 화면은 개발용으로 유지합니다. 내장 태그 자동완성은 영문 태그를 기준으로 합니다. 씬과 프리셋에는 한글을 입력하고 저장할 수 있습니다. [소스에서 실행하거나 설치 파일 만들기](docs/DEVELOPMENT.md)
