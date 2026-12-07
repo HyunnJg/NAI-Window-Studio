@@ -6,7 +6,8 @@ import type {
   WorkspaceCharacter,
 } from '../preview/workspaceDraft';
 import { moveWorkspaceCharacter } from '../preview/workspaceDraft';
-import { characterLimit } from '../../workspaceCatalog';
+import PromptField from './PromptField';
+import { characterLimit, modelId } from '../../workspaceCatalog';
 import { PROJECT_LIMITS } from '../../workspaceProject';
 import { hasActiveCharacterPrompt } from '../../workspaceCharacterInput';
 
@@ -196,7 +197,7 @@ export default function ConnectedCharacters({
                 </button>
               )}
               <label htmlFor={promptId}>캐릭터 프롬프트</label>
-              <textarea
+              <PromptField model={modelId(draft)}
                 id={promptId}
                 rows={3}
                 value={c.prompt}
@@ -210,7 +211,7 @@ export default function ConnectedCharacters({
                 <label className="connected-sr-only" htmlFor={negativeId}>
                   캐릭터 부정 프롬프트
                 </label>
-                <textarea
+                <PromptField model={modelId(draft)}
                   id={negativeId}
                   rows={2}
                   value={c.negativePrompt}

@@ -411,6 +411,30 @@ app.on('web-contents-created', (_event, contents) => {
           }
         })()`);
         await fill('#live-seed', '7');
+        await fill('#live-prompt', 'portrait, bl, smile');
+        await evaluate(`(() => {
+          const input = document.querySelector('#live-prompt');
+          input.focus();
+          input.setSelectionRange(12, 12);
+          document.execCommand('insertText', false, 'u');
+        })()`);
+        const option = '#live-prompt-tags [role=option]';
+        await until(() => evaluate("!!document.querySelector('#live-prompt-tags [role=option]')"));
+        const word = await evaluate("document.querySelector('#live-prompt-tags [role=option]').textContent");
+        await click(option);
+        assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'portrait, ' + word + ', smile');
+        await evaluate("document.querySelector('#live-prompt').focus(); document.execCommand('undo')");
+        assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'portrait, blu, smile');
+        // A completed tag keeps Enter's native newline, and Shift+Enter also works on partial tags.
+        for (const [typed, shiftKey] of [['1girl', false], ['blu', true]]) {
+          await fill('#live-prompt', typed);
+          await until(() => evaluate("!!document.querySelector('#live-prompt-tags [role=option]')"));
+          if (!shiftKey) assert.equal(await evaluate("document.querySelector('#live-prompt-tags [role=option]').textContent"), typed);
+          assert.equal(await evaluate(`document.querySelector('#live-prompt').dispatchEvent(new KeyboardEvent('keydown', {
+            key:'Enter', shiftKey:${shiftKey}, bubbles:true, cancelable:true
+          }))`), true);
+          assert.equal(await evaluate("document.querySelector('#live-prompt').value"), typed);
+        }
         await fill('#live-prompt', '{red coat|blue coat}');
         await fill('#live-interval', '0');
         await click('[data-testid=prepare-wildcard-shots]');
@@ -430,7 +454,18 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(saved.scenes[0].draft.prompt, '{red coat|blue coat}');
         assert.deepEqual(saved.images.map(image => [image.draft.prompt, image.seed]), [['red coat', 7], ['blue coat', 7]]);
         assert.notEqual(saved.images[0].sha256, saved.images[1].sha256);
-        checks.push('wildcard queue sends both ordered candidates at seed 7 and saves two distinct PNGs');
+        const edit = '[data-testid=result-director-tools]';
+        await until(() => evaluate("document.querySelector('[data-testid=result-director-tools]')?.disabled === false"));
+        await click(edit);
+        await until(() => evaluate("!!document.querySelector('[data-testid=director-transform]:enabled')"));
+        await click('[data-testid=director-transform]');
+        await until(() => evaluate("document.querySelector('[data-testid=director-status]')?.textContent.includes('저장했습니다')"));
+        const edited = (await readProject()).images.find(image => image.origin === 'edited');
+        assert.equal(edited.tool, 'pixel-snap');
+        assert.ok(saved.images.some(image => image.id === edited.sourceId && image.sceneId === edited.sceneId));
+        assert.equal(requests, 2);
+        await click('[data-testid=director-tools] header button');
+        checks.push('wildcard queue saved both originals and the local Pixel Snap edit in the source scene');
       } else if (phase === 'empty') {
         assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token',false)")).ok);
         await evaluate(`(() => {

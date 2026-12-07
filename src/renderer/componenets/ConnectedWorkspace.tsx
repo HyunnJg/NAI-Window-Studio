@@ -73,6 +73,8 @@ import WorkspaceMaskEditor from './WorkspaceMaskEditor';
 import type { MaskImages } from './WorkspaceMaskEditor';
 import WorkspaceImageChoice from './WorkspaceImageChoice';
 import DirectorTools from './DirectorTools';
+import PromptField from './PromptField';
+import { resultLabel } from '../../workspaceProject';
 import ImageConverter from './ImageConverter';
 import WorkspaceResultTrash from './WorkspaceResultTrash';
 import {
@@ -250,13 +252,16 @@ export default function ConnectedWorkspace({
       : undefined;
   const result = pinnedImage ?? images.at(-1);
   const selected = result?.id ?? '';
+  const editParent = result?.origin === 'edited' && result.sourceId;
+  const parentIndex = editParent ? images.findIndex(image => image.id === editParent) : -1;
+  const editSourceLabel = parentIndex >= 0 ? `원본 결과 ${parentIndex + 1}` : editParent ? `원본 ${editParent.slice(0, 8)}` : '외부 이미지';
   useEffect(() => {
     if (pinned && !pinnedImage) setPinned(undefined);
   }, [pinned, pinnedImage]);
   const newResultCount =
     pinnedImage && pinned
       ? images.filter(
-          (image) => !image.origin && !pinned.knownImages.has(image.id),
+          (image) => image.origin !== 'v3-pick' && !pinned.knownImages.has(image.id),
         ).length
       : 0;
   const [canvasHost, setCanvasHost] = useState<HTMLDivElement | null>(null);
@@ -266,7 +271,8 @@ export default function ConnectedWorkspace({
     url: string;
     blob: Blob;
   }>();
-  const [directorSource, setDirectorSource] = useState<Blob>();
+  const [directorSource, setDirectorSource] = useState<{ blob: Blob; sceneId: string; sourceId?: string }>();
+  useEffect(() => setDirectorSource(undefined), [view.inputEpoch, state.selectedSceneId]);
   const [decodedURL, setDecodedURL] = useState('');
   const imageURL =
     preview && preview.projectId === view.id && preview.id === selected
@@ -324,6 +330,7 @@ export default function ConnectedWorkspace({
     scene: string;
     epoch: number;
     before: WorkspaceDraft;
+    beforeNaming?: import('../../resultNaming').NamingContext;
     after: string;
     name: string;
   }>();
@@ -373,7 +380,6 @@ export default function ConnectedWorkspace({
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     setMaskImages(undefined);
-    setDirectorSource(undefined);
     setImportFile(undefined);
     setResultTrashOpen(false);
     setImageChoice(undefined);
@@ -1102,6 +1108,7 @@ export default function ConnectedWorkspace({
             scene: state.selectedSceneId,
             epoch: view.inputEpoch,
             before: structuredClone(state.draft),
+            beforeNaming: recipeBase?.naming,
             after: JSON.stringify(draft),
             name: preset.name,
           }
@@ -1112,6 +1119,8 @@ export default function ConnectedWorkspace({
     setState((previous) => ({
       ...previous,
       draft,
+      scenes: preset ? previous.scenes.map(s => s.id === previous.selectedSceneId
+        ? { ...s, naming: { recipe: '', situation: '', number: 0, ...s.naming, preset: preset.name } } : s) : previous.scenes,
       selectedCharacter:
         characterId ??
         (draft.characters.some((c) => c.id === previous.selectedCharacter)
@@ -1432,6 +1441,11 @@ export default function ConnectedWorkspace({
                         setState((old) => ({
                           ...old,
                           draft: before,
+                          scenes: old.scenes.map(s => {
+                            if (s.id !== old.selectedSceneId) return s;
+                            const { naming, ...rest } = s;
+                            return presetUndo.beforeNaming ? { ...rest, naming: presetUndo.beforeNaming } : rest;
+                          }),
                           selectedCharacter: before.characters.some(
                             (c) => c.id === old.selectedCharacter,
                           )
@@ -1593,7 +1607,7 @@ export default function ConnectedWorkspace({
               <label className="connected-sr-only" htmlFor="live-prompt">
                 기본 프롬프트
               </label>
-              <textarea
+              <PromptField model={modelId(state.draft)}
                 id="live-prompt"
                 placeholder="프롬프트 (선택 사항)"
                 data-testid="live-prompt"
@@ -1638,7 +1652,7 @@ export default function ConnectedWorkspace({
               <label className="connected-sr-only" htmlFor="live-negative">
                 부정 프롬프트
               </label>
-              <textarea
+              <PromptField model={modelId(state.draft)}
                 id="live-negative"
                 rows={11}
                 hidden={promptTab !== 'negative'}
@@ -1822,7 +1836,7 @@ export default function ConnectedWorkspace({
                     type="button"
                     data-testid="result-director-tools"
                     disabled={locked || !imageURL || decodedURL !== imageURL}
-                    onClick={() => setDirectorSource(preview?.blob)}
+                    onClick={() => preview && setDirectorSource({ blob: preview.blob, sceneId: result.sceneId, sourceId: result.id })}
                   >
                     이미지 편집
                   </button>
@@ -2155,7 +2169,7 @@ export default function ConnectedWorkspace({
                 data-testid="generated-seed"
               >
                 {result.origin
-                  ? `V3 선별 · ${result.sourceScene} · ${result.filename}`
+                  ? result.origin === 'edited' ? `${resultLabel(result)} · ${editSourceLabel}` : `V3 선별 · ${result.sourceScene} · ${result.filename}`
                   : `${MODELS[modelId(result.draft)]} · 시드 ${result.seed}`}
                 {!result.origin &&
                   result.draft.family === 'v5' &&
@@ -2380,7 +2394,7 @@ export default function ConnectedWorkspace({
         <WorkspaceImageChoice
           file={imageChoice}
           onDirectorTools={() => {
-            setDirectorSource(imageChoice);
+            setDirectorSource({ blob: imageChoice, sceneId: state.selectedSceneId });
             setImageChoice(undefined);
           }}
           canInpaint={canInpaint}
@@ -2409,7 +2423,13 @@ export default function ConnectedWorkspace({
       )}
       {directorSource && (
         <DirectorTools
-          source={directorSource}
+          source={directorSource.blob}
+          sourceId={directorSource.sourceId}
+          sceneName={state.scenes.find(s => s.id === directorSource.sceneId)?.name ?? '원본 컷의 씬'}
+          onSave={async (tool, sourceId, cuts) => {
+            const saved = await project.addEditedCuts(directorSource.sceneId, sourceId, tool, cuts);
+            if (!saved) throw Error(project.getSnapshot().message);
+          }}
           offline={runtimeOptions.offline}
           onClose={() => setDirectorSource(undefined)}
           onUse={(file) => {

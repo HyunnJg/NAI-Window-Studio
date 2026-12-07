@@ -203,7 +203,7 @@ export function matchRecipeScenes(
   existing: WorkspaceScene[],
   candidates: WorkspaceScene[],
 ) {
-  const key = (s: WorkspaceScene) => JSON.stringify([s.name, s.draft]);
+  const key = (s: WorkspaceScene) => JSON.stringify([s.name, s.draft, s.naming]);
   const available = new Map<string, string[]>();
   for (const scene of existing) {
     const signature = key(scene);
@@ -320,6 +320,8 @@ export function buildRecipeScenes(
       .join(' · ');
     if (name.length > 120)
       throw Error('조합 이름이 너무 깁니다. 묶음이나 상황 이름을 줄여주세요.');
-    return { id: uuid(), name, draft };
+    const naming = { recipe: recipe.name || base.name, preset: character?.name || style?.name || base.naming?.preset || '',
+      situation: row.name || String(index + 1), number: index + 1 };
+    return { id: uuid(), name, draft, naming };
   });
 }

@@ -8,6 +8,8 @@ import type {
 import type { ProjectImage } from '../../workspaceProject';
 import { PNG_IMPORT_LIMITS } from '../metadata/pngMetadata';
 import ConversionPreview from './ConversionPreview';
+import { ResultNameRule, useNameRule } from './ResultNameRule';
+import { resultFilenames } from '../../resultNaming';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import './ImageConverter.css';
 
@@ -51,6 +53,9 @@ export default function ImageConverter({
           : stem + '_' + (images.indexOf(image) + 1) + '.png',
     };
   }
+  const [rule,setRule] = useNameRule();
+  const names = React.useMemo(() => rule === 'default' ? undefined : resultFilenames(images, scenes, rule), [rule,images,scenes]);
+  const exportName = (item: Item) => (item.imageId && names?.get(item.imageId)) || item.name;
   const [previewQueue] = useState(() => new ThumbnailQueue());
   const [items, setItems] = useState<Item[]>(() => {
     const ids = new Set(initialIds);
@@ -157,7 +162,7 @@ export default function ImageConverter({
                   bytes: new Uint8Array(await item.file.arrayBuffer()),
                 }
               : {
-                  name: item.name,
+                  name: exportName(item),
                   projectId: projectId!,
                   imageId: item.imageId!,
                 };
@@ -250,6 +255,7 @@ export default function ImageConverter({
             전체 결과 추가
           </button>
         </div>
+        {items.some(item => item.imageId) && <ResultNameRule rule={rule} onChange={setRule} />}
         {items.length === 0 ? (
           <p>PNG, JPG, WebP 파일을 이 창에 끌어다 놓을 수 있습니다.</p>
         ) : (
@@ -259,7 +265,7 @@ export default function ImageConverter({
                 <ConversionPreview file={item.file} projectId={projectId} imageId={item.imageId} name={item.name} queue={previewQueue} />
                 <span>
                   {item.name}
-                  <small>예상 파일명 · {convertedFilename(item.name, options.format)}</small>
+                  <small>예상 파일명 · {convertedFilename(exportName(item), options.format)}</small>
                   {results[item.id] && (
                     <small data-conversion-result>
                       {results[item.id].saved ? '저장됨 · ' : '실패 · '}

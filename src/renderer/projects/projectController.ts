@@ -3,9 +3,11 @@ import {
   remainingProjectBytes,
   PROJECT_LIMITS,
 } from '../../workspaceProject';
+import type { EditTool } from '../../directorTools';
 import { REFERENCE_COUNT_NOTICE } from '../../workspaceReference';
 import type {
   ProjectClient,
+  EditedCut,
   ProjectContent,
   ProjectSnapshot,
   ProjectListing,
@@ -448,6 +450,14 @@ export class ProjectController {
           backupNotice: undefined,
           backupDialog: { kind: 'done', message: '촬영 조합을 다시 저장했습니다.', restoredRecipes: backup.recipes.map(recipe => recipe.name) },
         });
+    });
+  }
+
+  async addEditedCuts(sceneId: string, sourceId: string | undefined, tool: EditTool, cuts: EditedCut[]) {
+    return this.execute('편집본 저장 중', async () => {
+      if (!this.state.id || this.dirty()) await this.saveInput();
+      const snapshot = unwrap(await this.client().addEditedCuts(this.state.id!, this.state.revision!, sceneId, sourceId, tool, cuts));
+      this.acceptGenerated(snapshot);
     });
   }
 

@@ -28,7 +28,11 @@ module.exports = async function verifySelectedWebP(evaluate, pid, output, projec
   await waitFor('!!' + dialog);
   await waitFor(dialog + '.querySelector(".ic-preview img")?.naturalWidth > 0');
   await waitFor(dialog + '.querySelectorAll("li").length === ' + picks.length);
-  assert.equal(await evaluate(dialog + '.querySelector("select").value'), 'webp');
+  const format = dialog + '.querySelector("select:has(option[value=webp])")';
+  assert.equal(await evaluate(format + '.value'), 'webp');
+  const rule = dialog + '.querySelector("select:has(option[value=recipe])")';
+  await evaluate(rule + '.value = "scene"; ' + rule + '.dispatchEvent(new Event("change", { bubbles: true }))');
+  await waitFor(rule + '.value === "scene"');
   // The lossless setting allows comparison of every decoded pixel with the selected PNG.
   await evaluate(dialog + '.querySelector("input[type=checkbox]").click()');
   const names = await evaluate('[...' + dialog + '.querySelectorAll("li > span:nth-child(2) small:first-child")].map(e => e.textContent.replace("예상 파일명 · ", ""))');

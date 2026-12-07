@@ -65,6 +65,78 @@ test('empty list creates no folder; three scenes preserve unfinished input, orde
   if (process.platform !== 'win32')
     assert.equal(fs.statSync(f.file(created.project.id)).mode & 0o777, 0o600);
 });
+test('edited PNGs survive reopen, selection and WebP export; a malformed batch saves no cut', async (t) => {
+  const f = fixture(t);
+  const base = f.store.create(f.content);
+  const id = base.project.id,
+    scene = f.content.selectedSceneId;
+  const original = f.store.addPNG(
+    id,
+    base.revision,
+    imageInput(f.content),
+    png(),
+  );
+  const source = original.project.images[0].id;
+  const cut = {
+    id: require('node:crypto').randomUUID(),
+    bytes: png(2, 1, Buffer.from('edited')),
+  };
+  assert.throws(() =>
+    f.store.addEditedCuts(id, original.revision, scene, source, 'lineart', [
+      cut,
+      { ...cut, bytes: new Uint8Array(2) },
+    ]),
+  );
+  assert.deepEqual(f.store.open(id), original);
+  const edited = f.store.addEditedCuts(
+    id,
+    original.revision,
+    scene,
+    source,
+    'lineart',
+    [cut],
+  );
+  const reopened = new ProjectStore(f.profile).open(id);
+  assert.deepEqual(reopened, edited);
+  assert.equal(reopened.project.version, 15);
+  assert.deepEqual(
+    f.store.addEditedCuts(id, original.revision, scene, source, 'lineart', [
+      cut,
+    ]),
+    reopened,
+  );
+  assert.throws(
+    () =>
+      f.store.addEditedCuts(id, original.revision, scene, source, 'colorize', [
+        cut,
+      ]),
+    code('PROJECT_CONFLICT'),
+  );
+  assert.deepEqual(f.store.addEditedCuts(id, reopened.revision, scene, source, 'lineart', [cut]), reopened);
+  assert.throws(() => f.store.addEditedCuts(id, reopened.revision, scene, source, 'colorize', [cut]), code('PROJECT_CONFLICT'));
+  const mixed = { ...cut, id: require('node:crypto').randomUUID() };
+  assert.throws(() => f.store.addEditedCuts(id, reopened.revision, scene, source, 'lineart', [cut, mixed]), code('PROJECT_CONFLICT'));
+  assert.deepEqual(f.store.open(id), reopened);
+  const [first, second] = reopened.project.images;
+  assert.equal(second.editNumber, 1);
+  assert.deepEqual(first, original.project.images[0]);
+  assert.equal(second.sourceId, first.id);
+  assert.equal(second.origin, 'edited');
+  assert.deepEqual(Buffer.from(f.store.readPNG(id, second.sha256)), cut.bytes);
+  const fresh = new ProjectStore(f.profile);
+  assert.deepEqual(
+    fresh.setResultPicks(id, reopened.revision, [second.id], true),
+    [second.id],
+  );
+  const { convertImage } = require('../main/imageConversion');
+  const { conversionDefaults } = require('../imageConversion');
+  const webp = await convertImage(Buffer.from(fresh.image(id, second.id)), {
+    ...conversionDefaults,
+    format: 'webp',
+  });
+  assert.equal(Buffer.from(webp).toString('ascii', 8, 12), 'WEBP');
+});
+
 test('same-version saves preserve immutable history and stale revisions cannot overwrite newer edits', (t) => {
   const f = fixture(t),
     first = f.store.create(f.content),
@@ -296,7 +368,8 @@ test('offline local IPC checks trust before storage and returns fixed codes with
     await handlers.get('workspace-project-open')({}, '../../synthetic-private'),
     { ok: false, code: 'PROJECT_INPUT' },
   );
-  assert.equal(handlers.size, 16);
+  assert.equal(handlers.size, 17);
+  assert.ok(handlers.has('workspace-project-add-edits'));
   assert.equal(handlers.has('workspace-project-copy-legacy-scene'), false);
   assert.equal(handlers.has('workspace-project-copy-legacy-masks'), false);
   assert.ok(handlers.has('workspace-project-empty-result-trash'));

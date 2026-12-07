@@ -69,7 +69,9 @@ $shell = New-Object -ComObject Shell.Application
 $shortcuts = New-Object -ComObject WScript.Shell
 $links = @(Get-ChildItem -LiteralPath $startMenu -Recurse -File -Filter ($build.productName + '.lnk') | Where-Object {
     $link = $shell.Namespace($_.DirectoryName).ParseName($_.Name)
-    $shortcuts.CreateShortcut($_.FullName).TargetPath -eq $after -and
+    $shortcut = $shortcuts.CreateShortcut($_.FullName)
+    $shortcut.TargetPath -eq $after -and
+        ($shortcut.IconLocation -replace ',\s*0$','').Trim('"') -eq $installedIcon -and
         $link.ExtendedProperty('System.AppUserModel.ID') -eq 'io.github.hyunnjg.sdstudio'
 })
 if ($links.Count -lt 1) { throw 'Start menu shortcut does not identify the installed workspace' }

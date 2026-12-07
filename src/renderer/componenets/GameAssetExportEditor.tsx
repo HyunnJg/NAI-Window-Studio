@@ -13,7 +13,7 @@ import type { SceneRecipe } from '../generation/sceneRecipe';
 import type { RecipeSource } from './RecipeSourceSummary';
 import MissingExpressionDraft from './MissingExpressionDraft';
 import { emotionCuts } from '../../workspaceEmotionCuts';
-import type { ProjectImage } from '../../workspaceProject';
+import { resultLabel, type ProjectImage } from '../../workspaceProject';
 import type { GenerationClient } from '../../workspaceGeneration';
 
 type ReadPreview = (
@@ -328,14 +328,14 @@ export default function GameAssetExportEditor({
                 const previewOpen = !stale && previewId === row.imageId;
                 const name =
                   scenes.find((scene) => scene.id === image.sceneId)?.name ??
-                  (image.origin ? image.sourceScene : image.sceneId);
+                  (image.origin === 'v3-pick' ? image.sourceScene : image.sceneId);
                 return (
                   <tr key={row.imageId} data-asset-id={row.imageId}>
                     <th scope="row">
                       {name}
                       <small>
                         결과 {numbers[i]} ·{' '}
-                        {image.origin ? image.filename : `시드 ${image.seed}`}
+                        {image.origin === 'v3-pick' ? image.filename : resultLabel(image)}
                       </small>
                       <button
                         type="button"
