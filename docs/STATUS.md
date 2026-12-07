@@ -2,9 +2,11 @@
 
 갱신일: 2026-12-07 (Asia/Seoul)
 
-## Windows x64 3.1.17 릴리스 후보
+## Windows x64 3.1.17 정식 배포 완료
 
-기준 커밋은 #171을 병합한 `a13de28`이다. 버전 메타데이터·설치 검증·사용 안내를 3.1.17에 맞췄다. 설치 검사에서는 정식 3.1.16에서 만든 프로젝트와 저장 조합을 후보에서 다시 열고 새 프로필로 백업을 복원한다. 새 설치와 덮어 설치의 시작 메뉴 바로가기를 검사한다. 3.1.15 때부터 고정한 타일의 실제 표시는 [#165](https://github.com/HyunnJg/SDStudio/issues/165)에 남겨 둔다.
+[NAI Window Studio 3.1.17](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.17)을 최신 정식판으로 공개했다. 태그 `v3.1.17`은 CI에서 설치본을 만든 `86db978`을 가리키며 [#172 병합본](https://github.com/HyunnJg/SDStudio/pull/172)과 소스 트리가 같다. 공개 링크에서 설치본·대응 소스 ZIP·체크섬을 다시 내려받아 세 파일의 SHA-256을 대조했다. 설치본의 외부 바이너리 43개도 대응 소스 명세와 일치했다. [SHA256SUMS.txt](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.17/SHA256SUMS.txt)
+
+격리된 Windows에서 정식 3.1.16 위에 설치해 기존 프로젝트·선별 PNG·프리셋·고정 시드·참조 이미지·저장 조합을 확인했다. 새 프로필로 백업을 복원해 같은 조합으로 한 장의 예약을 검토했다. Windows·Linux 및 새 설치·덮어 설치 검사가 통과했다. 실계정 호출 0건. 3.1.15에서 이미 고정한 시작 타일의 실제 표시는 [#165](https://github.com/HyunnJg/SDStudio/issues/165)에서 계속 추적한다. [릴리스 CI](https://github.com/HyunnJg/SDStudio/actions/runs/47818929818)
 
 ## #170 병합 및 정식판 바로가기 검사
 
