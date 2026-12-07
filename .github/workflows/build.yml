@@ -91,6 +91,6 @@ jobs:
           git submodule update --init externals/capacitor-background-mode
           npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
-      - name: Upgrade stable 3.1.13, reopen project and recipe, verify themes and shoot wildcard candidates
+      - name: Upgrade stable 3.1.14, reopen the project and recipe, and verify themes and the result list
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1
