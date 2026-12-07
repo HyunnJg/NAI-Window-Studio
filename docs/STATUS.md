@@ -6,7 +6,7 @@
 
 `main`의 `b6e648b`에서 시작했다. 벚꽃·하늘·연두의 빈 캔버스와 그림 주변에 다른 명도의 테마색을 적용했다. 결과 목록은 휴지통을 오른쪽 끝에 두고 빈 안내에 한 행의 너비를 준다. README 첫 화면에는 현재 작업실에서 정원 예시 세 컷을 연 화면과 첫 생성·선별·저장 순서를 담았다. [작업실 UI #154](https://github.com/HyunnJg/SDStudio/issues/154) · [첫 사용 안내 #155](https://github.com/HyunnJg/SDStudio/issues/155)
 
-Windows 앱 빌드와 단위 검사 561건이 통과했고 조건부 2건은 생략됐다. README의 다운로드 버전은 공개 정식판 3.1.14이며 화면은 개발판으로 표시했다. 실계정 호출은 0건이다. 다음 단계는 UI와 README 리뷰다.
+Windows 앱 빌드와 단위 검사 561건이 통과했고 조건부 2건은 생략됐다. README의 다운로드 버전은 공개 정식판 3.1.14이며 화면은 개발판으로 표시했다. 실계정 호출은 0건이다. 독립 리뷰 후 README에 중립 회색으로 컷의 색감을 비교하는 방법을 추가했다. [작업실·README PR #156](https://github.com/HyunnJg/SDStudio/pull/156)
 
 ## Windows x64 3.1.14 정식 배포 완료
 
