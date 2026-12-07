@@ -918,7 +918,7 @@
 .connected-queue-summary { flex-wrap:wrap; }
 .connected-queue-items { max-height:132px; overflow-y:auto; }
 .prompt-weight-preview { white-space:pre-wrap; overflow-wrap:anywhere; padding:6px; }
-.prompt-weight-preview mark { color:var(--pw-fg); background:var(--pw-panel); border-bottom:2px solid var(--pw-accent); }
+.prompt-weight-preview mark { color:var(--pw-text); background:var(--pw-panel); border-bottom:2px solid var(--pw-accent); }
 .connected-workspace [role="listbox"] [aria-selected="true"] { outline:2px solid var(--pw-accent); outline-offset:-2px; }
 .wildcard-shots { padding:12px; }
 .wildcard-shots h3 { margin:0 0 8px; font-size:13px; }

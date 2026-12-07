@@ -252,6 +252,9 @@ export default function ConnectedWorkspace({
       : undefined;
   const result = pinnedImage ?? images.at(-1);
   const selected = result?.id ?? '';
+  const editParent = result?.origin === 'edited' && result.sourceId;
+  const parentIndex = editParent ? images.findIndex(image => image.id === editParent) : -1;
+  const editSourceLabel = parentIndex >= 0 ? `원본 결과 ${parentIndex + 1}` : editParent ? `원본 ${editParent.slice(0, 8)}` : '외부 이미지';
   useEffect(() => {
     if (pinned && !pinnedImage) setPinned(undefined);
   }, [pinned, pinnedImage]);
@@ -2166,7 +2169,7 @@ export default function ConnectedWorkspace({
                 data-testid="generated-seed"
               >
                 {result.origin
-                  ? result.origin === 'edited' ? resultLabel(result) : `V3 선별 · ${result.sourceScene} · ${result.filename}`
+                  ? result.origin === 'edited' ? `${resultLabel(result)} · ${editSourceLabel}` : `V3 선별 · ${result.sourceScene} · ${result.filename}`
                   : `${MODELS[modelId(result.draft)]} · 시드 ${result.seed}`}
                 {!result.origin &&
                   result.draft.family === 'v5' &&

@@ -21,6 +21,14 @@ test('weight preview preserves input, resolves scope and reports model limits', 
   assert.equal(spans.find((s) => s.text.includes('blue eyes')).weight, 1.5);
   assert.equal(spans.at(-1).weight, 1);
   assert.equal(notes.length, 0);
+  assert.deepEqual(
+    inspectWeights('{a|{b|2::c}}, ||[a|b]||', 'nai-diffusion-3').notes,
+    [],
+  );
+  assert.match(
+    inspectWeights('1..5::hat', 'nai-diffusion-5-full').notes.join(),
+    /소수점/,
+  );
   assert.equal(inspectWeights('{{hat ::', 'nai-diffusion-3').notes.length, 0);
   assert.equal(
     inspectWeights('{{hat ::', 'nai-diffusion-3').spans[2].weight,
