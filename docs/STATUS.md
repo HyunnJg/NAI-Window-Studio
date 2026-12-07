@@ -2,6 +2,14 @@
 
 갱신일: 2026-12-07 (Asia/Seoul)
 
+## #169 병합 및 휴지통 이동 후 파일명 유지
+
+[#169](https://github.com/HyunnJg/SDStudio/pull/169)의 검토 커밋에서 [CI 4종](https://github.com/HyunnJg/SDStudio/actions/runs/47796927506)이 통과해 `a36c3a0`으로 병합했다. [#165](https://github.com/HyunnJg/SDStudio/issues/165)에는 업데이트 전부터 고정한 시작 타일의 실사용 확인이 남아 있다.
+
+이 커밋을 기준으로 결과 목록과 형식 변환의 파일명 미리보기, PNG·ZIP 저장을 보완했다. 씬의 첫 컷을 휴지통에 넣거나 복원해도 다음 컷은 `정원_02.png`를 유지한다. 영구 삭제 후 순서로 매기는 번호의 범위는 [D-138](DECISIONS.md)에 기록했다.
+
+Windows 단위 검사 569건 통과, 플랫폼 조건부 2건 생략. 단일 PNG의 제안 이름, ZIP 내부 이름과 원본 바이트, 휴지통 컷의 내보내기 거부를 회귀 검사했다. 프로덕션 빌드와 격리된 Electron의 휴지통·재시작·오프라인 검사 35건도 통과했다. 실계정 호출 0건.
+
 ## #168 병합 및 Windows 시작 메뉴 아이콘 후속 점검
 
 [#168](https://github.com/HyunnJg/SDStudio/pull/168)을 `f9f3873`로 병합했다. 리뷰 보완 커밋 `a6500a4`에서 [Windows·Linux 및 3.1.15 덮어 설치 검사](https://github.com/HyunnJg/SDStudio/actions/runs/47794499725)가 통과했다. #163·#164·#166·#167은 닫혔다.

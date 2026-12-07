@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
-import { nameRules, validNameRule, type NameRule } from '../../resultNaming';
+import { useMemo, useSyncExternalStore } from 'react';
+import { nameRules, validNameRule, resultFilenames, type ResultNameSource, type NameRule } from '../../resultNaming';
 
 const key = 'nai-window-studio.export-name-rule';
 const listeners = new Set<() => void>();
@@ -29,11 +29,13 @@ function setRule(value: NameRule) {
   }
   for (const notify of listeners) notify();
 }
-export function useNameRule() {
-  return [
-    useSyncExternalStore(subscribe, readRule, readRule),
-    setRule,
-  ] as const;
+export function useNameRule(source?: ResultNameSource) {
+  const rule = useSyncExternalStore(subscribe, readRule, readRule);
+  const names = useMemo(
+    () => source && rule !== 'default' ? resultFilenames(source.images, source.scenes, rule) : undefined,
+    [source, rule],
+  );
+  return [rule, setRule, names] as const;
 }
 export function ResultNameRule({
   rule,

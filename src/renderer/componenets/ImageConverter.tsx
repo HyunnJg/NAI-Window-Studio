@@ -9,13 +9,14 @@ import type { ProjectImage } from '../../workspaceProject';
 import { PNG_IMPORT_LIMITS } from '../metadata/pngMetadata';
 import ConversionPreview from './ConversionPreview';
 import { ResultNameRule, useNameRule } from './ResultNameRule';
-import { resultFilenames } from '../../resultNaming';
+import type { ResultNameSource } from '../../resultNaming';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import './ImageConverter.css';
 
 type Item = { id: string; name: string; file?: File; imageId?: string };
 type Result = { saved: boolean; text: string };
 interface Props {
+  exportNameSource?: ResultNameSource;
   initialIds: string[];
   projectId?: string;
   images: ProjectImage[];
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export default function ImageConverter({
+  exportNameSource,
   initialIds,
   projectId,
   images,
@@ -53,8 +55,7 @@ export default function ImageConverter({
           : stem + '_' + (images.indexOf(image) + 1) + '.png',
     };
   }
-  const [rule,setRule] = useNameRule();
-  const names = React.useMemo(() => rule === 'default' ? undefined : resultFilenames(images, scenes, rule), [rule,images,scenes]);
+  const [rule, setRule, names] = useNameRule(exportNameSource);
   const exportName = (item: Item) => (item.imageId && names?.get(item.imageId)) || item.name;
   const [previewQueue] = useState(() => new ThumbnailQueue());
   const [items, setItems] = useState<Item[]>(() => {

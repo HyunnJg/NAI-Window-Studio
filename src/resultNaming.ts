@@ -1,6 +1,11 @@
 import type { ProjectImage } from './workspaceProject';
 import { convertedFilename, filenamePrefix } from './imageConversion';
 
+export interface ResultNameSource {
+  images: readonly ProjectImage[];
+  scenes: readonly { id: string; name: string }[];
+}
+
 export interface NamingContext {
   recipe: string;
   preset: string;
@@ -19,8 +24,8 @@ export function validNameRule(value: unknown): value is NameRule {
 }
 
 export function resultFilenames(
-  images: readonly ProjectImage[],
-  scenes: readonly { id: string; name: string }[],
+  images: ResultNameSource['images'],
+  scenes: ResultNameSource['scenes'],
   rule: Exclude<NameRule, 'default'>,
 ) {
   const result = new Map<string, string>();
