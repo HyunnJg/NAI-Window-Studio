@@ -2,11 +2,11 @@
 
 NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변형을 찍고, 마음에 드는 컷만 골라 저장하는 Windows 작업실입니다. 씬과 촬영 조합을 프로젝트에 저장해 다음 작업에서 다시 쓸 수 있습니다.
 
-[Windows x64 정식판 3.1.14 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.14) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
+[Windows x64 정식판 3.1.15 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.15) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
 ![벚꽃 테마 작업실. 왼쪽에는 씬과 생성 설정, 중앙에는 정원 그림과 결과 목록, 오른쪽에는 촬영 자동화가 보입니다.](docs/images/desktop-workspace-blossom.png)
 
-*3.1.14 이후 개발판의 실제 화면입니다. 소개용 정원 그림을 넣은 예시 프로젝트를 열었습니다.*
+*3.1.15 정식판과 같은 작업실 화면입니다. 소개용 정원 그림을 넣은 예시 프로젝트를 열었습니다.*
 
 ## 첫 컷을 찍고 저장하기
 
@@ -52,19 +52,19 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 
 ## 설치와 업데이트
 
-정식 3.1.13 사용자는 같은 위치에 덮어 설치해 기존 프로젝트와 저장한 촬영 조합을 이어서 사용할 수 있습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.6)
+정식 3.1.14 사용자는 같은 위치에 덮어 설치해 기존 프로젝트와 저장한 촬영 조합을 이어서 사용할 수 있습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.6)
 
 덮어 설치 후에도 구 세션 JSON과 원본 PNG는 기존 저장 폴더에 남습니다. 포크의 기본 Windows 경로는 `%APPDATA%\SDStudio-HyunnJg\SDStudio`이며, 세션은 `projects`, 생성 이미지는 `outs`에 있습니다.
 
 개인 PC에 설치할 때는 **현재 사용자**를 선택하세요. 기본 경로는 `%LOCALAPPDATA%\Programs\sdstudio-hyunnjg`입니다. 이전 설치를 업데이트할 때는 기존 설치와 같은 사용자 범위와 폴더를 선택하세요.
 
-설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.14 설치본·대응 소스·체크섬](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.14)
+설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.15 설치본·대응 소스·체크섬](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.15)
 
 다운로드한 폴더에서 아래 PowerShell 명령을 실행하고, 출력된 해시가 `SHA256SUMS.txt`의 같은 파일명 옆 값과 일치하는지 확인하세요.
 
 ```powershell
-Get-FileHash .\SDStudio-Setup-3.1.14-win-x64.exe -Algorithm SHA256
-Get-FileHash .\SDStudio-corresponding-sources-3.1.14-win-x64.zip -Algorithm SHA256
+Get-FileHash .\SDStudio-Setup-3.1.15-win-x64.exe -Algorithm SHA256
+Get-FileHash .\SDStudio-corresponding-sources-3.1.15-win-x64.zip -Algorithm SHA256
 ```
 
 Android 화면은 개발용으로 유지합니다. 내장 태그 자동완성은 영문 태그를 기준으로 합니다. 씬과 프리셋에는 한글을 입력하고 저장할 수 있습니다. [소스에서 실행하거나 설치 파일 만들기](docs/DEVELOPMENT.md)

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { pastelColors } = require('./workspace-theme-probe.cjs');
+const { pastelColors, checkResultToolbar } = require('./workspace-theme-probe.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -180,6 +180,8 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   await waitFor("document.querySelector('[data-testid=scene-recipe-editor] input')?.value === '저녁 촬영'");
   await click('[data-testid=library-close]');
   await waitFor("document.querySelector('.connected-results .workspace-results-tray')?.open");
+  await waitFor("!!document.querySelector('.workspace-result-scroll [data-image-id]')");
+  await checkResultToolbar(evaluate, false);
   await click('.workspace-result-scroll .gallery-export button[aria-pressed]');
   await click('[data-testid=gallery-game-assets]');
   await click('.game-asset-coverage summary');
@@ -212,6 +214,18 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   }
   console.log('Verified blossom, sky and leaf on the upgraded project with a themed canvas and saved preference.');
   assert.deepEqual((await evaluate(`window.electron.projects.open(${id})`)).value.project.images, expected.project.images);
+  // Open a separate empty project so the restored images and their picks stay intact.
+  const emptyScene = { id: 'empty', name: '빈 씬', draft: expected.project.scenes[0].draft };
+  const empty = await evaluate(`window.electron.projects.create(${JSON.stringify({
+    name: '결과 목록 확인', selectedSceneId: emptyScene.id, scenes: [emptyScene]
+  })})`);
+  assert.ok(empty.ok, empty.code);
+  await click('[data-testid=project-list]');
+  await click(`[data-project-open="${empty.value.project.id}"]`);
+  await waitFor("!!document.querySelector('.connected-canvas .connected-empty') && !!document.querySelector('.workspace-result-scroll .connected-history-empty')");
+  await checkResultToolbar(evaluate, true);
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.connected-canvas')).backgroundColor"), pastelColors.leaf.empty);
+  console.log('Verified right-aligned trash with saved cuts and a single-line message on the empty leaf canvas.');
   console.log('Restored the selected PNG and saved recipe; reviewed and cancelled one missing expression request.');
   console.log(version + ' opened the ' + baselineVersion + ' project from the project list; scene data, preset, fixed seed 0 and reference preview verified');
 };
