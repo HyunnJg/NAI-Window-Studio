@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '../appIdentity';
 import {
   app,
   Menu,
@@ -54,7 +55,7 @@ export default class MenuBuilder {
 
   buildDarwinTemplate(): MenuItemConstructorOptions[] {
     const subMenuAbout: DarwinMenuItemConstructorOptions = {
-      label: 'SDStudio',
+      label: PRODUCT_NAME,
       submenu: [],
     };
     const subMenuEdit: DarwinMenuItemConstructorOptions = {

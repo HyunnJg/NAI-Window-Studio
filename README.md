@@ -1,8 +1,8 @@
-# SDStudio
+# NAI Window Studio
 
 NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변형을 찍고, 마음에 드는 컷만 골라 저장하는 Windows 작업실입니다. 씬과 촬영 조합을 프로젝트에 저장해 다음 작업에서 다시 쓸 수 있습니다.
 
-[Windows x64 정식판 3.1.15 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.15) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
+[Windows x64 다운로드 · SDStudio 3.1.15](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.15) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
 ![벚꽃 테마 작업실. 왼쪽에는 씬과 생성 설정, 중앙에는 정원 그림과 결과 목록, 오른쪽에는 촬영 자동화가 보입니다.](docs/images/desktop-workspace-blossom.png)
 
@@ -56,7 +56,7 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 
 덮어 설치 후에도 구 세션 JSON과 원본 PNG는 기존 저장 폴더에 남습니다. 포크의 기본 Windows 경로는 `%APPDATA%\SDStudio-HyunnJg\SDStudio`이며, 세션은 `projects`, 생성 이미지는 `outs`에 있습니다.
 
-개인 PC에 설치할 때는 **현재 사용자**를 선택하세요. 기본 경로는 `%LOCALAPPDATA%\Programs\sdstudio-hyunnjg`입니다. 이전 설치를 업데이트할 때는 기존 설치와 같은 사용자 범위와 폴더를 선택하세요.
+공개 3.1.15 설치본은 SDStudio 이름을 사용합니다. 개인 PC에 설치할 때는 **현재 사용자**를 선택하세요. 기본 경로는 `%LOCALAPPDATA%\Programs\sdstudio-hyunnjg`입니다. 이전 설치를 업데이트할 때는 기존 설치와 같은 사용자 범위와 폴더를 선택하세요.
 
 설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.15 설치본·대응 소스·체크섬](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.15)
 

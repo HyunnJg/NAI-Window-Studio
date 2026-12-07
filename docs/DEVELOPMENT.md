@@ -26,33 +26,19 @@ Windows에서 설치된 앱의 참조 촬영·PNG 저장을 점검하려면 저�
 
 ## 데스크톱 아이콘 재생성
 
-벡터 원본은 `assets/desktop-icon.svg`다. 저장소 루트에서 프로젝트의 sharp로 PNG 10종을 만들고 512px 사본을 창 아이콘으로 사용한다. 아래 코드는 PowerShell에서 실행한다.
+1024px RGBA 원본은 `assets/icons/1024x1024.png`다. 저장소 루트에서 Python과 Pillow로 작은 PNG, 창 아이콘, Windows ICO와 macOS ICNS를 재생성한다.
 
 ```powershell
 @'
-const sharp = require('sharp');
-async function generate() {
-  for (const size of [16, 24, 32, 48, 64, 96, 128, 256, 512, 1024]) {
-    await sharp('assets/desktop-icon.svg', { density: 288 })
-      .resize(size, size)
-      .png()
-      .toFile('assets/icons/' + size + 'x' + size + '.png');
-  }
-}
-generate().catch(error => { console.error(error); process.exitCode = 1; });
-'@ | node
-if ($LASTEXITCODE -ne 0) { throw 'PNG 생성 실패' }
-Copy-Item assets/icons/512x512.png assets/icon.png
-```
-
-Python과 Pillow가 있는 환경에서 1024px PNG로 Windows ICO와 macOS ICNS를 만든다. Windows에서 아래 절차로 재생성한 파일과 저장소 사본의 SHA-256이 일치했다.
-
-```powershell
-@'
+from pathlib import Path
 from PIL import Image
-with Image.open("assets/icons/1024x1024.png") as image:
-    sizes = [(n, n) for n in (16, 24, 32, 48, 64, 128, 256)]
-    image.save("assets/icon.ico", sizes=sizes)
+icons = Path("assets/icons")
+with Image.open(icons / "1024x1024.png") as image:
+    for size in (16, 24, 32, 48, 64, 96, 128, 256, 512):
+        image.resize((size, size), Image.Resampling.LANCZOS).save(
+            icons / f"{size}x{size}.png", optimize=True)
+    Path("assets/icon.png").write_bytes((icons / "512x512.png").read_bytes())
+    image.save("assets/icon.ico", sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
     image.save("assets/icon.icns")
 '@ | python -
 ```

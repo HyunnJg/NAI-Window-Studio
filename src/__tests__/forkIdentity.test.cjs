@@ -6,6 +6,7 @@ const { test } = require('node:test'),
 const { initializeForkProfile } = require('../main/forkProfile');
 const {
   FORK_APP_NAME,
+  PRODUCT_NAME,
   FORK_APP_ID,
   FORK_EXECUTABLE,
 } = require('../appIdentity');
@@ -51,7 +52,8 @@ test('fork runtime and builder identity agree; default profile leaves upstream f
   assert.equal(fs.readFileSync(original, 'utf8'), 'synthetic-original');
   assert.equal(fs.statSync(original).mtimeMs, before);
   const build = require('../../package.json').build;
-  assert.equal(build.productName, FORK_APP_NAME);
+  assert.equal(build.productName, PRODUCT_NAME);
+  assert.equal(build.win.executableName, PRODUCT_NAME);
   assert.equal(build.appId, FORK_APP_ID);
   assert.equal(build.executableName, FORK_EXECUTABLE);
   assert.equal(require('../../package.json').name, FORK_EXECUTABLE);
