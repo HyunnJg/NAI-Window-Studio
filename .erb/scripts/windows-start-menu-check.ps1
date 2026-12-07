@@ -1,7 +1,11 @@
-param([Parameter(Mandatory)][string]$Executable)
+param(
+    [Parameter(Mandatory)][string]$Executable,
+    [ValidateSet('InstalledIco', 'Executable')][string]$ShortcutIcon = 'InstalledIco'
+)
 $ErrorActionPreference = 'Stop'
-$build = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).build
+$build = (Get-Content -LiteralPath 'package.json' -Encoding UTF8 -Raw | ConvertFrom-Json).build
 $installedIcon = Join-Path (Split-Path -Parent $Executable) 'resources/assets/icon.ico'
+$expectedLocation = if ($ShortcutIcon -eq 'Executable') { $Executable } else { $installedIcon }
 if ((Get-FileHash -LiteralPath $installedIcon).Hash -ne (Get-FileHash -LiteralPath 'assets/icon.ico').Hash) { throw 'Installed window icon differs from the app icon' }
 $startMenu = [Environment]::GetFolderPath('Programs')
 $shell = New-Object -ComObject Shell.Application
@@ -10,10 +14,10 @@ $links = @(Get-ChildItem -LiteralPath $startMenu -Recurse -File -Filter ($build.
     $link = $shell.Namespace($_.DirectoryName).ParseName($_.Name)
     $shortcut = $shortcuts.CreateShortcut($_.FullName)
     $shortcut.TargetPath -eq $Executable -and
-        ($shortcut.IconLocation -replace ',\s*0$','').Trim('"') -eq $installedIcon -and
+        ($shortcut.IconLocation -replace ',\s*0$','').Trim('"') -eq $expectedLocation -and
         $link.ExtendedProperty('System.AppUserModel.ID') -eq $build.appId
 })
-if ($links.Count -ne 1) { throw 'Start menu shortcut does not identify the installed workspace' }
+if ($links.Count -ne 1) { throw "Expected one current-user Studio shortcut with the installed EXE, app ID and $ShortcutIcon icon at index 0; found $($links.Count)" }
 $shortcutPath = $links[0].FullName
 
 Add-Type -AssemblyName System.Drawing
@@ -31,6 +35,8 @@ public static class StudioShellIcon {
     }
     [DllImport("shell32", CharSet = CharSet.Unicode, EntryPoint = "SHGetFileInfoW", ExactSpelling = true)]
     public static extern IntPtr GetInfo(string path, uint attributes, out FileInfo info, uint size, uint flags);
+    [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "LoadImageW", ExactSpelling = true)]
+    public static extern IntPtr LoadImage(IntPtr instance, string file, uint type, int width, int height, uint flags);
     [DllImport("user32", SetLastError = true)]
     public static extern bool DestroyIcon(IntPtr icon);
 }
@@ -40,11 +46,15 @@ foreach ($sizeFlag in @(0,1)) {
     $length = [Runtime.InteropServices.Marshal]::SizeOf($info)
     $handle = [StudioShellIcon]::GetInfo($shortcutPath, 0, [ref]$info, $length, (0x100 -bor $sizeFlag))
     if ($handle -eq [IntPtr]::Zero -or $info.icon -eq [IntPtr]::Zero) { throw 'Windows Shell returned no shortcut icon' }
-    $actual = $ico = $expected = $null
+    $actual = $expected = $null
+    $expectedHandle = [IntPtr]::Zero
     try {
         $actual = [Drawing.Icon]::FromHandle($info.icon).ToBitmap()
-        $ico = [Drawing.Icon]::new($installedIcon, $actual.Size)
-        $expected = $ico.ToBitmap()
+        # Load the matching frame through Windows. .NET Framework's Icon.ToBitmap()
+        # can misread the PNG-compressed frames from a multi-size ICO on PowerShell 5.1.
+        $expectedHandle = [StudioShellIcon]::LoadImage([IntPtr]::Zero, $installedIcon, 1, $actual.Width, $actual.Height, 0x10) # IMAGE_ICON, LR_LOADFROMFILE
+        if ($expectedHandle -eq [IntPtr]::Zero) { throw "Could not load the product ICO at $($actual.Width) pixels" }
+        $expected = [Drawing.Icon]::FromHandle($expectedHandle).ToBitmap()
         $equal = 0
         $compared = 0
         for ($y = 0; $y -lt $actual.Height; $y++) {
@@ -70,8 +80,8 @@ foreach ($sizeFlag in @(0,1)) {
         Write-Output "Verified $($actual.Width)px Shell shortcut icon ($equal/$compared pixels match the product ICO)."
     } finally {
         if ($actual) { $actual.Dispose() }
-        if ($ico) { $ico.Dispose() }
         if ($expected) { $expected.Dispose() }
+        if ($expectedHandle -ne [IntPtr]::Zero) { [void][StudioShellIcon]::DestroyIcon($expectedHandle) }
         [void][StudioShellIcon]::DestroyIcon($info.icon)
     }
 }

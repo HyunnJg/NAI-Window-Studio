@@ -24,6 +24,19 @@ Windows에서 설치된 앱의 참조 촬영·PNG 저장을 점검하려면 저�
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | happy | sad | angry | scared | surprised | disgusted | trusting | expectant | embarrassed | jealous |
 
+## Windows 시작 메뉴에서 아이콘 확인
+
+정식 3.1.16의 현재 사용자 설치본은 시작 메뉴 바로가기가 EXE의 첫 번째 아이콘을 가리킨다. 저장소 루트의 PowerShell에서 아래 명령을 실행하면 Windows 셸이 해당 바로가기에 반환한 큰 아이콘과 작은 아이콘을 제품 ICO와 비교한다. 설치 경로를 바꿨다면 `$studioExe`에 실제 EXE 경로를 넣는다.
+
+```powershell
+$studioExe = Join-Path $env:LOCALAPPDATA 'Programs\sdstudio-hyunnjg\NAI Window Studio.exe'
+./.erb/scripts/windows-start-menu-check.ps1 -Executable $studioExe -ShortcutIcon Executable
+```
+
+#168 이후 설치 후보를 확인할 때는 `-ShortcutIcon Executable`을 생략한다. 후보 바로가기는 설치된 `resources/assets/icon.ico`를 가리켜야 한다. 두 검사 모두 바로가기의 대상과 앱 ID, 셸이 반환한 아이콘의 픽셀을 확인한다.
+
+업데이트 전부터 고정한 항목은 Windows 시작 화면에서 직접 확인한다. 별도 테스트 사용자에서 3.1.15의 Studio를 시작에 고정하고, 같은 설치 위치에 후보를 덮어쓴 뒤 기존 고정 항목과 **모든 앱** 항목을 먼저 비교한다. 그 결과를 기록한 다음 고정을 풀고 다시 고정해 세 번째 아이콘을 확인한다. [이전 아이콘](https://github.com/HyunnJg/SDStudio/blob/73c1c88/assets/icons/64x64.png) · [새 아이콘](../assets/icons/64x64.png) · [확인 결과를 모으는 이슈 #165](https://github.com/HyunnJg/SDStudio/issues/165)
+
 ## 데스크톱 아이콘 재생성
 
 1024px RGBA 원본은 `assets/icons/1024x1024.png`다. 저장소 루트에서 Python과 Pillow로 작은 PNG, 창 아이콘, Windows ICO와 macOS ICNS를 재생성한다.
