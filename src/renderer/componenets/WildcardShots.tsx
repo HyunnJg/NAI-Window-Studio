@@ -51,6 +51,9 @@ export default function WildcardShots({
           </p>
         ) : (
           <>
+            {key && selected.key !== key && (
+              <p role="status">이전에 고른 항목이 현재 씬에 없어 첫 항목을 표시합니다.</p>
+            )}
             <label>
               후보마다 촬영할 항목
               <select
@@ -68,7 +71,7 @@ export default function WildcardShots({
                 ))}
               </select>
             </label>
-            <p>적용 위치 · {selected.fields.join(', ')}</p>
+            <p>이 시드에서 찾은 위치 · {selected.fields.join(', ')}</p>
             <p>
               {validSeed
                 ? `공통 시드 ${comparisonSeed}`
