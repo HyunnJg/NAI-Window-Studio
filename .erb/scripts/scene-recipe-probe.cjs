@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 
-module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
+module.exports = async ({ contents, evaluate, click, fill, until, checks, requests }) => {
   const select = async (selector, value) =>
     evaluate(`(() => {
     const s = document.querySelector(${JSON.stringify(selector)}); s.value = ${JSON.stringify(value)};
@@ -41,8 +41,45 @@ module.exports = async ({ evaluate, click, fill, until, checks, requests }) => {
   assert.equal(await evaluate("document.querySelector('#live-prompt').value"), '<art.coat>, <art.weather>');
   await select('#live-seed-mode', 'fixed');
   await fill('#live-seed', '7');
+  assert.equal(await evaluate("!!document.querySelector('.pw-header [data-testid=open-wildcards]')"), false);
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=sidebar-scroll] [data-testid=open-wildcards]')"), true);
+  const win = require('electron').BrowserWindow.fromWebContents(contents);
+  const previousSize = win.getContentSize();
+  win.setContentSize(1400, 620);
+  await until(() => evaluate('innerWidth === 1400'));
+  const point = await evaluate(`(() => {
+    const list = document.querySelector('[data-testid=sidebar-scroll]');
+    list.scrollTop = 0;
+    const r = list.getBoundingClientRect();
+    return {x: r.x + 3, y: r.y + r.height / 2, deltaY: list.scrollHeight, deltaX: 0};
+  })()`);
+  contents.debugger.attach('1.3');
+  try {
+    await contents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseWheel', ...point});
+    await until(() => evaluate(`(() => {
+      const list = document.querySelector('[data-testid=sidebar-scroll]');
+      const btn = list.querySelector('[data-testid=prepare-wildcard-shots]');
+      const r = btn.getBoundingClientRect();
+      return list.scrollTop > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === btn;
+    })()`));
+  } finally {
+    contents.debugger.detach();
+    win.setContentSize(...previousSize);
+  }
+  await click('[data-testid=prepare-wildcard-shots]');
+  await until(() => evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length === 2"));
+  const candidates = await evaluate("Array.from(document.querySelectorAll('[data-testid=queue-confirm] li'), li => li.textContent)");
+  assert.match(candidates[0], /후보 1 · red coat · 시드 7/);
+  assert.match(candidates[1], /후보 2 · blue coat · 시드 7/);
+  await click('[data-testid=queue-confirm] > button:last-of-type');
+  await until(() => evaluate("!document.querySelector('[data-testid=queue-confirm]') && !!document.querySelector('[data-testid=manage-recipe]:enabled')"));
+  assert.equal(requests(), 0);
+  checks.push('sidebar wildcard preview lists both coats in file order at the same fixed seed before transmission');
   const panel = '[data-testid=scene-recipe-editor]';
-  const openEditor = () => click('[data-testid=manage-recipe]');
+  const openEditor = async () => {
+    await click('[data-testid=manage-recipe]');
+    await until(() => evaluate("!!document.querySelector('[data-testid=scene-recipe-editor]')"));
+  };
   const closeEditor = () => click('[data-testid=library-close]');
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-testid=scene-recipe] input'), input => input.id)"), ['recipe-repeats']);
   await openEditor();

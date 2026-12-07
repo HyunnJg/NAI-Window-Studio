@@ -1,3 +1,4 @@
+import { queueItemLabel } from '../generation/generationPresentation';
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useState, useEffect } from 'react';
 import type { GenerationQueueState } from '../../workspaceGeneration';
@@ -213,7 +214,7 @@ export default function ConnectedQueueControls({
             {queue.items.map((item) => (
               <li key={item.id} data-queue-status={item.status}>
                 <span>
-                  {item.sceneName} · {item.repeat}회 · 시드 {item.seed} ·{' '}
+                  {item.sceneName} · {queueItemLabel(item)} · 시드 {item.seed} ·{' '}
                   {item.status === 'pending' ? pendingLabel : labels[item.status]}
                 </span>
                 {item.imageId && hasResult(item.imageId) && (

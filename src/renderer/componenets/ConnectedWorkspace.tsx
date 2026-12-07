@@ -61,6 +61,8 @@ import SceneRecipePanel, { type RecipeBrowserControls } from './SceneRecipePanel
 import LibraryBrowser from './LibraryBrowser';
 import { matchRecipeScenes, sceneOptionLabels } from '../generation/sceneRecipe';
 import type { SceneRecipe } from '../generation/sceneRecipe';
+import type { WildcardSweep } from '../../workspaceGeneration';
+import WildcardShots from './WildcardShots';
 import ConnectedQueueControls from './ConnectedQueueControls';
 import ConnectedCharacters from './ConnectedCharacters';
 import ConnectedImageHistory from './ConnectedImageHistory';
@@ -103,6 +105,7 @@ import type {
 } from '../../promptLibrary';
 import {
   generationMessage,
+  queueItemLabel,
   availableQueueSceneIds,
   queueOutcome,
   ANLAS_STEP_WARNING,
@@ -830,6 +833,7 @@ export default function ConnectedWorkspace({
   const prepareQueue = async (
     remaining = false,
     selectedIds = availableSceneIds,
+    wildcard?: { sweep: WildcardSweep; count: number },
   ) => {
     if (operation.current) return;
     operation.current = true;
@@ -852,8 +856,9 @@ export default function ConnectedWorkspace({
               saved.id!,
               saved.revision!,
               selectedIds,
-              Number(repeats),
+              wildcard?.count ?? Number(repeats),
               Number(intervalText),
+              wildcard?.sweep,
             )),
       );
       const current = unwrap(await client.queueStatus(saved.revision));
@@ -1281,10 +1286,6 @@ export default function ConnectedWorkspace({
             onClick={() => setLibraryRequest({ tab: 'browse', kind: 'main' })}
           >
             라이브러리
-          </button>
-          <button type="button" data-testid="open-wildcards" disabled={locked}
-            onClick={() => setLibraryRequest({ tab: 'wildcards', kind: 'main' })}>
-            와일드카드
           </button>
           <button
             type="button"
@@ -1993,7 +1994,7 @@ export default function ConnectedWorkspace({
                 <ol>
                   {queuePlan.items.map((item) => (
                     <li key={item.id}>
-                      {item.sceneName} · {item.repeat}회 · 시드 {item.seed}
+                      {item.sceneName} · {queueItemLabel(item)} · 시드 {item.seed}
                       {item.settings?.img2img &&
                         ` · I2I 강도 ${item.settings.img2img.strength}`}
                       {!!item.settings?.characters &&
@@ -2338,6 +2339,15 @@ export default function ConnectedWorkspace({
               onExclude={excludeConflict}
               hasResult={(id) => images.some((image) => image.id === id)}
               onResult={showResult}
+            />
+            <WildcardShots
+              key={state.selectedSceneId}
+              draft={state.draft}
+              disabled={locked}
+              canPrepare={!interruption && !runtimeOptions.offline && intervalValid}
+              onChange={() => setQueuePlan(undefined)}
+              onManage={() => setLibraryRequest({ tab: 'wildcards', kind: 'main' })}
+              onPrepare={(sweep, count) => void prepareQueue(false, [state.selectedSceneId], { sweep, count })}
             />
           </div>
         </aside>

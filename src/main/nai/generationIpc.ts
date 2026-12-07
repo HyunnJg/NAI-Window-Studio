@@ -61,8 +61,8 @@ export function registerGeneration(
   );
   handle(
     'workspace-generation-prepare-queue',
-    (id, revision, sceneIds, repeats, interval) =>
-      service.prepareQueue(id, revision, sceneIds, repeats, interval),
+    (id, revision, sceneIds, repeats, interval, sweep) =>
+      service.prepareQueue(id, revision, sceneIds, repeats, interval, sweep),
   );
   handle(
     'workspace-generation-prepare-remaining',

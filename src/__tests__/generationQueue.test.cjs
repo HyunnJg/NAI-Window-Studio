@@ -1285,6 +1285,53 @@ test('omitted interval defaults to ten seconds and invalid values are refused be
   assert.equal(f.count, 0);
 });
 
+test('wildcard shots freeze one seed, bind each candidate on send and keep the original scene', async (t) => {
+  const f = fixture(t);
+  const scene = structuredClone(f.scenes[0]);
+  Object.assign(scene.draft, {
+    prompt: '<wear.coat>, {rain|snow}, <wear.coat>',
+    pieces: [{key:'wear.coat', text:'red {wool|silk}\n \nblue linen', multi:true}],
+  });
+  const {project, revision} = f.core.save(f.first.project.id, f.first.revision,
+    {name:'comparison', selectedSceneId:scene.id, scenes:[scene]});
+  const args = [project.id, revision, [scene.id], 2, 0];
+  await assert.rejects(f.service.prepareQueue(...args, {key:'unused.key', seed:0}), {code:'INVALID_INPUT'});
+  const plan = await f.service.prepareQueue(...args, {key:'wear.coat', seed:0});
+  assert.deepEqual(plan.items.map(i => [i.seed, i.candidateLabel]), [[0,'red {wool|silk}'],[0,'blue linen']]);
+  assert.equal(f.count, 0);
+  const remaining = await f.service.prepareRemaining(plan.queueId, project.id, revision, 0);
+  await f.service.runQueue(remaining.ticket, true);
+  const saved = f.core.readManifest(project.id).project;
+  assert.deepEqual(saved.scenes, [scene]);
+  const prompts = saved.images.map(i => i.draft.prompt);
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /^red (wool|silk), (rain|snow), red (wool|silk)$/);
+  assert.match(prompts[1], /^blue linen, (rain|snow), blue linen$/);
+  assert.equal(prompts[0].split(', ')[1], prompts[1].split(', ')[1]);
+  for (const [i, bytes] of f.bodies.entries()) {
+    const request = JSON.parse(Buffer.from(bytes).toString());
+    assert.equal(request.input, prompts[i]);
+    assert.equal(request.parameters.seed, 0);
+  }
+});
+
+test('inline comparisons identify separate fields and keep other inline choices at their original seed', () => {
+  const { shotChoices, expandGenerationDraft } = require('../workspacePromptPieces');
+  const { draft } = createConnectedWorkspaceState();
+  const source = { ...draft, prompt: '{red|blue} ||rain|snow||', negativePrompt: '{hat|scarf}' };
+  const choices = shotChoices(source, 7);
+  assert.deepEqual(choices.map(c => c.candidates), [['red', 'blue'], ['rain', 'snow'], ['hat', 'scarf']]);
+  assert.equal(new Set(choices.map(c => c.key)).size, 3);
+  const plain = expandGenerationDraft(source, 7);
+  for (const [index, weather] of choices[1].candidates.entries()) {
+    const result = expandGenerationDraft(source, 7, { candidate: { key:choices[1].key, index } });
+    assert.equal(result.prompt, plain.prompt.split(' ')[0] + ' ' + weather);
+    assert.equal(result.negativePrompt, plain.negativePrompt);
+  }
+  const medium = { ...source, family:'v5', model:'nai-diffusion-5-full-medium' };
+  assert.deepEqual(shotChoices(medium, 7).map(c => c.fields), [['기본 프롬프트'], ['기본 프롬프트']]);
+});
+
 test('recipe rounds bind each stored V3 piece once per seed and export the resolved draft', async (t) => {
   const f = fixture(t);
   const source = f.scenes[0];

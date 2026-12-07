@@ -147,14 +147,32 @@ export function importPieces(value: unknown): PromptPiece[] {
   }
 }
 
+export interface WildcardChoice {
+  key: string;
+  label: string;
+  candidates: string[];
+}
+
+export interface CandidateIndex {
+  key: string;
+  index: number;
+}
+
+interface ChoiceControl {
+  candidate?: CandidateIndex;
+  visit?: (choice: WildcardChoice, field: string) => void;
+}
+
 // Use only the approved image seed. Rebinding an interrupted reservation repeats the same choices.
 export function expandDraft(
   input: WorkspaceDraft,
   seed: number,
+  control?: ChoiceControl,
 ): WorkspaceDraft {
   const dictionary = new Map(input.pieces?.map((p) => [p.key, p]));
   const lineChoices = new Map<string, string[]>();
   let state = seed >>> 0;
+  let usedCandidate = false;
   let budget = 524288;
   const pick = (count: number) => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -162,22 +180,50 @@ export function expandDraft(
     mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
     return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * count);
   };
-  const expand = (text: string, path: string[] = [], depth = 0): string => {
+  const expand = (
+    text: string,
+    path: string[],
+    depth: number,
+    field: string,
+  ): string => {
     if (!/[<{|]/.test(text)) return text;
     budget -= text.length;
     if (depth > 16 || budget < 0) return invalid();
     let output = '';
+    const choice = (
+      options: string[],
+      nextPath: string[],
+      key?: string,
+      label = field,
+    ) => {
+      if (!options.length) return invalid();
+      const randomIndex = pick(options.length);
+      if (key && control?.visit)
+        control.visit({ key, label, candidates: options }, field);
+      const selected = control?.candidate;
+      if (!selected || selected.key !== key)
+        return expand(options[randomIndex], nextPath, depth + 1, field);
+      const value = options[selected.index];
+      if (value === undefined) return invalid();
+      usedCandidate = true;
+      // Nested choices in this candidate must not shift subsequent choices in the comparison.
+      const followingState = state;
+      const expanded = expand(value, nextPath, depth + 1, field);
+      state = followingState;
+      return expanded;
+    };
     const tokens = /<([^<>\n]{1,161})>|\|\||\{/g;
     let start = 0;
     for (let match = tokens.exec(text); match; match = tokens.exec(text)) {
       output += text.slice(start, match.index);
+      const inlineKey =
+        control && depth === 0 ? `@${field}:${match.index}` : undefined;
       if (match[1] !== undefined) {
         const key = match[1];
         if (!key.includes('.')) output += match[0];
         else {
           const piece = dictionary.get(key);
           if (!piece || path.includes(key)) return invalid();
-          let chosen = piece.text;
           if (piece.multi) {
             let options = lineChoices.get(key);
             if (!options) {
@@ -185,15 +231,14 @@ export function expandDraft(
               if (!options.length) return invalid();
               lineChoices.set(key, options);
             }
-            chosen = options[pick(options.length)];
-          }
-          output += expand(chosen, [...path, key], depth + 1);
+            output += choice(options, [...path, key], key, key);
+          } else output += expand(piece.text, [...path, key], depth + 1, field);
         }
       } else if (match[0] === '||') {
         const end = text.indexOf('||', tokens.lastIndex);
         if (end < 0) return invalid();
         const options = text.slice(tokens.lastIndex, end).split('|');
-        output += expand(options[pick(options.length)], path, depth + 1);
+        output += choice(options, path, inlineKey);
         tokens.lastIndex = end + 2;
       } else {
         let nesting = 1;
@@ -217,8 +262,8 @@ export function expandDraft(
           options.push(text.slice(mark, i - 1));
           output +=
             options.length === 1
-              ? `{${expand(options[0], path, depth + 1)}}`
-              : expand(options[pick(options.length)], path, depth + 1);
+              ? `{${expand(options[0], path, depth + 1, field)}}`
+              : choice(options, path, inlineKey);
           tokens.lastIndex = i;
         }
       }
@@ -231,21 +276,60 @@ export function expandDraft(
   };
   const draft = {
     ...input,
-    prompt: expand(input.prompt),
-    negativePrompt: expand(input.negativePrompt),
-    characters: input.characters.map((c) =>
+    prompt: expand(input.prompt, [], 0, '기본 프롬프트'),
+    negativePrompt: expand(input.negativePrompt, [], 0, '부정 프롬프트'),
+    characters: input.characters.map((c, i) =>
       c.enabled &&
       typeof c.prompt === 'string' &&
       c.prompt.trim() &&
       typeof c.negativePrompt === 'string'
         ? {
             ...c,
-            prompt: expand(c.prompt),
-            negativePrompt: expand(c.negativePrompt),
+            prompt: expand(c.prompt, [], 0, `캐릭터 ${i + 1} 기본`),
+            negativePrompt: expand(
+              c.negativePrompt,
+              [],
+              0,
+              `캐릭터 ${i + 1} 부정`,
+            ),
           }
         : c,
     ),
   };
+  if (control?.candidate && !usedCandidate) return invalid();
   delete draft.pieces;
   return draft;
+}
+
+export function expandGenerationDraft(
+  input: WorkspaceDraft,
+  seed: number,
+  control?: ChoiceControl,
+) {
+  const effective =
+    input.model === 'nai-diffusion-5-full-medium'
+      ? {
+          ...input,
+          steps: '14',
+          ucPreset: 'heavy' as const,
+          negativePrompt: '',
+          characters: input.characters.map((c) => ({
+            ...c,
+            negativePrompt: '',
+          })),
+        }
+      : input;
+  return expandDraft(effective, seed, control);
+}
+
+export function shotChoices(draft: WorkspaceDraft, seed: number) {
+  const choices = new Map<string, WildcardChoice & { fields: string[] }>();
+  expandGenerationDraft(draft, seed, {
+    visit: (entry, field) => {
+      const existing = choices.get(entry.key);
+      if (!existing) choices.set(entry.key, { ...entry, fields: [field] });
+      else if (!existing.fields.includes(field)) existing.fields.push(field);
+    },
+  });
+  return [...choices.values()];
 }

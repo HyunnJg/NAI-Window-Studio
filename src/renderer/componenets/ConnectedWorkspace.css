@@ -980,6 +980,15 @@
 .connected-queue { margin:0; border:0; border-bottom:1px solid var(--pw-line); border-radius:0; }
 .connected-queue-summary { flex-wrap:wrap; }
 .connected-queue-items { max-height:132px; overflow-y:auto; }
+.wildcard-shots { padding:12px; }
+.wildcard-shots h3 { margin:0 0 8px; font-size:13px; }
+.wildcard-shots fieldset, .wildcard-shots label { display:grid; gap:6px; min-width:0; }
+.wildcard-shots fieldset { border:0; margin:0; padding:0; }
+.wildcard-shots select { max-width:100%; min-width:0; }
+.wildcard-shots p { margin:0; color:var(--pw-muted); }
+.wildcard-shots p button { margin-left:8px; }
+.wildcard-shots summary { cursor:pointer; }
+.wildcard-shots ol { padding-inline-start:2em; overflow-wrap:anywhere; }
 .connected-scene-select { display:flex; align-items:center; gap:8px; padding:0 0 12px; }
 .connected-scene-select select { min-width:0; flex:1; }
 .connected-scene-select label { font-size:12px; flex-shrink:0; }

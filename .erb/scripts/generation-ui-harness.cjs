@@ -483,7 +483,7 @@ app.on('web-contents-created', (_event, contents) => {
       } else if (phase === 'saved-recipe-seed' || phase === 'saved-recipe-review') {
         await require('./saved-recipe-scope-probe.cjs')({phase, evaluate, click, until, checks, requests: () => requests});
       } else if (phase === 'recipe') {
-        await require('./scene-recipe-probe.cjs')({evaluate,click,fill,until,checks,requests:()=>requests});
+        await require('./scene-recipe-probe.cjs')({contents,evaluate,click,fill,until,checks,requests:()=>requests});
       } else if (phase === 'recipe-reopen') {
         await click('[data-testid=open-vibe-editor]');
         await click('.vibe-shared-instruction summary');
