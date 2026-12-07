@@ -137,8 +137,7 @@
   font-size: 13px;
   font-weight: 650;
 }
-.pw-section-title > span,
-.pw-small-label {
+.pw-section-title > span {
   color: var(--pw-muted);
   font-size: 10px;
 }

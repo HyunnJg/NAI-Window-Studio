@@ -472,7 +472,18 @@ app.on('web-contents-created', (_event, contents) => {
           await click('[data-testid=nai-auth-dialog] header button');
           await click('[data-testid=project-list]');
           assert.equal(await background('[data-testid=project-dialog][open]'), 'rgb(48, 48, 48)');
+          const dialogScheme = selector => evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).colorScheme`);
+          await click('[data-testid=project-backup]');
+          await until(() => evaluate("!!document.querySelector('[data-testid=project-backup-dialog][open]')"));
+          assert.equal(await background('[data-testid=project-backup-dialog]'), 'rgb(48, 48, 48)');
+          assert.equal(await dialogScheme('[data-testid=project-backup-dialog]'), 'dark');
+          await click('[data-testid=project-backup-dialog] header button');
           await click('[data-testid=project-dialog-close]');
+          await click('[data-testid=open-result-trash]');
+          await until(() => evaluate("!!document.querySelector('[data-testid=result-trash-dialog][open]')"));
+          assert.equal(await background('[data-testid=result-trash-dialog]'), 'rgb(48, 48, 48)');
+          assert.equal(await dialogScheme('[data-testid=result-trash-dialog]'), 'dark');
+          await click('[data-testid=result-trash-close]');
           await click('[data-testid=toggle-workspace-theme]');
           assert.equal(await evaluate("document.querySelector('[data-theme-option=neutral]').getAttribute('aria-pressed')"), 'true');
           await click('[aria-label="테마 선택 닫기"]');

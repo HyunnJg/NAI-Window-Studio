@@ -6,7 +6,7 @@ const {
   matchRecipeScenes,
   sceneOptionLabels,
 } = require('../renderer/generation/sceneRecipe');
-const { importPieces, expandDraft } = require('../workspacePromptPieces');
+const { inspectPieceImport, expandDraft } = require('../workspacePromptPieces');
 const { MODELS, draftSize, resolveSize } = require('../workspaceCatalog');
 const { bindBasicGeneration } = require('../main/nai/workspaceBinding');
 const {
@@ -466,9 +466,7 @@ test('multi pieces exclude only whitespace lines at import and when binding old 
     name: 'art',
     pieces: [{ name: 'hair', multi: true, prompt }],
   });
-  const imported = require('../workspacePromptPieces').inspectPieceImport(
-    library(text),
-  );
+  const imported = inspectPieceImport(library(text));
   assert.equal(imported.ignored, 2);
   assert.equal(imported.pieces[0].text, ' dark hair \ngray hair');
   const draft = { ...base.draft, prompt: '<art.hair>', pieces: [piece] };
@@ -482,7 +480,7 @@ test('multi pieces exclude only whitespace lines at import and when binding old 
     );
   }
   assert.deepEqual(seen, new Set([' dark hair ', 'gray hair']));
-  assert.throws(() => importPieces(library('\n \t')), /UNSUPPORTED_DRAFT/);
+  assert.throws(() => inspectPieceImport(library('\n \t')), /art\.hair\.prompt.*후보가 비어/);
   assert.throws(
     () => expandDraft({ ...draft, pieces: [{ ...piece, text: '  \n' }] }, 1),
     /UNSUPPORTED_DRAFT/,
@@ -524,7 +522,7 @@ test('model IDs, caption generations, sizes and medium effort constraints agree'
   assert.throws(() => resolveSize('2048x2048'));
 });
 test('V3 libraries, nested choices and weighted braces keep fixed seeds reproducible', () => {
-  const pieces = importPieces({
+  const { pieces } = inspectPieceImport({
     library: {
       art: {
         pieces: [
@@ -556,7 +554,7 @@ test('V3 libraries, nested choices and weighted braces keep fixed seeds reproduc
       1,
     ),
   );
-  assert.throws(() => importPieces({ name: 'bad', pieces: [null] }));
+  assert.throws(() => inspectPieceImport({ name: 'bad', pieces: [null] }), /bad\.pieces\[0\].*조각 객체/);
 });
 test('a situation can target one character; missing character references block preparation', () => {
   const a = {
