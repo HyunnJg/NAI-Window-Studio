@@ -62,19 +62,7 @@ $description = (Get-Content -Raw -LiteralPath 'release/app/package.json' | Conve
 if ($setupInfo.FileDescription -ne $description -or $setupInfo.ProductName -ne $build.productName -or
     $appInfo.ProductName -ne $build.productName -or $setupInfo.LegalCopyright -ne $build.copyright -or
     $appInfo.LegalCopyright -ne $build.copyright) { throw 'Windows file properties differ from the product metadata' }
-$installedIcon = Join-Path (Split-Path -Parent $after) 'resources/assets/icon.ico'
-if ((Get-FileHash -LiteralPath $installedIcon).Hash -ne (Get-FileHash -LiteralPath 'assets/icon.ico').Hash) { throw 'Installed window icon differs from the app icon' }
-$startMenu = [Environment]::GetFolderPath('Programs')
-$shell = New-Object -ComObject Shell.Application
-$shortcuts = New-Object -ComObject WScript.Shell
-$links = @(Get-ChildItem -LiteralPath $startMenu -Recurse -File -Filter ($build.productName + '.lnk') | Where-Object {
-    $link = $shell.Namespace($_.DirectoryName).ParseName($_.Name)
-    $shortcut = $shortcuts.CreateShortcut($_.FullName)
-    $shortcut.TargetPath -eq $after -and
-        ($shortcut.IconLocation -replace ',\s*0$','').Trim('"') -eq $installedIcon -and
-        $link.ExtendedProperty('System.AppUserModel.ID') -eq 'io.github.hyunnjg.sdstudio'
-})
-if ($links.Count -lt 1) { throw 'Start menu shortcut does not identify the installed workspace' }
+& ./.erb/scripts/windows-start-menu-check.ps1 -Executable $after
 node .erb/scripts/installed-update-probe.cjs $after open-release
 $env:SDSTUDIO_USER_DATA_DIR = Join-Path $env:RUNNER_TEMP 'fresh-restored-workspace'
 node .erb/scripts/installed-update-probe.cjs $after restore-release
