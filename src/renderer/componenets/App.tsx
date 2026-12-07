@@ -2,7 +2,7 @@ import './App.css';
 import { runtimeOptions } from '../runtime';
 import { useEffect, useState, useSyncExternalStore, useRef } from 'react';
 import { prepareRestart } from '../network/restartPreparation';
-import WorkspaceThemePicker, { readWorkspaceTheme, type WorkspaceTheme } from './WorkspaceThemePicker';
+import WorkspaceThemePicker, { readWorkspaceTheme, usesDarkColors, type WorkspaceTheme } from './WorkspaceThemePicker';
 import type { Config } from '../../main/config';
 import PreviewWorkspace from './PreviewWorkspace';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
@@ -155,7 +155,8 @@ export function App() {
   const [themeBusy, setThemeBusy] = useState(true);
   const [colorScheme] = useState(() => window.matchMedia('(prefers-color-scheme: dark)'));
   const [systemDark, setSystemDark] = useState(colorScheme.matches);
-  const darkMode = theme === 'system' ? systemDark : theme !== 'light';
+  const darkMode = usesDarkColors(theme, systemDark);
+  const pastel = theme === 'blossom' || theme === 'sky' || theme === 'leaf';
   useEffect(() => {
     const update = () => setSystemDark(colorScheme.matches);
     colorScheme.addEventListener('change', update);
@@ -189,7 +190,7 @@ export function App() {
       } else {
         const config = await configClient.invoke('get-config');
         await configClient.invoke('set-config', {
-          ...config, workspaceTheme: value, whiteMode: value === 'light' || (value === 'system' && !colorScheme.matches),
+          ...config, workspaceTheme: value, whiteMode: !usesDarkColors(value, colorScheme.matches),
         });
       }
       setTheme(value);
@@ -241,7 +242,7 @@ export function App() {
     />
   );
   return (
-    <div className={darkMode ? 'dark' : ''} data-workspace-theme={theme}>
+    <div className={darkMode ? 'dark' : ''} data-workspace-theme={theme} data-pastel={pastel || undefined}>
       <div ref={projectContentRoot} style={{ display: 'contents' }}>
         {content}
       </div>

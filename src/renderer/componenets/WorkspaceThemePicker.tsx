@@ -6,8 +6,15 @@ const themes = [
   ['system', '시스템 설정'],
   ['dark', '어두운 테마'],
   ['light', '밝은 테마'],
+  ['blossom', '벚꽃'],
+  ['sky', '하늘'],
+  ['leaf', '연두'],
   ['neutral', '중립 회색'],
 ] as const;
+
+export function usesDarkColors(theme: WorkspaceTheme, systemDark: boolean) {
+  return theme === 'system' ? systemDark : theme === 'dark' || theme === 'neutral';
+}
 
 export function readWorkspaceTheme(
   value: unknown,
