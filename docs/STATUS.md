@@ -2,6 +2,10 @@
 
 갱신일: 2026-12-07 (Asia/Seoul)
 
+## AI 에이전트용 작업실 스킬
+
+배포 기록 `8057603` 기준으로 [공통 SKILL.md](../skills/nai-window-studio/SKILL.md)와 [README 설치·요청 예시](../README.md#ai-에이전트와-작업하기)를 추가했다. 공개 Windows 3.1.16 설치본에서 추출한 앱을 임시 프로필로 열어 스킬의 JSON을 가져오고 기쁨·슬픔·분노 조각을 조합의 세 상황에 각각 연결했다. 검토 목록에 세 표정이 한 바퀴씩 두 번, 서로 다른 시드로 총 6건 표시됐다. 생성 요청은 0건이다. 세 에이전트의 자동 발견은 각 도구의 공식 설치 경로를 기준으로 안내하며 개별 클라이언트 실행은 미검증이다.
+
 ## Windows x64 3.1.16 정식 배포 완료
 
 [NAI Window Studio 3.1.16](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.16)을 최신 정식판으로 공개했다. 태그 커밋 `9041357`과 [#160 병합본](https://github.com/HyunnJg/SDStudio/pull/160)의 소스 트리가 일치한다. README에 새 제품명, 팔레트 아이콘을 적용한 작업실 화면과 업그레이드 방법을 반영했다.
