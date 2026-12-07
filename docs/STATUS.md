@@ -2,9 +2,13 @@
 
 갱신일: 2026-12-07 (Asia/Seoul)
 
-## Windows x64 3.1.16 설치 후보
+## Windows x64 3.1.16 정식 배포 완료
 
-#159 병합본 `3e95e5d`에 새 이름과 아이콘을 담아 Windows x64 정식 후보를 구성했다. 공개 SDStudio 3.1.15에서 저장한 프로젝트와 조합을 NAI Window Studio 3.1.16으로 덮어 설치해 검증한다. 배포 파일 이름에는 NAI-Window-Studio를 사용한다.
+[NAI Window Studio 3.1.16](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.16)을 최신 정식판으로 공개했다. 태그 커밋 `9041357`과 [#160 병합본](https://github.com/HyunnJg/SDStudio/pull/160)의 소스 트리가 일치한다. README에 새 제품명, 팔레트 아이콘을 적용한 작업실 화면과 업그레이드 방법을 반영했다.
+
+격리된 Windows에서 공개 3.1.15 위에 설치한 뒤 기존 프로젝트와 저장 조합을 다시 열었다. 씬·선별 컷·참조 이미지·프리셋·고정 시드가 유지됐고, 시작 메뉴에서 기존 설치 폴더의 새 실행 파일을 가리키는 것도 확인했다. 설치본과 프로그램 EXE의 이름·버전·아이콘을 검사했다. Windows·Linux 및 덮어 설치 검사가 모두 통과했다. 실계정 API 호출은 0건이다. [검사 결과](https://github.com/HyunnJg/SDStudio/actions/runs/47760140626)
+
+설치본·대응 소스 ZIP·체크섬을 공개 주소에서 다시 받아 세 파일의 SHA-256을 확인했다. 설치본의 해시는 덮어 설치 검사를 통과한 파일과 같은 `1bed0fdc0d591491625c84f56e4f570773e89438e0ce0ec562ca0eb59f26db7f`이다.
 
 ## NAI Window Studio 제품명과 아이콘
 
