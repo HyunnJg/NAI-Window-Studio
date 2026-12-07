@@ -62,12 +62,8 @@ async function gallery(t) {
   const enterSelect = () =>
     act(() =>
       renderer.root
-        .findAllByType('button')
-        .find((b) =>
-          b.children.some(
-            (c) => typeof c === 'string' && c.startsWith('선별 ('),
-          ),
-        )
+        .findByProps({ 'aria-label': '결과 목록 작업' })
+        .findByProps({ 'aria-pressed': false })
         .props.onClick(),
     );
   const filter = (id) =>

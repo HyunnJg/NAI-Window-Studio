@@ -1031,6 +1031,8 @@
 .result-trash-history .connected-thumbnail { min-width:0; }
 
 .gallery-export { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px 12px 0; }
+.gallery-primary-actions { padding:4px 8px; }
+.gallery-export:empty { display:none; }
 .gallery-export small { flex-basis:100%; }
 .connected-thumbnail { position:relative; }
 .gallery-mark { position:absolute; top:8px; left:8px; width:20px; height:20px; display:grid; place-items:center; background:var(--pw-panel); color:var(--pw-text); border:1px solid var(--pw-muted); border-radius:4px; }
@@ -1105,6 +1107,10 @@
 .workspace-results-tray[open] > summary::before { content:'▾'; }
 .workspace-results-tray > summary span { margin-left:auto; }
 .workspace-result-scroll { max-height:min(23vh,220px); overflow:auto; scrollbar-gutter:stable; }
+.workspace-result-scroll > .gallery-primary-actions { position:sticky; top:0; z-index:1; background:var(--pw-panel); }
+@media (max-width: 600px) {
+  .workspace-result-scroll { max-height:min(35vh,300px); }
+}
 .workspace-result-scroll .connected-history { grid-template-columns:repeat(auto-fill,minmax(min(108px,100%),1fr)); gap:8px; }
 .workspace-result-scroll .connected-history .connected-thumbnail-preview { height:88px; }
 .workspace-result-scroll .connected-history .connected-thumbnail-caption { padding:4px 8px; }

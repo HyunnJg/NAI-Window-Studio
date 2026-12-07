@@ -1,6 +1,7 @@
 /* eslint react/require-default-props: ["error", {"functions": "defaultArguments"}] */
 /* eslint no-void: off -- Local image loading effects handle fixed UI failures. */
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import QuickDelete from './QuickDelete';
 import type { GenerationClient } from '../../workspaceGeneration';
@@ -139,6 +140,7 @@ function Thumbnail({
   );
 }
 interface Props {
+  trashButton?: ReactNode;
   onRemove?: (id: string) => Promise<string | undefined>;
   onBatch?: (ids: string[]) => Promise<string | undefined>;
   batchLocked?: boolean;
@@ -166,6 +168,7 @@ interface Props {
   disabled?: boolean;
 }
 export default function ConnectedImageHistory({
+  trashButton,
   onRemove = undefined,
   onConvertPicks = undefined,
   onBatch = undefined,
@@ -481,28 +484,45 @@ export default function ConnectedImageHistory({
           </div>,
           canvasHost,
         )}
-      {onBatch && images.length > 0 && (
-        <button type="button" data-testid="open-result-batch" disabled={batchLocked || saving || writing || !visible.length}
-          onClick={e => setPicker({ scope, kind: 'batch', opener: e.currentTarget })}>
-          {actionLabel ? '여러 컷 복원' : '여러 컷 정리'}
-        </button>
-      )}
-      {projects && showPickControls && (
-        <div className="gallery-export" aria-label="결과 저장">
-          <button type="button" data-testid="image-picker-open"
-            disabled={disabled || !picks || !visible.length || saving || writing}
-            onClick={e => setPicker({ scope, kind: 'pick', opener: e.currentTarget })}>이미지 선별기</button>
-          <button
-            type="button"
-            disabled={saving || writing || !picks}
-            aria-pressed={selecting}
-            onClick={() => {
-              setSelecting(!selecting);
-              setExportError('');
-            }}
-          >
-            {selecting ? '선별 종료' : `선별${count ? ` (${count})` : ''}`}
+      <div className="gallery-export gallery-primary-actions" role="group" aria-label="결과 목록 작업">
+        {projects && showPickControls && (
+          <>
+            <button type="button" data-testid="image-picker-open"
+              disabled={disabled || !picks || !visible.length || saving || writing}
+              onClick={e => setPicker({ scope, kind: 'pick', opener: e.currentTarget })}>이미지 선별기</button>
+            <button
+              type="button"
+              disabled={saving || writing || !picks}
+              aria-pressed={selecting}
+              onClick={() => {
+                setSelecting(!selecting);
+                setExportError('');
+              }}
+            >
+              {selecting ? '선별 종료' : `목록에서 선별${count ? ` (${count})` : ''}`}
+            </button>
+            <button
+              type="button"
+              data-testid="gallery-save"
+              disabled={
+                saving || writing || !saveIds.length || (selecting && !!pickError)
+              }
+              onClick={() => save()}
+            >
+              {saving ? '저장 중…' : saveLabel}
+            </button>
+          </>
+        )}
+        {onBatch && images.length > 0 && (
+          <button type="button" data-testid="open-result-batch" disabled={batchLocked || saving || writing || !visible.length}
+            onClick={e => setPicker({ scope, kind: 'batch', opener: e.currentTarget })}>
+            {actionLabel ? '여러 컷 복원' : '여러 컷 정리'}
           </button>
+        )}
+        {trashButton}
+      </div>
+      {projects && showPickControls && (
+        <div className="gallery-export" role="group" aria-label="선별 및 내보내기 옵션">
           {selecting && (
             <>
               {sceneIds.length || scene ? (
@@ -573,16 +593,6 @@ export default function ConnectedImageHistory({
               </button>
             </>
           )}
-          <button
-            type="button"
-            data-testid="gallery-save"
-            disabled={
-              saving || writing || !saveIds.length || (selecting && !!pickError)
-            }
-            onClick={() => save()}
-          >
-            {saving ? '저장 중…' : saveLabel}
-          </button>
           {onConvertPicks && (selecting || ids.length > 0) && (
             <button
               type="button"
