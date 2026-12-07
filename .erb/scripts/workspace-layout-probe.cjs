@@ -192,6 +192,12 @@ exports.checkGallery = async ({
       "document.querySelector('.workspace-result-scroll').scrollTop=100000",
     );
     await until(() => reads.includes(fixture.images[0].id));
+    assert.ok(await evaluate(`(() => {
+      const list = document.querySelector('.workspace-result-scroll');
+      const button = list.querySelector('[data-testid=open-result-trash]');
+      const r = button.getBoundingClientRect();
+      return list.scrollTop > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === button;
+    })()`), 'trash stays reachable after scrolling through 30 results');
     await pause();
     const visibleAfterScroll = new Set([...initialAllowed, ...await visibleThumbnailIds()]);
     assert.ok(reads.every(id => visibleAfterScroll.has(id)), `Scrolled visible reads ${reads.length}`);
