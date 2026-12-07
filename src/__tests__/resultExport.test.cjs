@@ -142,6 +142,31 @@ test('scene filenames survive trash and restore in single PNG and ZIP exports', 
   assert.deepEqual(suggested.filter(name => name.endsWith('.png')), Array(3).fill('정원_02.png'));
 });
 
+test('same-name scenes keep distinct filenames when the earlier cut is hidden and restored', async (t) => {
+  const f = await fixture(t);
+  const [first, second] = f.images;
+  f.project.scenes = f.images.map(image => ({ id: image.sceneId, name: '정원' }));
+  const named = { format: 'named', rule: 'scene' };
+  const expected = ['정원_01.png', '정원_' + second.id + '.png'];
+  const suggested = [];
+  f.state.choose = async (name) => {
+    suggested.push(name);
+    return undefined;
+  };
+  const preview = async (id) => {
+    assert.deepEqual(await f.save([id], named), { ok: true, value: false });
+  };
+
+  await preview(first.id);
+  await preview(second.id);
+  f.project.trashedImageIds = [first.id];
+  await preview(second.id);
+  f.project.trashedImageIds = [];
+  await preview(first.id);
+  await preview(second.id);
+  assert.deepEqual(suggested, [...expected, expected[1], ...expected]);
+});
+
 function gameOptions(images) {
   return {
     format: 'game-assets',
