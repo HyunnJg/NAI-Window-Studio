@@ -159,6 +159,7 @@ export default function PromptPiecePanel({
             />
             줄마다 후보 한 개
           </label>
+          <small>후보별로 한 장씩 촬영하려면 이 옵션을 켜고 후보를 한 줄씩 입력하세요.</small>
           {lines && lines.ignored > 0 && (
             <small>빈 줄 {lines.ignored}개 제외</small>
           )}

@@ -34,6 +34,8 @@ import { NaiError } from './errors';
 import { bindBasicGeneration } from './workspaceBinding';
 import { GenerationJournal } from './generationJournal';
 import type { Pending, RequestRecord } from './generationJournal';
+import { shotChoices, type CandidateIndex } from '../../workspacePromptPieces';
+import type { WildcardSweep } from '../../workspaceGeneration';
 import { draftSize } from '../../workspaceCatalog';
 
 export class GenerationError extends Error {
@@ -68,6 +70,7 @@ interface Reservation {
   state: GenerationQueueState;
   tasks: (Omit<Prepared, 'body'> & {
     sourceDraft: ProjectImageInput['draft'];
+    candidate?: CandidateIndex;
   })[];
 }
 
@@ -259,11 +262,13 @@ export class WorkspaceGeneration {
     id: string,
     scene: WorkspaceScene,
     chooseSeed?: () => number,
+    candidate?: CandidateIndex,
   ) {
     return bindBasicGeneration(
       scene,
       chooseSeed,
       await this.inputImages(id, scene),
+      candidate,
     );
   }
 
@@ -630,7 +635,7 @@ export class WorkspaceGeneration {
     )!.plan;
     const fixedScenes = new Set(
       reservation.tasks
-        .filter((task) => task.sourceDraft.seedMode === 'fixed')
+        .filter((task) => !task.candidate && task.sourceDraft.seedMode === 'fixed')
         .map((task) => task.input.sceneId),
     );
     const pendingFixed = items
@@ -670,6 +675,7 @@ export class WorkspaceGeneration {
     sceneIds: string[],
     repeats: number,
     intervalSeconds = DEFAULT_QUEUE_INTERVAL,
+    sweep?: WildcardSweep,
   ): Promise<GenerationQueuePlan> {
     this.online();
     this.idle();
@@ -685,6 +691,17 @@ export class WorkspaceGeneration {
       !isQueueInterval(intervalSeconds) ||
       !Number.isInteger(repeats) ||
       repeats < 1
+    )
+      throw new GenerationError('INVALID_INPUT');
+    if (
+      sweep !== undefined &&
+      (!sweep ||
+        typeof sweep.key !== 'string' ||
+        sweep.key.length > 200 ||
+        !Number.isInteger(sweep.seed) ||
+        sweep.seed < 0 ||
+        sweep.seed > 0xffffffff ||
+        sceneIds.length !== 1)
     )
       throw new GenerationError('INVALID_INPUT');
     if (repeats > 60 || sceneIds.length * repeats > 60)
@@ -711,6 +728,21 @@ export class WorkspaceGeneration {
         PROJECT_LIMITS.results
       )
         throw new ProjectError('PROJECT_RESULT_LIMIT');
+      let candidates: string[] | undefined;
+      if (sweep) {
+        const { draft } = scenes[0];
+        if (draft.seedMode === 'fixed' && sweep.seed !== Number(draft.seed))
+          throw new GenerationError('INVALID_INPUT');
+        try {
+          candidates = shotChoices(draft, sweep.seed).find(
+            (choice) => choice.key === sweep.key,
+          )?.candidates;
+        } catch {
+          throw new GenerationError('UNSUPPORTED_DRAFT');
+        }
+        if (!candidates || candidates.length !== repeats)
+          throw new GenerationError('INVALID_INPUT');
+      }
       const tasks: Reservation['tasks'] = [];
       const items: GenerationQueueState['items'] = [];
       const seeds = new Set<number>();
@@ -725,6 +757,7 @@ export class WorkspaceGeneration {
         { length: scenes.length * repeats },
         (_, index) => {
           const { draft } = scenes[index % scenes.length];
+          if (sweep) return sweep.seed;
           return draft.seedMode === 'random'
             ? chooseSeed()
             : Number(draft.seed);
@@ -736,12 +769,14 @@ export class WorkspaceGeneration {
         const imageSettings = WorkspaceGeneration.imageSettings(scene);
         for (let repeat = 1; repeat <= repeats; repeat += 1) {
           const index = (repeat - 1) * scenes.length + sceneIndex;
+          const candidate = sweep ? { key: sweep.key, index: repeat - 1 } : undefined;
           let bound;
           try {
             bound = bindBasicGeneration(
               scene,
               () => scheduledSeeds[index],
               image,
+              candidate,
             );
           } catch (error) {
             if (
@@ -768,6 +803,7 @@ export class WorkspaceGeneration {
             revision,
             input: bound.input,
             sourceDraft: scene.draft,
+            candidate,
             expires: 0,
             plan: {
               ticket: randomUUID(),
@@ -800,6 +836,7 @@ export class WorkspaceGeneration {
             },
             sceneId: scene.id,
             sceneName: scene.name,
+            ...(candidates && { candidateLabel: candidates[repeat - 1].slice(0, 120) }),
             repeat,
             seed,
             status: 'pending',
@@ -944,6 +981,7 @@ export class WorkspaceGeneration {
             task.id,
             scene,
             () => task.input.seed,
+            task.candidate,
           );
           const body = Buffer.from(JSON.stringify(request));
           if (

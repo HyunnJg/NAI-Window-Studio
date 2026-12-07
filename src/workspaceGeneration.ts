@@ -58,7 +58,13 @@ export interface GeneratedProject {
   snapshot: ProjectSnapshot;
   imageId: string;
 }
+export interface WildcardSweep {
+  key: string;
+  seed: number;
+}
+
 export interface GenerationQueueItem {
+  candidateLabel?: string;
   id: string;
   sceneId: string;
   sceneName: string;
@@ -141,6 +147,7 @@ export interface GenerationClient {
     sceneIds: string[],
     repeats: number,
     intervalSeconds?: number,
+    sweep?: WildcardSweep,
   ): Promise<GenerationReply<GenerationQueuePlan>>;
   prepareRemaining(
     queueId: string,

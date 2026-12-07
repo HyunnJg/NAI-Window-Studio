@@ -1,5 +1,5 @@
 import { randomInt } from 'crypto';
-import { expandDraft } from '../../workspacePromptPieces';
+import { expandGenerationDraft, type CandidateIndex } from '../../workspacePromptPieces';
 /* eslint import/prefer-default-export: off */
 import {
   MODELS,
@@ -32,6 +32,7 @@ export function bindBasicGeneration(
     inpaintSource?: Uint8Array;
     inpaintMask?: Uint8Array;
   } = {},
+  candidate?: CandidateIndex,
 ) {
   if (scene.draft.seedMode !== 'random' && scene.draft.seedMode !== 'fixed')
     throw new Error('INVALID_INPUT');
@@ -43,19 +44,7 @@ export function bindBasicGeneration(
   const seed =
     scene.draft.seedMode === 'fixed' ? Number(scene.draft.seed) : random();
   const medium = scene.draft.model === 'nai-diffusion-5-full-medium';
-  const source = medium
-    ? {
-        ...scene.draft,
-        steps: '14',
-        ucPreset: 'heavy' as const,
-        negativePrompt: '',
-        characters: scene.draft.characters.map((c) => ({
-          ...c,
-          negativePrompt: '',
-        })),
-      }
-    : scene.draft;
-  const d = expandDraft(source, seed);
+  const d = expandGenerationDraft(scene.draft, seed, candidate ? { candidate } : undefined);
   const model = modelId(d);
   if (
     !Object.hasOwn(MODELS, model) ||

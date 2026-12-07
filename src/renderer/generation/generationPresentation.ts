@@ -1,9 +1,16 @@
 import { REFERENCE_COUNT_NOTICE } from '../../workspaceReference';
 import type {
   GenerationFailure,
+  GenerationQueueItem,
   GenerationQueueState,
   GenerationSettings,
 } from '../../workspaceGeneration';
+
+export function queueItemLabel(item: GenerationQueueItem) {
+  return item.candidateLabel === undefined
+    ? `${item.repeat}회`
+    : `후보 ${item.repeat} · ${item.candidateLabel.trim() || '(빈 값)'}`;
+}
 
 export const ANLAS_STEP_WARNING =
   '28스텝 또는 1024×1024 픽셀 면적을 초과하면 Anlas가 사용될 수 있습니다.';
