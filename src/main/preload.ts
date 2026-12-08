@@ -66,6 +66,7 @@ function providerAuth(
 }
 const electronHandler = {
   studioMcp: {
+    supported: process.platform === 'win32',
     settings: (enabled?: boolean): Promise<{ enabled: boolean; config: string }> =>
       ipcRenderer.invoke('studio-mcp-settings', enabled),
     onCommand: (handle: (command: { name: string; session: string; args: Record<string, unknown> }) => Promise<unknown>) => {

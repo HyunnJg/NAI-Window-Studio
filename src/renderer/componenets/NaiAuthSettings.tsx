@@ -140,7 +140,7 @@ export default function NaiAuthSettings({
           닫기
         </button>
       </header>
-      {!offline && <StudioMcpSettings />}
+      {!offline && window.electron?.studioMcp?.supported && <StudioMcpSettings />}
       <NetworkModeSettings
         client={networkClient}
         beforeRestart={beforeRestart}

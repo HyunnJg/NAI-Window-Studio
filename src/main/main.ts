@@ -981,9 +981,9 @@ if (!gotTheLock) {
       );
       const trustedFrame = (event: Electron.IpcMainInvokeEvent) =>
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
-      const closeMcp = registerStudioMcp(ipcMain, app.getPath('userData'),
+      const closeMcp = runtimeOptions.offline || process.platform !== 'win32' ? undefined : registerStudioMcp(ipcMain, app.getPath('userData'),
         app.isPackaged ? path.join(process.resourcesPath, 'studio-mcp.cjs') : path.resolve('tools/studio-mcp.cjs'),
-        () => mainWindow?.webContents, trustedFrame);
+        () => mainWindow, trustedFrame);
       const offline = () => runtimeOptions.offline;
       registerNaiAuth(ipcMain, tokenStore, offline, trustedFrame);
       registerImageBalance(ipcMain, tokenStore, offline, trustedFrame,
@@ -1017,7 +1017,7 @@ if (!gotTheLock) {
       workspaceGeneration = new WorkspaceGeneration({ store: projectService, journal: new GenerationJournal(app.getPath('userData')), offline: () => runtimeOptions.offline,
         sendImage: (bytes, signal) => generationTransport.sendImage(bytes, signal) });
       registerGeneration(ipcMain, workspaceGeneration, (event) => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));
-      app.on('will-quit', () => { closeMcp(); workspaceGeneration?.cancel(); });
+      app.on('will-quit', () => { closeMcp?.(); workspaceGeneration?.cancel(); });
       app.on('will-quit', () => projectService.close());
       registerImageConversion(ipcMain, projectService, app.getPath('userData'), trustedFrame, async () => {
         if (!mainWindow) return undefined;

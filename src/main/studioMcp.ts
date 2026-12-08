@@ -1,11 +1,11 @@
 import { randomBytes, randomUUID } from 'crypto';
 import fs from 'fs';
-import net from 'net';
+import net from 'node:net';
 import path from 'path';
-import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron';
+import type { BrowserWindow, IpcMain, IpcMainInvokeEvent, WebContents } from 'electron';
 
 export function registerStudioMcp(ipc: IpcMain, directory: string, helper: string,
-  contents: () => WebContents | undefined, trusted: (e: IpcMainInvokeEvent) => boolean) {
+  getWindow: () => BrowserWindow | null, trusted: (e: IpcMainInvokeEvent) => boolean) {
   const file = path.join(directory, 'studio-mcp-session.json');
   let server: net.Server | undefined;
   let owner: WebContents | undefined;
@@ -54,7 +54,9 @@ export function registerStudioMcp(ipc: IpcMain, directory: string, helper: strin
           socket.pause();
           try {
             const request = JSON.parse(line);
-            if (request.secret !== secret || !session || !contents() || waiting.size >= 16)
+            const target = getWindow();
+            if (request.secret !== secret || !session || !target || target.isDestroyed() ||
+                target.webContents !== owner || waiting.size >= 16)
               throw Error('Unavailable');
             if (request.name === 'start_shots') {
               if (!plan || plan.id !== request.args?.queueId || plan.projectId !== request.args?.projectId || plan.count > remaining) {
@@ -65,7 +67,7 @@ export function registerStudioMcp(ipc: IpcMain, directory: string, helper: strin
               plan = undefined;
             }
             waiting.set(id, { socket, name: request.name });
-            contents()!.send('studio-mcp-command', { id, session, name: request.name, args: request.args });
+            target.webContents.send('studio-mcp-command', { id, session, name: request.name, args: request.args });
           } catch { socket.destroy(); }
         });
       });

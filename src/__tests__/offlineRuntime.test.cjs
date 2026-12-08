@@ -110,5 +110,8 @@ test('main network and session inventory changes require an explicit offline rev
     'nai/electronTransport.ts:net.request',
     'nai/electronTransport.ts:session:session',
     'nai/transport.ts:session:session',
+    // Windows named pipe for an explicitly enabled session. The offline main skips registration.
+    'studioMcp.ts:import:node:net',
+    'studioMcp.ts:net.createServer',
   ]);
 });
