@@ -31,10 +31,8 @@ export type Channels =
   | 'get-version'
   | 'open-web-page'
   | 'search-tags'
-  | 'load-pieces-db'
   | 'get-config'
   | 'set-config'
-  | 'search-pieces'
   | 'trash-file'
   | 'delete-dir'
   | 'spawn-local-ai'
@@ -51,7 +49,6 @@ export type Channels =
   | 'select-dir'
   | 'unzip-files'
   | 'select-file'
-  | 'get-remain-credits'
   | 'copy-image-to-clipboard'
   | 'lookup-tag';
 
