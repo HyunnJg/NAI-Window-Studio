@@ -34,6 +34,8 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 
 ## AI 에이전트와 작업하기
 
+3.1.19 Windows 설치 후보에서는 **API 관리 → AI 도구 연결(MCP)**을 켜면 AI가 열린 프로젝트의 기존 씬을 예약하고, 촬영을 시작·중단하거나 사람이 선별한 컷을 확인할 수 있습니다. 연결당 최대 6장이며 AI가 시작한 예약에는 **AI 요청**이 표시됩니다. [MCP 연결과 사용 예시](docs/STUDIO_MCP.md)
+
 에이전트가 작업실에 가져올 와일드카드 JSON을 만들고 게임 자산 ZIP에서 빠진 표정을 찾아줍니다. Windows 화면을 조작할 수 있는 에이전트는 앱에서 예약 검토까지 진행할 수 있습니다.
 
 **[공통 SKILL.md 내려받기](skills/nai-window-studio/SKILL.md?raw=1)** · [내용 미리 보기](skills/nai-window-studio/SKILL.md)

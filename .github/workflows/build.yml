@@ -118,6 +118,6 @@ jobs:
         run: |
           npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
-      - name: Upgrade stable 3.1.17, reopen the project and recipe, and verify themes and the result list
+      - name: Upgrade stable 3.1.18, reopen projects and recipes, and verify the installed MCP workflow
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1
