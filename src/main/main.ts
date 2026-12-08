@@ -35,6 +35,7 @@ import { registerProjects } from './projects/projectIpc';
 import { PromptLibraryStore } from './prompts/promptLibraryStore';
 import { registerPromptLibrary } from './prompts/promptLibraryIpc';
 import { NetworkModeSettings, registerNetworkMode } from './networkMode';
+import * as net from 'node:net';
 import path from 'path';
 import {
   app,
@@ -645,13 +646,11 @@ ipcMain.handle('lookup-tag', (event, word) => {
 
 let localAIRunning = false;
 
-const net = require('net');
-
-function checkPort(port) {
-  return new Promise((resolve, reject) => {
+function checkPort(port: number) {
+  return new Promise<boolean>((resolve, reject) => {
     const server = net.createServer();
 
-    server.once('error', (err) => {
+    server.once('error', (err: NodeJS.ErrnoException) => {
       if (err.code === 'EADDRINUSE') {
         resolve(false); // Port is in use
       } else {
@@ -669,7 +668,7 @@ function checkPort(port) {
   });
 }
 
-async function findAvailablePort(startPort) {
+async function findAvailablePort(startPort: number) {
   let port = startPort;
   while (!(await checkPort(port))) {
     port++;

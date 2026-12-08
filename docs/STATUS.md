@@ -6,7 +6,7 @@
 
 기준 `413f348`에서 Android·iOS 프로젝트, Capacitor, 구 V3 렌더러와 전용 npm 의존성을 제거했다. 검증용 설치본 버전은 `3.1.18-rc.1`이다. CI는 모바일 서브모듈 없이 데스크톱을 빌드하고, 공개 3.1.17에 후보를 덮어 설치해 프로젝트와 저장 조합을 다시 연다. 로컬 단위 검사 562건 통과, 2건 건너뜀. Windows 설치 검사는 PR의 CI에서 수행한다. 실제 NovelAI 호출은 0건이다. [결정 D-139](DECISIONS.md#d-139-모바일-전용-v3-편집기를-3117에-보관한다)
 
-[#174 리뷰 후속](https://github.com/HyunnJg/SDStudio/pull/174)에서 구 로그인용 `libsodium-wrappers`와 전이 의존성 `libsodium`을 제거했다. 검토 커밋 `52891d5`의 [Windows·Linux 및 설치 검사 4종](https://github.com/HyunnJg/SDStudio/actions/runs/48022269599)이 통과했다. 오프라인 차단은 현재 작업실의 인증 IPC, 생성 준비·실행, 전송 전 자격증명 접근 검사에서 확인할 수 있다.
+[#174 리뷰 후속](https://github.com/HyunnJg/SDStudio/pull/174)에서 구 로그인용 `libsodium-wrappers`와 전이 의존성 `libsodium`을 제거했다. 검토 커밋 `52891d5`의 [Windows·Linux 및 설치 검사 4종](https://github.com/HyunnJg/SDStudio/actions/runs/48022269599)이 통과했다. 인증·전송·생성 회귀 68건이 통과했다. 깨끗한 설치에서 발견한 sharp·파일 복사·포트 확인 함수의 타입 오류 5건을 수정하고 Windows와 Linux CI에 타입 검사를 추가했다.
 
 ## Windows x64 3.1.17 정식 배포 완료
 

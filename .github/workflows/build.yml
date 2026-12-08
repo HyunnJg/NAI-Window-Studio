@@ -51,6 +51,8 @@ jobs:
       - name: Verify source and license inventory
         if: runner.os == 'Linux'
         run: python3 src/__tests__/licenseEvidence.test.py
+      - name: Type-check desktop sources
+        run: npm exec -- tsc --noEmit --incremental false
       - name: Unit regressions
         run: npm run test:unit
       - name: Production build
