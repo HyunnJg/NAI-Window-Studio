@@ -69,15 +69,7 @@ import * as electronDL from 'electron-dl';
 import { createGzip } from 'zlib';
 import { ImageOptimizeMethod } from '../renderer/backend';
 
-interface DataBaseConns {
-  tagDBId: number;
-  pieceDBId: number;
-}
-
-let databases: DataBaseConns = {
-  tagDBId: -1,
-  pieceDBId: -1,
-};
+let tagDBId = -1;
 
 let mainWindow: BrowserWindow | null = null;
 if (developmentProfile.active) {
@@ -232,20 +224,7 @@ ipcMain.handle('unzip-files', async (event, zipPath, outPath) => {
 });
 
 ipcMain.handle('search-tags', async (event, word) => {
-  return native.search(databases.tagDBId, word);
-});
-
-ipcMain.handle('load-pieces-db', async (event, pieces) => {
-  const csv = pieces
-    .map((x: string) => {
-      return `<${x}>,0,0,null`;
-    })
-    .join('\n');
-  native.loadDB(databases.pieceDBId, csv);
-});
-
-ipcMain.handle('search-pieces', async (event, word) => {
-  return native.search(databases.pieceDBId, word);
+  return native.search(tagDBId, word);
 });
 
 ipcMain.handle('list-files', async (event, arg) => {
@@ -924,9 +903,8 @@ async function init() {
     );
   } catch (e) {}
   const dbCsvContent = await fs.readFile(path.join(dataDir, 'db.csv'), 'utf-8');
-  databases.tagDBId = native.createDB('danbooru');
-  native.loadDB(databases.tagDBId, dbCsvContent);
-  databases.pieceDBId = native.createDB('pieces');
+  tagDBId = native.createDB('danbooru');
+  native.loadDB(tagDBId, dbCsvContent);
   dbCsvContent.split('\n').forEach((x: string) => {
     const comps: string[] = x.split(',');
     if (comps.length !== 4) return;
