@@ -2,6 +2,12 @@
 
 갱신일: 2026-12-08 (Asia/Seoul)
 
+## Windows 로컬 MCP 설치 후보
+
+[#179 리뷰 후속](https://github.com/HyunnJg/SDStudio/pull/179)에서 설정 복사와 AI 실행 표시를 추가했다. 기본 작업실 인스턴스가 시작하면 종료 시 남은 MCP 세션 파일을 정리한다. 세션 한도·동시 중복 시작·인증 거부·창 이동 후 재연결 검사를 추가하고, Windows에서 관련 검사 4개와 타입 검사를 통과했다. 설치본 검사는 설정 복사 성공·실패 안내와 실제 시작 전후의 AI 표시도 확인한다.
+
+`9030a90`을 기준으로 설치 리소스·Electron 연결·작업실 예약·설치 검사를 수정했다. 세 표정 씬을 두 장씩 예약하고 합성 PNG 한 장 저장 뒤 중단, 사용자 선별 ID 재조회, 중복 시작 거부와 연결 해제를 Windows 패키지에서 확인했다. 실제 계정 호출 0회. 정식 배포 전 설치본 CI와 PR 리뷰 대상이다. [이슈 #178](https://github.com/HyunnJg/SDStudio/issues/178) · [연결 방법](STUDIO_MCP.md)
+
 ## Windows x64 3.1.18 정식 배포 완료
 
 [NAI Window Studio 3.1.18](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.18)을 최신 정식판으로 게시했다. 태그 `v3.1.18`은 실제 설치본을 만든 `81f64f4`를 가리키며 [#176 병합본](https://github.com/HyunnJg/SDStudio/pull/176)과 파일 트리가 같다. 공개 링크에서 설치본·대응 소스·체크섬을 다시 받아 세 파일의 SHA-256이 로컬 검증값과 일치함을 확인했다. [SHA256SUMS.txt](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.18/SHA256SUMS.txt)

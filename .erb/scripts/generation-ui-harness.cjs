@@ -168,6 +168,12 @@ const server = http.createServer(async (request, response) => {
   assert.equal(parsed.parameters.width, 832);
   assert.equal(parsed.parameters.height, 1216);
   assert.equal(parsed.parameters.n_samples, 1);
+  if (phase === 'mcp') {
+    assert.match(parsed.input, /^smile(?:,|$)/);
+    response.writeHead(200, { 'Content-Type': 'application/zip' });
+    response.end(await payload);
+    return;
+  }
   if (phase === 'wildcard') {
     assert.equal(parsed.input, ['red coat', 'blue coat'][number - 1]);
     assert.equal(parsed.parameters.seed, 7);
@@ -373,12 +379,12 @@ app.on('web-contents-created', (_event, contents) => {
       // Reused profiles can restore the scenes left by the previous phase.
       if (!['reopen', 'offline', 'scope-open', 'recipe-reopen'].includes(phase))
         assert.deepEqual(await evaluate("[document.querySelector('#live-scene').length, document.querySelector('#live-prompt').value]"), [1, '']);
-      if (['queue', 'queue-errors'].includes(phase)) {
+      if (['queue', 'queue-errors', 'mcp'].includes(phase)) {
         const seed = await evaluate(`window.electron.projects.create({
           name: 'Synthetic queue', selectedSceneId: 'scene-1',
           scenes: [1,2,3].map(n => ({
-            id: 'scene-' + n, name: 'Shot ' + n,
-            draft: {family:'v5',prompt:'synthetic subject ' + n,negativePrompt:'',characters:[],
+            id: 'scene-' + n, name: ${phase === 'mcp' ? "['기쁨','슬픔','당황'][n-1]" : "'Shot ' + n"},
+            draft: {family:'v5',prompt:${phase === 'mcp' ? "['smile','sad','embarrassed'][n-1]" : "'synthetic subject ' + n"},negativePrompt:'',characters:[],
               placement:'auto',resolution:'portrait',seedMode:'random',seed:'0',steps:'23',guidance:'7',
               qualityTags:'standard',ucPreset:'heavy'}
           }))
@@ -401,6 +407,8 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./runtime-ui-probe.cjs')(contents, profile);
       if (phase === 'scope-start' || phase === 'scope-open') {
         await require('./shoot-scope-probe.cjs')({phase,evaluate,click,fill,until,checks,requests:()=>requests});
+      } else if (phase === 'mcp') {
+        await require('./studio-mcp-probe.cjs')({evaluate, click, until, checks});
       } else if (phase === 'wildcard') {
         assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token', false)")).ok);
         await evaluate(`(() => {

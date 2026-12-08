@@ -331,6 +331,7 @@
       "output": "release/build"
     },
     "extraResources": [
+      { "from": "tools/studio-mcp.cjs", "to": "studio-mcp.cjs" },
       {
         "from": "LICENSE",
         "to": "LICENSE"
