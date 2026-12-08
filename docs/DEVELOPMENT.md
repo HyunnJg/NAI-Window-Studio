@@ -4,13 +4,11 @@ Windows x64 3.1.17의 대응 소스 ZIP에는 앱 소스, 데스크톱 빌드용
 
 3.1.17 앱 소스 ZIP에는 데스크톱 빌드에 필요한 `externals/capacitor-background-mode` 서브모듈이 포함돼 있다. 별도 Python 로컬 AI 빌드용 `src/localai/BiRefNet` 서브모듈은 Windows 설치본과 대응 소스 ZIP에서 제외했다. 구버전 rc.5의 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 3.1.12의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. [별도 로컬 빌드용 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
 
-## 데스크톱과 Android 화면 빌드
+## 데스크톱 작업실 빌드
 
 Windows에서 설치된 앱의 참조 촬영·PNG 저장을 점검하려면 저장소 루트의 PowerShell에서 `npm run smoke:package -- "$env:LOCALAPPDATA\Programs\sdstudio-hyunnjg" generation-reference`를 실행한다. 설치 경로를 바꿨다면 실행 파일이 있는 폴더를 지정한다. 별도 임시 프로필에 합성 토큰을 넣고 로컬 서버가 응답하므로 실계정 호출은 0건이다.
 
-공개 배포 대상은 Windows x64다. Android 웹 번들은 구 편집기를 유지·검증하는 개발용이다. 루트 `index.html`은 모바일 진입점 `src/renderer/mobile.tsx`를 가리킨다. 데스크톱 개발 서버와 프로덕션 빌드는 webpack에서 `src/renderer/index.tsx`를 사용한다.
-
-`npm run build`는 데스크톱 작업실을 `release/app/dist/renderer`에 만든다. Android용 웹 화면은 `npm run build:mobile`로 `release/build/mobile-web`에 만든 후 `npx cap sync android`로 복사한다. 개발 서버에서 Android 화면을 제공할 때는 해당 모바일 화면 주소를 `SDSTUDIO_MOBILE_DEV_URL`로 지정하고 동기화한다. 기본 설정은 기기에 포함된 웹 화면을 사용한다.
+webpack은 `src/renderer/index.tsx`에서 시작한다. 저장소 루트에서 `npm ci --include=optional`과 `npm run build`를 실행하면 `release/app/dist/renderer`에 작업실이 생성된다. 현재 데스크톱 빌드는 서브모듈 초기화 없이 실행할 수 있다.
 
 ## 게임 자산 ZIP의 assets.json
 
@@ -81,7 +79,6 @@ if (Test-Path -LiteralPath $profileRoot) {
 ```powershell
 git clone --branch main https://github.com/HyunnJg/SDStudio.git SDStudio-modern
 cd SDStudio-modern
-git submodule update --init externals/capacitor-background-mode
 node --version
 npm --version
 npm ci --include=optional
@@ -105,7 +102,7 @@ Node/npm 버전이 다르면 먼저 선택한 설치의 PATH를 확인한다. np
 - `npm run start:isolated -- <절대 경로>`: 별도 개발 프로필에서 기본 오프라인 실행.
 - `npx electron-builder --dir --publish never`: 현재 OS 디렉터리 패키지. 서명/공개 배포가 아니다.
 
-데스크톱 file 의존성인 background-mode만 초기화하면 된다. Android/iOS 및 Python/BiRefNet 패키징은 이번 범위에 포함하지 않는다. 기존 원본 config·토큰·세션을 테스트 프로필로 복사하지 않는다.
+Python/BiRefNet은 별도 로컬 AI 빌드에서 사용한다. 기존 원본 config·토큰·세션을 테스트 프로필로 복사하지 않는다.
 
 ## 2026-11-20 초기 조사 결과
 

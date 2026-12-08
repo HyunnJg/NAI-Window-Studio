@@ -6,7 +6,7 @@ const {
   moveWorkspaceCharacter,
   previewErrorMessage,
 } = require('../renderer/preview/workspaceDraft');
-const { MockBackend } = require('../renderer/backends/mockBackend');
+const { renderDraftPreview } = require('../renderer/preview/previewArtwork');
 
 const createWorkspaceState = () => {
   const state = createRandomWorkspaceState();
@@ -82,21 +82,14 @@ test('an empty prompt is preserved while a blank fixed seed is rejected', () => 
   assert.equal(projectWorkspaceDraft(draft).input, '');
 });
 
-test('mock modern preview stays in memory and reports simulated failures without file writes', async (t) => {
-  t.mock.method(global, 'fetch', () => {
-    throw new Error('network forbidden');
-  });
-  const backend = new MockBackend();
+test('workspace preview renders the requested dimensions and reports simulated errors offline', async (t) => {
+  t.mock.method(global, 'fetch', () => { throw new Error('network forbidden'); });
   const request = projectWorkspaceDraft(createWorkspaceState().draft);
-  const image = await backend.renderDraftPreview(request, 'success');
+  const image = decodeURIComponent(await renderDraftPreview(request, 'success'));
   assert.match(image, /^data:image\/svg\+xml/);
-  assert.equal(backend.previewRequests.length, 1);
-  request.parameters.seed = 88;
-  assert.equal(backend.previewRequests[0].parameters.seed, 0);
-  for (const scenario of ['prompt-length', 'connection'])
-    await assert.rejects(backend.renderDraftPreview(request, scenario));
-  assert.equal(backend.files.size, 0);
-  assert.equal(backend.generations.length, 0);
+  assert.ok(image.includes(`width="${request.parameters.width}" height="${request.parameters.height}"`));
+  await assert.rejects(renderDraftPreview(request, 'prompt-length'), { code: 'PROMPT_TOO_LONG' });
+  await assert.rejects(renderDraftPreview(request, 'connection'), { code: 'CONNECTION' });
 });
 
 test('error messages explain length and connection failures without inventing a token count', () => {
