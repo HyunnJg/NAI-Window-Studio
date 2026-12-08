@@ -4,6 +4,8 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 
 [Windows x64 다운로드 · NAI Window Studio 3.1.18](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.18) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
+[Codex · Antigravity · Claude Code용 작업실 스킬](#ai-에이전트와-작업하기)
+
 ![벚꽃 테마 작업실. 왼쪽에는 씬과 생성 설정, 중앙에는 정원 그림과 결과 목록, 오른쪽에는 촬영 자동화가 보입니다.](docs/images/desktop-workspace-blossom.png)
 
 *NAI Window Studio 3.1.16에서 촬영한 작업실 화면입니다. 소개용 정원 그림을 넣은 예시 프로젝트를 열었습니다.*
@@ -29,6 +31,27 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 | 기존 그림에서 자세나 일부 영역 바꾸기 | **이 컷 변형**으로 I2I 원본을 지정하거나 마스크로 다시 그릴 범위를 정합니다. **이미지 편집**에서는 배경 제거·선화·채색 등을 고릅니다. |
 | 빠진 표정만 더 찍기 | **게임 자산 ZIP**의 목표 표정을 점검하고 보충 촬영 초안을 만듭니다. |
 | 새 프로필에서 같은 조합으로 작업 이어가기 | **프로젝트 백업**에서 저장 조합을 함께 고르면 사용한 프리셋·참조 이미지·선별 기록까지 담깁니다. |
+
+## AI 에이전트와 작업하기
+
+에이전트가 작업실에 가져올 와일드카드 JSON을 만들고 게임 자산 ZIP에서 빠진 표정을 찾아줍니다. Windows 화면을 조작할 수 있는 에이전트는 앱에서 예약 검토까지 진행할 수 있습니다.
+
+**[공통 SKILL.md 내려받기](skills/nai-window-studio/SKILL.md?raw=1)** · [내용 미리 보기](skills/nai-window-studio/SKILL.md)
+
+설치본만 있어도 사용할 수 있습니다. 위 파일을 `SKILL.md`라는 이름으로 **에이전트에서 열 작업 폴더** 아래에 저장하세요. 브라우저에 내용이 열리면 다른 이름으로 저장합니다.
+
+| 도구 | 작업 폴더 기준 설치 위치 |
+| --- | --- |
+| [Codex](https://developers.openai.com/codex/skills) | `.agents/skills/nai-window-studio/SKILL.md` |
+| [Antigravity](https://antigravity.google/docs/skills) | `.agents/skills/nai-window-studio/SKILL.md` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/nai-window-studio/SKILL.md` |
+
+그 폴더에서 새 대화를 열고 이렇게 요청하세요.
+
+- “nai-window-studio 스킬로 기쁨·슬픔·분노를 두 장씩 찍을 JSON을 만들어줘. 작업실에서 총 6장 예약 검토까지만 해줘.”
+- “첨부한 게임 자산 ZIP에서 목표 표정이 빠진 인물을 찾아줘. 보충 촬영할 컷만 정리해줘.”
+
+3.1.16에서 **와일드카드 촬영**은 같은 시드로 후보별 한 장을 비교합니다. 첫 예시처럼 표정마다 두 장씩 필요하면 스킬의 고정 조각 세 개를 가져와 **조합 편집**에서 세 상황에 하나씩 연결하고, **씬마다 생성할 장수**를 2로 두세요.
 
 ## 게임 자산으로 내보내고 보충 촬영하기
 
