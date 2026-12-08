@@ -2,9 +2,11 @@
 
 갱신일: 2026-12-08 (Asia/Seoul)
 
-## Windows x64 3.1.18 정식판 준비
+## Windows x64 3.1.18 정식 배포 완료
 
-기준 `1aa079b`에서 #175까지 반영한 3.1.18 설치본을 빌드한다. 공개 3.1.17에 덮어 설치해 기존 프로젝트와 저장 조합을 검증한 설치본을 대응 소스·체크섬과 함께 배포한다. [릴리스 및 첨부 파일](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.18)
+[NAI Window Studio 3.1.18](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.18)을 최신 정식판으로 게시했다. 태그 `v3.1.18`은 실제 설치본을 만든 `81f64f4`를 가리키며 [#176 병합본](https://github.com/HyunnJg/SDStudio/pull/176)과 파일 트리가 같다. 공개 링크에서 설치본·대응 소스·체크섬을 다시 받아 세 파일의 SHA-256이 로컬 검증값과 일치함을 확인했다. [SHA256SUMS.txt](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.18/SHA256SUMS.txt)
+
+격리된 Windows에서 공개 3.1.17 위에 설치하고 기존 프로젝트·선별 PNG·프리셋·시드 0·참조 이미지·저장 조합을 확인했다. 새 프로필로 백업을 복원한 뒤 같은 조합으로 한 장을 예약 검토했다. 대응 소스 ZIP은 앱 파일 607개와 외부 소스·빌드 자료 429개를 담고 있다. 설치본의 외부 바이너리 명세 43개를 대조했다. 실계정 호출 0건. [Windows·Linux 및 새 설치·덮어 설치 검사](https://github.com/HyunnJg/SDStudio/actions/runs/48036043823)
 
 ## 개발 의존성과 구 조각 검색 정리
 
