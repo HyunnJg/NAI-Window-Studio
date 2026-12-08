@@ -6,6 +6,8 @@
 
 기준 `413f348`에서 Android·iOS 프로젝트, Capacitor, 구 V3 렌더러와 전용 npm 의존성을 제거했다. 검증용 설치본 버전은 `3.1.18-rc.1`이다. CI는 모바일 서브모듈 없이 데스크톱을 빌드하고, 공개 3.1.17에 후보를 덮어 설치해 프로젝트와 저장 조합을 다시 연다. 로컬 단위 검사 562건 통과, 2건 건너뜀. Windows 설치 검사는 PR의 CI에서 수행한다. 실제 NovelAI 호출은 0건이다. [결정 D-139](DECISIONS.md#d-139-모바일-전용-v3-편집기를-3117에-보관한다)
 
+[#174 리뷰 후속](https://github.com/HyunnJg/SDStudio/pull/174)에서 구 로그인용 `libsodium-wrappers`와 전이 의존성 `libsodium`을 제거했다. 검토 커밋 `52891d5`의 [Windows·Linux 및 설치 검사 4종](https://github.com/HyunnJg/SDStudio/actions/runs/48022269599)이 통과했다. 오프라인 차단은 현재 작업실의 인증 IPC, 생성 준비·실행, 전송 전 자격증명 접근 검사에서 확인할 수 있다.
+
 ## Windows x64 3.1.17 정식 배포 완료
 
 [NAI Window Studio 3.1.17](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.17)을 최신 정식판으로 공개했다. 태그 `v3.1.17`은 CI에서 설치본을 만든 `86db978`을 가리키며 [#172 병합본](https://github.com/HyunnJg/SDStudio/pull/172)과 소스 트리가 같다. 공개 링크에서 설치본·대응 소스 ZIP·체크섬을 다시 내려받아 세 파일의 SHA-256을 대조했다. 설치본의 외부 바이너리 43개도 대응 소스 명세와 일치했다. [SHA256SUMS.txt](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.17/SHA256SUMS.txt)

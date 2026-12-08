@@ -21,7 +21,7 @@
 
 ## 파일과 재현
 
-- [추적 파일·폰트 메타데이터·lock 집계](generated/tracked-inventory.json)
+- [추적 파일·폰트 메타데이터·lock 집계](generated/tracked-inventory.json)는 `gitHead`에 기록된 커밋 `f8bd4cc`에서 수집했다. 목록의 Capacitor 항목은 당시 모바일 빌드에 사용한 의존성이다.
 - [설치된 Linux x64 패키지와 원문 해시](generated/installed-linux-x64.json)
 - [원문 고지 복사본](generated/notices/)
 
