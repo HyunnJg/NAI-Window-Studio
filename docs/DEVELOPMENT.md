@@ -1,8 +1,8 @@
 # 개발 시작과 검증 기록
 
-Windows x64 3.1.17의 대응 소스 ZIP에는 앱 소스, 데스크톱 빌드용 서브모듈과 외부 구성요소의 빌드 자료가 들어 있다. ZIP 안의 `README.ko.md`에서 빌드 절차를 확인할 수 있다. rc.2부터 3.1.17까지 외부 구성요소 버전이 같으므로 구성요소별 빌드 방법도 같다. [3.1.17 대응 소스 ZIP](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.17/NAI-Window-Studio-corresponding-sources-3.1.17-win-x64.zip) · [외부 구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
+Windows x64 3.1.18의 대응 소스 ZIP에는 앱 커밋의 추적 파일과 잠금 파일, 설치본에 포함된 외부 구성요소의 소스와 빌드 자료가 들어 있다. 앱 ZIP을 풀고 루트에서 아래 절차를 실행한다. 3.1.18 데스크톱 빌드는 서브모듈 초기화 없이 진행할 수 있다. [3.1.18 대응 소스 ZIP](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.18/NAI-Window-Studio-corresponding-sources-3.1.18-win-x64.zip) · [구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
 
-3.1.17 앱 소스 ZIP에는 데스크톱 빌드에 필요한 `externals/capacitor-background-mode` 서브모듈이 포함돼 있다. 별도 Python 로컬 AI 빌드용 `src/localai/BiRefNet` 서브모듈은 Windows 설치본과 대응 소스 ZIP에서 제외했다. 구버전 rc.5의 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 3.1.12의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. [별도 로컬 빌드용 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
+별도 Python 로컬 AI 빌드는 `src/localai/BiRefNet` 서브모듈을 사용한다. 구버전 rc.5의 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 3.1.12의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. [별도 로컬 빌드용 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
 
 ## 데스크톱 작업실 빌드
 
