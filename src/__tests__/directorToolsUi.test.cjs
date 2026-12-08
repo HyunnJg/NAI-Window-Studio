@@ -77,7 +77,9 @@ test('transforms only on command and exports or reuses the chosen background res
     global.window = originalWindow;
   });
 
+  const saved = [];
   const { renderer, byId, choose } = await openDialog(t, {
+    onSave: async (tool, source, cuts) => saved.push({tool, source, cuts}),
     onUse: (file) => used.push(file),
   });
   assert.match(JSON.stringify(renderer.toJSON()), /0 Anlas/);
@@ -110,6 +112,9 @@ test('transforms only on command and exports or reuses the chosen background res
     tool: 'bg-removal',
     image: new Uint8Array(bytes),
   });
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].tool, 'bg-removal');
+  assert.deepEqual(saved[0].cuts.map(cut => Buffer.from(cut.bytes)), [bytes, second]);
   const firstURL = byId('director-export').props.href;
   act(() =>
     byId('director-result-select').props.onChange({ target: { value: '1' } }),

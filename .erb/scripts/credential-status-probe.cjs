@@ -50,8 +50,10 @@ module.exports = async ({ phase, evaluate, click, fill, until, checks }) => {
   await contains('nai-auth-notice', '이 기기에서');
   await contains('nai-connection-result', '연결 확인 전');
   await press('image-balance-read');
+  await contains('image-balance-value', '조회한 잔액 12 Anlas');
   await contains('nai-connection-result', '성공');
   await press('image-balance-read');
+  await contains('image-balance-value', '잔액 조회를 거부했습니다');
   await contains('nai-connection-result', '실패');
   await contains('nai-auth-status', '이번 실행');
 

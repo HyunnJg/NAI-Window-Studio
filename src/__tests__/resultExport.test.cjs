@@ -113,6 +113,60 @@ test('PNG and same-seed ZIP exports preserve original bytes in project order', a
   }
 });
 
+test('scene filenames survive trash and restore in single PNG and ZIP exports', async (t) => {
+  const f = await fixture(t);
+  const [first, second] = f.images;
+  second.sceneId = first.sceneId;
+  f.project.scenes = [{ id: first.sceneId, name: '정원' }];
+  const third = { ...first, id: randomUUID() };
+  f.images.push(third);
+  const named = { format: 'named', rule: 'scene' };
+  const saved = { ok: true, value: true };
+  const suggested = [];
+  f.state.choose = async (name, ext) => {
+    suggested.push(name);
+    return path.join(f.directory, 'export.' + ext);
+  };
+
+  assert.deepEqual(await f.save([second.id], named), saved);
+  f.project.trashedImageIds = [first.id];
+  assert.deepEqual(await f.save([second.id], named), saved);
+  assert.deepEqual(await f.save([first.id], named), { ok: false, code: 'PROJECT_NOT_FOUND' });
+  assert.deepEqual(await f.save([third.id, second.id], named), saved);
+  const zip = await JSZip.loadAsync(await fs.readFile(path.join(f.directory, 'export.zip')));
+  assert.deepEqual(Object.keys(zip.files), ['정원_02.png', '정원_03.png']);
+  assert.deepEqual(await zip.file('정원_02.png').async('nodebuffer'), f.data[1]);
+  assert.deepEqual(await zip.file('정원_03.png').async('nodebuffer'), f.data[0]);
+  f.project.trashedImageIds = [];
+  assert.deepEqual(await f.save([second.id], named), saved);
+  assert.deepEqual(suggested.filter(name => name.endsWith('.png')), Array(3).fill('정원_02.png'));
+});
+
+test('same-name scenes keep distinct filenames when the earlier cut is hidden and restored', async (t) => {
+  const f = await fixture(t);
+  const [first, second] = f.images;
+  f.project.scenes = f.images.map(image => ({ id: image.sceneId, name: '정원' }));
+  const named = { format: 'named', rule: 'scene' };
+  const expected = ['정원_01.png', '정원_' + second.id + '.png'];
+  const suggested = [];
+  f.state.choose = async (name) => {
+    suggested.push(name);
+    return undefined;
+  };
+  const preview = async (id) => {
+    assert.deepEqual(await f.save([id], named), { ok: true, value: false });
+  };
+
+  await preview(first.id);
+  await preview(second.id);
+  f.project.trashedImageIds = [first.id];
+  await preview(second.id);
+  f.project.trashedImageIds = [];
+  await preview(first.id);
+  await preview(second.id);
+  assert.deepEqual(suggested, [...expected, expected[1], ...expected]);
+});
+
 function gameOptions(images) {
   return {
     format: 'game-assets',

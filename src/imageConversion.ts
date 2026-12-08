@@ -56,12 +56,23 @@ export function validConversion(options: ConversionOptions): boolean {
   );
 }
 
+// Windows counts UTF-16 units; common ZIP extraction targets limit UTF-8 bytes.
+export function filenamePrefix(value: string, units: number, bytes: number) {
+  let end = 0;
+  for (const char of value) {
+    const point = char.codePointAt(0)!;
+    bytes -= point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
+    if (end + char.length > units || bytes < 0) break;
+    end += char.length;
+  }
+  return value.slice(0, end);
+}
+
 export function convertedFilename(base: string, format: string, number = 1) {
   const dot = base.lastIndexOf('.');
-  const stem = (dot > 0 ? base.slice(0, dot) : base)
-    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
-    .slice(0, 120)
-    .replace(/[ .]+$/g, '') || 'image';
+  const clean = (dot > 0 ? base.slice(0, dot) : base)
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_');
+  const stem = filenamePrefix(clean, 120, 240).replace(/[ .]+$/g, '') || 'image';
   const safe = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(stem)
     ? '_' + stem
     : stem;

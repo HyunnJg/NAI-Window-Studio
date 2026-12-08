@@ -23,6 +23,7 @@ import { registerNaiAuth, registerImageBalance, isTrustedAuthFrame } from './nai
 import { registerDirectorTools } from './nai/directorToolsIpc';
 import { GenerationJournal } from './nai/generationJournal';
 import { WorkspaceGeneration } from './nai/workspaceGeneration';
+import { clearStudioMcpSession, registerStudioMcp } from './studioMcp';
 import { registerGeneration } from './nai/generationIpc';
 import { createNaiTransport } from './nai/electronTransport';
 import { firstGenerationObserver } from './nai/generationDiagnostics';
@@ -35,6 +36,7 @@ import { registerProjects } from './projects/projectIpc';
 import { PromptLibraryStore } from './prompts/promptLibraryStore';
 import { registerPromptLibrary } from './prompts/promptLibraryIpc';
 import { NetworkModeSettings, registerNetworkMode } from './networkMode';
+import * as net from 'node:net';
 import path from 'path';
 import {
   app,
@@ -68,15 +70,7 @@ import * as electronDL from 'electron-dl';
 import { createGzip } from 'zlib';
 import { ImageOptimizeMethod } from '../renderer/backend';
 
-interface DataBaseConns {
-  tagDBId: number;
-  pieceDBId: number;
-}
-
-let databases: DataBaseConns = {
-  tagDBId: -1,
-  pieceDBId: -1,
-};
+let tagDBId = -1;
 
 let mainWindow: BrowserWindow | null = null;
 if (developmentProfile.active) {
@@ -231,20 +225,7 @@ ipcMain.handle('unzip-files', async (event, zipPath, outPath) => {
 });
 
 ipcMain.handle('search-tags', async (event, word) => {
-  return native.search(databases.tagDBId, word);
-});
-
-ipcMain.handle('load-pieces-db', async (event, pieces) => {
-  const csv = pieces
-    .map((x: string) => {
-      return `<${x}>,0,0,null`;
-    })
-    .join('\n');
-  native.loadDB(databases.pieceDBId, csv);
-});
-
-ipcMain.handle('search-pieces', async (event, word) => {
-  return native.search(databases.pieceDBId, word);
+  return native.search(tagDBId, word);
 });
 
 ipcMain.handle('list-files', async (event, arg) => {
@@ -645,13 +626,11 @@ ipcMain.handle('lookup-tag', (event, word) => {
 
 let localAIRunning = false;
 
-const net = require('net');
-
-function checkPort(port) {
-  return new Promise((resolve, reject) => {
+function checkPort(port: number) {
+  return new Promise<boolean>((resolve, reject) => {
     const server = net.createServer();
 
-    server.once('error', (err) => {
+    server.once('error', (err: NodeJS.ErrnoException) => {
       if (err.code === 'EADDRINUSE') {
         resolve(false); // Port is in use
       } else {
@@ -669,7 +648,7 @@ function checkPort(port) {
   });
 }
 
-async function findAvailablePort(startPort) {
+async function findAvailablePort(startPort: number) {
   let port = startPort;
   while (!(await checkPort(port))) {
     port++;
@@ -795,7 +774,7 @@ const createWindow = async () => {
   });
 
   if (process.platform === 'win32' && app.isPackaged)
-    mainWindow.setAppDetails({ appId: FORK_APP_ID, appIconPath: process.execPath, appIconIndex: 0 });
+    mainWindow.setAppDetails({ appId: FORK_APP_ID, appIconPath: getAssetPath('icon.ico'), appIconIndex: 0 });
 
   contextMenu({
     window: mainWindow,
@@ -925,9 +904,8 @@ async function init() {
     );
   } catch (e) {}
   const dbCsvContent = await fs.readFile(path.join(dataDir, 'db.csv'), 'utf-8');
-  databases.tagDBId = native.createDB('danbooru');
-  native.loadDB(databases.tagDBId, dbCsvContent);
-  databases.pieceDBId = native.createDB('pieces');
+  tagDBId = native.createDB('danbooru');
+  native.loadDB(tagDBId, dbCsvContent);
   dbCsvContent.split('\n').forEach((x: string) => {
     const comps: string[] = x.split(',');
     if (comps.length !== 4) return;
@@ -1003,6 +981,10 @@ if (!gotTheLock) {
       );
       const trustedFrame = (event: Electron.IpcMainInvokeEvent) =>
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
+      if (process.platform === 'win32') clearStudioMcpSession(app.getPath('userData'));
+      const closeMcp = runtimeOptions.offline || process.platform !== 'win32' ? undefined : registerStudioMcp(ipcMain, app.getPath('userData'),
+        app.isPackaged ? path.join(process.resourcesPath, 'studio-mcp.cjs') : path.resolve('tools/studio-mcp.cjs'),
+        () => mainWindow, trustedFrame);
       const offline = () => runtimeOptions.offline;
       registerNaiAuth(ipcMain, tokenStore, offline, trustedFrame);
       registerImageBalance(ipcMain, tokenStore, offline, trustedFrame,
@@ -1036,7 +1018,7 @@ if (!gotTheLock) {
       workspaceGeneration = new WorkspaceGeneration({ store: projectService, journal: new GenerationJournal(app.getPath('userData')), offline: () => runtimeOptions.offline,
         sendImage: (bytes, signal) => generationTransport.sendImage(bytes, signal) });
       registerGeneration(ipcMain, workspaceGeneration, (event) => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));
-      app.on('will-quit', () => workspaceGeneration?.cancel());
+      app.on('will-quit', () => { closeMcp?.(); workspaceGeneration?.cancel(); });
       app.on('will-quit', () => projectService.close());
       registerImageConversion(ipcMain, projectService, app.getPath('userData'), trustedFrame, async () => {
         if (!mainWindow) return undefined;

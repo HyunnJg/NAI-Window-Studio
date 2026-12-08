@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import QuickDelete from './QuickDelete';
+import { ResultNameRule, useNameRule } from './ResultNameRule';
+import type { ResultNameSource } from '../../resultNaming';
 import type { GenerationClient } from '../../workspaceGeneration';
 import { projectErrorMessage } from '../projects/projectController';
-import type { ProjectClient, ProjectImage } from '../../workspaceProject';
+import { resultLabel, type ProjectClient, type ProjectImage } from '../../workspaceProject';
 import type { GameAssetRow } from '../../gameAssetExport';
 import type { PromptPreset } from '../../promptLibrary';
 import type { SceneRecipe } from '../generation/sceneRecipe';
@@ -133,13 +135,14 @@ function Thumbnail({
           {actionLabel && ` · ${actionLabel}`}
         </strong>
         <span>
-          {image.origin ? `V3 선별 · ${image.filename}` : `시드 ${image.seed}`}
+          {resultLabel(image)}
         </span>
       </span>
     </button>
   );
 }
 interface Props {
+  exportNameSource?: ResultNameSource;
   trashButton?: ReactNode;
   onRemove?: (id: string) => Promise<string | undefined>;
   onBatch?: (ids: string[]) => Promise<string | undefined>;
@@ -168,6 +171,7 @@ interface Props {
   disabled?: boolean;
 }
 export default function ConnectedImageHistory({
+  exportNameSource,
   trashButton,
   onRemove = undefined,
   onConvertPicks = undefined,
@@ -260,7 +264,7 @@ export default function ConnectedImageHistory({
 
   const sourceNames = new Map(
     images.flatMap((image) =>
-      image.origin
+      image.origin === 'v3-pick'
         ? [[image.sceneId, `V3 · ${image.sourceScene}`] as const]
         : [],
     ),
@@ -333,6 +337,7 @@ export default function ConnectedImageHistory({
       }
     }
   };
+  const [rule, setRule, names] = useNameRule(exportNameSource);
   const saveLabel =
     saveIds.length > 1 ? `ZIP 저장 (${saveIds.length}장)` : 'PNG 저장';
   const save = async (rows?: GameAssetRow[], expectedEmotions: string[] = []) => {
@@ -355,7 +360,8 @@ export default function ConnectedImageHistory({
             rows,
             ...(expectedEmotions.length ? { expectedEmotions } : {}),
           })
-        : await projects.exportResults(projectId, saveIds);
+        : rule === 'default' ? await projects.exportResults(projectId, saveIds)
+        : await projects.exportResults(projectId, saveIds, { format: 'named', rule });
       if (!reply.ok) {
         const errors = {
           PROJECT_BUSY: '다른 저장이 끝나면 다시 시도해 주세요.',
@@ -523,6 +529,10 @@ export default function ConnectedImageHistory({
       </div>
       {projects && showPickControls && (
         <div className="gallery-export" role="group" aria-label="선별 및 내보내기 옵션">
+          {saveIds.length > 0 && <details><summary>저장 파일명</summary>
+            <ResultNameRule rule={rule} onChange={setRule} />
+            {names && <ul>{saveIds.map(id => <li key={id}>{names.get(id)}</li>)}</ul>}
+          </details>}
           {selecting && (
             <>
               {sceneIds.length || scene ? (

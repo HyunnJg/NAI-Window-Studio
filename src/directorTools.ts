@@ -3,6 +3,12 @@ import type { NaiErrorCode } from './naiAuth';
 export type DirectorTool =
   'bg-removal' | 'lineart' | 'sketch' | 'colorize' | 'emotion' | 'declutter';
 
+export const editToolNames = {
+  'bg-removal': '배경 제거', lineart: '선화', sketch: '스케치', colorize: '채색',
+  emotion: '표정 변경', declutter: '글자·잡물 제거', 'pixel-snap': '픽셀 스냅',
+} as const;
+export type EditTool = keyof typeof editToolNames;
+
 export const DIRECTOR_EMOTIONS = [
   'neutral',
   'happy',

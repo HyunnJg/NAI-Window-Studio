@@ -1,0 +1,190 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { tagAt, inspectWeights } from '../../promptInspection';
+import type { ModelId } from '../../workspaceCatalog';
+
+type Props = TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  model: ModelId;
+  value: string;
+};
+
+export default function PromptField({
+  model,
+  onChange,
+  value,
+  ...attrs
+}: Props) {
+  const input = useRef<HTMLTextAreaElement>(null);
+  const composing = useRef(false);
+  const token = useRef(0);
+  const [words, setWords] = useState<string[]>([]);
+  const [active, setActive] = useState(0);
+  const [inspect, setInspect] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  function close() {
+    token.current++;
+    clearTimeout(timer.current);
+    setWords([]);
+  }
+  useEffect(
+    () => () => {
+      token.current++;
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+  function suggest(el: HTMLTextAreaElement) {
+    close();
+    if (composing.current || el.selectionStart !== el.selectionEnd) return;
+    const range = tagAt(el.value, el.selectionStart);
+    if (!range) return;
+    const serial = token.current;
+    timer.current = setTimeout(async () => {
+      try {
+        const tags = await window.electron.ipcRenderer.invoke(
+          'search-tags',
+          range.query,
+        );
+        if (
+          serial !== token.current ||
+          !Array.isArray(tags) ||
+          document.activeElement !== el
+        )
+          return;
+        const candidates = tags.map((t) =>
+          t.redirect?.trim() && t.redirect.trim() !== 'null'
+            ? t.redirect.trim()
+            : t.word,
+        );
+        setWords(
+          Array.from(
+            new Set<string>(candidates.filter((w) => typeof w === 'string')),
+          ).slice(0, 8),
+        );
+        setActive(0);
+      } catch {
+        /* Direct input is available without the tag database. */
+      }
+    }, 120);
+  }
+  function insert(word: string) {
+    const el = input.current;
+    if (!el || composing.current || el.selectionStart !== el.selectionEnd)
+      return;
+    const range = tagAt(el.value, el.selectionStart);
+    if (!range) return;
+    el.focus();
+    el.setSelectionRange(range.start, range.end);
+    // Chromium records insertText in the textarea's native undo history.
+    document.execCommand('insertText', false, word);
+    close();
+  }
+  const audit =
+    inspect && !attrs.hidden ? inspectWeights(value, model) : undefined;
+  return (
+    <>
+      <textarea
+        {...attrs}
+        ref={input}
+        value={value}
+        aria-autocomplete="list"
+        aria-controls={words.length ? attrs.id + '-tags' : undefined}
+        aria-activedescendant={
+          words.length ? attrs.id + '-tag-' + active : undefined
+        }
+        onChange={(event) => {
+          onChange?.(event);
+          suggest(event.currentTarget);
+        }}
+        onBlur={close}
+        onClick={close}
+        onCompositionStart={() => {
+          composing.current = true;
+          close();
+        }}
+        onCompositionEnd={(event) => {
+          composing.current = false;
+          suggest(event.currentTarget);
+        }}
+        onKeyDown={(event) => {
+          if (composing.current || event.nativeEvent.isComposing) return;
+          if (
+            words.length &&
+            ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)
+          ) {
+            if (event.key === 'Enter') {
+              const el = event.currentTarget;
+              const range = tagAt(el.value, el.selectionStart);
+              if (event.shiftKey || (range && el.value.slice(range.start, range.end) === words[active])) {
+                close();
+                return;
+              }
+            }
+            event.preventDefault();
+            if (event.key === 'Enter') insert(words[active]);
+            else if (event.key === 'Escape') close();
+            else
+              setActive(
+                (active + (event.key === 'ArrowDown' ? 1 : words.length - 1)) %
+                  words.length,
+              );
+          } else if (
+            [
+              'ArrowLeft',
+              'ArrowRight',
+              'Home',
+              'End',
+              'PageUp',
+              'PageDown',
+            ].includes(event.key)
+          )
+            close();
+        }}
+      />
+      {!attrs.hidden && words.length > 0 && (
+        <div role="listbox" aria-label="영문 태그 후보" id={attrs.id + '-tags'}>
+          {words.map((word, i) => (
+            <button
+              type="button"
+              role="option"
+              key={word}
+              id={attrs.id + '-tag-' + i}
+              aria-selected={active === i}
+              tabIndex={-1}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => insert(word)}
+            >
+              {word}
+            </button>
+          ))}
+        </div>
+      )}
+      {!attrs.hidden && (
+        <details onToggle={(e) => setInspect(e.currentTarget.open)}>
+          <summary>가중치 범위 확인</summary>
+          {audit && (
+            <div className="prompt-weight-preview">
+              {audit.spans.map((s) =>
+                s.weight === 1 ? (
+                  s.text
+                ) : (
+                  <mark key={s.start}>
+                    {s.text}
+                    <small> ×{s.weight}</small>
+                  </mark>
+                ),
+              )}
+              {audit.notes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+            </div>
+          )}
+        </details>
+      )}
+    </>
+  );
+}

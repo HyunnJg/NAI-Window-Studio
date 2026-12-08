@@ -1,16 +1,14 @@
 # 개발 시작과 검증 기록
 
-Windows x64 3.1.16의 대응 소스 ZIP에는 앱 소스, 데스크톱 빌드용 서브모듈과 외부 구성요소의 빌드 자료가 들어 있다. ZIP 안의 `README.ko.md`에서 빌드 절차를 확인할 수 있다. rc.2부터 3.1.16까지 외부 구성요소 버전이 같으므로 구성요소별 빌드 방법도 같다. [3.1.16 대응 소스 ZIP](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.16/NAI-Window-Studio-corresponding-sources-3.1.16-win-x64.zip) · [외부 구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
+Windows x64 3.1.18의 대응 소스 ZIP에는 앱 커밋의 추적 파일과 잠금 파일, 설치본에 포함된 외부 구성요소의 소스와 빌드 자료가 들어 있다. 앱 ZIP을 풀고 루트에서 아래 절차를 실행한다. 3.1.18 데스크톱 빌드는 서브모듈 초기화 없이 진행할 수 있다. [3.1.18 대응 소스 ZIP](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.18/NAI-Window-Studio-corresponding-sources-3.1.18-win-x64.zip) · [구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
 
-3.1.16 앱 소스 ZIP에는 데스크톱 빌드에 필요한 `externals/capacitor-background-mode` 서브모듈이 포함돼 있다. 별도 Python 로컬 AI 빌드용 `src/localai/BiRefNet` 서브모듈은 Windows 설치본과 대응 소스 ZIP에서 제외했다. 구버전 rc.5의 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 3.1.12의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. [별도 로컬 빌드용 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
+별도 Python 로컬 AI 빌드는 `src/localai/BiRefNet` 서브모듈을 사용한다. 구버전 rc.5의 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 3.1.12의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. [별도 로컬 빌드용 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
 
-## 데스크톱과 Android 화면 빌드
+## 데스크톱 작업실 빌드
 
 Windows에서 설치된 앱의 참조 촬영·PNG 저장을 점검하려면 저장소 루트의 PowerShell에서 `npm run smoke:package -- "$env:LOCALAPPDATA\Programs\sdstudio-hyunnjg" generation-reference`를 실행한다. 설치 경로를 바꿨다면 실행 파일이 있는 폴더를 지정한다. 별도 임시 프로필에 합성 토큰을 넣고 로컬 서버가 응답하므로 실계정 호출은 0건이다.
 
-공개 배포 대상은 Windows x64다. Android 웹 번들은 구 편집기를 유지·검증하는 개발용이다. 루트 `index.html`은 모바일 진입점 `src/renderer/mobile.tsx`를 가리킨다. 데스크톱 개발 서버와 프로덕션 빌드는 webpack에서 `src/renderer/index.tsx`를 사용한다.
-
-`npm run build`는 데스크톱 작업실을 `release/app/dist/renderer`에 만든다. Android용 웹 화면은 `npm run build:mobile`로 `release/build/mobile-web`에 만든 후 `npx cap sync android`로 복사한다. 개발 서버에서 Android 화면을 제공할 때는 해당 모바일 화면 주소를 `SDSTUDIO_MOBILE_DEV_URL`로 지정하고 동기화한다. 기본 설정은 기기에 포함된 웹 화면을 사용한다.
+webpack은 `src/renderer/index.tsx`에서 시작한다. 저장소 루트에서 `npm ci --include=optional`과 `npm run build`를 실행하면 `release/app/dist/renderer`에 작업실이 생성된다. 현재 데스크톱 빌드는 서브모듈 초기화 없이 실행할 수 있다.
 
 ## 게임 자산 ZIP의 assets.json
 
@@ -23,6 +21,19 @@ Windows에서 설치된 앱의 참조 촬영·PNG 저장을 점검하려면 저�
 | 기쁨 | 슬픔 | 분노 | 공포 | 놀람 | 혐오 | 신뢰 | 기대 | 당황 | 질투 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | happy | sad | angry | scared | surprised | disgusted | trusting | expectant | embarrassed | jealous |
+
+## Windows 시작 메뉴에서 아이콘 확인
+
+정식 3.1.16의 현재 사용자 설치본은 시작 메뉴 바로가기가 EXE의 첫 번째 아이콘을 가리킨다. 저장소 루트의 PowerShell에서 아래 명령을 실행하면 Windows 셸이 해당 바로가기에 반환한 큰 아이콘과 작은 아이콘을 제품 ICO와 비교한다. 설치 경로를 바꿨다면 `$studioExe`에 실제 EXE 경로를 넣는다.
+
+```powershell
+$studioExe = Join-Path $env:LOCALAPPDATA 'Programs\sdstudio-hyunnjg\NAI Window Studio.exe'
+./.erb/scripts/windows-start-menu-check.ps1 -Executable $studioExe -ShortcutIcon Executable
+```
+
+#168 이후 설치 후보를 확인할 때는 `-ShortcutIcon Executable`을 생략한다. 후보 바로가기는 설치된 `resources/assets/icon.ico`를 가리켜야 한다. 두 검사 모두 바로가기의 대상과 앱 ID, 셸이 반환한 아이콘의 픽셀을 확인한다.
+
+업데이트 전부터 고정한 항목은 Windows 시작 화면에서 직접 확인한다. 별도 테스트 사용자에서 3.1.15의 Studio를 시작에 고정하고, 같은 설치 위치에 후보를 덮어쓴 뒤 기존 고정 항목과 **모든 앱** 항목을 먼저 비교한다. 그 결과를 기록한 다음 고정을 풀고 다시 고정해 세 번째 아이콘을 확인한다. [이전 아이콘](https://github.com/HyunnJg/SDStudio/blob/73c1c88/assets/icons/64x64.png) · [새 아이콘](../assets/icons/64x64.png) · [확인 결과를 모으는 이슈 #165](https://github.com/HyunnJg/SDStudio/issues/165)
 
 ## 데스크톱 아이콘 재생성
 
@@ -68,7 +79,6 @@ if (Test-Path -LiteralPath $profileRoot) {
 ```powershell
 git clone --branch main https://github.com/HyunnJg/SDStudio.git SDStudio-modern
 cd SDStudio-modern
-git submodule update --init externals/capacitor-background-mode
 node --version
 npm --version
 npm ci --include=optional
@@ -92,7 +102,7 @@ Node/npm 버전이 다르면 먼저 선택한 설치의 PATH를 확인한다. np
 - `npm run start:isolated -- <절대 경로>`: 별도 개발 프로필에서 기본 오프라인 실행.
 - `npx electron-builder --dir --publish never`: 현재 OS 디렉터리 패키지. 서명/공개 배포가 아니다.
 
-데스크톱 file 의존성인 background-mode만 초기화하면 된다. Android/iOS 및 Python/BiRefNet 패키징은 이번 범위에 포함하지 않는다. 기존 원본 config·토큰·세션을 테스트 프로필로 복사하지 않는다.
+Python/BiRefNet은 별도 로컬 AI 빌드에서 사용한다. 기존 원본 config·토큰·세션을 테스트 프로필로 복사하지 않는다.
 
 ## 2026-11-20 초기 조사 결과
 

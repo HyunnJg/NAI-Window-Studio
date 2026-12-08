@@ -30,6 +30,7 @@ const operations = [
   'readManifest',
   'image',
   'addPNG',
+  'addEditedCuts',
   'readPNG',
 ] as const;
 let tail = Promise.resolve();

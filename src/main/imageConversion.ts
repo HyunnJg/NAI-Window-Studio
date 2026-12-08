@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import { convertedFilename, validConversion } from '../imageConversion';
 import type {
@@ -42,7 +42,7 @@ function textChunk(type: string, bytes: Uint8Array) {
   return chunk;
 }
 
-async function rgba(image: sharp.Sharp) {
+async function rgba(image: Sharp) {
   const { data, info } = await image
     .toColourspace('srgb')
     .ensureAlpha()

@@ -3,9 +3,12 @@ import {
   remainingProjectBytes,
   PROJECT_LIMITS,
 } from '../../workspaceProject';
+import type { ResultNameSource } from '../../resultNaming';
+import type { EditTool } from '../../directorTools';
 import { REFERENCE_COUNT_NOTICE } from '../../workspaceReference';
 import type {
   ProjectClient,
+  EditedCut,
   ProjectContent,
   ProjectSnapshot,
   ProjectListing,
@@ -98,6 +101,7 @@ export interface ProjectView {
   baseline: string;
   images: number;
   remainingBytes: number;
+  exportNameSource?: ResultNameSource;
   imageRecords: ProjectImage[];
   trashedImages: ProjectImage[];
   showTrash: boolean;
@@ -238,23 +242,20 @@ export class ProjectController {
   }
 
   private bind(snapshot: ProjectSnapshot, baseline: string) {
+    const records = structuredClone(snapshot.project.images);
+    const hidden = new Set(snapshot.project.trashedImageIds);
+    const visible = records.filter(image => !hidden.has(image.id));
     this.update({
       id: snapshot.project.id,
       revision: snapshot.revision,
       remainingBytes: remainingProjectBytes(snapshot.project),
-      images: snapshot.project.images.filter(
-        (image) => !snapshot.project.trashedImageIds?.includes(image.id),
-      ).length,
-      imageRecords: structuredClone(
-        snapshot.project.images.filter(
-          (image) => !snapshot.project.trashedImageIds?.includes(image.id),
-        ),
-      ),
-      trashedImages: structuredClone(
-        snapshot.project.images.filter((image) =>
-          snapshot.project.trashedImageIds?.includes(image.id),
-        ),
-      ),
+      images: visible.length,
+      imageRecords: visible,
+      trashedImages: records.filter(image => hidden.has(image.id)),
+      exportNameSource: {
+        images: records,
+        scenes: snapshot.project.scenes.map(({ id, name }) => ({ id, name })),
+      },
       baseline,
       message:
         '입력·씬 저장됨 · 기존 PNG 기록 유지 · 대기열은 저장하지 않습니다.',
@@ -451,6 +452,14 @@ export class ProjectController {
     });
   }
 
+  async addEditedCuts(sceneId: string, sourceId: string | undefined, tool: EditTool, cuts: EditedCut[]) {
+    return this.execute('편집본 저장 중', async () => {
+      if (!this.state.id || this.dirty()) await this.saveInput();
+      const snapshot = unwrap(await this.client().addEditedCuts(this.state.id!, this.state.revision!, sceneId, sourceId, tool, cuts));
+      this.acceptGenerated(snapshot);
+    });
+  }
+
   async createSceneFromResult(imageId: string) {
     return this.execute('컷 입력으로 씬 저장 중', async () => {
       const { id, revision, imageRecords } = this.state;
@@ -584,6 +593,7 @@ export class ProjectController {
       inputEpoch: this.state.inputEpoch + 1,
       id: undefined,
       revision: undefined,
+      exportNameSource: undefined,
       name: '새 프로젝트',
       images: 0,
       remainingBytes: PROJECT_LIMITS.totalPNGBytes,

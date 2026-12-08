@@ -114,7 +114,7 @@ def main():
         path = ROOT / name
         asset = name.startswith(('assets/', 'images/', 'examples/', 'src/renderer/defaultassets/'))
         image = path.suffix.lower() in {'.png', '.jpg', '.jpeg', '.svg', '.ico', '.icns', '.ttf'}
-        database = name in {'src/native/db.csv', 'release/app/data/db.csv', 'assets/db.txt'}
+        database = name in {'src/native/db.csv', 'release/app/data/db.csv'}
         if path.is_file() and (asset or image or database):
             record = {'path': name, 'bytes': path.stat().st_size, 'sha256': digest(path),
                       'kind': 'tag-database' if database else 'font' if path.suffix == '.ttf' else 'example' if name.startswith('examples/') else 'asset',
@@ -135,7 +135,7 @@ def main():
     requirements = (ROOT / 'src/localai/requirements.txt').read_bytes()
     encoding = 'utf-16' if requirements.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8'
     lines = requirements.decode(encoding).splitlines()
-    links = subprocess.check_output(['git', 'ls-files', '--stage', '--', 'externals/capacitor-background-mode', 'src/localai/BiRefNet'], cwd=ROOT, text=True).splitlines()
+    links = subprocess.check_output(['git', 'ls-files', '--stage', '--', 'src/localai/BiRefNet'], cwd=ROOT, text=True).splitlines()
     tracked_report = {'formatVersion': 2, **context, 'purpose': 'evidence inventory, not a redistribution approval',
                       'sourceFiles': [{'path': name, 'sha256': digest(ROOT / name)} for name in source_paths],
                       'submodules': links, 'buildConfiguration': {key: root_package['build'].get(key) for key in ('files', 'extraResources', 'asarUnpack', 'directories')},

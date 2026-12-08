@@ -25,6 +25,7 @@ release/build
 
 .idea
 npm-debug.log.*
+*.tsbuildinfo
 *.css.d.ts
 *.sass.d.ts
 *.scss.d.ts

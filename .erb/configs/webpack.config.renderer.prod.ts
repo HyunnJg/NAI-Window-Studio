@@ -18,20 +18,19 @@ import deleteSourceMaps from '../scripts/delete-source-maps';
 const BundleLicensePlugin = require('../scripts/bundle-license-plugin.cjs');
 
 checkNodeEnv('production');
-const mobile = process.env.SDSTUDIO_RENDERER_TARGET === 'mobile';
-if (!mobile) deleteSourceMaps();
+deleteSourceMaps();
 
 const configuration: webpack.Configuration = {
-  devtool: mobile ? false : 'source-map',
+  devtool: 'source-map',
 
   mode: 'production',
 
-  target: mobile ? 'web' : ['web', 'electron-renderer'],
+  target: ['web', 'electron-renderer'],
 
-  entry: [path.join(webpackPaths.srcRendererPath, mobile ? 'mobile.tsx' : 'index.tsx')],
+  entry: [path.join(webpackPaths.srcRendererPath, 'index.tsx')],
 
   output: {
-    path: mobile ? path.join(webpackPaths.releasePath, 'build', 'mobile-web') : webpackPaths.distRendererPath,
+    path: webpackPaths.distRendererPath,
     clean: true,
     publicPath: './',
     filename: 'renderer.js',
@@ -50,7 +49,7 @@ const configuration: webpack.Configuration = {
             loader: 'css-loader',
             options: {
               modules: true,
-              sourceMap: !mobile,
+              sourceMap: true,
               importLoaders: 1,
             },
           },
@@ -106,7 +105,6 @@ const configuration: webpack.Configuration = {
   },
 
   plugins: [
-    ...(mobile ? [new webpack.ProvidePlugin({ Buffer: ['buffer', 'Buffer'] })] : []),
     new BundleLicensePlugin('renderer'),
     /**
      * Create global constants which can be configured at compile time.

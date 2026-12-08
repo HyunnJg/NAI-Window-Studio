@@ -23,6 +23,38 @@ test('busy controller does not invoke trash, while a generated hidden result is 
  const image={id:'image-synthetic',seed:0,draft:f.snapshot.project.scenes[0].draft,pngBytes:1024};f.c.acceptGenerated({...f.snapshot,project:{...f.snapshot.project,images:[image],trashedImageIds:[image.id]}});
  assert.deepEqual(f.c.getSnapshot().imageRecords,[]);assert.deepEqual(f.c.getSnapshot().trashedImages,[image]);
 });
+test('export previews use saved scene names and count hidden cuts in manifest order', async () => {
+  const f = fixture();
+  await f.c.open(f.id);
+  const project = f.snapshot.project;
+  const scene = project.scenes[0];
+  scene.name = '정원';
+  project.images = ['first', 'second'].map(id => ({
+    id, sceneId: scene.id, pngBytes: 1024, draft: scene.draft,
+  }));
+  project.trashedImageIds = ['first'];
+  f.c.acceptGenerated(f.snapshot);
+  scene.name = '수정 중';
+  const view = f.c.getSnapshot();
+  assert.deepEqual(view.imageRecords.map(image => image.id), ['second']);
+  const { useNameRule } = require('../renderer/componenets/ResultNameRule');
+  let preview;
+  function Preview() {
+    preview = useNameRule(view.exportNameSource);
+    return null;
+  }
+  let renderer;
+  act(() => { renderer = create(React.createElement(Preview)); });
+  const originalRule = preview[0];
+  try {
+    act(() => preview[1]('scene'));
+    assert.equal(preview[2].get('second'), '정원_02.png');
+  } finally {
+    act(() => preview[1](originalRule));
+    act(() => renderer.unmount());
+  }
+});
+
 test('result trash dialog keeps restoration failures visible and disables destructive actions while locked',()=>{
  let renderer;act(()=>{renderer=create(React.createElement(Dialog,{client:{image:async()=>({ok:false,code:'PROJECT_CORRUPT'})},revision:'a'.repeat(64),projectId:'11111111-1111-4111-8111-111111111111',images:[{id:'image-synthetic',seed:0}],locked:true,error:'Synthetic restore failure',onRestore(){throw Error('should not run')},onClose(){}}),{createNodeMock:()=>({showModal(){}})});});
  assert.equal(renderer.root.findByProps({'role':'alert'}).props.children,'Synthetic restore failure');assert.equal(renderer.root.findByProps({'data-restore-result':'image-synthetic'}).props.disabled,true);assert.equal(renderer.root.findByProps({'data-testid':'empty-result-trash'}).props.disabled,true);act(()=>renderer.unmount());

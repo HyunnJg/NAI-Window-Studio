@@ -1,6 +1,6 @@
 # 원본 구조와 변경 지점
 
-현재 데스크톱 진입점은 `src/renderer/index.tsx`다. 실제 생성에는 `ConnectedWorkspace`, 오프라인 예제에는 `PreviewWorkspace`를 연다. 구 V3 편집기와 세션·대기열 서비스는 Android 진입점 `src/renderer/mobile.tsx`에서 사용하며 별도의 웹 번들로 배포한다. 아래 표는 원본 저장소의 구조다.
+현재 데스크톱 진입점은 `src/renderer/index.tsx`다. 실제 생성에는 `ConnectedWorkspace`, 오프라인 예제에는 `PreviewWorkspace`를 연다. 구 V3 편집기와 모바일 네이티브 프로젝트는 태그 `v3.1.17`에 보관했다. Windows에 남은 구 세션과 이미지의 이관은 데스크톱에서 처리한다. 아래 표는 원본 저장소의 구조다.
 
 조사 기준: `sunho/SDStudio@f2088add103ad683a31e0590448e6e5bb4d71556`.
 정적 소스 조사이며 실행 결과가 아니다.
