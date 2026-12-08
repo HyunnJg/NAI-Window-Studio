@@ -65,6 +65,20 @@ function providerAuth(
   return ipcRenderer.invoke(`${provider}-auth-${operation}`, ...args);
 }
 const electronHandler = {
+  studioMcp: {
+    settings: (enabled?: boolean): Promise<{ enabled: boolean; config: string }> =>
+      ipcRenderer.invoke('studio-mcp-settings', enabled),
+    onCommand: (handle: (command: { name: string; session: string; args: Record<string, unknown> }) => Promise<unknown>) => {
+      const listener = async (_event: IpcRendererEvent, command: Parameters<typeof handle>[0] & { id: string }) => {
+        let reply;
+        try { reply = await handle(command); }
+        catch (error) { reply = { error: error instanceof Error ? error.message : 'Workspace operation failed' }; }
+        await ipcRenderer.invoke('studio-mcp-reply', command.id, reply);
+      };
+      ipcRenderer.on('studio-mcp-command', listener);
+      return () => { ipcRenderer.removeListener('studio-mcp-command', listener); };
+    },
+  },
   imageConversion: {
     folder: () => ipcRenderer.invoke('workspace-convert-folder'),
     convert: (token, source, options) =>

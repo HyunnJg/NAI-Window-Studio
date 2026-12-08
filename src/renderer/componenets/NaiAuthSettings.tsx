@@ -13,6 +13,7 @@ import {
 } from '../auth/tokenInput';
 import './NaiAuthSettings.css';
 import VibeProviderSettings from './VibeProviderSettings';
+import StudioMcpSettings from './StudioMcpSettings';
 import NetworkModeSettings from './NetworkModeSettings';
 import ImageAnlasBalance from './ImageAnlasBalance';
 import type { NetworkModeClient } from '../../networkMode';
@@ -139,6 +140,7 @@ export default function NaiAuthSettings({
           닫기
         </button>
       </header>
+      {!offline && <StudioMcpSettings />}
       <NetworkModeSettings
         client={networkClient}
         beforeRestart={beforeRestart}

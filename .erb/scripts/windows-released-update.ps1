@@ -68,6 +68,9 @@ node .erb/scripts/installed-update-probe.cjs $after open-release
 $env:SDSTUDIO_USER_DATA_DIR = Join-Path $env:RUNNER_TEMP 'fresh-restored-workspace'
 node .erb/scripts/installed-update-probe.cjs $after restore-release
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-wildcard
+if ($LASTEXITCODE -ne 0) { throw "Installed wildcard verification failed" }
+node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-mcp
+if ($LASTEXITCODE -ne 0) { throw "Installed MCP verification failed" }
 foreach ($original in $originals) {
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
         throw "Legacy fixture changed during update: $($original.Path)"

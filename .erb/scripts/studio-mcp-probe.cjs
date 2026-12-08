@@ -1,0 +1,74 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { createInterface } = require('node:readline');
+const { once } = require('node:events');
+
+module.exports = async function verifyStudioMcp({ evaluate, click, until, checks }) {
+  assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token', false)")).ok);
+  await click('[data-testid=open-api-settings]');
+  await until(() => evaluate("!!document.querySelector('[data-testid=mcp-toggle]')"));
+  await evaluate("document.querySelector('[data-testid=mcp-toggle]').closest('details').open=true");
+  await click('[data-testid=mcp-toggle]');
+  await until(() => evaluate("!!document.querySelector('[aria-label=\"MCP 설정 JSON\"]')"));
+  const config = JSON.parse(await evaluate("document.querySelector('[aria-label=\"MCP 설정 JSON\"]').value")).mcpServers['nai-window-studio'];
+  await click('[data-testid=nai-auth-dialog] header button');
+  const helper = spawn(config.command, config.args, { env: { ...process.env, ...config.env }, windowsHide: true });
+  const lines = createInterface({ input: helper.stdout });
+  let sequence = 0;
+  async function rpc(method, params = {}) {
+    const id = ++sequence;
+    const received = once(lines, 'line');
+    helper.stdin.write(JSON.stringify({ jsonrpc: '2.0', method, id, params }) + '\n');
+    const msg = JSON.parse((await received)[0]);
+    assert.equal(msg.id, id);
+    assert.ok(msg.result);
+    return msg.result;
+  }
+  async function call(name, args = {}, expectError = false) {
+    const result = await rpc('tools/call', { name, arguments: args });
+    const text = result.content[0].text;
+    assert.equal(result.isError, expectError, text);
+    return JSON.parse(text);
+  }
+  try {
+    const hello = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: {name:'installer-probe',version:'1'} });
+    assert.equal(hello.protocolVersion, '2025-11-25');
+    helper.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+    assert.equal((await rpc('tools/list')).tools.length, 4);
+    const workspace = await call('workspace_status');
+    const { projectId, revision } = workspace;
+    const sceneIds = workspace.scenes.map(scene => scene.id);
+    assert.deepEqual(workspace.scenes.map(scene => scene.name), ['기쁨', '슬픔', '당황']);
+    await call('prepare_shots', { projectId, revision: 'stale', sceneIds, repeats: 2 }, true);
+    const plan = await call('prepare_shots', { projectId, revision, sceneIds, repeats: 2 });
+    const args = { projectId, queueId: plan.queueId };
+    assert.equal(plan.total, 6);
+    assert.deepEqual(plan.items.map(i => i.sceneName), ['기쁨', '슬픔', '당황', '기쁨', '슬픔', '당황']);
+    await until(() => evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length === 6"));
+    await call('start_shots', args);
+    await call('start_shots', args, true);
+    await until(async () => (await call('workspace_status')).queue?.items.some(i => i.status === 'done'));
+    await call('stop_shots', args);
+    await until(async () => {
+      const queue = (await call('workspace_status')).queue;
+      return queue?.stopped && !queue.running;
+    });
+    const stopped = (await call('workspace_status')).queue;
+    const done = stopped.items.filter(i => i.status === 'done');
+    assert.equal(done.length, 1);
+    await evaluate("document.querySelector('.connected-history-heading').parentElement.open=true");
+    await until(() => evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('목록에서 선별') && !b.disabled)"));
+    await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('목록에서 선별')).click()");
+    const imageId = done[0].imageId;
+    await click('[data-image-id="' + imageId + '"]');
+    await until(async () => (await call('workspace_status')).picked.some(i => i.id === imageId && i.sceneId === sceneIds[0]));
+    await click('[data-testid=open-api-settings]');
+    await until(() => evaluate("!!document.querySelector('[data-testid=mcp-toggle]')"));
+    await evaluate("document.querySelector('[data-testid=mcp-toggle]').closest('details').open=true");
+    await click('[data-testid=mcp-toggle]');
+    await until(() => evaluate("document.querySelector('[data-testid=mcp-toggle]').getAttribute('aria-pressed') === 'false'"));
+    await call('workspace_status', {}, true);
+    await click('[data-testid=nai-auth-dialog] header button');
+    checks.push('installed stdio helper prepares six reviewed requests, starts once, stops after one saved PNG, reads the UI pick and disconnects');
+  } finally { lines.close(); helper.stdin.end(); helper.kill(); }
+};
