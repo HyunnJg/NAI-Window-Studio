@@ -11,6 +11,7 @@ interface Props {
   intervalText: string;
   onIntervalChange: (value: string) => void;
   queue: GenerationQueueState | undefined;
+  aiStarted: boolean;
   disabled: boolean;
   canPrepare: boolean;
   offline: boolean;
@@ -44,6 +45,7 @@ export default function ConnectedQueueControls({
   intervalText,
   onIntervalChange,
   queue,
+  aiStarted,
   disabled,
   canPrepare,
   offline,
@@ -91,6 +93,7 @@ export default function ConnectedQueueControls({
         <strong>반복 생성</strong>
         <span data-testid="live-queue-progress">
           {completed} / {queue?.items.length ?? 0} · {status}
+          {aiStarted && ' · AI 요청'}
           {unsent > 0 && ` · ${pendingLabel} ${unsent}건`}
         </span>
         {running && (

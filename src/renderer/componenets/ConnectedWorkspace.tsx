@@ -181,6 +181,7 @@ export default function ConnectedWorkspace({
   const singleConfirmation = useRef<HTMLElement>(null);
   const [queuePlan, setQueuePlan] = useState<GenerationQueuePlan>();
   const [queue, setQueue] = useState<GenerationQueueState>();
+  const [aiStartedQueueId, setAiStartedQueueId] = useState<string>();
   const [sceneIds, setSceneIds] = useState<string[]>([]);
   const [repeats, setRepeats] = useState('2');
   const [intervalText, setIntervalText] = useState(() => {
@@ -897,9 +898,10 @@ export default function ConnectedWorkspace({
       setPhase((previous) => (previous === 'confirm' ? previous : ''));
     }
   };
-  const runQueue = async () => {
+  const runQueue = async (fromAi = false) => {
     if (operation.current) return;
     operation.current = true;
+    setAiStartedQueueId(fromAi ? queuePlan!.queueId : undefined);
     generationEpoch.current += 1;
     setPhase('queue-run');
     setMessage('');
@@ -969,7 +971,7 @@ export default function ConnectedWorkspace({
     if (!mcpQueue.current || mcpQueue.current.session !== session || args.queueId !== mcpQueue.current.id ||
         queue?.id !== args.queueId) throw Error('이 연결에서 준비한 예약을 확인하세요.');
     if (name === 'start_shots' && queuePlan?.queueId === args.queueId && !operation.current) {
-      void runQueue();
+      void runQueue(true);
       return { accepted: true, queueId: args.queueId };
     }
     if (name === 'stop_shots' && (queuePlan || phase === 'queue-run' || queue?.running)) {
@@ -2076,7 +2078,7 @@ export default function ConnectedWorkspace({
                 <button
                   type="button"
                   data-testid="send-live-queue"
-                  onClick={runQueue}
+                  onClick={() => void runQueue()}
                 >
                   확인한 {queuePlan.total}회 실행
                 </button>
@@ -2366,6 +2368,7 @@ export default function ConnectedWorkspace({
               }}
             />
             <ConnectedQueueControls
+              aiStarted={!!queue && queue.id === aiStartedQueueId && queue.projectId === view.id}
               reviewing={!!queuePlan && queuePlan.queueId === queue?.id}
               offline={runtimeOptions.offline}
               scenes={state.scenes}

@@ -23,7 +23,7 @@ import { registerNaiAuth, registerImageBalance, isTrustedAuthFrame } from './nai
 import { registerDirectorTools } from './nai/directorToolsIpc';
 import { GenerationJournal } from './nai/generationJournal';
 import { WorkspaceGeneration } from './nai/workspaceGeneration';
-import { registerStudioMcp } from './studioMcp';
+import { clearStudioMcpSession, registerStudioMcp } from './studioMcp';
 import { registerGeneration } from './nai/generationIpc';
 import { createNaiTransport } from './nai/electronTransport';
 import { firstGenerationObserver } from './nai/generationDiagnostics';
@@ -981,6 +981,7 @@ if (!gotTheLock) {
       );
       const trustedFrame = (event: Electron.IpcMainInvokeEvent) =>
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
+      if (process.platform === 'win32') clearStudioMcpSession(app.getPath('userData'));
       const closeMcp = runtimeOptions.offline || process.platform !== 'win32' ? undefined : registerStudioMcp(ipcMain, app.getPath('userData'),
         app.isPackaged ? path.join(process.resourcesPath, 'studio-mcp.cjs') : path.resolve('tools/studio-mcp.cjs'),
         () => mainWindow, trustedFrame);

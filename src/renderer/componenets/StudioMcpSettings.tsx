@@ -23,9 +23,19 @@ export default function StudioMcpSettings() {
           catch { setMessage('연결 설정을 변경하지 못했습니다.'); }
           finally { setBusy(false); }
         }}>{settings.enabled ? 'AI 연결 끄기' : 'AI 연결 켜기'}</button>
-      {settings.enabled && <label>AI 클라이언트의 로컬 MCP 설정
-        <textarea aria-label="MCP 설정 JSON" readOnly value={settings.config} onFocus={e => e.currentTarget.select()} />
-      </label>}
+      {settings.enabled && <>
+        <label>AI 클라이언트의 로컬 MCP 설정
+          <textarea aria-label="MCP 설정 JSON" readOnly value={settings.config} onFocus={e => e.currentTarget.select()} />
+        </label>
+        <button type="button" data-testid="mcp-copy" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(settings.config);
+            setMessage('MCP 설정을 복사했습니다.');
+          } catch {
+            setMessage('설정 칸을 선택하고 Ctrl+C로 복사하세요.');
+          }
+        }}>설정 복사</button>
+      </>}
       {message && <p role="status">{message}</p>}
     </details>
   );

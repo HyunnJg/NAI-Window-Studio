@@ -11,6 +11,14 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
   await click('[data-testid=mcp-toggle]');
   await until(() => evaluate("!!document.querySelector('[aria-label=\"MCP 설정 JSON\"]')"));
   const config = JSON.parse(await evaluate("document.querySelector('[aria-label=\"MCP 설정 JSON\"]').value")).mcpServers['nai-window-studio'];
+  // Exercise both copy outcomes without altering the user's Windows clipboard.
+  await evaluate("void Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{writeText:async text=>{window.__mcpCopy=text;}}})");
+  await click('[data-testid=mcp-copy]');
+  assert.ok(await evaluate("window.__mcpCopy === document.querySelector('[aria-label=\"MCP 설정 JSON\"]').value"));
+  await evaluate("navigator.clipboard.writeText=async()=>{throw Error('Unavailable')};true");
+  await click('[data-testid=mcp-copy]');
+  await until(() => evaluate("document.querySelector('[data-testid=nai-auth-dialog]').textContent.includes('Ctrl+C')"));
+  await evaluate("delete navigator.clipboard; delete window.__mcpCopy");
   await click('[data-testid=nai-auth-dialog] header button');
   const helper = spawn(config.command, config.args, { env: { ...process.env, ...config.env }, windowsHide: true });
   const lines = createInterface({ input: helper.stdout });
@@ -45,7 +53,9 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     assert.equal(plan.total, 6);
     assert.deepEqual(plan.items.map(i => i.sceneName), ['기쁨', '슬픔', '당황', '기쁨', '슬픔', '당황']);
     await until(() => evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length === 6"));
+    assert.equal(await evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('AI 요청')"), false);
     await call('start_shots', args);
+    await until(() => evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('AI 요청')"));
     await call('start_shots', args, true);
     await until(async () => (await call('workspace_status')).queue?.items.some(i => i.status === 'done'));
     await call('stop_shots', args);

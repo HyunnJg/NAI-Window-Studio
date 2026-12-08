@@ -4,9 +4,21 @@ import net from 'node:net';
 import path from 'path';
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent, WebContents } from 'electron';
 
+const sessionFilename = 'studio-mcp-session.json';
+
+export function clearStudioMcpSession(directory: string) {
+  try {
+    fs.rmSync(path.join(directory, sessionFilename), { force: true });
+  } catch {
+    // An inaccessible descriptor must not prevent opening or closing the workspace.
+    console.warn('Could not remove the inactive Studio MCP session file.');
+  }
+}
+
 export function registerStudioMcp(ipc: IpcMain, directory: string, helper: string,
-  getWindow: () => BrowserWindow | null, trusted: (e: IpcMainInvokeEvent) => boolean) {
-  const file = path.join(directory, 'studio-mcp-session.json');
+  getWindow: () => BrowserWindow | null, trusted: (e: IpcMainInvokeEvent) => boolean,
+  pipeName = () => '\\\\.\\pipe\\nai-window-studio-' + randomUUID()) {
+  const file = path.join(directory, sessionFilename);
   let server: net.Server | undefined;
   let owner: WebContents | undefined;
   let session = '';
@@ -26,7 +38,7 @@ export function registerStudioMcp(ipc: IpcMain, directory: string, helper: strin
     remaining = 0;
     for (const socket of sockets) socket.destroy();
     waiting.clear();
-    fs.rmSync(file, { force: true });
+    clearStudioMcpSession(directory);
   }
   function status() {
     return { enabled: !!session, config: JSON.stringify({ mcpServers: { 'nai-window-studio': {
@@ -34,11 +46,11 @@ export function registerStudioMcp(ipc: IpcMain, directory: string, helper: strin
     } } }, null, 2) };
   }
   ipc.handle('studio-mcp-settings', async (event, enabled?: boolean) => {
-    if (!trusted(event) || process.platform !== 'win32') throw Error('Unavailable');
+    if (!trusted(event)) throw Error('Unavailable');
     if (enabled === false) close();
     if (enabled === true && !server) {
       const secret = randomBytes(32).toString('hex');
-      const pipe = '\\\\.\\pipe\\nai-window-studio-' + randomUUID();
+      const pipe = pipeName();
       const local = net.createServer(socket => {
         sockets.add(socket);
         const id = randomUUID();
