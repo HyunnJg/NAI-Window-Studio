@@ -2,15 +2,17 @@
 
 갱신일: 2026-12-08 (Asia/Seoul)
 
-## Windows 로컬 MCP 설치 후보
+## Windows x64 3.1.19 정식 배포 완료
 
-[#180](https://github.com/HyunnJg/SDStudio/pull/180)의 `4615652` 후보는 공개 3.1.18 덮어 설치를 포함한 [CI 4종](https://github.com/HyunnJg/SDStudio/actions/runs/48072942650)을 통과했다. 리뷰 후 공통 스킬과 README에 화면 기능과 MCP의 지원 버전, 연결당 6장 허용량, 동일 후보를 두 번 촬영할 때의 요청·비용 안내를 보강했다.
+[NAI Window Studio 3.1.19](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.19)를 정식판으로 게시했다. 태그 `v3.1.19`는 검증한 설치본의 소스 `95b2ad0`을 가리키며 [#180 병합본](https://github.com/HyunnJg/SDStudio/pull/180)과 파일 트리가 같다. 공개 링크에서 설치본·대응 소스·체크섬을 다시 받아 세 파일의 SHA-256이 검증한 로컬 파일과 일치함을 확인했다. [SHA256SUMS.txt](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.19/SHA256SUMS.txt)
 
-3.1.19 후보는 #179의 MCP와 #162의 공통 작업실 스킬을 포함한다. 버전과 잠금 파일을 맞추고 Windows 업데이트 검사 기준을 공개 3.1.18로 올렸다. 후보 PR에서 기존 프로젝트·저장 조합, 복원, 와일드카드와 동봉 MCP 검사를 확인한다. 현재 정식 다운로드는 3.1.18이다.
+Windows·Linux 검사와 Windows 새 설치·3.1.18 덮어 설치를 통과했다. 덮어 설치 후 기존 프로젝트와 저장 조합을 열었다. 설치본에 동봉한 MCP로 표정 3개를 2장씩 예약한 뒤 합성 응답 한 장을 저장하고 중단했으며, 사용자가 선별한 컷을 다시 조회했다. [설치 후보 CI](https://github.com/HyunnJg/SDStudio/actions/runs/48079902958)
+
+### MCP 구현 및 검토 기록
 
 [#179 리뷰 후속](https://github.com/HyunnJg/SDStudio/pull/179)에서 설정 복사와 AI 실행 표시를 추가했다. 기본 작업실 인스턴스가 시작하면 종료 시 남은 MCP 세션 파일을 정리한다. 세션 한도·동시 중복 시작·인증 거부·창 이동 후 재연결 검사를 추가하고, Windows에서 관련 검사 4개와 타입 검사를 통과했다. 설치본 검사는 설정 복사 성공·실패 안내와 실제 시작 전후의 AI 표시도 확인한다.
 
-`9030a90`을 기준으로 설치 리소스·Electron 연결·작업실 예약·설치 검사를 수정했다. 세 표정 씬을 두 장씩 예약하고 합성 PNG 한 장 저장 뒤 중단, 사용자 선별 ID 재조회, 중복 시작 거부와 연결 해제를 Windows 패키지에서 확인했다. 실제 계정 호출 0회. 정식 배포 전 설치본 CI와 PR 리뷰 대상이다. [이슈 #178](https://github.com/HyunnJg/SDStudio/issues/178) · [연결 방법](STUDIO_MCP.md)
+`9030a90`을 기준으로 설치 리소스·Electron 연결·작업실 예약·설치 검사를 수정했다. 세 표정 씬을 두 장씩 예약하고 합성 PNG 한 장 저장 뒤 중단, 사용자 선별 ID 재조회, 중복 시작 거부와 연결 해제를 Windows 패키지에서 확인했다. 실제 계정 호출 0회. [이슈 #178](https://github.com/HyunnJg/SDStudio/issues/178) · [연결 방법](STUDIO_MCP.md)
 
 ## Windows x64 3.1.18 정식 배포 완료
 
