@@ -1128,8 +1128,10 @@ app.on('web-contents-created', (_event, contents) => {
           return target.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(value)}, ...${JSON.stringify(options)}, bubbles: true, cancelable: true }));
         })()`);
         assert.equal(pair.length, 2);
+        assert.ok(await evaluate("document.querySelector('.canvas-review-controls').textContent.includes('필터 밖 컷')"));
         await click(next); // Enter the filtered list from a different scene.
         await expectCanvas(pair[0], false);
+        assert.ok(await evaluate("!document.querySelector('.canvas-review-controls').textContent.includes('필터 밖 컷')"));
         assert.ok(await evaluate(`document.querySelector('${first}').disabled`));
         assert.equal(await key('#live-prompt', 'p'), true);
         assert.equal(await key('#live-prompt', 'ArrowRight'), true);

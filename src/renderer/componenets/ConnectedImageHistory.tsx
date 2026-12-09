@@ -455,11 +455,11 @@ export default function ConnectedImageHistory({
             >
               이전 컷
             </button>
-            {position >= 0 && (
+            {position >= 0 ? (
               <span>
                 {position + 1} / {visible.length}
               </span>
-            )}
+            ) : selecting && (scene || filterPicked) ? <span>필터 밖 컷</span> : null}
             <button
               type="button"
               disabled={position + 1 >= visible.length}
