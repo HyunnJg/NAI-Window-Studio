@@ -279,11 +279,11 @@ test('unused compressed trailing data and malformed or ZIP64 extra fields cannot
   }
 });
 
-test('sendImage deadline includes response waiting and preserves pre-decode HTTP errors', async () => {
+test('sendImage deadline includes response waiting and preserves pre-decode HTTP errors', async (t) => {
   const good = await zip();
-  const f = imageTransport((request) => {
-    setTimeout(() => emitImageResponse(request, good), 15);
-  });
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const f = imageTransport(() => {}); // Leave the sent request pending until the transport timer fires.
   await assert.rejects(f.transport.sendImage(Buffer.from('{}'), undefined, 1), {
     code: 'TIMEOUT',
     mayHaveReachedServer: true,
@@ -292,10 +292,7 @@ test('sendImage deadline includes response waiting and preserves pre-decode HTTP
   const consumed = imageTransport((request) => {
     emitImageResponse(request, good);
     // Resolve reception, then use the remaining budget before its await resumes.
-    const end = performance.now() + 75;
-    while (performance.now() < end) {
-      /* synthetic main-thread delay */
-    }
+    now += 75;
   });
   await assert.rejects(
     consumed.transport.sendImage(Buffer.from('{}'), undefined, 50),
