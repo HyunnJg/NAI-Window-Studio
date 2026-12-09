@@ -106,15 +106,49 @@ module.exports = async ({
   await click('[data-testid=prepare-generation]');
   await until(() =>
     evaluate(
-      "document.querySelector('[data-testid=generated-png]')?.naturalWidth===2",
+      "document.querySelector('[data-testid=generated-png]')?.naturalWidth===128",
     ),
   );
   assert.equal(requestCount(), 1);
-  if (contents.debugger.isAttached()) contents.debugger.detach();
   await until(()=>evaluate("!document.querySelector('[data-testid=project-save]').disabled"));
   await click('[data-testid=project-save]');
   await until(()=>evaluate("!document.querySelector('[data-testid=project-dirty]').textContent.includes('미저장')"));
   checks.push(
     'empty mask blocked, brush, eraser, undo, saved mask reopened and one V3 infill result saved',
   );
+  await click('[data-testid=add-scene]');
+  await fill('#live-prompt', 'other scene');
+  await click('[data-testid=project-save]');
+  await until(()=>evaluate("!document.querySelector('[data-testid=project-dirty]').textContent.includes('미저장')"));
+  const snapshot = () => evaluate(`(async () => {
+    const row = (await window.electron.projects.list()).value[0];
+    return (await window.electron.projects.open(row.id)).value;
+  })()`);
+  const before = await snapshot();
+  const original = before.project.images[0];
+  assert.notEqual(before.project.selectedSceneId, original.sceneId);
+  await click('[data-testid=result-inpaint]');
+  await until(()=>evaluate("document.querySelector('#result-inpaint-prompt')?.value === 'synthetic garden'"));
+  await fill('#result-inpaint-prompt', 'discarded prompt');
+  await dot();
+  await evaluate("document.querySelector('.workspace-mask-editor header button').click()");
+  assert.equal((await snapshot()).revision, before.revision);
+  assert.equal(requestCount(), 1);
+  await click('[data-testid=result-inpaint]');
+  await until(()=>evaluate("document.querySelector('.workspace-mask-editor fieldset')?.disabled === false"));
+  assert.equal(await alpha(), 0);
+  await fill('#result-inpaint-prompt', 'embroidered sleeve');
+  await dot();
+  await button('부분 수정 1장 생성');
+  await until(async () => (await snapshot()).project.images.length === 2);
+  const after = (await snapshot()).project;
+  assert.deepEqual(after.scenes, before.project.scenes);
+  assert.equal(after.selectedSceneId, before.project.selectedSceneId);
+  assert.deepEqual(after.images[0], original);
+  assert.equal(after.images[1].sceneId, original.sceneId);
+  assert.notEqual(after.images[1].sha256, original.sha256);
+  assert.equal(after.images[1].draft.inpaintSource.sourceHash, original.sha256);
+  assert.equal(requestCount(), 2);
+  if (contents.debugger.isAttached()) contents.debugger.detach();
+  checks.push('result mask cancel keeps revision, editing from another scene preserves both drafts and adds one cut to the original scene');
 };

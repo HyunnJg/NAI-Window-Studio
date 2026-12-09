@@ -157,8 +157,16 @@ const server = http.createServer(async (request, response) => {
     assert.equal(parsed.action,'infill');
     assert.ok(parsed.parameters.mask && parsed.parameters.image);
     assert.equal(parsed.parameters.add_original_image, true);
+    if (number === 2) {
+      assert.equal(parsed.input, 'embroidered sleeve');
+      assert.deepEqual([parsed.parameters.width, parsed.parameters.height], [128, 128]);
+    }
+    const zip = new JSZip();
+    zip.file('image.png', require('electron').nativeImage.createFromBitmap(
+      Buffer.alloc(128 * 128 * 4, number === 1 ? 128 : 255), {width:128, height:128},
+    ).toPNG());
     response.writeHead(200,{'Content-Type':'application/zip'});
-    response.end(await payload);
+    response.end(await zip.generateAsync({type:'nodebuffer'}));
     return;
   }
   if (phase === 'recipe') {

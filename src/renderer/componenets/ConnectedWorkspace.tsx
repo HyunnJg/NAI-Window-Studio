@@ -19,6 +19,7 @@ import PromptPiecePanel from './PromptPiecePanel';
 import ModelSizeControls from './ModelSizeControls';
 import {
   draftSize,
+  allowedSize,
   modelId,
   MODELS,
   characterLimit,
@@ -33,6 +34,7 @@ import type {
   GenerationPlan,
   GenerationReply,
   GenerationFailure,
+  ResultInpaint,
   GeneratedProject,
   GenerationQueuePlan,
   GenerationQueueState,
@@ -279,6 +281,7 @@ export default function ConnectedWorkspace({
   const [directorSource, setDirectorSource] = useState<{ blob: Blob; sceneId: string; sourceId?: string }>();
   useEffect(() => setDirectorSource(undefined), [view.inputEpoch, state.selectedSceneId]);
   const [decodedURL, setDecodedURL] = useState('');
+  const resultImage = useRef<HTMLImageElement>(null);
   const imageURL =
     preview && preview.projectId === view.id && preview.id === selected
       ? preview.url
@@ -720,19 +723,20 @@ export default function ConnectedWorkspace({
     setPending(false);
     setMessage('완료');
   };
-  const prepare = async () => {
-    if (operation.current) return;
+  const prepare = async (edit?: ResultInpaint, sceneId = state.selectedSceneId) => {
+    if (operation.current) return false;
     operation.current = true;
     generationEpoch.current += 1;
     setMessage('');
     setSinglePlan(undefined);
     setPhase('save');
     try {
-      if (!(await project.save())) return;
+      if (!(await project.save())) return false;
       const saved = project.getSnapshot();
       const prepared = unwrap(
-        await client.prepare(saved.id!, saved.revision!, state.selectedSceneId),
+        await client.prepare(saved.id!, saved.revision!, sceneId, edit),
       );
+      if (edit) setMaskImages(undefined);
       if (
         needsSingleUsageConfirmation(
           prepared,
@@ -741,16 +745,19 @@ export default function ConnectedWorkspace({
       ) {
         setSinglePlan(prepared);
         setPhase('single-confirm');
-        return;
+        return true;
       }
       setPhase('run');
       accept(unwrap(await client.run(prepared.ticket, true)));
+      return true;
     } catch (error) {
       showGenerationFailure(error);
       setPending(!!(error as GenerationFailure).pendingResult);
       setStorageStopped(
         (error as GenerationFailure).projectCode === 'PROJECT_SERVICE_STOPPED',
       );
+      if (edit) throw Error(generationMessage(error, sceneNames.current));
+      return false;
     } finally {
       operation.current = false;
       generationEpoch.current += 1;
@@ -1056,7 +1063,24 @@ export default function ConnectedWorkspace({
     setMessage('');
     setImageChoice(file);
   };
-  const reuseResultImage = async (purpose: 'metadata' | ImagePurpose) => {
+  const openResultMask = () => {
+    const img = resultImage.current;
+    if (!img || !result || !preview || preview.id !== result.id) return;
+    const { naturalWidth: width, naturalHeight: height } = img;
+    if (!allowedSize(width, height)) {
+      setMessage('이 컷은 V3 인페인팅을 지원하는 크기가 아닙니다. 가로·세로가 64의 배수이고 전체 3,145,728픽셀 이하여야 합니다.');
+      return;
+    }
+    const scene = state.scenes.find(s => s.id === result.sceneId);
+    if (!scene) return;
+    const sceneDraft = scene.id === state.selectedSceneId ? state.draft : scene.draft;
+    const { prompt } = result.origin ? sceneDraft : result.draft;
+    setMaskImages({
+      source: preview.blob, width, height,
+      result: { imageId: result.id, sceneId: scene.id, prompt },
+    });
+  };
+  const reuseResultImage = async (purpose: 'metadata' | 'reference' | 'img2img') => {
     if (locked || operation.current || !view.id || !result) return;
     if (purpose !== 'metadata') {
       await attachImage({ projectId: view.id, imageId: result.id }, purpose);
@@ -1896,15 +1920,14 @@ export default function ConnectedWorkspace({
                   >
                     설정 가져오기
                   </button>
-                  {canInpaint && (
-                    <button
-                      type="button"
-                      disabled={locked}
-                      onClick={() => reuseResultImage('inpaintSource')}
-                    >
-                      마스크 편집
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={locked || !imageURL || decodedURL !== imageURL}
+                    data-testid="result-inpaint"
+                    onClick={openResultMask}
+                  >
+                    부분 수정
+                  </button>
                   <button
                     type="button"
                     disabled={locked || state.draft.family !== 'v5'}
@@ -2179,6 +2202,7 @@ export default function ConnectedWorkspace({
             {imageURL ? (
               <img
                 className="connected-image"
+                ref={resultImage}
                 data-transparent={
                   !!result &&
                   !result.origin &&
@@ -2443,7 +2467,9 @@ export default function ConnectedWorkspace({
           allowEmpty={false}
           images={maskImages}
           onClose={() => setMaskImages(undefined)}
-          onSave={async (file) => !!(await attachImage(file, 'inpaintMask'))}
+          onSave={async (file, prompt) => maskImages.result
+            ? prepare({ imageId: maskImages.result.imageId, mask: new Uint8Array(await file.arrayBuffer()), prompt }, maskImages.result.sceneId)
+            : !!(await attachImage(file, 'inpaintMask'))}
         />
       )}
       {imageChoice && (
@@ -2632,7 +2658,7 @@ export default function ConnectedWorkspace({
             mismatchedInpaint ||
             (!!inpaint && !state.draft.inpaintMask)
           }
-          onClick={prepare}
+          onClick={() => prepare()}
         >
           {generateLabel}
           {state.draft.reference && (

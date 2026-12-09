@@ -112,6 +112,12 @@ export interface GenerationQueueStatus {
   latest?: GeneratedProject;
 }
 
+export interface ResultInpaint {
+  imageId: string;
+  prompt: string;
+  mask: Uint8Array;
+}
+
 export interface GenerationClient {
   importReference(
     id: string,
@@ -137,6 +143,7 @@ export interface GenerationClient {
     id: string,
     revision: string,
     sceneId: string,
+    resultInpaint?: ResultInpaint,
   ): Promise<GenerationReply<GenerationPlan>>;
   run(
     ticket: string,

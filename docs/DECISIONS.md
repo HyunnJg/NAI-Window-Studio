@@ -2,6 +2,8 @@
 
 날짜: 2026-11-20
 
+[#188 결과 컷 부분 수정](https://github.com/HyunnJg/SDStudio/issues/188)은 선택한 컷의 실제 PNG 크기로 마스크를 그리고 V3 Anime 인페인팅을 실행한다. 마스크와 수정 프롬프트는 이번 한 장에 사용한다. 편집 중인 씬을 바꾸지 않고 원본이 속한 씬에 새 컷을 저장해야 다른 씬에서 선별하던 중에도 두 컷을 비교할 수 있다.
+
 [#186 우측 완료 목록](https://github.com/HyunnJg/SDStudio/issues/186)은 씬 이름과 반복 회차·시드·상태를 한 행에 표시한다. 완료 행의 씬 이름을 누르면 해당 컷의 이미지 ID로 중앙 캔버스를 열고 선별 방향키를 사용할 수 있다. 새 결과가 도착할 때는 사용자가 비교 중인 컷과 포커스를 유지한다.
 
 [#187 고급 생성 설정](https://github.com/HyunnJg/SDStudio/issues/187)은 씬에 샘플러·노이즈 스케줄·CFG Rescale을 함께 저장한다. 설정이 없는 프로젝트는 기존 Euler Ancestral·Karras·0으로 열린다. 작업실은 공통 샘플러 6종을 제공하며 V3는 스케줄 4종, V4·V4.5는 Native를 제외한 3종, V5는 Karras를 사용한다. Medium에서 샘플러와 Rescale도 고정된다. 모델 전환 시 편집값은 씬에 보관하고, 생성 결과에는 해당 요청에 실제 사용한 값을 남긴다. PNG 가져오기는 현재 모델에 적용할 수 있는 항목을 미리 보여 주며 호환되지 않는 항목은 개별 안내한다. [공식 샘플러 설명](https://docs.novelai.net/en/image/sampling/) · [공식 Effort 제약](https://docs.novelai.net/en/image/effort/) · [모델별 스케줄 확인 자료](https://github.com/ststoryweaver/NAIWeaver/blob/master/docs/NOVELAI_V5_RESEARCH_AND_PLAN.md)
