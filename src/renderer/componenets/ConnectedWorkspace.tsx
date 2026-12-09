@@ -21,7 +21,6 @@ import {
   draftSize,
   allowedSize,
   modelId,
-  MODELS,
   characterLimit,
 } from '../../workspaceCatalog';
 /* eslint no-void: off, jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] -- Promise effects and explicit htmlFor/id controls. */
@@ -79,7 +78,7 @@ import PromptField from './PromptField';
 import SamplingControls from './SamplingControls';
 import { samplingLabel } from '../../workspaceSampling';
 import PromptScopeTabs, { type PromptTab } from './PromptScopeTabs';
-import { resultLabel } from '../../workspaceProject';
+import ResultGenerationInfo from './ResultGenerationInfo';
 import ImageConverter from './ImageConverter';
 import WorkspaceResultTrash from './WorkspaceResultTrash';
 import {
@@ -1924,14 +1923,6 @@ export default function ConnectedWorkspace({
                   </button>
                   <button
                     type="button"
-                    disabled={locked}
-                    data-testid="result-use-metadata"
-                    onClick={() => reuseResultImage('metadata')}
-                  >
-                    설정 가져오기
-                  </button>
-                  <button
-                    type="button"
                     disabled={locked || !imageURL || decodedURL !== imageURL}
                     data-testid="result-inpaint"
                     onClick={openResultMask}
@@ -2248,18 +2239,8 @@ export default function ConnectedWorkspace({
                 ref={setCanvasHost}
                 className="connected-canvas-actions"
               />
-              <p
-                className="connected-image-caption"
-                data-testid="generated-seed"
-              >
-                {result.origin
-                  ? result.origin === 'edited' ? `${resultLabel(result)} · ${editSourceLabel}` : `V3 선별 · ${result.sourceScene} · ${result.filename}`
-                  : `${MODELS[modelId(result.draft)]} · 시드 ${result.seed}`}
-                {!result.origin &&
-                  result.draft.family === 'v5' &&
-                  result.draft.transparentBackground &&
-                  ' · 투명 배경 요청'}
-              </p>
+              <ResultGenerationInfo key={result.id} result={result} editSourceLabel={editSourceLabel}
+                locked={locked} onImport={() => reuseResultImage('metadata')} />
             </div>
           )}
             <details className="workspace-results-tray" open>

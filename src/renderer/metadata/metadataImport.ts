@@ -30,6 +30,11 @@ const text = (v: unknown): string | undefined =>
     : undefined;
 const number = (v: unknown): number | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+function sourceValue(value: unknown) {
+  if (typeof value === 'string') return value.length > 80 ? value.slice(0, 80) + '…' : value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return '알 수 없는 형식';
+}
 export function planMetadataImport(
   metadata: PNGMetadata,
   draft: WorkspaceDraft,
@@ -57,6 +62,8 @@ export function planMetadataImport(
     seed <= 4294967295
   )
     plan.seed = String(seed);
+  else if (c.seed !== undefined)
+    notices.push(`원본 시드(${sourceValue(c.seed)})를 적용할 수 없어 현재 값을 유지합니다.`);
   const chars: unknown = pc.char_captions;
   const negatives: unknown = nc.char_captions;
   if (Array.isArray(chars)) {
@@ -98,7 +105,7 @@ export function planMetadataImport(
       plan.settings.resolution = `${width}x${height}`;
     else
       notices.push(
-        '원본 크기는 이 앱에서 지원하지 않아 현재 크기를 유지합니다.',
+        `원본 크기(${width ?? '?'}×${height ?? '?'})를 지원하지 않아 현재 크기를 유지합니다.`,
       );
     const steps = number(c.steps);
     const scale = number(c.scale);
@@ -110,11 +117,11 @@ export function planMetadataImport(
     )
       plan.settings.steps = String(steps);
     else if (c.steps !== undefined)
-      notices.push('원본 스텝을 적용할 수 없어 현재 값을 유지합니다.');
+      notices.push(`원본 스텝(${sourceValue(c.steps)})을 적용할 수 없어 현재 값을 유지합니다.`);
     if (scale !== undefined && scale > 0 && scale <= 10)
       plan.settings.guidance = String(scale);
     else if (c.scale !== undefined)
-      notices.push('원본 가이던스를 적용할 수 없어 현재 값을 유지합니다.');
+      notices.push(`원본 가이던스(${sourceValue(c.scale)})를 적용할 수 없어 현재 값을 유지합니다.`);
   } else if (
     width === 512 &&
     height === 512 &&
@@ -133,21 +140,21 @@ export function planMetadataImport(
       sampling.sampler = c.sampler;
       plan.settings.sampling = sampling;
     } else if (c.sampler !== DEFAULT_SAMPLING.sampler)
-      notices.push('원본 샘플러를 현재 모델에 적용할 수 없어 기존 선택을 유지합니다.');
+      notices.push(`원본 샘플러(${sourceValue(c.sampler)})를 현재 모델에 적용할 수 없어 기존 선택을 유지합니다.`);
   }
   if (c.noise_schedule !== undefined) {
     if (isSchedule(c.noise_schedule) && !limits.fixedSchedule && supportsSchedule(draft, c.noise_schedule)) {
       sampling.noiseSchedule = c.noise_schedule;
       plan.settings.sampling = sampling;
     } else if (c.noise_schedule !== DEFAULT_SAMPLING.noiseSchedule)
-      notices.push('원본 노이즈 스케줄을 현재 모델에 적용할 수 없어 기존 선택을 유지합니다.');
+      notices.push(`원본 노이즈 스케줄(${sourceValue(c.noise_schedule)})을 현재 모델에 적용할 수 없어 기존 선택을 유지합니다.`);
   }
   if (c.cfg_rescale !== undefined) {
     if (isRescale(c.cfg_rescale) && !limits.fixedRescale) {
       sampling.cfgRescale = c.cfg_rescale;
       plan.settings.sampling = sampling;
     } else if (c.cfg_rescale !== 0)
-      notices.push('원본 CFG Rescale을 현재 모델에 적용할 수 없어 기존 값을 유지합니다.');
+      notices.push(`원본 CFG Rescale(${sourceValue(c.cfg_rescale)})를 현재 모델에 적용할 수 없어 기존 값을 유지합니다.`);
   }
   if (c.sm === true || c.sm_dyn === true)
     notices.push('원본 SMEA·SMEA DYN 설정은 적용하지 않습니다.');
@@ -168,7 +175,7 @@ export function planMetadataImport(
   const originalModel = c.model;
   if (originalModel !== undefined && originalModel !== modelId(draft))
     notices.push(
-      '원본 모델과 현재 선택 모델이 다릅니다. 현재 모델을 유지합니다.',
+      `원본 모델(${sourceValue(originalModel)})과 현재 선택 모델이 다릅니다. 현재 모델을 유지합니다.`,
     );
   return plan;
 }
