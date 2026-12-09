@@ -34,6 +34,7 @@ module.exports = async ({ evaluate, projectId, imageId }) => {
       const options = { format, quality: 85, method: 4, lossless: true, compression: 6, keepMetadata: false };
       const filename = await value(`window.electron.imageConversion.convert(${JSON.stringify(output.token)}, ${JSON.stringify(source)}, ${JSON.stringify(options)})`);
       const bytes = fs.readFileSync(path.join(folder, filename));
+      // Decode the installed app's output independently with the checkout's sharp.
       const sharp = require('../../release/app/node_modules/sharp');
       const metadata = await sharp(bytes).metadata();
       assert.equal(metadata.format, format);

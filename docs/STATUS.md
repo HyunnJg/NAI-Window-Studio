@@ -4,9 +4,9 @@
 
 ## Ubuntu 설치 후보
 
-[#191](https://github.com/HyunnJg/SDStudio/issues/191)은 #200 병합본 `5e743ea`에서 Linux 패키징, 작업실의 MCP 연결, 설치본 검사를 변경했다. Ubuntu 24.04 amd64에 DEB를 설치한 뒤 Xfce/X11에서 GNOME 키링 저장·읽기, 표정 3개 × 2장 예약, 한 장 저장 후 중단, 선별 확인과 연결 해제를 통과했다. 같은 앱에서 프로젝트를 백업·복원하고 선별 컷을 PNG와 WebP로 내보내 각각 디코딩했다. 실계정 호출은 0회다. [설치본 검사](https://github.com/HyunnJg/SDStudio/actions/runs/48334921234/job/148413193925)
+[#191](https://github.com/HyunnJg/SDStudio/issues/191)은 #200 병합본 `5e743ea`에서 Linux 패키징, 작업실의 MCP 연결, 설치본 검사를 변경했다. Ubuntu 24.04 amd64에 DEB를 설치한 뒤 Xfce/X11에서 GNOME 키링 저장·읽기, 표정 3개 × 2장 예약, 한 장 저장 후 중단, 선별 확인과 연결 해제를 통과했다. 같은 앱의 IPC를 통해 프로젝트를 백업·복원하고 선별 컷을 PNG와 WebP로 내보내 각각 디코딩했다. 실계정 호출은 0회다. [설치본 검사](https://github.com/HyunnJg/SDStudio/actions/runs/48336215945/job/148417882684)
 
-이후 설치한 메뉴 항목의 첫 실행·창 닫기도 회귀 검사에 포함했다. 설치 후보는 [PR #202](https://github.com/HyunnJg/SDStudio/pull/202)에서 검토한다. 확인 범위와 Wayland·다른 배포판 등 미검증 환경은 [Linux 설치 안내](LINUX.md)에 기록했다.
+메뉴에서 연 첫 창을 닫은 뒤 프로세스 종료까지 검사한다. Linux MCP 소켓은 사용자 전용 디렉터리에 두며 재시작 시 해당 프로필의 잔류 소켓을 정리한다. 최종 커밋의 검사 결과는 PR의 Checks에서 확인할 수 있다. 설치 후보는 [PR #202](https://github.com/HyunnJg/SDStudio/pull/202)에서 검토한다. 확인 범위와 Wayland·다른 배포판 등 미검증 환경은 [Linux 설치 안내](LINUX.md)에 기록했다.
 
 ## 결과의 생성 정보와 PNG 가져오기
 

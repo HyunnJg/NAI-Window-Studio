@@ -320,6 +320,7 @@
       "uninstallerIcon": "assets/icon.ico"
     },
     "linux": {
+      "syncDesktopName": true,
       "target": [
         "AppImage"
       ],
