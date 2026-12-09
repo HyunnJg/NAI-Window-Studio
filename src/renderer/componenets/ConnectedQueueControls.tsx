@@ -73,6 +73,8 @@ export default function ConnectedQueueControls({
   const unsent = queue && !running
     ? queue.items.filter((item) => item.status === 'pending').length
     : 0;
+  const count = Number(repeats);
+  const total = Number.isInteger(count) && count > 0 ? selected.length * count : 0;
   const pendingLabel = reviewing ? '확인 대기' : labels.pending;
   let status = queue?.stopped ? '중지' : '준비';
   if (running) status = '실행 중';
@@ -187,6 +189,29 @@ export default function ConnectedQueueControls({
               </label>
             ))}
           </div>
+          <label htmlFor="live-repeats">
+            선택한 씬당 장수
+            <input
+              id="live-repeats"
+              type="number"
+              min="1"
+              max="60"
+              value={repeats}
+              onChange={(event) => onRepeats(event.target.value)}
+            />
+          </label>
+
+          <button
+            type="button"
+            data-testid="prepare-live-queue"
+            aria-describedby={offline ? 'offline-queue-hint' : undefined}
+            disabled={!canPrepare || !total || total > 60}
+            onClick={onPrepare}
+          >
+            선택한 씬 {total > 0 && `${total}장 `}예약 검토
+          </button>
+          {offline && <p id="offline-queue-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
+          {total > 60 && <p role="status">한 번에 60장까지 예약할 수 있습니다.</p>}
           <label htmlFor="live-interval">
             요청 간격 (초)
             <input
@@ -202,28 +227,6 @@ export default function ConnectedQueueControls({
           {intervalText.trim() && [0, 1, 2].includes(Number(intervalText)) && (
             <small>짧은 간격에서는 요청 제한에 걸릴 수 있습니다.</small>
           )}
-          <label htmlFor="live-repeats">
-            선택 씬마다 반복
-            <input
-              id="live-repeats"
-              type="number"
-              min="1"
-              max="60"
-              value={repeats}
-              onChange={(event) => onRepeats(event.target.value)}
-            />
-          </label>
-
-          <button
-            type="button"
-            data-testid="prepare-live-queue"
-            aria-describedby={offline ? 'offline-queue-hint' : undefined}
-            disabled={!canPrepare || !selected.length}
-            onClick={onPrepare}
-          >
-            선택한 씬 반복 생성
-          </button>
-          {offline && <p id="offline-queue-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
           <button
             type="button"
             data-testid="resume-live-queue"
