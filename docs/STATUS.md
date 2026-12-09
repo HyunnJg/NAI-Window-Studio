@@ -4,6 +4,8 @@
 
 ## Apple Silicon 설치 후보
 
+[#200](https://github.com/HyunnJg/SDStudio/pull/200)은 결과 정보 표시와 전송 시간 제한 검사를 보완한 뒤 Windows·Linux, Windows 새 설치·덮어 설치 검사를 통과해 `5e743ea`로 병합했다.
+
 [#190](https://github.com/HyunnJg/SDStudio/issues/190)은 #200의 `f7ae20d`에서 시작했다. macOS 15 arm64용 ZIP 패키징과 동봉 MCP의 로컬 연결을 추가했다. 설치한 앱에서 합성 자격증명 저장, 표정 3개 × 2장 예약, 한 장 저장 후 중단, 선별한 컷의 백업 복원과 PNG·WebP 내보내기를 검사한다. Finder에서 받은 파일의 첫 실행, Intel Mac과 다른 macOS 버전은 후속 확인 대상으로 남긴다. [설치와 검증 범위](MACOS.md)
 
 ## 결과의 생성 정보와 PNG 가져오기

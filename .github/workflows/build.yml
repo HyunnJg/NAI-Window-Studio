@@ -10,6 +10,13 @@ on:
         description: Run only the Apple Silicon installed-app check
         type: boolean
         default: false
+      mac_runner:
+        description: Apple Silicon runner for this manual check
+        type: choice
+        options:
+          - macos-15
+          - macos-26
+        default: macos-15
 
 permissions:
   contents: read
@@ -129,7 +136,7 @@ jobs:
         run: ./.erb/scripts/windows-released-update.ps1
 
   apple-silicon:
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac_runner || 'macos-15' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7.0.1
