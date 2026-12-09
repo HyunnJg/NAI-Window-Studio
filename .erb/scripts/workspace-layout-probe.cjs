@@ -22,7 +22,7 @@ exports.checkEditor = async ({
     "document.querySelector('#live-negative').value",
   );
   await evaluate(
-    "[...document.querySelectorAll('.connected-prompt-tabs button')].find(b=>b.textContent==='부정 프롬프트').click()",
+    "document.querySelector('button[aria-controls=live-negative]').click()",
   );
   assert.equal(
     await evaluate(

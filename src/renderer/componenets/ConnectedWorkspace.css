@@ -604,6 +604,7 @@
 .connected-characters > p {
   margin-bottom: 12px;
 }
+.connected-scene-prompts,
 .connected-character {
   display: flex;
   flex-direction: column;
@@ -614,6 +615,7 @@
   background: var(--pw-input);
   min-width: 0;
 }
+.connected-scene-prompts h3 { font-size: 13px; margin: 0; }
 .connected-character header {
   display: flex;
   flex-wrap: wrap;
@@ -622,6 +624,8 @@
   gap: 8px;
 }
 .connected-character header label {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -632,14 +636,6 @@
 }
 .connected-character-actions button {
   padding: 5px 8px;
-}
-.connected-character > label,
-.connected-character-negative summary {
-  color: var(--pw-muted);
-  font-size: 11px;
-}
-.connected-character-negative .prompt-field-input {
-  margin-top: 8px;
 }
 .connected-character-muted {
   color: var(--pw-muted);
