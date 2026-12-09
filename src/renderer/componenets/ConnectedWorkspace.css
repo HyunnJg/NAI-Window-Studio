@@ -919,8 +919,9 @@
 .connected-queue-items { max-height:132px; overflow-y:auto; }
 .prompt-weight-preview { white-space:pre-wrap; overflow-wrap:anywhere; padding:6px; }
 .prompt-field-input { position: relative; min-width: 0; }
-.prompt-field-input textarea,
+.connected-input .prompt-field-input textarea,
 .prompt-inline-weights {
+  padding: 10px;
   font: inherit;
   line-height: 1.65;
   scrollbar-gutter: stable;
@@ -936,10 +937,9 @@
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: 5px;
-  padding: 10px;
   color: transparent;
 }
-.prompt-unclosed { text-decoration: underline wavy var(--pw-accent); }
+.prompt-unmatched { text-decoration: underline wavy var(--pw-accent); }
 .prompt-weight-preview mark { color:var(--pw-text); background:var(--pw-panel); border-bottom:2px solid var(--pw-accent); }
 .connected-workspace [role="listbox"] [aria-selected="true"] { outline:2px solid var(--pw-accent); outline-offset:-2px; }
 .wildcard-shots { padding:12px; }

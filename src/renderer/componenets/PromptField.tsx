@@ -164,16 +164,16 @@ export default function PromptField({
               close();
           }}
         />
-        {audit?.spans.some((s) => s.weight !== 1 || s.unclosed) && (
+        {audit?.spans.some((s) => s.weight !== 1 || s.unmatched) && (
           <div
             ref={highlights}
             className="prompt-inline-weights"
             aria-hidden="true"
           >
             {audit.spans.map((s) => {
-              if (s.unclosed)
+              if (s.unmatched)
                 return (
-                  <span key={s.start} className="prompt-unclosed">
+                  <span key={s.start} className="prompt-unmatched">
                     {s.text}
                   </span>
                 );

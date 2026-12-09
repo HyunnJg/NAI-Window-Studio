@@ -451,7 +451,7 @@ app.on('web-contents-created', (_event, contents) => {
         })()`));
         await click('.connected-prompt-tabs button:last-child');
         await fill('#live-negative', '{hat');
-        assert.equal(await evaluate("document.querySelector('#live-negative + div .prompt-unclosed').textContent"), '{');
+        assert.equal(await evaluate("document.querySelector('#live-negative + div .prompt-unmatched').textContent"), '{');
         await fill('#live-negative', '');
         await click('.connected-prompt-tabs button:first-child');
         await fill('#live-prompt', '1.3::bl::, smile');

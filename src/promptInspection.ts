@@ -22,7 +22,7 @@ interface WeightSpan {
   start: number;
   text: string;
   weight: number;
-  unclosed?: boolean;
+  unmatched?: boolean;
 }
 
 export function inspectWeights(text: string, model: ModelId) {
@@ -76,7 +76,7 @@ export function inspectWeights(text: string, model: ModelId) {
       tokens.lastIndex += 2;
     }
     add(at);
-    const delimiter = { start: at, text: token, weight: 1 };
+    const delimiter: WeightSpan = { start: at, text: token, weight: 1 };
     spans.push(delimiter);
     end = at + token.length;
     if (token.endsWith('::')) {
@@ -100,15 +100,17 @@ export function inspectWeights(text: string, model: ModelId) {
       depth += token === '{' || token === ']' ? 1 : -1;
       if (token === '{' || token === '[') opens.push(delimiter);
       else if (opens.at(-1)?.text === (token === '}' ? '{' : '[')) opens.pop();
-      else
+      else {
+        delimiter.unmatched = true;
         notes.push(
           at + 1 + '번째 문자 · 여닫는 괄호의 종류와 위치를 확인하세요.',
         );
+      }
     }
   }
   add(text.length);
   if (numericOpener) opens.push(numericOpener);
-  for (const opener of opens) opener.unclosed = true;
-  if (opens.length || depth) notes.push('강조 범위가 입력 끝까지 이어집니다.');
+  for (const opener of opens) opener.unmatched = true;
+  if (opens.length) notes.push('강조 범위가 입력 끝까지 이어집니다.');
   return { spans, notes };
 }

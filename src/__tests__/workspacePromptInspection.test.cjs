@@ -57,10 +57,13 @@ test('inline emphasis identifies the remaining open delimiters without changing 
   const spans = inspectWeights(text, model).spans;
   assert.deepEqual(spans.filter(s => s.weight !== 1).map(s => s.text), ['red coat, gold trim']);
   assert.equal(spans.map(s => s.text).join(''), text);
-  const open = text => inspectWeights(text, model).spans.filter(s => s.unclosed).map(s => s.text);
+  const open = text => inspectWeights(text, model).spans.filter(s => s.unmatched).map(s => s.text);
   assert.deepEqual(open('1.3::{{a} [b'), ['1.3::', '{', '[']);
   assert.deepEqual(open('1.3::{{a ::, smile'), []);
   assert.deepEqual(open('1::tag'), ['1::']);
+  assert.deepEqual(open('{a}}'), ['}']);
+  assert.deepEqual(open('[a}'), ['[', '}']);
+  assert.doesNotMatch(inspectWeights('{a}}', model).notes.join(), /입력 끝/);
   assert.deepEqual(open('{red|blue}, <outfit.a>, ||{a||'), []);
 });
 
