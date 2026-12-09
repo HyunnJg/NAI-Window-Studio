@@ -19,6 +19,7 @@ export interface WorkspaceCharacter {
 }
 
 export interface WorkspaceDraft extends ReferenceSlots {
+  sampling?: import('../../workspaceSampling').Sampling;
   pieces?: import('../../workspacePromptPieces').PromptPiece[];
   model?: import('../../workspaceCatalog').ModelId;
   img2img?: WorkspaceVariation;

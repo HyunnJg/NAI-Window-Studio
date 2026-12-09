@@ -191,7 +191,7 @@ test('selected fields alone replace the draft, keep seed0, make fresh character 
     ],
   );
   assert.ok(plan.notices.some((n) => n.includes('좌표')));
-  assert.ok(plan.notices.some((n) => n.includes('rescale')));
+  assert.equal(all.sampling.cfgRescale, 0.2);
 });
 test('mismatched or too many character captions cannot silently replace existing characters', async () => {
   const d = createConnectedWorkspaceState().draft,
@@ -220,12 +220,17 @@ test('unsupported sizes/settings and image references are described; model does 
     height: 1025,
     steps: 999,
     scale: 999,
+    cfg_rescale: 1.1,
+    sampler: 'unknown',
+    noise_schedule: 'unknown',
     strength: 0.5,
     model: 'unsupported-model',
     seed: -1,
   });
   const plan = planMetadataImport(m, d);
   assert.deepEqual(plan.settings, {});
+  for (const name of ['샘플러', '스케줄', 'CFG Rescale'])
+    assert.ok(plan.notices.some(notice => notice.includes(name)));
   assert.equal(plan.seed, undefined);
   const next = applyMetadataImport(d, plan, ['settings', 'seed']);
   assert.deepEqual(next, d);
@@ -313,6 +318,33 @@ test('settings-only import preserves both preset choices and unselected captions
     'seedMode',
   ])
     assert.equal(next[field], draft[field]);
+});
+
+test('sampling import keeps compatible fields and warns for each restricted field before apply', () => {
+  const draft = createConnectedWorkspaceState().draft;
+  const metadata = { source: 'text', comment: { sampler: 'k_euler', noise_schedule: 'native', cfg_rescale: 0.45 } };
+  const plan = planMetadataImport(metadata, draft);
+  assert.equal(plan.notices.filter(n => n.includes('스케줄')).length, 1);
+  const next = applyMetadataImport(draft, plan, ['settings']);
+  assert.deepEqual(next.sampling, { sampler: 'k_euler', noiseSchedule: 'karras', cfgRescale: 0.45 });
+  const medium = { ...next, model: 'nai-diffusion-5-full-medium' };
+  const restricted = planMetadataImport(metadata, medium);
+  assert.deepEqual(applyMetadataImport(medium, restricted, ['settings']).sampling, next.sampling);
+  const scene = createConnectedWorkspaceState().scenes[0];
+  const bound = bindBasicGeneration({ ...scene, draft: medium }, () => 42);
+  const { sampler, noise_schedule, cfg_rescale } = bound.request.parameters;
+  assert.deepEqual([sampler, noise_schedule, cfg_rescale], ['k_euler_ancestral', 'karras', 0]);
+  assert.equal(bound.input.draft.sampling, undefined);
+  assert.equal(medium.sampling.cfgRescale, 0.45);
+  for (const name of ['샘플러', '스케줄', 'CFG Rescale'])
+    assert.ok(restricted.notices.some(n => n.includes(name)));
+  const v4 = { ...next, family: 'v4.5', model: 'nai-diffusion-4-5-full' };
+  assert.ok(planMetadataImport(metadata, v4).notices.some(n => n.includes('스케줄')));
+  const v3 = { ...v4, model: 'nai-diffusion-3' };
+  const native = applyMetadataImport(v3, planMetadataImport(metadata, v3), ['settings']);
+  assert.equal(native.sampling.noiseSchedule, 'native');
+  const reset = { source: 'text', comment: { sampler: 'k_euler_ancestral', noise_schedule: 'karras', cfg_rescale: 0 } };
+  assert.equal(applyMetadataImport(native, planMetadataImport(reset, native), ['settings']).sampling, undefined);
 });
 
 test('empty imported captions disable corresponding presets; unavailable captions leave them intact', async () => {

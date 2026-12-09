@@ -2,6 +2,7 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { randomUUID, randomInt, createHash } from 'crypto';
 import { isDeepStrictEqual } from 'util';
+import { effectiveSampling, isDefaultSampling } from '../../workspaceSampling';
 import {
   DEFAULT_QUEUE_INTERVAL,
   isQueueInterval,
@@ -273,6 +274,7 @@ export class WorkspaceGeneration {
   }
 
   private static imageSettings(scene: WorkspaceScene) {
+    const sampling = effectiveSampling(scene.draft);
     const v = scene.draft.img2img;
     const [first, ...additional] = sceneReferences(scene.draft).map(
       ({ id, uploadHash, role, strength, preferSameOutfit }) => ({
@@ -284,6 +286,7 @@ export class WorkspaceGeneration {
       }),
     );
     return {
+      ...(!isDefaultSampling(sampling) && { sampling }),
       ...(scene.draft.family === 'v5' && scene.draft.transparentBackground
         ? { transparentBackground: true as const }
         : {}),

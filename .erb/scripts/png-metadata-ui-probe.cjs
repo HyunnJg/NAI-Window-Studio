@@ -45,7 +45,7 @@ module.exports = async ({ contents, evaluate, click, until, checks }) => {
       await evaluate(
         "document.querySelector('[data-testid=metadata-dialog]').textContent",
       )
-    ).includes('rescale'),
+    ).includes('CFG Rescale 0.2'),
   );
   await click('[aria-label="메타데이터 창 닫기"]');
   assert.equal(
@@ -201,7 +201,7 @@ module.exports = async ({ contents, evaluate, click, until, checks }) => {
     'hat',
   );
   checks.push(
-    'real Chromium alpha LSB/gzip metadata imports ordered character texts/negative pairing;390px dialog fits; unsupported rescale stays an explicit notice',
+    'real Chromium alpha LSB/gzip metadata imports ordered character texts/negative pairing; 390px dialog fits; the supported rescale is previewed',
   );
   await open({ ...fixture(), bytes: Buffer.from('not a PNG') });
   await until(() =>

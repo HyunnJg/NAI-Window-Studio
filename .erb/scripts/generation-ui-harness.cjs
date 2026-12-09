@@ -135,6 +135,14 @@ const server = http.createServer(async (request, response) => {
       .update(body)
       .digest('hex');
   const parsed = JSON.parse(body);
+  if (phase === 'sampling') {
+    assert.equal(parsed.model, 'nai-diffusion-4-5-full');
+    assert.deepEqual([parsed.parameters.sampler, parsed.parameters.noise_schedule, parsed.parameters.cfg_rescale],
+      ['k_dpmpp_2m', 'exponential', 0.35]);
+    response.writeHead(200, { 'Content-Type': 'application/zip' });
+    response.end(await payload);
+    return;
+  }
   sentSteps.push(parsed.parameters.steps);
   if (phase === 'scope-start') {
     assert.equal(parsed.parameters.tag_hint_transparent_background, true);
@@ -379,7 +387,7 @@ app.on('web-contents-created', (_event, contents) => {
       await until(() => evaluate("!document.querySelector('[data-testid=nai-auth-dialog]')"));
       checks.push('new workspace opens and closes API settings from its toolbar');
       // Reused profiles can restore the scenes left by the previous phase.
-      if (!['reopen', 'offline', 'scope-open', 'recipe-reopen'].includes(phase))
+      if (!['reopen', 'offline', 'scope-open', 'recipe-reopen', 'sampling-reopen'].includes(phase))
         assert.deepEqual(await evaluate("[document.querySelector('#live-scene').length, document.querySelector('#live-prompt').value]"), [1, '']);
       if (['queue', 'queue-errors', 'mcp'].includes(phase)) {
         const seed = await evaluate(`window.electron.projects.create({
@@ -407,7 +415,48 @@ app.on('web-contents-created', (_event, contents) => {
       await evaluate("(()=>{window.__flowMessages=[];const node=document.querySelector('[data-testid=generation-status]');new MutationObserver(()=>{if(node.textContent.trim())window.__flowMessages.push(node.textContent.trim())}).observe(node,{childList:true,characterData:true,subtree:true})})()");
       if (process.env.SDSTUDIO_RUNTIME_REPORT && phase === 'create')
         await require('./runtime-ui-probe.cjs')(contents, profile);
-      if (phase === 'scope-start' || phase === 'scope-open') {
+      if (phase === 'sampling' || phase === 'sampling-reopen') {
+        const select = async (id, value) => {
+          await evaluate(`(()=>{const el=document.getElementById('${id}');el.value='${value}';el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+        };
+        const values = () => evaluate("['live-sampler','live-noise-schedule','live-cfg-rescale'].map(id=>document.getElementById(id).value)");
+        if (phase === 'sampling') {
+          assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token',false)")).ok);
+          await click('[data-testid=sampling-settings] summary');
+          await select('live-model', 'nai-diffusion-4-5-full');
+          await select('live-sampler', 'k_dpmpp_2m');
+          await select('live-noise-schedule', 'exponential');
+          await fill('#live-cfg-rescale', '0.35');
+          await select('live-model', 'nai-diffusion-5-full-medium');
+          assert.deepEqual(await values(), ['k_euler_ancestral','karras','0']);
+          assert.match(await evaluate("document.querySelector('[data-testid=sampling-override]').textContent"), /Euler Ancestral · Karras · CFG Rescale 0.*DPM\+\+ 2M · Exponential · CFG Rescale 0.35/);
+          assert.ok(await evaluate("['live-sampler','live-noise-schedule','live-cfg-rescale'].every(id=>document.getElementById(id).disabled)"));
+          await select('live-model', 'nai-diffusion-4-5-full');
+          assert.deepEqual(await values(), ['k_dpmpp_2m','exponential','0.35']);
+          assert.equal(await evaluate("document.querySelector('[data-testid=sampling-override]') === null"), true);
+          await click('[data-testid=prepare-generation]');
+          await until(() => evaluate("document.querySelector('[data-testid=generated-png]')?.naturalWidth===2"));
+          await until(() => evaluate("document.querySelector('[data-testid=select-all-queue-scenes]').matches(':enabled')"));
+          await click('[data-testid=select-all-queue-scenes]');
+          await fill('#live-interval','0');
+          await fill('#live-repeats','2');
+          await click('[data-testid=prepare-live-queue]');
+          await until(() => evaluate("document.querySelector('[data-testid=queue-confirm]')?.textContent.includes('DPM++ 2M · Exponential · CFG Rescale 0.35')"));
+          assert.equal(requests,1);
+          await click('[data-testid=send-live-queue]');
+          await until(async () => (await evaluate('window.electron.generation.queueStatus()')).value.queue?.items.every(i=>i.status==='done'));
+          assert.equal(requests,3);
+          checks.push('single and two queued loopback requests match the selected sampler, schedule and rescale');
+        } else {
+          await click('[data-testid=project-list]');
+          await until(() => evaluate("!!document.querySelector('[data-project-open]')"));
+          await click('[data-project-open]');
+          await until(() => evaluate("document.querySelector('#live-model').value==='nai-diffusion-4-5-full'"));
+          assert.deepEqual(await values(), ['k_dpmpp_2m','exponential','0.35']);
+          assert.equal(requests,0);
+          checks.push('a new process reopens the same advanced sampling settings');
+        }
+      } else if (phase === 'scope-start' || phase === 'scope-open') {
         await require('./shoot-scope-probe.cjs')({phase,evaluate,click,fill,until,checks,requests:()=>requests});
       } else if (phase === 'mcp') {
         await require('./studio-mcp-probe.cjs')({evaluate, click, until, checks});

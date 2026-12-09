@@ -2,6 +2,8 @@
 
 날짜: 2026-11-20
 
+[#187 고급 생성 설정](https://github.com/HyunnJg/SDStudio/issues/187)은 씬에 샘플러·노이즈 스케줄·CFG Rescale을 함께 저장한다. 설정이 없는 프로젝트는 기존 Euler Ancestral·Karras·0으로 열린다. 작업실은 공통 샘플러 6종을 제공하며 V3는 스케줄 4종, V4·V4.5는 Native를 제외한 3종, V5는 Karras를 사용한다. Medium에서 샘플러와 Rescale도 고정된다. 모델 전환 시 편집값은 씬에 보관하고, 생성 결과에는 해당 요청에 실제 사용한 값을 남긴다. PNG 가져오기는 현재 모델에 적용할 수 있는 항목을 미리 보여 주며 호환되지 않는 항목은 개별 안내한다. [공식 샘플러 설명](https://docs.novelai.net/en/image/sampling/) · [공식 Effort 제약](https://docs.novelai.net/en/image/effort/) · [모델별 스케줄 확인 자료](https://github.com/ststoryweaver/NAIWeaver/blob/master/docs/NOVELAI_V5_RESEARCH_AND_PLAN.md)
+
 [#185 예약할 씬 전체 선택](https://github.com/HyunnJg/SDStudio/issues/185)은 현재 프로젝트의 씬 목록 순서를 따르고 아직 촬영하지 않은 씬도 포함한다. 첫 촬영과 재촬영을 같은 목록에서 준비할 수 있고, 일부만 체크한 상태에서도 전체 선택과 전체 해제를 각각 한 번에 할 수 있다. 예약 검토와 실행은 기존 버튼에서 진행한다.
 
 [#184 프롬프트와 UC의 적용 대상](https://github.com/HyunnJg/SDStudio/issues/184)은 입력 카드의 제목으로 구분한다. 씬 전체와 각 캐릭터가 독립적으로 탭을 전환하고, UC가 있으면 접힌 탭에도 ‘입력됨’을 표시한다. 캐릭터 순서가 달라져도 같은 인물에 적용되도록 기존 캐릭터 ID로 입력을 편집한다.

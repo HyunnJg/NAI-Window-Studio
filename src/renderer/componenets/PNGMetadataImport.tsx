@@ -14,6 +14,7 @@ import type {
 
 import readImageMetadata from '../metadata/imageMetadata';
 import { imageFormat } from '../../workspaceReference';
+import { effectiveSampling, samplingLabel } from '../../workspaceSampling';
 
 const labels: Record<ImportField, string> = {
   prompt: '기본 프롬프트',
@@ -151,6 +152,8 @@ export default function PNGMetadataImport({
                     }
                   />
                   {labels[field]}
+                  {field === 'settings' && plan.settings.sampling &&
+                    ` · ${samplingLabel(effectiveSampling({ ...draft, sampling: plan.settings.sampling }))}`}
                   {field === 'characters' &&
                     ` · ${plan.characters!.length}명으로 대체`}
                 </label>
