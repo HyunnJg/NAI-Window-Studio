@@ -147,6 +147,27 @@ export default function ConnectedQueueControls({
       <div id="live-queue-details">
         <fieldset disabled={disabled}>
           <legend>예약할 씬</legend>
+          <div className="connected-queue-selection-actions">
+            <span role="status" data-testid="queue-selection-count">
+              {scenes.length}개 중 {selected.length}개 선택
+            </span>
+            <button
+              type="button"
+              data-testid="select-all-queue-scenes"
+              disabled={selected.length === scenes.length}
+              onClick={() => onSelection(scenes.map((scene) => scene.id))}
+            >
+              전체 선택
+            </button>
+            <button
+              type="button"
+              data-testid="clear-queue-selection"
+              disabled={selected.length === 0}
+              onClick={() => onSelection([])}
+            >
+              전체 해제
+            </button>
+          </div>
           <div className="connected-queue-selection">
             {scenes.map((scene) => (
               <label key={scene.id}>

@@ -560,6 +560,15 @@
 .connected-queue-selection {
   display: block;
 }
+.connected-queue-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.connected-queue-selection-actions > span {
+  margin-right: auto;
+}
 .connected-queue input[type='number'] {
   width: 65px;
   background: var(--pw-input);

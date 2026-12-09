@@ -76,11 +76,10 @@ module.exports = async ({
       ),
     );
     assert.match(await evaluate("document.querySelector('#live-scene').selectedOptions[0].textContent"), /슬픔 · 컷 \d+ · 시드 \d+/);
-    await until(() =>
-      evaluate(
-        "(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='선별 (2)');if(b)b.click();return !!b})()",
-      ),
-    );
+    const pickMode = '.gallery-primary-actions button[aria-pressed]';
+    await until(() => evaluate(`document.querySelector('${pickMode}')?.matches(':enabled')`));
+    assert.match(await evaluate(`document.querySelector('${pickMode}').textContent`), /\(2\)/);
+    await click(pickMode);
     await until(() =>
       evaluate(
         "document.querySelector('[data-testid=prepare-unpicked]')?.textContent.includes('1개')",
@@ -93,10 +92,31 @@ module.exports = async ({
     await until(() => evaluate("!!document.querySelector('[data-testid=queue-confirm] li')"));
     assert.ok(await evaluate("[...document.querySelectorAll('[data-testid=queue-confirm] li')].every(row=>row.textContent.includes('질투'))"));
     assert.ok(await evaluate("document.querySelector('[data-testid=queue-confirm]').textContent.includes('투명 배경')"));
-    await click('[data-testid=queue-confirm] button:last-of-type');
+    await click('[data-testid=queue-confirm] > button:last-of-type');
+    await until(() => evaluate("!document.querySelector('[data-testid=queue-confirm]')"));
     assert.equal(requests(), 0);
     checks.push(
       'new process offers only the one missing scene without reselecting or sending',
     );
+    const project = await evaluate(`(async () => {
+      const api = window.electron.projects;
+      const { id } = (await api.list()).value[0];
+      return (await api.open(id)).value.project;
+    })()`);
+    const sceneIds = project.scenes.map(scene => scene.id);
+    const shotSceneIds = new Set(project.images.map(image => image.sceneId));
+    assert.ok(sceneIds.some(id => shotSceneIds.has(id)) && sceneIds.some(id => !shotSceneIds.has(id)));
+    await click('[data-testid=select-all-queue-scenes]');
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-queue-scene]:checked')].map(input => input.dataset.queueScene)"), sceneIds);
+    await fill('#live-repeats', '2');
+    await click('[data-testid=prepare-live-queue]');
+    await until(() => evaluate("!!document.querySelector('[data-testid=queue-confirm] li')"));
+    const reviewed = (await evaluate('window.electron.generation.queueStatus()')).value.queue;
+    assert.deepEqual(reviewed.items.map(item => item.sceneId), [...sceneIds, ...sceneIds]);
+    assert.equal(await evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length"), sceneIds.length * 2);
+    await click('[data-testid=queue-confirm] > button:last-of-type');
+    await until(() => evaluate("!document.querySelector('[data-testid=queue-confirm]')"));
+    assert.equal(requests(), 0);
+    checks.push('bulk selection includes photographed and unshot scenes in project order; reviewing two repeats sends no requests');
   }
 };
