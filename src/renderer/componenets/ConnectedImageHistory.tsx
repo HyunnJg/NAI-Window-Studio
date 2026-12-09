@@ -1,7 +1,7 @@
 /* eslint react/require-default-props: ["error", {"functions": "defaultArguments"}] */
 /* eslint no-void: off -- Local image loading effects handle fixed UI failures. */
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import QuickDelete from './QuickDelete';
 import { ResultNameRule, useNameRule } from './ResultNameRule';
@@ -153,6 +153,7 @@ interface Props {
   onDraft?: (draft: SceneRecipe) => void;
   client: GenerationClient;
   canvasHost?: HTMLDivElement | null;
+  reviewControls?: RefObject<HTMLDivElement>;
   canvasReady?: boolean;
   projectId: string | undefined;
   images: ProjectImage[];
@@ -187,6 +188,7 @@ export default function ConnectedImageHistory({
   selectedURL,
   onSelect,
   canvasHost = null,
+  reviewControls,
   canvasReady = false,
   projects = undefined,
   revision = undefined,
@@ -402,7 +404,6 @@ export default function ConnectedImageHistory({
   );
   const showPickControls =
     images.length > 0 || (projectId && queueSceneIds.length > 0);
-  const reviewControls = useRef<HTMLDivElement>(null);
   const canPick =
     position >= 0 &&
     canvasReady &&
@@ -413,13 +414,13 @@ export default function ConnectedImageHistory({
   const move = (offset: number) => {
     const image = visible[position + offset];
     if (image) {
-      reviewControls.current?.focus({ preventScroll: true });
+      reviewControls?.current?.focus({ preventScroll: true });
       onSelect(image.id);
     }
   };
   const toggleCurrent = () => {
     if (!selected || !canPick) return;
-    reviewControls.current?.focus({ preventScroll: true });
+    reviewControls?.current?.focus({ preventScroll: true });
     onSelect(selected);
     void changePicks([selected], !picks?.has(selected));
   };
@@ -711,7 +712,7 @@ export default function ConnectedImageHistory({
                     } else {
                       onSelect(image.id);
                       if (pointer)
-                        reviewControls.current?.focus({ preventScroll: true });
+                        reviewControls?.current?.focus({ preventScroll: true });
                     }
                   }}
                   actionLabel={actionLabel}

@@ -1053,10 +1053,11 @@ app.on('web-contents-created', (_event, contents) => {
         await until(() => evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('다음 생성')"));
         // Inspect an earlier result while the remaining requests are running.
         assert.equal(await evaluate("document.querySelector('.workspace-results-tray').open"), true);
-        await until(() => evaluate("document.querySelectorAll('[data-image-id]').length >= 2"));
-        const inspectedId = await evaluate("Array.from(document.querySelectorAll('.connected-history [data-image-id]')).at(-1).dataset.imageId");
+        await until(() => evaluate("document.querySelectorAll('[data-queue-image]').length >= 2"));
+        const inspectedId = await evaluate("document.querySelectorAll('[data-queue-image]')[1].dataset.queueImage");
+        const editingScene = await evaluate("document.querySelector('#live-scene').value");
         const atPin = await evaluate(`(() => {
-          document.querySelector('[data-image-id="${inspectedId}"]').dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+          document.querySelector('[data-queue-image="${inspectedId}"]').click();
           return document.querySelectorAll('[data-image-id]').length;
         })()`);
         assert.ok(requests < 6);
@@ -1081,6 +1082,13 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(saved.images.length, 6);
         const inspected = `[data-image-id="${inspectedId}"]`;
         await until(() => evaluate("document.querySelectorAll('[data-image-id]').length === 6"));
+        assert.ok(await evaluate("document.activeElement.matches('.canvas-review-controls')"));
+        assert.equal(await evaluate("document.querySelector('#live-scene').value"), editingScene);
+        assert.notEqual(saved.images.find(image => image.id === inspectedId).sceneId, editingScene);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('.connected-queue-items button')].map(b => b.textContent.trim())"),
+          ['Shot 1', 'Shot 2', 'Shot 3', 'Shot 1', 'Shot 2', 'Shot 3']);
+        const repeatName = await evaluate("document.querySelectorAll('[data-queue-image]')[4].getAttribute('aria-label')");
+        assert.ok(repeatName.includes('Shot 2 · 2회') && repeatName.includes(String(saved.images[4].seed)));
         assert.equal(await evaluate(`document.querySelector('${inspected}').getAttribute('aria-pressed')`), 'true');
         assert.equal(
           await evaluate("document.querySelector('[data-testid=follow-latest-result]').textContent.trim()"),
@@ -1207,11 +1215,14 @@ app.on('web-contents-created', (_event, contents) => {
         const window = BrowserWindow.fromWebContents(contents);
         window.setContentSize(1280, 800);
         await until(() => evaluate('innerWidth===1280'));
-        if (process.env.SDSTUDIO_GENERATION_SCREENSHOT)
+        if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
+          await evaluate("document.querySelector('.connected-queue-items').scrollIntoView({block:'nearest'})");
+          await pause();
           fs.writeFileSync(
             process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.desktop.png',
             (await contents.capturePage()).toPNG(),
           );
+        }
         assert.equal(await evaluate("!document.querySelector('#live-queue-details').hidden"), true);
         await until(() =>
           evaluate("!document.querySelector('#live-queue-details').hidden"),
