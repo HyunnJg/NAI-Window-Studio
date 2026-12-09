@@ -7,6 +7,7 @@ import {
   SAMPLERS,
   NOISE_SCHEDULES,
   samplingLimits,
+  samplingLabel,
   supportsSchedule,
   type Sampling,
 } from '../../workspaceSampling';
@@ -20,6 +21,12 @@ export default function SamplingControls({
 }) {
   const current = effectiveSampling(draft);
   const limits = samplingLimits(draft);
+  const saved = draft.sampling;
+  const showSaved =
+    saved &&
+    (saved.sampler !== current.sampler ||
+      saved.noiseSchedule !== current.noiseSchedule ||
+      saved.cfgRescale !== current.cfgRescale);
   function update(change: Partial<Sampling>) {
     const sampling = { ...(draft.sampling ?? DEFAULT_SAMPLING), ...change };
     patch({ sampling: isDefaultSampling(sampling) ? undefined : sampling });
@@ -80,12 +87,20 @@ export default function SamplingControls({
           value={current.cfgRescale}
           onChange={(e) => update({ cfgRescale: e.target.valueAsNumber })}
         />
-        {limits.fixedSchedule && (
-          <small>
-            {limits.fixedSampler
-              ? 'Medium에서는 Euler Ancestral · Karras · CFG Rescale 0으로 생성합니다.'
-              : 'V5의 노이즈 스케줄은 Karras로 고정됩니다.'}
+        {showSaved ? (
+          <small data-testid="sampling-override">
+            현재 모델로 생성 · {samplingLabel(current)}
+            <br />
+            씬에 저장된 선택 · {samplingLabel(saved)}
           </small>
+        ) : (
+          limits.fixedSchedule && (
+            <small>
+              {limits.fixedSampler
+                ? 'Medium에서는 Euler Ancestral · Karras · CFG Rescale 0으로 생성합니다.'
+                : 'V5의 노이즈 스케줄은 Karras로 고정됩니다.'}
+            </small>
+          )
         )}
       </div>
     </details>

@@ -429,9 +429,11 @@ app.on('web-contents-created', (_event, contents) => {
           await fill('#live-cfg-rescale', '0.35');
           await select('live-model', 'nai-diffusion-5-full-medium');
           assert.deepEqual(await values(), ['k_euler_ancestral','karras','0']);
+          assert.match(await evaluate("document.querySelector('[data-testid=sampling-override]').textContent"), /Euler Ancestral · Karras · CFG Rescale 0.*DPM\+\+ 2M · Exponential · CFG Rescale 0.35/);
           assert.ok(await evaluate("['live-sampler','live-noise-schedule','live-cfg-rescale'].every(id=>document.getElementById(id).disabled)"));
           await select('live-model', 'nai-diffusion-4-5-full');
           assert.deepEqual(await values(), ['k_dpmpp_2m','exponential','0.35']);
+          assert.equal(await evaluate("document.querySelector('[data-testid=sampling-override]') === null"), true);
           await click('[data-testid=prepare-generation]');
           await until(() => evaluate("document.querySelector('[data-testid=generated-png]')?.naturalWidth===2"));
           await until(() => evaluate("document.querySelector('[data-testid=select-all-queue-scenes]').matches(':enabled')"));
