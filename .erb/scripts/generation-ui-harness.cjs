@@ -1908,6 +1908,7 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(await evaluate("document.querySelector('[data-testid=result-use-metadata]').checkVisibility()"), false);
         await click('[data-testid=result-generation-info] summary');
         assert.ok(await evaluate("document.querySelector('[data-testid=result-generation-info]').innerText.includes('기본 프롬프트')"));
+        assert.ok(await evaluate("document.querySelector('[data-testid=result-generation-info]').innerText.includes('Euler Ancestral · Karras')"));
         await click('[data-testid=result-use-metadata]');
         await until(() => evaluate("document.querySelector('[data-testid=metadata-dialog]')?.open && !!document.querySelector('[data-testid=apply-metadata]')"));
         await click('[aria-label="메타데이터 창 닫기"]');

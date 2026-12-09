@@ -1,4 +1,5 @@
 import { draftSize, modelId, MODELS } from '../../workspaceCatalog';
+import { samplingLabel } from '../../workspaceSampling';
 import { resultLabel, type ProjectImage } from '../../workspaceProject';
 
 export default function ResultGenerationInfo({
@@ -41,11 +42,11 @@ export default function ResultGenerationInfo({
               {result.draft.guidance}
             </p>
             <p>
-              {result.sampler} · {result.noiseSchedule} · CFG Rescale{' '}
-              {result.draft.sampling?.cfgRescale ?? 0}
+              {samplingLabel({ sampler: result.sampler, noiseSchedule: result.noiseSchedule,
+                cfgRescale: result.draft.sampling?.cfgRescale ?? 0 })}
             </p>
             <dl>
-              <dt>기본 프롬프트</dt>
+              <dt>생성에 쓴 기본 프롬프트</dt>
               <dd>{result.draft.prompt || '(빈 값)'}</dd>
               <dt>부정 프롬프트</dt>
               <dd>{result.draft.negativePrompt || '(빈 값)'}</dd>
