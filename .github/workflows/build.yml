@@ -5,12 +5,18 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mac_only:
+        description: Run only the Apple Silicon installed-app check
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   desktop:
+    if: ${{ !inputs.mac_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -121,3 +127,43 @@ jobs:
       - name: Upgrade stable 3.1.18, reopen projects and recipes, and verify the installed MCP workflow
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1
+
+  apple-silicon:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Build native dependencies and workspace
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers
+          npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
+          npm ci --include=optional --no-audit --no-fund
+          npm run build
+      - name: Package the ad-hoc signed app and install the ZIP
+        run: |
+          npm exec -- electron-builder --mac dir --arm64 -c.mac.identity=- --publish never
+          app="NAI Window Studio.app"
+          archive="$RUNNER_TEMP/NAI-Window-Studio-mac-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "release/build/mac-arm64/$app" "$archive"
+          mkdir -p "$HOME/Applications"
+          test ! -e "$HOME/Applications/$app"
+          ditto -x -k "$archive" "$HOME/Applications"
+          codesign --verify --deep --strict "$HOME/Applications/$app"
+          cmp node_modules/electron/LICENSE "$HOME/Applications/$app/Contents/Resources/LICENSE.electron.txt"
+          cmp node_modules/electron/LICENSES.chromium.html "$HOME/Applications/$app/Contents/Resources/LICENSES.chromium.html"
+      - name: Check installed workspace, Keychain, backup, export and bundled MCP
+        run: npm run smoke:package -- "$HOME/Applications/NAI Window Studio.app" generation-mcp
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: macOS-arm64-candidate
+          path: ${{ runner.temp }}/NAI-Window-Studio-mac-arm64.zip
+          if-no-files-found: error
+          retention-days: 7

@@ -273,6 +273,10 @@
     "beforePack": ".erb/scripts/collect-bundle-notices.cjs",
     "afterSign": ".erb/scripts/notarize.js",
     "mac": {
+      "extraResources": [
+        { "from": "node_modules/electron/LICENSE", "to": "LICENSE.electron.txt" },
+        { "from": "node_modules/electron/LICENSES.chromium.html", "to": "LICENSES.chromium.html" }
+      ],
       "type": "distribution",
       "hardenedRuntime": true,
       "entitlements": "assets/entitlements.mac.plist",

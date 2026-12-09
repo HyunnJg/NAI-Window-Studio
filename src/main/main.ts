@@ -981,8 +981,9 @@ if (!gotTheLock) {
       );
       const trustedFrame = (event: Electron.IpcMainInvokeEvent) =>
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
-      if (process.platform === 'win32') clearStudioMcpSession(app.getPath('userData'));
-      const closeMcp = runtimeOptions.offline || process.platform !== 'win32' ? undefined : registerStudioMcp(ipcMain, app.getPath('userData'),
+      const supportsMcp = process.platform === 'win32' || process.platform === 'darwin';
+      if (supportsMcp) clearStudioMcpSession(app.getPath('userData'));
+      const closeMcp = runtimeOptions.offline || !supportsMcp ? undefined : registerStudioMcp(ipcMain, app.getPath('userData'),
         app.isPackaged ? path.join(process.resourcesPath, 'studio-mcp.cjs') : path.resolve('tools/studio-mcp.cjs'),
         () => mainWindow, trustedFrame);
       const offline = () => runtimeOptions.offline;

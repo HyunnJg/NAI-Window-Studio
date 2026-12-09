@@ -16,7 +16,7 @@ const generationTrashMode = process.argv[3] === 'generation-trash';
 const generationReferenceMode = process.argv[3] === 'generation-reference';
 const generationCharacterMode = process.argv[3] === 'generation-characters';
 const generationCases = new Map([
-  ['generation-mcp', { phase: 'mcp', requests: 1, checks: 3 }],
+  ['generation-mcp', { phase: 'mcp', requests: 1, checks: process.platform === 'darwin' ? 4 : 3 }],
   ['generation-wildcard', { phase: 'wildcard', requests: 2, checks: 3 }],
   ['generation', { phase: 'create', requests: 3, checks: 33 }],
   ['generation-empty', { phase: 'empty', requests: 3, checks: 5 }],
@@ -34,9 +34,10 @@ const authMode = process.argv[3] === 'auth';
 const mock = generationMode || authMode || process.argv[3] === 'real' ? '0' : '1';
 const headless = process.env.SDSTUDIO_SMOKE_HEADLESS === '1';
 const windowsGeneration = process.platform === 'win32' && generationMode;
-if (!windowsGeneration && (process.platform !== 'linux' || (!headless && !process.env.DISPLAY)))
-  throw Error('Requires a Linux display/headless session or a Windows generation scenario');
-const archive = path.join(directory, 'resources/app.asar');
+const macGeneration = process.platform === 'darwin' && generationMode;
+if (!macGeneration && !windowsGeneration && (process.platform !== 'linux' || (!headless && !process.env.DISPLAY)))
+  throw Error('Requires a Linux display/headless session or a Windows/macOS generation scenario');
+const archive = path.join(directory, macGeneration ? 'Contents/Resources' : 'resources', 'app.asar');
 const crypto = require('node:crypto');
 const archiveHash = () =>
   crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex');
@@ -52,7 +53,7 @@ const report = path.join(root, 'report.json');
 const childEnv = {
   ...process.env,
   XDG_CONFIG_HOME: original,
-  ...(windowsGeneration ? { SDSTUDIO_SMOKE_APP_DATA: original } : {}),
+  ...((windowsGeneration || macGeneration) ? { SDSTUDIO_SMOKE_APP_DATA: original } : {}),
   SDSTUDIO_USER_DATA_DIR: path.join(root, 'isolated'),
   SDSTUDIO_MOCK_BACKEND: mock,
   SDSTUDIO_OFFLINE: authMode || generationMode ? '0' : '1',
@@ -69,11 +70,14 @@ const childEnv = {
   SDSTUDIO_SMOKE_RESILIENCE: resilience,
 };
 if (authMode) delete childEnv.SDSTUDIO_USER_DATA_DIR;
+const binary = macGeneration ? path.join(directory, 'Contents/MacOS', require('node:child_process').execFileSync(
+  '/usr/libexec/PlistBuddy', ['-c', 'Print CFBundleExecutable', path.join(directory, 'Contents/Info.plist')],
+  { encoding: 'utf8' }).trim()) : path.join(directory, windowsGeneration ? build.win.executableName + '.exe' : build.executableName);
 const child = spawn(
-  path.join(directory, (windowsGeneration ? build.win.executableName + '.exe' : build.executableName)),
+  binary,
   [
     '--inspect-brk=127.0.0.1:0',
-    ...(!windowsGeneration ? [`--ozone-platform=${headless ? 'headless' : 'x11'}`] : []),
+    ...(process.platform === 'linux' ? [`--ozone-platform=${headless ? 'headless' : 'x11'}`] : []),
     ...(process.env.SDSTUDIO_SMOKE_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
     '--disable-gpu',
     ...(authMode ? ['--password-store=basic'] : []),

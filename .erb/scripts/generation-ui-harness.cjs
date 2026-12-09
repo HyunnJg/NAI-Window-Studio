@@ -2118,6 +2118,7 @@ app.on('web-contents-created', (_event, contents) => {
       app.once('will-quit', () =>
         finish(remote.length || errors.length ? 1 : 0),
       );
+      if (process.platform === 'darwin') BrowserWindow.fromWebContents(contents).once('closed', () => app.quit());
       BrowserWindow.fromWebContents(contents).close();
     } catch (error) {
       finish(1, error.stack);

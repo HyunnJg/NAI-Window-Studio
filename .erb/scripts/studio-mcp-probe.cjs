@@ -4,7 +4,12 @@ const { createInterface } = require('node:readline');
 const { once } = require('node:events');
 
 module.exports = async function verifyStudioMcp({ evaluate, click, until, checks }) {
-  assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token', false)")).ok);
+  const saved = await evaluate(`window.electron.naiAuth.setToken('synthetic-never-a-real-token', ${process.platform === 'darwin'})`);
+  assert.ok(saved.ok, saved.code);
+  if (process.platform === 'darwin') {
+    assert.equal(saved.status.storage, 'encrypted');
+    assert.ok((await evaluate('window.electron.naiAuth.check()')).status.locallyReadable);
+  }
   await click('[data-testid=open-api-settings]');
   await until(() => evaluate("!!document.querySelector('[data-testid=mcp-toggle]')"));
   await evaluate("document.querySelector('[data-testid=mcp-toggle]').closest('details').open=true");
@@ -17,7 +22,7 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
   assert.ok(await evaluate("window.__mcpCopy === document.querySelector('[aria-label=\"MCP 설정 JSON\"]').value"));
   await evaluate("navigator.clipboard.writeText=async()=>{throw Error('Unavailable')};true");
   await click('[data-testid=mcp-copy]');
-  await until(() => evaluate("document.querySelector('[data-testid=nai-auth-dialog]').textContent.includes('Ctrl+C')"));
+  await until(() => evaluate("document.querySelector('[data-testid=nai-auth-dialog]').textContent.includes('복사 메뉴')"));
   await evaluate("delete navigator.clipboard; delete window.__mcpCopy");
   await click('[data-testid=nai-auth-dialog] header button');
   const helper = spawn(config.command, config.args, { env: { ...process.env, ...config.env }, windowsHide: true });
@@ -80,5 +85,9 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     await call('workspace_status', {}, true);
     await click('[data-testid=nai-auth-dialog] header button');
     checks.push('installed stdio helper prepares six reviewed requests, starts once, stops after one saved PNG, reads the UI pick and disconnects');
+    if (process.platform === 'darwin') {
+      await require('./mac-workspace-probe.cjs')({ evaluate, projectId, imageId });
+      checks.push('Keychain-backed credential, restored original and pick, PNG and WebP exports verified');
+    }
   } finally { lines.close(); helper.stdin.end(); helper.kill(); }
 };
