@@ -68,7 +68,7 @@ jobs:
         run: |
           npm exec -- electron-builder --linux deb --x64 --prepackaged release/build/linux-unpacked --publish never
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ./release/build/*.deb xvfb xauth x11-utils xfce4-session xfwm4 gnome-keyring dbus-x11
+          sudo apt-get install -y --no-install-recommends ./release/build/*.deb xvfb xauth x11-utils wmctrl xfce4-session xfwm4 gnome-keyring dbus-x11
           installed="$(dirname "$(readlink -e /usr/bin/sdstudio-hyunnjg)")"
           test "$(dpkg-query -W -f='${Architecture}' sdstudio-hyunnjg)" = amd64
           npm run package:check-notices -- "$installed"

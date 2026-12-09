@@ -81,6 +81,8 @@ Windows 3.1.19에서는 **API 관리 → AI 도구 연결(MCP)**을 켜면 AI가
 
 ## 설치와 업데이트
 
+Ubuntu 24.04 x86-64용 설치 후보는 데비안 패키지(`.deb`)로 제공합니다. [Linux 설치와 검증 범위](docs/LINUX.md)
+
 나중에 3.1.16으로 되돌릴 수 있도록 업데이트 전에 **프로젝트 백업**을 만들어 두세요. 편집본 등 새 기능으로 v15 형식이 된 프로젝트는 3.1.16에서 열 수 없습니다. [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
 NAI Window Studio 정식 3.1.18 사용자는 같은 위치에 덮어 설치해 기존 프로젝트와 저장한 촬영 조합을 이어서 사용할 수 있습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.12-rc.6)
