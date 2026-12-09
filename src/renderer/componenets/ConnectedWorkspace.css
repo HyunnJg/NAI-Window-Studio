@@ -591,10 +591,20 @@
   line-height: 1.8;
 }
 .connected-queue-items li {
-  margin: 12px 0;
-}
-.connected-queue-items button {
   margin: 5px 0;
+}
+.connected-queue-items .queue-result-scene {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  color: var(--pw-accent);
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 .connected-characters {
   padding: 14px 0 4px;

@@ -269,6 +269,7 @@ export default function ConnectedWorkspace({
         ).length
       : 0;
   const [canvasHost, setCanvasHost] = useState<HTMLDivElement | null>(null);
+  const reviewControls = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<{
     projectId: string;
     id: string;
@@ -2292,6 +2293,7 @@ export default function ConnectedWorkspace({
                 images={images}
                 selected={selected}
                 canvasHost={canvasHost}
+                reviewControls={reviewControls}
                 canvasReady={!!imageURL && decodedURL === imageURL}
                 selectedURL={imageURL}
                 onSelect={showResult}
@@ -2406,7 +2408,10 @@ export default function ConnectedWorkspace({
               conflict={conflict}
               onExclude={excludeConflict}
               hasResult={(id) => images.some((image) => image.id === id)}
-              onResult={showResult}
+              onResult={(id) => {
+                flushSync(() => showResult(id));
+                reviewControls.current?.focus({ preventScroll: true });
+              }}
             />
             <WildcardShots
               key={state.selectedSceneId}

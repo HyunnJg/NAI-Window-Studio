@@ -7,6 +7,31 @@ const {
   requiresAnlasWarning,
   ANLAS_STEP_WARNING,
 } = require('../renderer/generation/generationPresentation');
+
+test('queue scene names open their exact visible result, including repeated names; missing or pending results are plain text', (t) => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const Queue = require('../renderer/componenets/ConnectedQueueControls').default;
+  const opened = [];
+  const items = ['first', 'second', 'trashed', 'pending'].map((id, i) => ({
+    id, sceneName: '같은 씬', repeat: i + 1, seed: 0,
+    status: id === 'pending' ? 'pending' : 'done', imageId: id,
+  }));
+  let view;
+  act(() => {
+    view = create(React.createElement(Queue, {
+      scenes: [], selected: [], intervalText: '10', repeats: '1',
+      queue: { items }, hasResult: id => id !== 'trashed', onResult: id => opened.push(id),
+    }));
+  });
+  t.after(() => act(() => view.unmount()));
+  const links = view.root.findAll(node => node.type === 'button' && node.props['data-queue-image']);
+  assert.deepEqual(links.map(node => node.children.join('')), ['같은 씬', '같은 씬']);
+  assert.match(links[1].props['aria-label'], /같은 씬 · 2회 · 시드 0/);
+  act(() => links[1].props.onClick());
+  assert.deepEqual(opened, ['second']);
+});
+
 test('requeue keeps selected scene order, counting only visible picked results', () => {
   const images = [
     { id: 'first', sceneId: 'a' },

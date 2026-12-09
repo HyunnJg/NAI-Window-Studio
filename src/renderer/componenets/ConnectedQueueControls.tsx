@@ -235,22 +235,29 @@ export default function ConnectedQueueControls({
         </fieldset>
         {queue && (
           <ol className="connected-queue-items">
-            {queue.items.map((item) => (
-              <li key={item.id} data-queue-status={item.status}>
-                <span>
-                  {item.sceneName} · {queueItemLabel(item)} · 시드 {item.seed} ·{' '}
+            {queue.items.map((item) => {
+              const imageId = item.imageId;
+              return (
+                <li key={item.id} data-queue-status={item.status}>
+                  {item.status === 'done' && imageId && hasResult(imageId) ? (
+                    <button
+                      type="button"
+                      className="queue-result-scene"
+                      data-queue-image={imageId}
+                      aria-label={`${item.sceneName} · ${queueItemLabel(item)} · 시드 ${item.seed} 결과 보기`}
+                      onClick={() => onResult(imageId)}
+                    >
+                      {item.sceneName}
+                    </button>
+                  ) : item.sceneName}
+                  {' · '}{queueItemLabel(item)} · 시드 {item.seed} ·{' '}
                   {item.status === 'pending' ? pendingLabel : labels[item.status]}
-                </span>
-                {item.imageId && hasResult(item.imageId) && (
-                  <button type="button" onClick={() => onResult(item.imageId!)}>
-                    결과 열기
-                  </button>
-                )}
-                {item.error?.mayHaveReachedServer && (
-                  <span>서버 처리·사용량 소모 가능</span>
-                )}
-              </li>
-            ))}
+                  {item.error?.mayHaveReachedServer && (
+                    <span>서버 처리·사용량 소모 가능</span>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>
