@@ -74,6 +74,7 @@ import type { MaskImages } from './WorkspaceMaskEditor';
 import WorkspaceImageChoice from './WorkspaceImageChoice';
 import DirectorTools from './DirectorTools';
 import PromptField from './PromptField';
+import PromptScopeTabs, { type PromptTab } from './PromptScopeTabs';
 import { resultLabel } from '../../workspaceProject';
 import ImageConverter from './ImageConverter';
 import WorkspaceResultTrash from './WorkspaceResultTrash';
@@ -386,7 +387,7 @@ export default function ConnectedWorkspace({
     setImageChoice(undefined);
     setLibraryRequest(undefined);
   }, [view.id, state.selectedSceneId, state.draft.family]);
-  const [promptTab, setPromptTab] = useState<'prompt' | 'negative'>('prompt');
+  const [promptTab, setPromptTab] = useState<PromptTab>('prompt');
   const [vibeOpen, setVibeOpen] = useState(false);
   const [conversionIds, setConversionIds] = useState<string[] | null>(null);
   const [converterBusy, setConverterBusy] = useState(false);
@@ -1617,105 +1618,91 @@ export default function ConnectedWorkspace({
                   가져오기 되돌리기
                 </button>
               )}
-              <div className="connected-metadata-entry">
-                {quickPresetSelect('main')}
-                <button
-                  type="button"
-                  disabled={locked}
-                  data-testid="main-preset"
-                  onClick={() => setLibraryRequest({ kind: 'main' })}
-                >
-                  메인 프리셋{' '}
-                  {
-                    presets.filter((p) => !p.deleted && p.kind === 'main')
-                      .length
-                  }
-                </button>
-              </div>
-              {mainLabel && (
-                <div
-                  className="preset-current"
-                  data-testid="applied-main-preset"
-                >
-                  <span>메인 · {mainLabel}</span>
-                  {mainModified && <small>수정됨</small>}
-                </div>
-              )}
-              <div
-                className="connected-prompt-tabs"
-                role="group"
-                aria-label="기본 프롬프트 선택"
-              >
-                <button
-                  type="button"
-                  aria-pressed={promptTab === 'prompt'}
-                  onClick={() => setPromptTab('prompt')}
-                >
-                  기본 프롬프트
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={promptTab === 'negative'}
-                  onClick={() => setPromptTab('negative')}
-                >
-                  부정 프롬프트
-                </button>
-              </div>
-              <label className="connected-sr-only" htmlFor="live-prompt">
-                기본 프롬프트
-              </label>
-              <PromptField model={modelId(state.draft)}
-                id="live-prompt"
-                placeholder="프롬프트 (선택 사항)"
-                data-testid="live-prompt"
-                rows={11}
-                hidden={promptTab !== 'prompt'}
-                value={state.draft.prompt}
-                onChange={(e) => patch({ prompt: e.target.value })}
-              />
-              {state.draft.family === 'v5' && promptTab === 'prompt' && (
-                <label>
-                  <input
-                    type="checkbox"
-                    data-testid="transparent-background"
-                    checked={!!state.draft.transparentBackground}
-                    onChange={(e) =>
-                      patch({
-                        transparentBackground: e.target.checked || undefined,
-                      })
+              <section className="connected-scene-prompts" aria-labelledby="scene-input-heading">
+                <h3 id="scene-input-heading">씬 전체</h3>
+                <div className="connected-metadata-entry">
+                  {quickPresetSelect('main')}
+                  <button
+                    type="button"
+                    disabled={locked}
+                    data-testid="main-preset"
+                    onClick={() => setLibraryRequest({ kind: 'main' })}
+                  >
+                    메인 프리셋{' '}
+                    {
+                      presets.filter((p) => !p.deleted && p.kind === 'main')
+                        .length
                     }
-                  />
-                  투명 배경
+                  </button>
+                </div>
+                {mainLabel && (
+                  <div
+                    className="preset-current"
+                    data-testid="applied-main-preset"
+                  >
+                    <span>메인 · {mainLabel}</span>
+                    {mainModified && <small>수정됨</small>}
+                  </div>
+                )}
+                <PromptScopeTabs scope="씬 전체" active={promptTab} onChange={setPromptTab}
+                  promptId="live-prompt" negativeId="live-negative"
+                  hasNegative={!!state.draft.negativePrompt.trim()} />
+                <label className="connected-sr-only" htmlFor="live-prompt">
+                  씬 전체 프롬프트
                 </label>
-              )}
-              {state.draft.family === 'v5' &&
-                state.draft.transparentBackground &&
-                (transparentBackgroundTags(state.draft.prompt).suppressed ||
-                  transparentBackgroundTags(state.draft.negativePrompt)
-                    .present) && (
-                  <small role="status">
-                    투명 배경 태그가 기본 입력에서 억제되거나 부정 프롬프트에
-                    들어 있습니다. 원하는 효과에 맞게 입력을 확인하세요.
-                  </small>
+                <PromptField model={modelId(state.draft)}
+                  id="live-prompt"
+                  placeholder="프롬프트 (선택 사항)"
+                  data-testid="live-prompt"
+                  rows={11}
+                  hidden={promptTab !== 'prompt'}
+                  value={state.draft.prompt}
+                  onChange={(e) => patch({ prompt: e.target.value })}
+                />
+                {state.draft.family === 'v5' && promptTab === 'prompt' && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      data-testid="transparent-background"
+                      checked={!!state.draft.transparentBackground}
+                      onChange={(e) =>
+                        patch({
+                          transparentBackground: e.target.checked || undefined,
+                        })
+                      }
+                    />
+                    투명 배경
+                  </label>
                 )}
-              {state.draft.family === 'v5' &&
-                state.draft.transparentBackground &&
-                state.draft.img2img && (
-                  <small>
-                    불투명한 변형 원본을 사용하면 결과에 배경이 남을 수
-                    있습니다.
-                  </small>
-                )}
-              <label className="connected-sr-only" htmlFor="live-negative">
-                부정 프롬프트
-              </label>
-              <PromptField model={modelId(state.draft)}
-                id="live-negative"
-                rows={11}
-                hidden={promptTab !== 'negative'}
-                value={state.draft.negativePrompt}
-                onChange={(e) => patch({ negativePrompt: e.target.value })}
-              />
+                {state.draft.family === 'v5' &&
+                  state.draft.transparentBackground &&
+                  (transparentBackgroundTags(state.draft.prompt).suppressed ||
+                    transparentBackgroundTags(state.draft.negativePrompt)
+                      .present) && (
+                    <small role="status">
+                      투명 배경 태그가 기본 입력에서 억제되거나 부정 프롬프트에
+                      들어 있습니다. 원하는 효과에 맞게 입력을 확인하세요.
+                    </small>
+                  )}
+                {state.draft.family === 'v5' &&
+                  state.draft.transparentBackground &&
+                  state.draft.img2img && (
+                    <small>
+                      불투명한 변형 원본을 사용하면 결과에 배경이 남을 수
+                      있습니다.
+                    </small>
+                  )}
+                <label className="connected-sr-only" htmlFor="live-negative">
+                  씬 전체 UC (부정 프롬프트)
+                </label>
+                <PromptField model={modelId(state.draft)}
+                  id="live-negative"
+                  rows={11}
+                  hidden={promptTab !== 'negative'}
+                  value={state.draft.negativePrompt}
+                  onChange={(e) => patch({ negativePrompt: e.target.value })}
+                />
+              </section>
               <ConnectedCharacters
                 key={`${view.id ?? 'draft'}:${state.selectedSceneId}:${characterEpoch}`}
                 draft={state.draft}

@@ -240,8 +240,10 @@ const server = http.createServer(async (request, response) => {
       parsed.parameters.v4_negative_prompt.caption.char_captions.map(
         (c) => c.char_caption,
       ),
-      number === 1 ? [''] : ['', 'hat'],
+      number === 1 ? ['purple beret'] : ['purple beret', ''],
     );
+    assert.ok(parsed.parameters.v4_negative_prompt.caption.base_caption.includes('scene haze'));
+    assert.ok(!parsed.parameters.v4_negative_prompt.caption.base_caption.includes('purple beret'));
     assert.equal(parsed.parameters.v4_prompt.use_coords, false);
     assert.equal(parsed.parameters.v4_prompt.use_order, true);
     await new Promise((r) => setTimeout(r, 100));
@@ -1346,13 +1348,33 @@ app.on('web-contents-created', (_event, contents) => {
           "[...document.querySelectorAll('[data-character-id]')].map(c=>c.dataset.characterId)",
         );
         assert.equal(ids.length, 2);
-        await click(`[data-character-id="${ids[0]}"] .connected-character-negative summary`);
-        for (const selector of ['[data-character-prompt]', '[data-character-negative]']) {
-          await fill(selector, '{{hat}}');
-          assert.equal(await evaluate(`document.querySelector('${selector} + div [data-weight]').dataset.weight`), '1.1025');
+        const tab = (fieldId) => `button[aria-controls="${fieldId}"]`;
+        const charField = (index, kind) => `live-character-${ids[index]}-${kind}`;
+        const switchTo = async (fieldId) => {
+          await click(tab(fieldId));
+          assert.ok(await evaluate(`document.getElementById('${fieldId}').checkVisibility()`));
+        };
+        const checkIndicator = async (fieldId, expected) => {
+          assert.equal(await evaluate(`document.querySelector('${tab(fieldId)}').textContent.includes('입력됨')`), expected);
+        };
+        await switchTo('live-negative');
+        await fill('#live-negative', 'scene haze');
+        await switchTo('live-prompt');
+        await checkIndicator('live-negative', true);
+        for (const kind of ['prompt', 'negative']) {
+          const fieldId = charField(1, kind);
+          await switchTo(fieldId);
+          await fill('#' + fieldId, '{{hat}}');
+          assert.equal(await evaluate(`document.querySelector('#${fieldId} + div [data-weight]').dataset.weight`), '1.1025');
         }
+        await fill('#' + charField(1, 'negative'), 'purple beret');
+        await switchTo(charField(1, 'prompt'));
+        await checkIndicator(charField(1, 'negative'), true);
+        await switchTo(charField(0, 'negative'));
+        await checkIndicator(charField(0, 'negative'), false);
+        assert.ok(await evaluate(`document.getElementById('${charField(1,'prompt')}').checkVisibility() && document.getElementById('live-prompt').checkVisibility()`));
+        await switchTo(charField(0, 'prompt'));
         await fill(`[data-character-prompt="${ids[0]}"]`, 'person, red coat');
-        await fill(`[data-character-negative="${ids[0]}"]`, 'hat');
         await fill(`[data-character-prompt="${ids[1]}"]`, 'person, blue coat');
         await click(`[data-character-delete="${ids[1]}"]`);
         await click('[data-testid=undo-live-character]');
@@ -1662,6 +1684,13 @@ app.on('web-contents-created', (_event, contents) => {
             ),
             'person, blue coat',
           );
+          const cards = await evaluate("[...document.querySelectorAll('[data-character-id]')].map(c => c.dataset.characterId)");
+          const blueUC = 'live-character-' + cards[0] + '-negative';
+          const redUC = 'live-character-' + cards[1] + '-negative';
+          assert.equal(await evaluate(`document.querySelector('button[aria-controls="${blueUC}"]').textContent.includes('입력됨')`), true);
+          assert.equal(await evaluate(`document.querySelector('button[aria-controls="${redUC}"]').textContent.includes('입력됨')`), false);
+          await click(`button[aria-controls="${blueUC}"]`);
+          assert.deepEqual(await evaluate(`['live-negative','${blueUC}','${redUC}'].map(id => document.getElementById(id).value)`), ['scene haze', 'purple beret', '']);
           checks.push(
             'new PID restores the v4 character editor, order and result without a request',
           );

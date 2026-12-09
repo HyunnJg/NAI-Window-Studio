@@ -7,7 +7,8 @@ import type {
 } from '../preview/workspaceDraft';
 import { moveWorkspaceCharacter } from '../preview/workspaceDraft';
 import PromptField from './PromptField';
-import { characterLimit, modelId } from '../../workspaceCatalog';
+import PromptScopeTabs, { type PromptTab } from './PromptScopeTabs';
+import { characterLimit, modelId, type ModelId } from '../../workspaceCatalog';
 import { PROJECT_LIMITS } from '../../workspaceProject';
 import { hasActiveCharacterPrompt } from '../../workspaceCharacterInput';
 
@@ -18,6 +19,56 @@ interface Props {
   quickPreset?: (id: string) => ReactNode;
   presetLabels?: Record<string, string>;
   presetCount?: number;
+}
+
+function CharacterPromptFields({
+  character,
+  scope,
+  model,
+  update,
+}: {
+  character: WorkspaceCharacter;
+  scope: string;
+  model: ModelId;
+  update: (id: string, patch: Partial<WorkspaceCharacter>) => void;
+}) {
+  const [tab, setTab] = useState<PromptTab>('prompt');
+  const promptId = `live-character-${character.id}-prompt`;
+  const negativeId = `live-character-${character.id}-negative`;
+  return (
+    <>
+      <PromptScopeTabs
+        scope={scope}
+        active={tab}
+        onChange={setTab}
+        promptId={promptId}
+        negativeId={negativeId}
+        hasNegative={!!character.negativePrompt.trim()}
+      />
+      <PromptField
+        model={model}
+        id={promptId}
+        aria-label={`${scope} 프롬프트`}
+        rows={3}
+        value={character.prompt}
+        hidden={tab !== 'prompt'}
+        data-character-prompt={character.id}
+        onChange={(e) => update(character.id, { prompt: e.target.value })}
+      />
+      <PromptField
+        model={model}
+        id={negativeId}
+        aria-label={`${scope} UC (부정 프롬프트)`}
+        rows={3}
+        value={character.negativePrompt}
+        hidden={tab !== 'negative'}
+        data-character-negative={character.id}
+        onChange={(e) =>
+          update(character.id, { negativePrompt: e.target.value })
+        }
+      />
+    </>
+  );
 }
 
 export default function ConnectedCharacters({
@@ -72,7 +123,7 @@ export default function ConnectedCharacters({
         </p>
       )}
       <p>
-        기본 프롬프트에는 인원수·배경·화풍을, 아래에는 각 캐릭터의 특징을
+        씬 전체에는 인원수·배경·화풍을, 각 캐릭터 카드에는 그 인물의 특징을
         적으세요. 배치는 위에서 아래로 적힌 순서를 참고합니다. 빈 카드는
         보관하고 생성에는 사용하지 않습니다.
       </p>
@@ -115,13 +166,15 @@ export default function ConnectedCharacters({
       )}
       <fieldset disabled={!supported}>
         {characters.map((c, index) => {
-          const promptId = `live-character-${c.id}-prompt`;
-          const negativeId = `live-character-${c.id}-negative`;
+          const scope = [`캐릭터 ${index + 1}`, presetLabels[c.id]]
+            .filter(Boolean)
+            .join(' · ');
           return (
             <article
               key={c.id}
               className="connected-character"
               data-character-id={c.id}
+              aria-label={scope}
             >
               <header>
                 <label>
@@ -136,7 +189,7 @@ export default function ConnectedCharacters({
                       update(c.id, { enabled: e.target.checked })
                     }
                   />
-                  캐릭터 {index + 1}
+                  {scope}
                 </label>
                 <div className="connected-character-actions">
                   <button
@@ -193,34 +246,15 @@ export default function ConnectedCharacters({
                   data-character-preset={c.id}
                   onClick={() => onPreset(c.id)}
                 >
-                  {presetLabels[c.id] || '프리셋 선택'}
+                  {presetLabels[c.id] ? '프리셋 변경' : '프리셋 선택'}
                 </button>
               )}
-              <label htmlFor={promptId}>캐릭터 프롬프트</label>
-              <PromptField model={modelId(draft)}
-                id={promptId}
-                rows={3}
-                value={c.prompt}
-                data-character-prompt={c.id}
-                onChange={(e) => update(c.id, { prompt: e.target.value })}
+              <CharacterPromptFields
+                character={c}
+                scope={scope}
+                model={modelId(draft)}
+                update={update}
               />
-              <details className="connected-character-negative">
-                <summary>
-                  부정 프롬프트{c.negativePrompt ? ' · 입력됨' : ''}
-                </summary>
-                <label className="connected-sr-only" htmlFor={negativeId}>
-                  캐릭터 부정 프롬프트
-                </label>
-                <PromptField model={modelId(draft)}
-                  id={negativeId}
-                  rows={2}
-                  value={c.negativePrompt}
-                  data-character-negative={c.id}
-                  onChange={(e) =>
-                    update(c.id, { negativePrompt: e.target.value })
-                  }
-                />
-              </details>
               {c.enabled && !hasActiveCharacterPrompt(c) && (
                 <span
                   className="connected-character-muted"
