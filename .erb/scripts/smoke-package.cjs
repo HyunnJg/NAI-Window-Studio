@@ -16,6 +16,9 @@ const generationTrashMode = process.argv[3] === 'generation-trash';
 const generationReferenceMode = process.argv[3] === 'generation-reference';
 const generationCharacterMode = process.argv[3] === 'generation-characters';
 const generationCases = new Map([
+  ['generation-inpaint', { phase: 'inpaint', requests: 2, checks: 4 }],
+  ['generation-release-flow', { phase: 'release-flow', requests: 2, checks: 3 }],
+  ['generation-release-reopen', { phase: 'release-reopen', requests: 0, checks: 3 }],
   ['generation-mcp', { phase: 'mcp', requests: 1, checks: process.platform === 'linux' ? 4 : 3 }],
   ['generation-wildcard', { phase: 'wildcard', requests: 2, checks: 3 }],
   ['generation', { phase: 'create', requests: 3, checks: 33 }],
@@ -68,6 +71,13 @@ const childEnv = {
   SDSTUDIO_GENERATION_PHASE: generationCase?.phase ?? 'create',
   SDSTUDIO_SMOKE_RESILIENCE: resilience,
 };
+if (['release-flow', 'release-reopen'].includes(generationCase?.phase)) {
+  const fixture = process.env.SDSTUDIO_FLOW_PROFILE;
+  if (!fixture || !path.isAbsolute(fixture) || !path.basename(fixture).startsWith('studio-flow-'))
+    throw Error('Expected an isolated release verification profile');
+  if (generationCase.phase === 'release-flow') fs.mkdirSync(fixture);
+  childEnv.SDSTUDIO_USER_DATA_DIR = fixture;
+}
 if (authMode) delete childEnv.SDSTUDIO_USER_DATA_DIR;
 const child = spawn(
   path.join(directory, (windowsGeneration ? build.win.executableName + '.exe' : build.executableName)),

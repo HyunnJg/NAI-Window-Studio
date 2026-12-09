@@ -89,6 +89,15 @@ const releaseStatus = () => {
   pauseStatus = false;
   delayedStatus.splice(0).forEach((resolve) => resolve());
 };
+let simulateBusy = false;
+if (phase === 'inpaint') {
+  const handle = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (channel, listener) => channel !== 'workspace-generation-status' ? handle(channel, listener)
+    : handle(channel, async (...args) => {
+      const reply = await listener(...args);
+      return simulateBusy && reply.ok ? { ...reply, value: { ...reply.value, active: true } } : reply;
+    });
+}
 if (phase === 'queue-errors') {
   const realTimeout = global.setTimeout;
   // Test only: shorten the product90s network deadline without changing production options.
@@ -135,6 +144,21 @@ const server = http.createServer(async (request, response) => {
       .update(body)
       .digest('hex');
   const parsed = JSON.parse(body);
+  if (phase === 'release-flow') {
+    assert.equal(parsed.model, number === 1 ? 'nai-diffusion-5-full' : 'nai-diffusion-3-inpainting');
+    if (number === 2) {
+      assert.equal(parsed.action, 'infill');
+      assert.ok(parsed.parameters.image && parsed.parameters.mask);
+      assert.equal(parsed.input, 'embroidered sleeve');
+    }
+    const { width, height } = parsed.parameters;
+    const zip = new JSZip();
+    zip.file('image.png', require('electron').nativeImage.createFromBitmap(
+      Buffer.alloc(width * height * 4, number === 1 ? 180 : 255), { width, height }).toPNG());
+    response.writeHead(200, {'Content-Type':'application/zip'});
+    response.end(await zip.generateAsync({type:'nodebuffer'}));
+    return;
+  }
   if (phase === 'sampling') {
     assert.equal(parsed.model, 'nai-diffusion-4-5-full');
     assert.deepEqual([parsed.parameters.sampler, parsed.parameters.noise_schedule, parsed.parameters.cfg_rescale],
@@ -395,7 +419,7 @@ app.on('web-contents-created', (_event, contents) => {
       await until(() => evaluate("!document.querySelector('[data-testid=nai-auth-dialog]')"));
       checks.push('new workspace opens and closes API settings from its toolbar');
       // Reused profiles can restore the scenes left by the previous phase.
-      if (!['reopen', 'offline', 'scope-open', 'recipe-reopen', 'sampling-reopen'].includes(phase))
+      if (!['reopen', 'offline', 'scope-open', 'recipe-reopen', 'sampling-reopen', 'release-reopen'].includes(phase))
         assert.deepEqual(await evaluate("[document.querySelector('#live-scene').length, document.querySelector('#live-prompt').value]"), [1, '']);
       if (['queue', 'queue-errors', 'mcp'].includes(phase)) {
         const seed = await evaluate(`window.electron.projects.create({
@@ -466,6 +490,9 @@ app.on('web-contents-created', (_event, contents) => {
         }
       } else if (phase === 'scope-start' || phase === 'scope-open') {
         await require('./shoot-scope-probe.cjs')({phase,evaluate,click,fill,until,checks,requests:()=>requests});
+      } else if (phase === 'release-flow' || phase === 'release-reopen') {
+        await require('./release-flow-probe.cjs')({phase, profile, contents, evaluate, click, fill, until, requestCount: () => requests});
+        checks.push(phase === 'release-flow' ? 'restored project: review six, stop after one, select with arrow, inpaint and export WebP' : 'restarted with original results, selected cut and edit intact');
       } else if (phase === 'mcp') {
         await require('./studio-mcp-probe.cjs')({evaluate, click, until, checks});
       } else if (phase === 'wildcard') {
@@ -627,7 +654,8 @@ app.on('web-contents-created', (_event, contents) => {
         await saved(3);
         checks.push('image-only generation sends the chosen strength and noise with its PNG');
       } else if (phase === 'inpaint') {
-        await require('./inpaint-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,requestCount:()=>requests});
+        await require('./inpaint-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,requestCount:()=>requests,
+          setBusy: value => { simulateBusy = value; }});
       } else if (phase === 'theme' || phase === 'theme-reopen') {
         const light = () => evaluate("document.querySelector('.connected-workspace').classList.contains('pw-light')");
         const saved = await evaluate("window.electron.ipcRenderer.invoke('get-config')");

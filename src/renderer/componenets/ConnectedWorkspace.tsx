@@ -2456,6 +2456,7 @@ export default function ConnectedWorkspace({
       {maskImages && (
         <WorkspaceMaskEditor
           allowEmpty={false}
+          saveDisabled={locked}
           images={maskImages}
           onClose={() => setMaskImages(undefined)}
           onSave={async (file, prompt) => maskImages.result

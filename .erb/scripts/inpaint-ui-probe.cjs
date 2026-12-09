@@ -9,6 +9,7 @@ module.exports = async ({
   until,
   checks,
   requestCount,
+  setBusy,
 }) => {
   assert.ok(
     (
@@ -43,32 +44,7 @@ module.exports = async ({
       })()`),
     );
   }
-  async function dot() {
-    const at = await evaluate(
-      `(async () => {
-        const surface = document.querySelector('${canvas}');
-        surface.scrollIntoView({block:'center', behavior:'instant'});
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const bounds = surface.getBoundingClientRect();
-        const x = bounds.x + bounds.width / 2;
-        const y = bounds.y + bounds.height / 2;
-        return {x, y, target:document.elementFromPoint(x,y)?.tagName};
-      })()`,
-    );
-    assert.equal(at.target, 'CANVAS', JSON.stringify(at));
-    if (!contents.debugger.isAttached()) contents.debugger.attach('1.3');
-    await contents.debugger.sendCommand('Input.dispatchMouseEvent', {
-      type: 'mouseMoved', x: at.x, y: at.y,
-    });
-    for (const type of ['mousePressed', 'mouseReleased'])
-      await contents.debugger.sendCommand('Input.dispatchMouseEvent', {
-        type,
-        x: at.x,
-        y: at.y,
-        button: 'left',
-        clickCount: 1,
-      });
-  }
+  const dot = () => require('./paint-mask-dot.cjs')(contents, evaluate);
   const alpha = () =>
     evaluate(
       `(()=>{const c=document.querySelector('${canvas}');return c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data[3]})()`,
@@ -88,6 +64,13 @@ module.exports = async ({
   await dot();
   await until(async () => (await alpha()) === 0);
   await button('되돌리기');
+  assert.equal(await alpha(), 255);
+  // An import can still appear active in the latest status poll after its preview opens.
+  const applyDisabled = () => evaluate("[...document.querySelectorAll('.workspace-mask-editor button')].find(b => b.textContent === '마스크 적용').disabled");
+  setBusy(true);
+  await until(applyDisabled);
+  setBusy(false);
+  await until(async () => !(await applyDisabled()));
   assert.equal(await alpha(), 255);
   await button('마스크 적용');
   await until(() =>

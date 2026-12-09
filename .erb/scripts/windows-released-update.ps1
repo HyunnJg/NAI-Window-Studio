@@ -24,13 +24,13 @@ function Get-ReleaseInstaller([string]$version, [string]$sha256, [string]$produc
 }
 
 $migrationVersion = '3.1.12-rc.5'
-$baselineVersion = '3.1.18'
+$baselineVersion = '3.1.19'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $migration = Get-ReleaseInstaller $migrationVersion '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662'
 $bridge = Get-ReleaseInstaller '3.1.12-rc.6' '379360e773e2b4f69b1791b152b49a9d2db8cc8377e77dd65e849e76b93ec0ed'
-$baseline = Get-ReleaseInstaller $baselineVersion 'a7c761af62111307340b6fd9a1a820310ad638bcce4c242342410ac8975442f2' 'NAI-Window-Studio'
+$baseline = Get-ReleaseInstaller $baselineVersion 'da06b38607926e8033e8ce041cca6b2793e5f8ce28758fadc360af9d10401c32' 'NAI-Window-Studio'
 $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
@@ -71,6 +71,14 @@ node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-wildc
 if ($LASTEXITCODE -ne 0) { throw "Installed wildcard verification failed" }
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-mcp
 if ($LASTEXITCODE -ne 0) { throw "Installed MCP verification failed" }
+$backups = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'installed-workspace-backup') -Directory)
+if ($backups.Count -ne 1) { throw 'Expected one upgrade fixture backup' }
+$env:SDSTUDIO_FLOW_BACKUP = $backups[0].FullName
+$env:SDSTUDIO_FLOW_PROFILE = Join-Path $env:RUNNER_TEMP ('studio-flow-' + [guid]::NewGuid())
+foreach ($phase in 'inpaint','release-flow','release-reopen') {
+    node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) "generation-$phase"
+    if ($LASTEXITCODE -ne 0) { throw "Installed $phase verification failed" }
+}
 foreach ($original in $originals) {
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
         throw "Legacy fixture changed during update: $($original.Path)"
