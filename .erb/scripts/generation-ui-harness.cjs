@@ -89,6 +89,15 @@ const releaseStatus = () => {
   pauseStatus = false;
   delayedStatus.splice(0).forEach((resolve) => resolve());
 };
+let simulateBusy = false;
+if (phase === 'inpaint') {
+  const handle = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (channel, listener) => channel !== 'workspace-generation-status' ? handle(channel, listener)
+    : handle(channel, async (...args) => {
+      const reply = await listener(...args);
+      return simulateBusy && reply.ok ? { ...reply, value: { ...reply.value, active: true } } : reply;
+    });
+}
 if (phase === 'queue-errors') {
   const realTimeout = global.setTimeout;
   // Test only: shorten the product90s network deadline without changing production options.
@@ -645,7 +654,8 @@ app.on('web-contents-created', (_event, contents) => {
         await saved(3);
         checks.push('image-only generation sends the chosen strength and noise with its PNG');
       } else if (phase === 'inpaint') {
-        await require('./inpaint-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,requestCount:()=>requests});
+        await require('./inpaint-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,requestCount:()=>requests,
+          setBusy: value => { simulateBusy = value; }});
       } else if (phase === 'theme' || phase === 'theme-reopen') {
         const light = () => evaluate("document.querySelector('.connected-workspace').classList.contains('pw-light')");
         const saved = await evaluate("window.electron.ipcRenderer.invoke('get-config')");

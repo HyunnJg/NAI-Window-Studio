@@ -16,6 +16,7 @@ const generationTrashMode = process.argv[3] === 'generation-trash';
 const generationReferenceMode = process.argv[3] === 'generation-reference';
 const generationCharacterMode = process.argv[3] === 'generation-characters';
 const generationCases = new Map([
+  ['generation-inpaint', { phase: 'inpaint', requests: 2, checks: 4 }],
   ['generation-release-flow', { phase: 'release-flow', requests: 2, checks: 3 }],
   ['generation-release-reopen', { phase: 'release-reopen', requests: 0, checks: 3 }],
   ['generation-mcp', { phase: 'mcp', requests: 1, checks: process.platform === 'linux' ? 4 : 3 }],

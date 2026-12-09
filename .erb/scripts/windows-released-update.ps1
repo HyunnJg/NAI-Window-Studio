@@ -75,7 +75,7 @@ $backups = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'installed-w
 if ($backups.Count -ne 1) { throw 'Expected one upgrade fixture backup' }
 $env:SDSTUDIO_FLOW_BACKUP = $backups[0].FullName
 $env:SDSTUDIO_FLOW_PROFILE = Join-Path $env:RUNNER_TEMP ('studio-flow-' + [guid]::NewGuid())
-foreach ($phase in 'release-flow','release-reopen') {
+foreach ($phase in 'inpaint','release-flow','release-reopen') {
     node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) "generation-$phase"
     if ($LASTEXITCODE -ne 0) { throw "Installed $phase verification failed" }
 }

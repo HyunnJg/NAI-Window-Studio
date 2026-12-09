@@ -14,9 +14,11 @@ export default function WorkspaceMaskEditor({
   onSave,
   onClose,
   allowEmpty,
+  saveDisabled,
 }: {
   images: MaskImages;
   allowEmpty: boolean;
+  saveDisabled: boolean;
   onSave: (file: File, prompt: string) => Promise<boolean>;
   onClose: () => void;
 }) {
@@ -262,7 +264,7 @@ export default function WorkspaceMaskEditor({
             onChange={(event) => setPrompt(event.target.value)} />
           <p>V3 Anime · {width}×{height} · 원본과 같은 씬에 새 컷으로 저장합니다. 화질 태그와 UC 프리셋은 자동 추가하지 않습니다.</p>
         </>}
-        <button type="button" onClick={save}>
+        <button type="button" disabled={saveDisabled} onClick={save}>
           {images.result ? '부분 수정 1장 생성' : '마스크 적용'}
         </button>
       </fieldset>

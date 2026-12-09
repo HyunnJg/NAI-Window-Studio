@@ -9,6 +9,7 @@ module.exports = async ({
   until,
   checks,
   requestCount,
+  setBusy,
 }) => {
   assert.ok(
     (
@@ -63,6 +64,13 @@ module.exports = async ({
   await dot();
   await until(async () => (await alpha()) === 0);
   await button('되돌리기');
+  assert.equal(await alpha(), 255);
+  // An import can still appear active in the latest status poll after its preview opens.
+  const applyDisabled = () => evaluate("[...document.querySelectorAll('.workspace-mask-editor button')].find(b => b.textContent === '마스크 적용').disabled");
+  setBusy(true);
+  await until(applyDisabled);
+  setBusy(false);
+  await until(async () => !(await applyDisabled()));
   assert.equal(await alpha(), 255);
   await button('마스크 적용');
   await until(() =>
