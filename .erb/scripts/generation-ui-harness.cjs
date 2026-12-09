@@ -1002,17 +1002,27 @@ app.on('web-contents-created', (_event, contents) => {
         );
         assert.equal(set.ok, true);
         assert.equal(await evaluate("!document.querySelector('#live-queue-details').hidden"), true);
+        BrowserWindow.fromWebContents(contents).setContentSize(1440, 900);
+        await until(() => evaluate('innerWidth===1440 && innerHeight===900'));
+        const reviewLabel = () => evaluate("document.querySelector('[data-testid=prepare-live-queue]').textContent");
         const selectAll = '[data-testid=select-all-queue-scenes]';
         const clearSelection = '[data-testid=clear-queue-selection]';
         const selectionCount = () => evaluate("document.querySelector('[data-testid=queue-selection-count]').textContent");
         assert.equal(await selectionCount(), '3개 중 0개 선택');
         await click('[data-queue-scene="scene-2"]');
         assert.equal(await selectionCount(), '3개 중 1개 선택');
+        assert.equal(await reviewLabel(), '선택한 씬 2장 예약 검토');
         await click(clearSelection);
         assert.equal(await selectionCount(), '3개 중 0개 선택');
         assert.ok(await evaluate("document.querySelector('[data-testid=prepare-live-queue]').matches(':disabled')"));
         await click(selectAll);
         assert.equal(await selectionCount(), '3개 중 3개 선택');
+        assert.equal(await reviewLabel(), '선택한 씬 6장 예약 검토');
+        assert.ok(await evaluate(`(() => {
+          const button = document.querySelector('[data-testid=prepare-live-queue]');
+          const { left, right, top, bottom } = button.getBoundingClientRect();
+          return [top + 1, bottom - 1].every(y => button.contains(document.elementFromPoint((left + right) / 2, y)));
+        })()`), 'the full reservation button is visible at 1440×900');
         assert.ok(await evaluate("document.querySelector('[data-testid=select-all-queue-scenes]').matches(':disabled')"));
         assert.equal((await evaluate('window.electron.generation.queueStatus()')).value.queue ?? null, null);
         assert.equal(requests, 0);

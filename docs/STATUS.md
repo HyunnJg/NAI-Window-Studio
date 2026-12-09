@@ -2,6 +2,10 @@
 
 갱신일: 2026-12-10 (Asia/Seoul)
 
+## 선택한 씬 예약 검토
+
+[#192 독립 UX 리뷰](https://github.com/HyunnJg/SDStudio/issues/192)에서 두 검토자가 기존 씬 예약 버튼을 보고 즉시 전송되는지 망설였다. 선택한 씬 수와 씬당 장수로 버튼에 총 장수를 표시하고, 요청 간격을 그 아래로 옮겼다. 3씬 × 2장 검토를 열 때까지 전송이 0회인지 작업실 검사에서 확인한다.
+
 ## Ubuntu 설치 후보
 
 [#191](https://github.com/HyunnJg/SDStudio/issues/191)은 #200 병합본 `5e743ea`에서 Linux 패키징, 작업실의 MCP 연결, 설치본 검사를 변경했다. Ubuntu 24.04 amd64에 DEB를 설치한 뒤 Xfce/X11에서 GNOME 키링 저장·읽기, 표정 3개 × 2장 예약, 한 장 저장 후 중단, 선별 확인과 연결 해제를 통과했다. 같은 앱의 IPC를 통해 프로젝트를 백업·복원하고 선별 컷을 PNG와 WebP로 내보내 각각 디코딩했다. 실계정 호출은 0회다. [설치본 검사](https://github.com/HyunnJg/SDStudio/actions/runs/48336215945/job/148417882684)
