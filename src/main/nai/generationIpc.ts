@@ -53,8 +53,8 @@ export function registerGeneration(
       service.referenceImage(id, sceneId, purpose, referenceId),
   );
   handle('workspace-generation-status', () => service.status());
-  handle('workspace-generation-prepare', (id, revision, sceneId) =>
-    service.prepare(id, revision, sceneId),
+  handle('workspace-generation-prepare', (id, revision, sceneId, resultInpaint) =>
+    service.prepare(id, revision, sceneId, resultInpaint),
   );
   handle('workspace-generation-run', (ticket, confirmed) =>
     service.run(ticket, confirmed),

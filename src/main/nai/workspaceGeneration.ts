@@ -13,7 +13,7 @@ import {
   projectId,
   projectHash,
 } from '../../workspaceProject';
-import type { ProjectImageInput, ProjectContent } from '../../workspaceProject';
+import type { ProjectImageInput, ProjectContent, WorkspaceProject } from '../../workspaceProject';
 import type {
   GenerationPlan,
   GenerationCode,
@@ -22,6 +22,7 @@ import type {
   GenerationQueueState,
   GenerationQueueStatus,
   GenerationFailure,
+  ResultInpaint,
 } from '../../workspaceGeneration';
 import type { WorkspaceScene } from '../../renderer/preview/workspaceDraft';
 import {
@@ -37,7 +38,7 @@ import { GenerationJournal } from './generationJournal';
 import type { Pending, RequestRecord } from './generationJournal';
 import { shotChoices, type CandidateIndex } from '../../workspacePromptPieces';
 import type { WildcardSweep } from '../../workspaceGeneration';
-import { draftSize } from '../../workspaceCatalog';
+import { allowedSize, draftSize } from '../../workspaceCatalog';
 
 export class GenerationError extends Error {
   readonly conflictSceneId?: string;
@@ -297,10 +298,75 @@ export class WorkspaceGeneration {
     };
   }
 
+  private async resultInpaintScene(
+    id: string,
+    revision: string,
+    scene: WorkspaceScene,
+    edit: ResultInpaint,
+    project: WorkspaceProject,
+  ): Promise<WorkspaceScene> {
+    const { store } = this.options;
+    projectId(edit.imageId);
+    const image = project.images.find(
+      (item) => item.id === edit.imageId && item.sceneId === scene.id,
+    );
+    if (
+      !image ||
+      project.trashedImageIds?.includes(image.id) ||
+      !store.importReference ||
+      typeof edit.prompt !== 'string' ||
+      edit.prompt.length > 65536 ||
+      !(edit.mask instanceof Uint8Array) ||
+      !edit.mask.length ||
+      edit.mask.length > REFERENCE_LIMITS.sourceBytes
+    )
+      throw new GenerationError('INVALID_INPUT');
+    const png = Buffer.from(await store.image(id, image.id));
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    if (!allowedSize(width, height))
+      throw new GenerationError('INPAINT_SIZE_MISMATCH');
+    const base = image.origin ? scene.draft : image.draft;
+    const editScene: WorkspaceScene = {
+      ...scene,
+      draft: {
+        family: 'v4.5',
+        model: 'nai-diffusion-3',
+        resolution: `${width}x${height}`,
+        prompt: edit.prompt,
+        negativePrompt: base.negativePrompt,
+        characters: [],
+        placement: 'auto',
+        steps: base.steps,
+        guidance: base.guidance,
+        seedMode: 'random',
+        seed: '0',
+      },
+    };
+    editScene.draft.inpaintSource = await store.importReference(
+      id,
+      revision,
+      png,
+      'inpaintSource',
+      undefined,
+      editScene,
+    );
+    editScene.draft.inpaintMask = await store.importReference(
+      id,
+      revision,
+      edit.mask,
+      'inpaintMask',
+      undefined,
+      editScene,
+    );
+    return editScene;
+  }
+
   async prepare(
     id: string,
     revision: string,
     sceneId: string,
+    resultInpaint?: ResultInpaint,
   ): Promise<GenerationPlan> {
     this.online();
     this.idle();
@@ -317,8 +383,17 @@ export class WorkspaceGeneration {
       );
       if (snapshot.revision !== revision)
         throw new ProjectError('PROJECT_CONFLICT');
-      const scene = snapshot.project.scenes.find((s) => s.id === sceneId);
-      if (!scene) throw new ProjectError('PROJECT_INPUT');
+      const savedScene = snapshot.project.scenes.find((s) => s.id === sceneId);
+      if (!savedScene) throw new ProjectError('PROJECT_INPUT');
+      const scene = resultInpaint
+        ? await this.resultInpaintScene(
+            id,
+            revision,
+            savedScene,
+            resultInpaint,
+            snapshot.project,
+          )
+        : savedScene;
       let bound;
       try {
         bound = await this.bind(id, scene);
@@ -638,7 +713,9 @@ export class WorkspaceGeneration {
     )!.plan;
     const fixedScenes = new Set(
       reservation.tasks
-        .filter((task) => !task.candidate && task.sourceDraft.seedMode === 'fixed')
+        .filter(
+          (task) => !task.candidate && task.sourceDraft.seedMode === 'fixed',
+        )
         .map((task) => task.input.sceneId),
     );
     const pendingFixed = items
@@ -772,7 +849,9 @@ export class WorkspaceGeneration {
         const imageSettings = WorkspaceGeneration.imageSettings(scene);
         for (let repeat = 1; repeat <= repeats; repeat += 1) {
           const index = (repeat - 1) * scenes.length + sceneIndex;
-          const candidate = sweep ? { key: sweep.key, index: repeat - 1 } : undefined;
+          const candidate = sweep
+            ? { key: sweep.key, index: repeat - 1 }
+            : undefined;
           let bound;
           try {
             bound = bindBasicGeneration(
@@ -839,7 +918,9 @@ export class WorkspaceGeneration {
             },
             sceneId: scene.id,
             sceneName: scene.name,
-            ...(candidates && { candidateLabel: candidates[repeat - 1].slice(0, 120) }),
+            ...(candidates && {
+              candidateLabel: candidates[repeat - 1].slice(0, 120),
+            }),
             repeat,
             seed,
             status: 'pending',

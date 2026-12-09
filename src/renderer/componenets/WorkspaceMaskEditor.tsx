@@ -6,6 +6,7 @@ export interface MaskImages {
   mask?: Blob;
   width: number;
   height: number;
+  result?: { imageId: string; sceneId: string; prompt: string };
 }
 
 export default function WorkspaceMaskEditor({
@@ -16,7 +17,7 @@ export default function WorkspaceMaskEditor({
 }: {
   images: MaskImages;
   allowEmpty: boolean;
-  onSave: (file: File) => Promise<boolean>;
+  onSave: (file: File, prompt: string) => Promise<boolean>;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,6 +31,7 @@ export default function WorkspaceMaskEditor({
   const [diameter, setDiameter] = useState(48);
   const [undoCount, setUndoCount] = useState(0);
   const [message, setMessage] = useState('');
+  const [prompt, setPrompt] = useState(images.result?.prompt ?? '');
   const { width, height } = images;
 
   useEffect(() => {
@@ -157,12 +159,12 @@ export default function WorkspaceMaskEditor({
           else reject(Error());
         }, 'image/png');
       });
-      if (await onSave(new File([blob], 'mask.png', { type: 'image/png' })))
+      if (await onSave(new File([blob], 'mask.png', { type: 'image/png' }), prompt))
         onClose();
       else
         setMessage('마스크를 적용하지 못했습니다. 프로젝트 상태를 확인하세요.');
-    } catch {
-      setMessage('마스크 PNG를 만들지 못했습니다.');
+    } catch (error) {
+      setMessage(error instanceof Error && error.message ? error.message : '마스크 PNG를 만들지 못했습니다.');
     } finally {
       setSaving(false);
     }
@@ -176,6 +178,7 @@ export default function WorkspaceMaskEditor({
         if (
           (e.ctrlKey || e.metaKey) &&
           e.key.toLowerCase() === 'z' &&
+          !(e.target instanceof HTMLTextAreaElement) &&
           !saving
         ) {
           e.preventDefault();
@@ -189,7 +192,7 @@ export default function WorkspaceMaskEditor({
       }}
     >
       <header>
-        <h2>인페인팅 마스크</h2>
+        <h2>{images.result ? '부분 수정' : '인페인팅 마스크'}</h2>
         <button type="button" disabled={saving} onClick={onClose}>
           닫기
         </button>
@@ -243,14 +246,24 @@ export default function WorkspaceMaskEditor({
             aria-label="다시 그릴 영역"
             onPointerDown={(e) => paint(e, true)}
             onPointerMove={(e) => paint(e, false)}
+            onPointerUp={(e) => {
+              if (stroke.current?.id === e.pointerId)
+                stroke.current = undefined;
+            }}
             onLostPointerCapture={(e) => {
               if (stroke.current?.id === e.pointerId)
                 stroke.current = undefined;
             }}
           />
         </div>
+        {images.result && <>
+          <label htmlFor="result-inpaint-prompt">수정 프롬프트</label>
+          <textarea id="result-inpaint-prompt" value={prompt} maxLength={65536}
+            onChange={(event) => setPrompt(event.target.value)} />
+          <p>V3 Anime · {width}×{height} · 원본과 같은 씬에 새 컷으로 저장합니다. 화질 태그와 UC 프리셋은 자동 추가하지 않습니다.</p>
+        </>}
         <button type="button" onClick={save}>
-          마스크 적용
+          {images.result ? '부분 수정 1장 생성' : '마스크 적용'}
         </button>
       </fieldset>
       <p role="status">{message}</p>

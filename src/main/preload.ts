@@ -173,8 +173,8 @@ const electronHandler = {
         referenceId,
       ),
     status: () => ipcRenderer.invoke('workspace-generation-status'),
-    prepare: (id, revision, sceneId) =>
-      ipcRenderer.invoke('workspace-generation-prepare', id, revision, sceneId),
+    prepare: (id, revision, sceneId, resultInpaint) =>
+      ipcRenderer.invoke('workspace-generation-prepare', id, revision, sceneId, resultInpaint),
     run: (ticket, confirmed) =>
       ipcRenderer.invoke('workspace-generation-run', ticket, confirmed),
     prepareQueue: (id, revision, sceneIds, repeats, interval, sweep) =>

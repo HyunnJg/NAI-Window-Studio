@@ -1437,6 +1437,7 @@ export class ProjectStore {
     value: Uint8Array,
     purpose: ImagePurpose = 'reference',
     referenceTarget: string | undefined = undefined,
+    inpaintScene?: ProjectContent['scenes'][number],
   ): Promise<ReferenceAsset> {
     projectId(id);
     projectHash(revision);
@@ -1452,7 +1453,7 @@ export class ProjectStore {
     );
     const current = this.readManifest(id);
     projectCheck(current.revision === revision, 'PROJECT_CONFLICT');
-    const scene = current.project.scenes.find(
+    const scene = inpaintScene ?? current.project.scenes.find(
       (s) => s.id === current.project.selectedSceneId,
     )!;
     let referenceIndex = 0;
@@ -1555,7 +1556,12 @@ export class ProjectStore {
       ...size,
     };
     const provisional: WorkspaceProject = structuredClone(current.project);
-    const { draft } = provisional.scenes.find((s) => s.id === scene.id)!;
+    const target = provisional.scenes.find((s) => s.id === scene.id)!;
+    if (inpaintScene) {
+      projectCheck(isInpaintPurpose(purpose) && target);
+      target.draft = structuredClone(inpaintScene.draft);
+    }
+    const { draft } = target;
     if (purpose === 'inpaintSource') delete draft.inpaintMask;
     if (isInpaintPurpose(purpose)) {
       if (purpose === 'inpaintSource') draft.inpaintSource = asset;
