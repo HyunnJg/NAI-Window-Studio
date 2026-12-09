@@ -1,5 +1,7 @@
 import {
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type TextareaHTMLAttributes,
@@ -19,6 +21,7 @@ export default function PromptField({
   ...attrs
 }: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
+  const highlights = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
   const token = useRef(0);
   const [words, setWords] = useState<string[]>([]);
@@ -83,68 +86,117 @@ export default function PromptField({
     document.execCommand('insertText', false, word);
     close();
   }
-  const audit =
-    inspect && !attrs.hidden ? inspectWeights(value, model) : undefined;
+  const audit = useMemo(
+    () => (attrs.hidden ? undefined : inspectWeights(value, model)),
+    [value, model, attrs.hidden],
+  );
+  function alignHighlights() {
+    if (input.current && highlights.current) {
+      highlights.current.scrollTop = input.current.scrollTop;
+      highlights.current.scrollLeft = input.current.scrollLeft;
+    }
+  }
+  useLayoutEffect(alignHighlights, [audit]);
   return (
     <>
-      <textarea
-        {...attrs}
-        ref={input}
-        value={value}
-        aria-autocomplete="list"
-        aria-controls={words.length ? attrs.id + '-tags' : undefined}
-        aria-activedescendant={
-          words.length ? attrs.id + '-tag-' + active : undefined
-        }
-        onChange={(event) => {
-          onChange?.(event);
-          suggest(event.currentTarget);
-        }}
-        onBlur={close}
-        onClick={close}
-        onCompositionStart={() => {
-          composing.current = true;
-          close();
-        }}
-        onCompositionEnd={(event) => {
-          composing.current = false;
-          suggest(event.currentTarget);
-        }}
-        onKeyDown={(event) => {
-          if (composing.current || event.nativeEvent.isComposing) return;
-          if (
-            words.length &&
-            ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)
-          ) {
-            if (event.key === 'Enter') {
-              const el = event.currentTarget;
-              const range = tagAt(el.value, el.selectionStart);
-              if (event.shiftKey || (range && el.value.slice(range.start, range.end) === words[active])) {
-                close();
-                return;
-              }
-            }
-            event.preventDefault();
-            if (event.key === 'Enter') insert(words[active]);
-            else if (event.key === 'Escape') close();
-            else
-              setActive(
-                (active + (event.key === 'ArrowDown' ? 1 : words.length - 1)) %
-                  words.length,
-              );
-          } else if (
-            [
-              'ArrowLeft',
-              'ArrowRight',
-              'Home',
-              'End',
-              'PageUp',
-              'PageDown',
-            ].includes(event.key)
-          )
+      <div className="prompt-field-input" hidden={attrs.hidden}>
+        <textarea
+          {...attrs}
+          ref={input}
+          value={value}
+          aria-autocomplete="list"
+          aria-controls={words.length ? attrs.id + '-tags' : undefined}
+          aria-activedescendant={
+            words.length ? attrs.id + '-tag-' + active : undefined
+          }
+          onChange={(event) => {
+            onChange?.(event);
+            suggest(event.currentTarget);
+          }}
+          onBlur={close}
+          onScroll={alignHighlights}
+          onClick={close}
+          onCompositionStart={() => {
+            composing.current = true;
             close();
-        }}
-      />
+          }}
+          onCompositionEnd={(event) => {
+            composing.current = false;
+            suggest(event.currentTarget);
+          }}
+          onKeyDown={(event) => {
+            if (composing.current || event.nativeEvent.isComposing) return;
+            if (
+              words.length &&
+              ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)
+            ) {
+              if (event.key === 'Enter') {
+                const el = event.currentTarget;
+                const range = tagAt(el.value, el.selectionStart);
+                if (
+                  event.shiftKey ||
+                  (range &&
+                    el.value.slice(range.start, range.end) === words[active])
+                ) {
+                  close();
+                  return;
+                }
+              }
+              event.preventDefault();
+              if (event.key === 'Enter') insert(words[active]);
+              else if (event.key === 'Escape') close();
+              else
+                setActive(
+                  (active +
+                    (event.key === 'ArrowDown' ? 1 : words.length - 1)) %
+                    words.length,
+                );
+            } else if (
+              [
+                'ArrowLeft',
+                'ArrowRight',
+                'Home',
+                'End',
+                'PageUp',
+                'PageDown',
+              ].includes(event.key)
+            )
+              close();
+          }}
+        />
+        {audit?.spans.some((s) => s.weight !== 1 || s.unmatched) && (
+          <div
+            ref={highlights}
+            className="prompt-inline-weights"
+            aria-hidden="true"
+          >
+            {audit.spans.map((s) => {
+              if (s.unmatched)
+                return (
+                  <span key={s.start} className="prompt-unmatched">
+                    {s.text}
+                  </span>
+                );
+              if (s.weight === 1) return s.text;
+              const tint =
+                s.weight > 1 ? 'var(--pw-accent)' : 'var(--pw-muted)';
+              const intensity = Math.min(36, 14 + Math.abs(s.weight - 1) * 90);
+              return (
+                <span
+                  key={s.start}
+                  data-weight={s.weight}
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${tint} ${intensity}%, transparent)`,
+                  }}
+                >
+                  {s.text}
+                </span>
+              );
+            })}
+            {value.endsWith('\n') && '\u200b'}
+          </div>
+        )}
+      </div>
       {!attrs.hidden && words.length > 0 && (
         <div role="listbox" aria-label="영문 태그 후보" id={attrs.id + '-tags'}>
           {words.map((word, i) => (
@@ -166,7 +218,7 @@ export default function PromptField({
       {!attrs.hidden && (
         <details onToggle={(e) => setInspect(e.currentTarget.open)}>
           <summary>가중치 범위 확인</summary>
-          {audit && (
+          {inspect && audit && (
             <div className="prompt-weight-preview">
               {audit.spans.map((s) =>
                 s.weight === 1 ? (
