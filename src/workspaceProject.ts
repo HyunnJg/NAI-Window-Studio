@@ -1,4 +1,5 @@
 import { V5_SIZES } from './workspaceGenerationSettings';
+import { isRescale, isSampler, isSchedule } from './workspaceSampling';
 import type { NamingContext, NameRule } from './resultNaming';
 import { validPieces } from './workspacePromptPieces';
 import { editToolNames, type EditTool } from './directorTools';
@@ -124,7 +125,7 @@ export type ProjectImageInput = Omit<
 >;
 export interface WorkspaceProject extends ProjectContent {
   format: typeof PROJECT_FORMAT;
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
   id: string;
   images: ProjectImage[];
   trashedImageIds?: string[];
@@ -370,6 +371,7 @@ export function remainingProjectBytes(project: WorkspaceProject): number {
 
 function draft(value: unknown): number {
   const optional = [
+    'sampling',
     'pieces',
     'model',
     'qualityTags',
@@ -397,6 +399,10 @@ function draft(value: unknown): number {
     'guidance',
   ]);
   choice(d.family, ['v4.5', 'v5']);
+  if (optional.includes('sampling')) {
+    const s = record(d.sampling, ['sampler', 'noiseSchedule', 'cfgRescale']);
+    projectCheck(isSampler(s.sampler) && isSchedule(s.noiseSchedule) && isRescale(s.cfgRescale));
+  }
 
   if (optional.includes('inpaintSource'))
     validateReferenceAsset(d.inpaintSource);
@@ -585,8 +591,9 @@ export function requiredProjectVersion(
   content: ProjectContent,
   records: readonly (ProjectImageInput | ImportedImage | EditedImage)[] = [],
 ): WorkspaceProject['version'] {
-  if (content.scenes.some(s => s.naming) || records.some(i => i.origin === 'edited' || Object.hasOwn(i, 'naming'))) return 15;
   const images = records.filter((i): i is ProjectImageInput => !i.origin);
+  if (content.scenes.some(s => s.draft.sampling) || images.some(i => i.draft.sampling)) return 16;
+  if (content.scenes.some(s => s.naming) || records.some(i => i.origin === 'edited' || Object.hasOwn(i, 'naming'))) return 15;
   if (
     [...content.scenes, ...images].some(
       ({ draft: d }) => d.additionalReferences?.length,
@@ -677,7 +684,7 @@ export function validateWorkspaceProject(value: unknown): WorkspaceProject {
       v.version === 11 ||
       v.version === 12 ||
       v.version === 13 ||
-      v.version === 14 || v.version === 15,
+      v.version === 14 || v.version === 15 || v.version === 16,
     'PROJECT_VERSION',
   );
   try {

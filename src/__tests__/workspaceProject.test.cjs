@@ -39,6 +39,25 @@ const imageInput = (content) => ({
   draft: content.scenes[0].draft,
 });
 
+test('sampling drafts and generated cuts survive edits in v16; older and malformed manifests cannot claim the new data', (t) => {
+  const { validateWorkspaceProject } = require('../workspaceProject');
+  const f = fixture(t);
+  const sampling = { sampler: 'k_dpmpp_2m', noiseSchedule: 'exponential', cfgRescale: 0.4 };
+  f.content.scenes[0].draft.sampling = sampling;
+  const base = f.store.create(f.content);
+  assert.equal(base.project.version, 16);
+  assert.throws(() => validateWorkspaceProject({ ...base.project, version: 15 }), code('PROJECT_CORRUPT'));
+  const invalid = structuredClone(base.project);
+  invalid.scenes[0].draft.sampling.cfgRescale = 2;
+  assert.throws(() => validateWorkspaceProject(invalid), code('PROJECT_CORRUPT'));
+  const raw = f.store.addPNG(base.project.id, base.revision, imageInput(f.content), png());
+  const edited = f.store.addEditedCuts(raw.project.id, raw.revision, f.content.selectedSceneId,
+    raw.project.images[0].id, 'lineart', [{ id: require('node:crypto').randomUUID(), bytes: png(2, 1, Buffer.from('edit')) }]);
+  const reopened = new ProjectStore(f.profile).open(edited.project.id);
+  assert.equal(reopened.project.version, 16);
+  assert.deepEqual(reopened.project.images[0].draft.sampling, sampling);
+});
+
 test('empty list creates no folder; three scenes preserve unfinished input, ordering, seed 0 and grid cells across reopening', (t) => {
   const f = fixture(t);
   assert.deepEqual(f.store.list(), []);

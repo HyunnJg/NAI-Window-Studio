@@ -3,6 +3,7 @@ import { resolutionMap } from '../backends/imageGen';
 import type { WorkspaceDraft } from '../preview/workspaceDraft';
 import type { PNGMetadata } from './pngMetadata';
 import { V5_CHARACTER_LIMIT } from '../../workspaceGenerationSettings';
+import { DEFAULT_SAMPLING, isDefaultSampling, isRescale, isSampler, isSchedule, samplingLimits, supportsSchedule } from '../../workspaceSampling';
 
 export type ImportField =
   'prompt' | 'negativePrompt' | 'characters' | 'settings' | 'seed';
@@ -15,7 +16,7 @@ export interface MetadataImportPlan {
   negativePrompt?: string;
   characters?: ImportCharacter[];
   seed?: string;
-  settings: Partial<Pick<WorkspaceDraft, 'resolution' | 'steps' | 'guidance'>>;
+  settings: Partial<Pick<WorkspaceDraft, 'resolution' | 'steps' | 'guidance' | 'sampling'>>;
   notices: string[];
   source: PNGMetadata['source'];
 }
@@ -125,16 +126,31 @@ export function planMetadataImport(
     notices.push(
       '현재 V4.5 경로의 고정 512px 설정과 달라 생성 설정은 유지합니다.',
     );
-  if (
-    (c.cfg_rescale !== undefined && c.cfg_rescale !== 0) ||
-    (c.sampler !== undefined && c.sampler !== 'k_euler_ancestral') ||
-    (c.noise_schedule !== undefined && c.noise_schedule !== 'karras') ||
-    c.sm === true ||
-    c.sm_dyn === true
-  )
-    notices.push(
-      '원본 샘플러·노이즈 스케줄·CFG rescale 등의 고급 설정 일부는 적용하지 않습니다. 현재 앱의 Euler ancestral/Karras·rescale 0을 유지합니다.',
-    );
+  const limits = samplingLimits(draft);
+  const sampling = { ...(draft.sampling ?? DEFAULT_SAMPLING) };
+  if (c.sampler !== undefined) {
+    if (isSampler(c.sampler) && !limits.fixedSampler) {
+      sampling.sampler = c.sampler;
+      plan.settings.sampling = sampling;
+    } else if (c.sampler !== DEFAULT_SAMPLING.sampler)
+      notices.push('원본 샘플러를 현재 모델에 적용할 수 없어 기존 선택을 유지합니다.');
+  }
+  if (c.noise_schedule !== undefined) {
+    if (isSchedule(c.noise_schedule) && !limits.fixedSchedule && supportsSchedule(draft, c.noise_schedule)) {
+      sampling.noiseSchedule = c.noise_schedule;
+      plan.settings.sampling = sampling;
+    } else if (c.noise_schedule !== DEFAULT_SAMPLING.noiseSchedule)
+      notices.push('원본 노이즈 스케줄을 현재 모델에 적용할 수 없어 기존 선택을 유지합니다.');
+  }
+  if (c.cfg_rescale !== undefined) {
+    if (isRescale(c.cfg_rescale) && !limits.fixedRescale) {
+      sampling.cfgRescale = c.cfg_rescale;
+      plan.settings.sampling = sampling;
+    } else if (c.cfg_rescale !== 0)
+      notices.push('원본 CFG Rescale을 현재 모델에 적용할 수 없어 기존 값을 유지합니다.');
+  }
+  if (c.sm === true || c.sm_dyn === true)
+    notices.push('원본 SMEA·SMEA DYN 설정은 적용하지 않습니다.');
   if (
     c.strength !== undefined ||
     c.image !== undefined ||
@@ -192,7 +208,10 @@ export function applyMetadataImport(
     }));
     next.placement = 'auto';
   }
-  if (selected.has('settings')) Object.assign(next, plan.settings);
+  if (selected.has('settings')) {
+    Object.assign(next, plan.settings);
+    if (next.sampling && isDefaultSampling(next.sampling)) delete next.sampling;
+  }
   if (selected.has('seed') && plan.seed !== undefined) {
     next.seed = plan.seed;
     next.seedMode = 'fixed';

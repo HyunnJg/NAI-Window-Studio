@@ -1277,7 +1277,7 @@ export class ProjectStore {
         );
         const previousNumber = Math.max(editNumbers.length, ...editNumbers);
         images.splice(at, 0, ...records.map((record, index) => ({ ...record, editNumber: previousNumber + index + 1 })));
-        const next = { ...current, images, version: 15 as const };
+        const next = { ...current, images, version: Math.max(current.version, 15) as WorkspaceProject['version'] };
         encode(next);
         this.directory([id, 'images'], true);
         for (const [index, image] of records.entries())

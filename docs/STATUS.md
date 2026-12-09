@@ -2,6 +2,12 @@
 
 갱신일: 2026-12-09 (Asia/Seoul)
 
+## 고급 생성 설정
+
+[#196](https://github.com/HyunnJg/SDStudio/pull/196)은 Windows·Linux, Windows 새 설치와 덮어 설치를 통과해 병합했다. 병합본 `444b5f8`에서 [#187](https://github.com/HyunnJg/SDStudio/issues/187)의 작업실 입력·PNG 가져오기·요청 구성·프로젝트 저장을 변경했다. 기존 프로젝트는 Euler Ancestral·Karras·CFG Rescale 0으로 열린다. 사용자 지정 설정을 저장한 프로젝트는 v16이므로 이전 설치판에서 다시 사용하려면 변경 전 백업이 필요하다.
+
+Windows Electron 임시 프로필에서 V4.5 Full의 DPM++ 2M·Exponential·0.35를 선택했다. Medium 고정값과 모델 복귀를 확인했고, 단일 1장과 예약 2장의 합성 요청 본문 및 재시작 후 입력값이 일치했다. PNG 가져오기, 지원하지 않는 항목 안내, v16 결과 편집·재열기 검사를 통과했다. 타입 검사·제품 빌드·단위 검사(566개 통과·2개 건너뜀)를 마쳤다. 실제 계정 호출은 0회다. 다음 단계는 #187 변경 리뷰다.
+
 ## 예약할 씬 전체 선택·해제
 
 [#195](https://github.com/HyunnJg/SDStudio/pull/195)는 Medium의 사용자 UC 안내를 보완하고 네 CI 검사를 통과해 병합했다. 병합본 `37941cc`를 기준으로 [#185](https://github.com/HyunnJg/SDStudio/issues/185)의 반복 생성 패널과 Electron 예약 검사를 수정했다. ‘예약할 씬’에 전체 선택·전체 해제와 선택 수를 표시한다.

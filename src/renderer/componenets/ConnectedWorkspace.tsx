@@ -74,6 +74,8 @@ import type { MaskImages } from './WorkspaceMaskEditor';
 import WorkspaceImageChoice from './WorkspaceImageChoice';
 import DirectorTools from './DirectorTools';
 import PromptField from './PromptField';
+import SamplingControls from './SamplingControls';
+import { samplingLabel } from '../../workspaceSampling';
 import PromptScopeTabs, { type PromptTab } from './PromptScopeTabs';
 import { resultLabel } from '../../workspaceProject';
 import ImageConverter from './ImageConverter';
@@ -537,6 +539,7 @@ export default function ConnectedWorkspace({
     setState((previous) => {
       const draft = { ...previous.draft, ...value };
       if (!draft.model) delete draft.model;
+      if (!draft.sampling) delete draft.sampling;
       if (!draft.transparentBackground) delete draft.transparentBackground;
       return { ...previous, draft };
     });
@@ -1824,7 +1827,7 @@ export default function ConnectedWorkspace({
                       </details>
                     </>
                   )}
-                  <p>샘플러 Euler ancestral · 스케줄 Karras</p>
+                  <SamplingControls draft={state.draft} patch={patch} />
                 </div>
               </section>
             </fieldset>
@@ -1974,6 +1977,7 @@ export default function ConnectedWorkspace({
                 )}
                 <p>
                   {singlePlan.model} · {singlePlan.width}×{singlePlan.height} ·{' '}
+                  {singlePlan.sampling && `${samplingLabel(singlePlan.sampling)} · `}
                   {singlePlan.steps}스텝 · 가이던스 {singlePlan.scale} · 시드{' '}
                   {singlePlan.seed}
                   {singlePlan.transparentBackground && ' · 투명 배경'}
@@ -2015,6 +2019,7 @@ export default function ConnectedWorkspace({
                   <p key={JSON.stringify(settings)}>
                     {settings.model} · {settings.width}×{settings.height} ·{' '}
                     {settings.steps}스텝 · 가이던스 {settings.scale}
+                    {settings.sampling && ` · ${samplingLabel(settings.sampling)}`}
                     {settings.img2img &&
                       ` · 변형 강도 ${settings.img2img.strength} · 노이즈 ${settings.img2img.noise}`}
                     {settings.reference &&

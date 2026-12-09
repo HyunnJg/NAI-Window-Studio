@@ -36,6 +36,7 @@ type ReferenceSettings = Pick<
   'id' | 'uploadHash' | 'role' | 'strength' | 'preferSameOutfit'
 >;
 export interface GenerationSettings {
+  sampling?: import('./workspaceSampling').Sampling;
   transparentBackground?: true;
   model: import('./workspaceCatalog').ModelId | 'nai-diffusion-3-inpainting';
   width: number;

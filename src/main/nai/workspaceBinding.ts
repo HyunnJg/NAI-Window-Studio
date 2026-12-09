@@ -1,4 +1,5 @@
 import { randomInt } from 'crypto';
+import { effectiveSampling, isDefaultSampling } from '../../workspaceSampling';
 import { expandGenerationDraft, type CandidateIndex } from '../../workspacePromptPieces';
 /* eslint import/prefer-default-export: off */
 import {
@@ -46,6 +47,7 @@ export function bindBasicGeneration(
   const medium = scene.draft.model === 'nai-diffusion-5-full-medium';
   const d = expandGenerationDraft(scene.draft, seed, candidate ? { candidate } : undefined);
   const model = modelId(d);
+  const sampling = effectiveSampling(d);
   if (
     !Object.hasOwn(MODELS, model) ||
     model.startsWith('nai-diffusion-5-') !== (d.family === 'v5')
@@ -172,9 +174,9 @@ export function bindBasicGeneration(
       scale,
       seed,
       n_samples: 1,
-      sampler: 'k_euler_ancestral',
-      noise_schedule: 'karras',
-      cfg_rescale: 0,
+      sampler: sampling.sampler,
+      noise_schedule: sampling.noiseSchedule,
+      cfg_rescale: sampling.cfgRescale,
       ...(references.length > 0
         ? {
             director_reference_images: uploads.map((bytes) =>
@@ -256,6 +258,8 @@ export function bindBasicGeneration(
     draft: structuredClone(d),
   };
   let bindingId: ImageBinding['id'] = 'nai-v45-basic512-v1';
+  if (isDefaultSampling(sampling)) delete input.draft.sampling;
+  else input.draft.sampling = sampling;
   if (v5) bindingId = 'nai-v5-full-v1';
   if (v5 && characters.length) bindingId = 'nai-v5-characters-auto-v1';
   if (d.model || !['portrait', 'landscape', 'square'].includes(d.resolution))
