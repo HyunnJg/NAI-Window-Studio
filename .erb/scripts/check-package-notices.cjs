@@ -10,7 +10,8 @@ if (!directory)
     'Usage: npm run package:check-notices -- /absolute/linux-unpacked [--require-notice-files]',
   );
 const root = fs.realpathSync(directory);
-const resources = path.join(root, 'resources');
+const macBundle = path.extname(root) === '.app';
+const resources = path.join(root, macBundle ? 'Contents/Resources' : 'resources');
 const archive = path.join(resources, 'app.asar');
 const folder = path.join(resources, 'THIRD_PARTY_NOTICES');
 const required = [
@@ -28,14 +29,14 @@ for (const file of required)
 // ASAR's filesystem API expects host-native paths; inventories use portable '/'.
 const extract = (name) => asar.extractFile(archive, path.normalize(name));
 const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
-const electronDist = path.dirname(require('electron'));
+const electronDist = path.join(path.dirname(require.resolve('electron/package.json')), 'dist');
 const runtimeNotices = [
   ['LICENSE', 'LICENSE.electron.txt'],
   ['LICENSES.chromium.html', 'LICENSES.chromium.html'],
 ];
 for (const [source, shipped] of runtimeNotices) {
   const expected = fs.readFileSync(path.join(electronDist, source));
-  if (!expected.equals(fs.readFileSync(path.join(root, shipped))))
+  if (!expected.equals(fs.readFileSync(path.join(macBundle ? resources : root, shipped))))
     throw new Error(`Electron runtime notice mismatch: ${shipped}`);
 }
 const index = JSON.parse(fs.readFileSync(path.join(folder, 'index.json')));

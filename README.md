@@ -98,7 +98,9 @@ Get-FileHash .\NAI-Window-Studio-Setup-3.1.19-win-x64.exe -Algorithm SHA256
 Get-FileHash .\NAI-Window-Studio-corresponding-sources-3.1.19-win-x64.zip -Algorithm SHA256
 ```
 
-현재 작업실은 Windows x64용입니다. 이전 Android 개발용 소스는 [3.1.17 태그](https://github.com/HyunnJg/SDStudio/tree/v3.1.17/android)에서 볼 수 있습니다. 내장 태그 자동완성은 영문 태그를 기준으로 합니다. 씬과 프리셋에는 한글을 입력하고 저장할 수 있습니다. [소스에서 실행하거나 설치 파일 만들기](docs/DEVELOPMENT.md)
+정식 3.1.19는 Windows x64용입니다. Apple Silicon Mac에서 설치 후보를 사용하려면 [macOS 설치와 검증 범위](docs/MACOS.md)를 확인하세요.
+
+이전 Android 개발용 소스는 [3.1.17 태그](https://github.com/HyunnJg/SDStudio/tree/v3.1.17/android)에서 볼 수 있습니다. 내장 태그 자동완성은 영문 태그를 기준으로 합니다. 씬과 프리셋에는 한글을 입력하고 저장할 수 있습니다. [소스에서 실행하거나 설치 파일 만들기](docs/DEVELOPMENT.md)
 
 ## 백업과 프로젝트 보관 한도
 

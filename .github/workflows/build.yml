@@ -157,8 +157,7 @@ jobs:
           test ! -e "$HOME/Applications/$app"
           ditto -x -k "$archive" "$HOME/Applications"
           codesign --verify --deep --strict "$HOME/Applications/$app"
-          cmp node_modules/electron/LICENSE "$HOME/Applications/$app/Contents/Resources/LICENSE.electron.txt"
-          cmp node_modules/electron/LICENSES.chromium.html "$HOME/Applications/$app/Contents/Resources/LICENSES.chromium.html"
+          npm run package:check-notices -- "$HOME/Applications/$app"
       - name: Check installed workspace, Keychain, backup, export and bundled MCP
         run: npm run smoke:package -- "$HOME/Applications/NAI Window Studio.app" generation-mcp
       - uses: actions/upload-artifact@v7.0.2
