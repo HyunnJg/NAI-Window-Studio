@@ -18,10 +18,18 @@ export function tagAt(text: string, caret: number) {
   };
 }
 
+interface WeightSpan {
+  start: number;
+  text: string;
+  weight: number;
+  unclosed?: boolean;
+}
+
 export function inspectWeights(text: string, model: ModelId) {
-  const spans: { start: number; text: string; weight: number }[] = [];
+  const spans: WeightSpan[] = [];
   const notes: string[] = [];
-  const opens: string[] = [];
+  const opens: WeightSpan[] = [];
+  let numericOpener: WeightSpan | undefined;
   let numeric = 1,
     depth = 0,
     end = 0;
@@ -68,10 +76,12 @@ export function inspectWeights(text: string, model: ModelId) {
       tokens.lastIndex += 2;
     }
     add(at);
-    spans.push({ start: at, text: token, weight: 1 });
+    const delimiter = { start: at, text: token, weight: 1 };
+    spans.push(delimiter);
     end = at + token.length;
     if (token.endsWith('::')) {
       opens.length = 0;
+      numericOpener = token === '::' ? undefined : delimiter;
       depth = 0;
       numeric = token === '::' ? 1 : Number(token.slice(0, -2));
       if (
@@ -88,8 +98,8 @@ export function inspectWeights(text: string, model: ModelId) {
         );
     } else {
       depth += token === '{' || token === ']' ? 1 : -1;
-      if (token === '{' || token === '[') opens.push(token);
-      else if (opens.at(-1) === (token === '}' ? '{' : '[')) opens.pop();
+      if (token === '{' || token === '[') opens.push(delimiter);
+      else if (opens.at(-1)?.text === (token === '}' ? '{' : '[')) opens.pop();
       else
         notes.push(
           at + 1 + '번째 문자 · 여닫는 괄호의 종류와 위치를 확인하세요.',
@@ -97,7 +107,8 @@ export function inspectWeights(text: string, model: ModelId) {
     }
   }
   add(text.length);
-  if (opens.length || numeric !== 1 || depth)
-    notes.push('강조 범위가 입력 끝까지 이어집니다.');
+  if (numericOpener) opens.push(numericOpener);
+  for (const opener of opens) opener.unclosed = true;
+  if (opens.length || depth) notes.push('강조 범위가 입력 끝까지 이어집니다.');
   return { spans, notes };
 }

@@ -419,20 +419,64 @@ app.on('web-contents-created', (_event, contents) => {
           }
         })()`);
         await fill('#live-seed', '7');
-        await fill('#live-prompt', 'portrait, bl, smile');
+        const weighted = '1.3::red coat, gold trim::, smile';
+        await fill('#live-prompt', weighted);
+        for (const theme of ['light', 'dark']) {
+          await click('[data-testid=toggle-workspace-theme]');
+          await click(`[data-theme-option="${theme}"]`);
+          const range = await evaluate(`(() => {
+            const input = document.querySelector('#live-prompt');
+            const layer = input.nextElementSibling;
+            const mark = layer.querySelector('[data-weight]');
+            return [layer.textContent, mark.textContent, getComputedStyle(mark).backgroundColor,
+              getComputedStyle(layer).pointerEvents, layer.getAttribute('aria-hidden')];
+          })()`);
+          assert.equal(range[0], weighted);
+          assert.equal(range[1], 'red coat, gold trim');
+          assert.notEqual(range[2], 'rgba(0, 0, 0, 0)');
+          assert.deepEqual(range.slice(3), ['none', 'true']);
+        }
+        await fill('#live-prompt', ('한글 {{nested}}, ' + weighted + '\n').repeat(22));
         await evaluate(`(() => {
           const input = document.querySelector('#live-prompt');
           input.focus();
-          input.setSelectionRange(12, 12);
+          input.setSelectionRange(3, 11);
+          input.scrollTop = input.scrollHeight;
+        })()`);
+        await until(() => evaluate(`(() => {
+          const input = document.querySelector('#live-prompt'), layer = input.nextElementSibling;
+          return input.scrollTop > 0 && layer.scrollTop === input.scrollTop &&
+            layer.clientWidth === input.clientWidth && Math.abs(layer.scrollHeight - input.scrollHeight) <= 1 &&
+            input.selectionStart === 3 && input.selectionEnd === 11;
+        })()`));
+        await click('.connected-prompt-tabs button:last-child');
+        await fill('#live-negative', '{hat');
+        assert.equal(await evaluate("document.querySelector('#live-negative + div .prompt-unclosed').textContent"), '{');
+        await fill('#live-negative', '');
+        await click('.connected-prompt-tabs button:first-child');
+        await fill('#live-prompt', '1.3::bl::, smile');
+        await evaluate(`(() => {
+          const input = document.querySelector('#live-prompt');
+          input.focus();
+          input.setSelectionRange(7, 7);
           document.execCommand('insertText', false, 'u');
         })()`);
         const option = '#live-prompt-tags [role=option]';
         await until(() => evaluate("!!document.querySelector('#live-prompt-tags [role=option]')"));
         const word = await evaluate("document.querySelector('#live-prompt-tags [role=option]').textContent");
         await click(option);
-        assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'portrait, ' + word + ', smile');
+        assert.equal(await evaluate("document.querySelector('#live-prompt').value"), '1.3::' + word + '::, smile');
         await evaluate("document.querySelector('#live-prompt').focus(); document.execCommand('undo')");
-        assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'portrait, blu, smile');
+        assert.equal(await evaluate("document.querySelector('#live-prompt').value"), '1.3::blu::, smile');
+        await evaluate(`(() => {
+          const input = document.querySelector('#live-prompt');
+          input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+          input.setSelectionRange(5, 8);
+          document.execCommand('insertText', false, '웃음');
+        })()`);
+        assert.equal(await evaluate("document.querySelector('#live-prompt + div [data-weight]').textContent"), '웃음');
+        assert.equal(await evaluate("document.querySelector('#live-prompt').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true}))"), true);
+        await evaluate("document.querySelector('#live-prompt').dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'웃음'}))");
         // A completed tag keeps Enter's native newline, and Shift+Enter also works on partial tags.
         for (const [typed, shiftKey] of [['1girl', false], ['blu', true]]) {
           await fill('#live-prompt', typed);
@@ -1302,8 +1346,12 @@ app.on('web-contents-created', (_event, contents) => {
           "[...document.querySelectorAll('[data-character-id]')].map(c=>c.dataset.characterId)",
         );
         assert.equal(ids.length, 2);
-        await fill(`[data-character-prompt="${ids[0]}"]`, 'person, red coat');
         await click(`[data-character-id="${ids[0]}"] .connected-character-negative summary`);
+        for (const selector of ['[data-character-prompt]', '[data-character-negative]']) {
+          await fill(selector, '{{hat}}');
+          assert.equal(await evaluate(`document.querySelector('${selector} + div [data-weight]').dataset.weight`), '1.1025');
+        }
+        await fill(`[data-character-prompt="${ids[0]}"]`, 'person, red coat');
         await fill(`[data-character-negative="${ids[0]}"]`, 'hat');
         await fill(`[data-character-prompt="${ids[1]}"]`, 'person, blue coat');
         await click(`[data-character-delete="${ids[1]}"]`);
