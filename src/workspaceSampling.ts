@@ -87,6 +87,8 @@ export function effectiveSampling(draft: WorkspaceDraft): Sampling {
   };
 }
 
-export function samplingLabel(s: Sampling) {
-  return `${SAMPLERS[s.sampler]} · ${NOISE_SCHEDULES[s.noiseSchedule]} · CFG Rescale ${s.cfgRescale}`;
+export function samplingLabel(s: { sampler: string; noiseSchedule: string; cfgRescale: number }) {
+  const sampler = isSampler(s.sampler) ? SAMPLERS[s.sampler] : s.sampler;
+  const schedule = isSchedule(s.noiseSchedule) ? NOISE_SCHEDULES[s.noiseSchedule] : s.noiseSchedule;
+  return `${sampler} · ${schedule} · CFG Rescale ${s.cfgRescale}`;
 }

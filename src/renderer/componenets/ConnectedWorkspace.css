@@ -419,12 +419,23 @@
 .connected-empty span {
   font-size: 12px;
 }
-.connected-image-caption {
-  margin: 0;
+.result-generation-info {
+  max-width: 100%;
   color: var(--pw-muted);
-  font-size: 11px;
+  font-size: 12px;
+}
+.result-generation-info summary {
+  cursor: pointer;
+}
+.result-generation-info[open] {
+  flex-basis: 100%;
+}
+.result-generation-info > div {
+  max-height: 24vh;
+  overflow: auto;
   overflow-wrap: anywhere;
 }
+.result-generation-info dd { margin: 0 0 6px; white-space: pre-wrap; }
 .connected-feedback {
   flex-shrink: 0;
   max-height: 55%;
@@ -884,7 +895,7 @@
   align-items: center;
   font-weight: 600;
 }
-.connected-import-field pre {
+.connected-import-field .import-field-value {
   font: inherit;
   font-size: 12px;
   white-space: pre-wrap;
@@ -898,6 +909,7 @@
   border-radius: 5px;
 }
 .connected-import-field ol {
+  overflow-wrap: anywhere;
   max-height: 240px;
   overflow: auto;
   padding-left: 22px;

@@ -27,6 +27,7 @@ module.exports = async ({ contents, evaluate, click, until, checks }) => {
   };
   const unsafe = metadata();
   const unsafeComment = JSON.parse(unsafe.Comment);
+  unsafeComment.noise_schedule = 'unsupported-schedule';
   unsafeComment.v4_prompt.caption.base_caption =
     '<img src=x onerror="window.__metadataInjected=true">';
   unsafe.Comment = JSON.stringify(unsafeComment);
@@ -47,6 +48,7 @@ module.exports = async ({ contents, evaluate, click, until, checks }) => {
       )
     ).includes('CFG Rescale 0.2'),
   );
+  assert.ok(await evaluate("document.querySelector('[data-testid=metadata-dialog]').innerText.includes('unsupported-schedule')"));
   await click('[aria-label="메타데이터 창 닫기"]');
   assert.equal(
     await evaluate("document.querySelector('#live-prompt').value"),
@@ -59,6 +61,12 @@ module.exports = async ({ contents, evaluate, click, until, checks }) => {
   await until(() =>
     evaluate("!!document.querySelector('[data-testid=apply-metadata]')"),
   );
+  const values = await evaluate(`Object.fromEntries([...document.querySelectorAll('[data-import-field]')].map(input =>
+    [input.dataset.importField, input.closest('.connected-import-field').innerText]))`);
+  assert.match(values.prompt, /가상의 정원, two people/);
+  assert.match(values.negativePrompt, /blur/);
+  assert.match(values.seed, /\b0\b/);
+  assert.match(values.settings, /832×1216 · 28스텝 · 가이던스 5.5/);
   for (const field of ['prompt', 'negativePrompt', 'characters', 'settings'])
     await click(`[data-import-field=${field}]`);
   await click('[data-testid=apply-metadata]');
@@ -203,6 +211,10 @@ module.exports = async ({ contents, evaluate, click, until, checks }) => {
   checks.push(
     'real Chromium alpha LSB/gzip metadata imports ordered character texts/negative pairing; 390px dialog fits; the supported rescale is previewed',
   );
+  await open(fixture({ Comment: JSON.stringify({ width: 101, height: 103, sampler: 'unsupported-only' }) }), true);
+  await until(() => evaluate("document.querySelector('[data-testid=metadata-dialog]').innerText.includes('unsupported-only')"));
+  assert.ok(await evaluate("document.querySelector('[data-testid=apply-metadata]').disabled"));
+  await click('[aria-label="메타데이터 창 닫기"]');
   await open({ ...fixture(), bytes: Buffer.from('not a PNG') });
   await until(() =>
     evaluate(

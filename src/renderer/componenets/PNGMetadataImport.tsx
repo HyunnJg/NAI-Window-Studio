@@ -14,6 +14,7 @@ import type {
 
 import readImageMetadata from '../metadata/imageMetadata';
 import { imageFormat } from '../../workspaceReference';
+import { draftSize } from '../../workspaceCatalog';
 import { effectiveSampling, samplingLabel } from '../../workspaceSampling';
 
 const labels: Record<ImportField, string> = {
@@ -64,7 +65,7 @@ export default function PNGMetadataImport({
           const metadata = await readImageMetadata(bytes, controller.signal);
           if (controller.signal.aborted) return;
           const prepared = planMetadataImport(metadata, initial.current);
-          if (!availableImportFields(prepared).length)
+          if (!availableImportFields(prepared).length && !prepared.notices.length)
             throw new PNGMetadataError('PNG_MISSING');
           setPlan(prepared);
           setFields(availableImportFields(prepared));
@@ -103,6 +104,14 @@ export default function PNGMetadataImport({
   ]
     .filter(Boolean)
     .join('·');
+  const size = plan?.settings.resolution && draftSize({ ...draft, resolution: plan.settings.resolution });
+  const available = plan ? availableImportFields(plan) : [];
+  const settings = plan && [
+    size && `${size.width}×${size.height}`,
+    plan.settings.steps && `${plan.settings.steps}스텝`,
+    plan.settings.guidance && `가이던스 ${plan.settings.guidance}`,
+    plan.settings.sampling && samplingLabel(effectiveSampling({ ...draft, sampling: plan.settings.sampling })),
+  ].filter(Boolean).join(' · ');
   const close = () => {
     onClose();
   };
@@ -136,12 +145,13 @@ export default function PNGMetadataImport({
           )}
           <fieldset disabled={locked}>
             <legend>가져올 항목</legend>
-            {availableImportFields(plan).map((field) => (
+            {available.map((field) => (
               <div key={field} className="connected-import-field">
                 <label>
                   <input
                     type="checkbox"
                     data-import-field={field}
+                    aria-describedby={field !== 'characters' ? `import-value-${field}` : undefined}
                     checked={fields.includes(field)}
                     onChange={(event) =>
                       setFields((previous) =>
@@ -152,13 +162,22 @@ export default function PNGMetadataImport({
                     }
                   />
                   {labels[field]}
-                  {field === 'settings' && plan.settings.sampling &&
-                    ` · ${samplingLabel(effectiveSampling({ ...draft, sampling: plan.settings.sampling }))}`}
                   {field === 'characters' &&
                     ` · ${plan.characters!.length}명으로 대체`}
                 </label>
+                {field === 'characters' && !!plan.characters?.length ? (
+                  <details>
+                    <summary>캐릭터별 입력 보기</summary>
+                    <ol>{plan.characters.map((character, i) => (
+                      <li key={i}>{character.prompt || '(빈 프롬프트)'}{character.negativePrompt && ` · UC: ${character.negativePrompt}`}</li>
+                    ))}</ol>
+                  </details>
+                ) : field !== 'characters' && (
+                  <p id={`import-value-${field}`} className="import-field-value">{field === 'settings' ? settings : plan[field] || '(빈 값)'}</p>
+                )}
               </div>
             ))}
+            {!available.length && <p>현재 씬에 적용할 수 있는 항목이 없습니다.</p>}
           </fieldset>
           {disabledPresets && (
             <p className="connected-import-note">

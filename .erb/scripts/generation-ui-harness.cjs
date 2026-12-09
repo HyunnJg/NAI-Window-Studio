@@ -1904,6 +1904,11 @@ app.on('web-contents-created', (_event, contents) => {
         );
         assert.equal(await evaluate("document.querySelectorAll('[data-testid=gallery-save]').length"), 1);
         assert.equal(await evaluate("!!document.querySelector('[data-testid=result-download]')"), false);
+        assert.equal(await evaluate("document.querySelector('[data-testid=result-generation-info]').open"), false);
+        assert.equal(await evaluate("document.querySelector('[data-testid=result-use-metadata]').checkVisibility()"), false);
+        await click('[data-testid=result-generation-info] summary');
+        assert.ok(await evaluate("document.querySelector('[data-testid=result-generation-info]').innerText.includes('기본 프롬프트')"));
+        assert.ok(await evaluate("document.querySelector('[data-testid=result-generation-info]').innerText.includes('Euler Ancestral · Karras')"));
         await click('[data-testid=result-use-metadata]');
         await until(() => evaluate("document.querySelector('[data-testid=metadata-dialog]')?.open && !!document.querySelector('[data-testid=apply-metadata]')"));
         await click('[aria-label="메타데이터 창 닫기"]');
@@ -2022,6 +2027,7 @@ app.on('web-contents-created', (_event, contents) => {
         checks.push(
           'post-response storage fault retains result; explicit new-project save preserves original lock/PNG and adds the received PNG without a fourth request',
         );
+        assert.equal(await evaluate("document.querySelector('[data-testid=result-generation-info]').open"), false);
         await until(() => evaluate("!!document.querySelector('[data-testid=result-create-scene]:enabled')"));
         await click('[data-testid=result-create-scene]');
         await until(() => evaluate("document.querySelector('#live-scene').length === 2 && !document.querySelector('#live-steps').matches(':disabled')"));
