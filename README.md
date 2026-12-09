@@ -2,7 +2,7 @@
 
 NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변형을 찍고, 마음에 드는 컷만 골라 저장하는 Windows 작업실입니다. 씬과 촬영 조합을 프로젝트에 저장해 다음 작업에서 다시 쓸 수 있습니다.
 
-[Windows x64 다운로드 · NAI Window Studio 3.1.19](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.19) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
+[Windows x64 다운로드 · NAI Window Studio 3.1.20](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.20) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
 [Codex · Antigravity · Claude Code용 작업실 스킬](#ai-에이전트와-작업하기)
 
@@ -17,9 +17,13 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 3. 중앙에서 그림을 확인하고 아래 **결과 목록**을 엽니다. **이미지 선별기**에서 두 컷을 비교하거나 **목록에서 선별**로 남길 컷을 표시합니다.
 4. 원본은 **PNG 저장**, 선별한 컷을 WebP나 JPG로 받을 때는 **선별 컷 내보내기…**에서 크기와 저장 폴더를 고릅니다.
 
-## 3.1.19에서 달라진 점
+## 3.1.20에서 달라진 점
 
-이제 AI에게 “기쁨·슬픔·당황 씬을 두 장씩 예약해 줘”라고 부탁하고, 실행 중인 작업실에서 6장 예약을 확인할 수 있습니다. 촬영을 중단하거나 직접 선별한 컷도 AI가 다시 확인할 수 있습니다. 3.1.18의 기존 프로젝트와 저장 조합은 같은 위치에 덮어 설치한 뒤 이어서 사용할 수 있습니다.
+씬 전체와 각 캐릭터의 프롬프트·UC를 구분해 편집하고, 입력 중 강조된 태그를 보며 가중치가 어디까지 적용되는지 확인할 수 있습니다. 생성 설정에서는 모델에 맞는 샘플러·스케줄·CFG Rescale을 고릅니다.
+
+기쁨·슬픔·당황 씬을 두 장씩 찍으려면 오른쪽 자동화 패널에서 세 씬을 선택하고 씬당 장수를 2로 둡니다. **선택한 씬 6장 예약 검토**를 누르면 전송 전에 여섯 장의 구성을 볼 수 있습니다. 결과 목록에서 ←·→로 컷을 고르고, **부분 수정**으로 원하는 곳만 칠하면 같은 씬에 새 컷이 추가됩니다. **생성 정보 보기**는 해당 컷의 기록을 보여 줍니다.
+
+3.1.19로 돌아갈 계획이 있다면 **덮어 설치 전에 프로젝트를 백업**하세요. 기본값과 다른 고급 샘플링 설정을 저장하면 프로젝트 형식이 v16으로 올라갑니다. [백업과 복원](docs/WORKSPACE_BACKUP.md)
 
 ## 여러 컷을 만들 때
 
@@ -34,7 +38,7 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 
 ## AI 에이전트와 작업하기
 
-Windows 3.1.19에서는 **API 관리 → AI 도구 연결(MCP)**을 켜면 AI가 열린 프로젝트의 기존 씬을 예약하고, 촬영을 시작·중단하거나 사람이 선별한 컷을 확인할 수 있습니다. 연결당 최대 6장이며 AI가 시작한 예약에는 **AI 요청**이 표시됩니다. [MCP 연결과 사용 예시](docs/STUDIO_MCP.md)
+Windows 3.1.20에서는 **API 관리 → AI 도구 연결(MCP)**을 켜면 AI가 열린 프로젝트의 기존 씬을 예약하고, 촬영을 시작·중단하거나 사람이 선별한 컷을 확인할 수 있습니다. 연결당 최대 6장이며 AI가 시작한 예약에는 **AI 요청**이 표시됩니다. [MCP 연결과 사용 예시](docs/STUDIO_MCP.md)
 
 에이전트가 작업실에 가져올 와일드카드 JSON을 만들고 게임 자산 ZIP에서 빠진 표정을 찾아줍니다. Windows 화면을 조작할 수 있는 에이전트는 앱에서 예약 검토까지 진행할 수 있습니다.
 
@@ -91,20 +95,20 @@ NAI Window Studio 정식 3.1.18 사용자는 같은 위치에 덮어 설치해 �
 
 설치 후 시작 메뉴에서 **NAI Window Studio**를 열면 됩니다. 개인 PC에 설치할 때는 **현재 사용자**를 선택하세요. 기본 경로는 `%LOCALAPPDATA%\Programs\sdstudio-hyunnjg`입니다. 이전 설치를 업데이트할 때는 기존 설치와 같은 사용자 범위와 폴더를 선택하세요.
 
-설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.19 설치본·대응 소스·체크섬](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.19)
+설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, `SHA256SUMS.txt`를 받을 수 있습니다. [3.1.20 설치본·대응 소스·체크섬](https://github.com/HyunnJg/SDStudio/releases/tag/v3.1.20)
 
 다운로드한 폴더에서 아래 PowerShell 명령을 실행하고, 출력된 해시가 `SHA256SUMS.txt`의 같은 파일명 옆 값과 일치하는지 확인하세요.
 
 ```powershell
-Get-FileHash .\NAI-Window-Studio-Setup-3.1.19-win-x64.exe -Algorithm SHA256
-Get-FileHash .\NAI-Window-Studio-corresponding-sources-3.1.19-win-x64.zip -Algorithm SHA256
+Get-FileHash .\NAI-Window-Studio-Setup-3.1.20-win-x64.exe -Algorithm SHA256
+Get-FileHash .\NAI-Window-Studio-corresponding-sources-3.1.20-win-x64.zip -Algorithm SHA256
 ```
 
 현재 작업실은 Windows x64용입니다. 이전 Android 개발용 소스는 [3.1.17 태그](https://github.com/HyunnJg/SDStudio/tree/v3.1.17/android)에서 볼 수 있습니다. 내장 태그 자동완성은 영문 태그를 기준으로 합니다. 씬과 프리셋에는 한글을 입력하고 저장할 수 있습니다. [소스에서 실행하거나 설치 파일 만들기](docs/DEVELOPMENT.md)
 
 ## 백업과 프로젝트 보관 한도
 
-프로젝트의 **더 보기 → 프로젝트 백업**에서 저장 조합을 선택하면 연결된 화풍·인물 프리셋, 참조 이미지, 결과와 선별 기록을 한 폴더에 담습니다. 새 프로필에서는 **백업에서 복원**으로 열어 같은 조합으로 촬영을 이어갈 수 있습니다. [백업과 복원 사용법](docs/WORKSPACE_BACKUP.md)
+**상단 프로젝트 이름(▾) → 프로젝트 백업**에서 저장 조합을 선택하면 연결된 화풍·인물 프리셋, 참조 이미지, 결과와 선별 기록을 한 폴더에 담습니다. 새 프로필에서는 **백업에서 복원**으로 열어 같은 조합으로 촬영을 이어갈 수 있습니다. [백업과 복원 사용법](docs/WORKSPACE_BACKUP.md)
 
 **게임 자산 ZIP**에서 인물·표정 ID와 번호, 추천 언어, 목표 표정을 정해 두면 같은 프로젝트를 열어 둔 동안 다시 사용할 수 있습니다. 보충 촬영한 컷을 선별하고 창을 다시 열면 기존 파일명에 이어 새 컷을 편집합니다. 프로젝트를 바꾸거나 앱을 종료하면 이 편집값은 초기화됩니다.
 

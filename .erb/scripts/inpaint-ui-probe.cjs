@@ -43,32 +43,7 @@ module.exports = async ({
       })()`),
     );
   }
-  async function dot() {
-    const at = await evaluate(
-      `(async () => {
-        const surface = document.querySelector('${canvas}');
-        surface.scrollIntoView({block:'center', behavior:'instant'});
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const bounds = surface.getBoundingClientRect();
-        const x = bounds.x + bounds.width / 2;
-        const y = bounds.y + bounds.height / 2;
-        return {x, y, target:document.elementFromPoint(x,y)?.tagName};
-      })()`,
-    );
-    assert.equal(at.target, 'CANVAS', JSON.stringify(at));
-    if (!contents.debugger.isAttached()) contents.debugger.attach('1.3');
-    await contents.debugger.sendCommand('Input.dispatchMouseEvent', {
-      type: 'mouseMoved', x: at.x, y: at.y,
-    });
-    for (const type of ['mousePressed', 'mouseReleased'])
-      await contents.debugger.sendCommand('Input.dispatchMouseEvent', {
-        type,
-        x: at.x,
-        y: at.y,
-        button: 'left',
-        clickCount: 1,
-      });
-  }
+  const dot = () => require('./paint-mask-dot.cjs')(contents, evaluate);
   const alpha = () =>
     evaluate(
       `(()=>{const c=document.querySelector('${canvas}');return c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data[3]})()`,
