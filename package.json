@@ -320,10 +320,15 @@
       "uninstallerIcon": "assets/icon.ico"
     },
     "linux": {
+      "syncDesktopName": true,
       "target": [
         "AppImage"
       ],
-      "category": "Development"
+      "category": "Graphics",
+      "description": "NovelAI 이미지 생성, 씬별 예약 촬영과 컷 선별 작업실"
+    },
+    "deb": {
+      "maintainer": "HyunnJg <HyunnJg@users.noreply.github.com>"
     },
     "directories": {
       "app": "release/app",

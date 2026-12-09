@@ -14,7 +14,7 @@ export default function StudioMcpSettings() {
   return (
     <details>
       <summary>AI 도구 연결 (MCP)</summary>
-      <p>켜면 이 Windows 계정의 연결된 AI 도구가 현재 프로젝트의 씬·선별 정보를 읽고, 이번 연결에서 최대 6장을 생성할 수 있습니다. 생성 시 NovelAI 요금이 적용됩니다.</p>
+      <p>켜면 이 사용자 계정의 연결된 AI 도구가 현재 프로젝트의 씬·선별 정보를 읽고, 이번 연결에서 최대 6장을 생성할 수 있습니다. 생성 시 NovelAI 요금이 적용됩니다.</p>
       <button type="button" data-testid="mcp-toggle" aria-pressed={settings.enabled} disabled={busy}
         onClick={async () => {
           setBusy(true);

@@ -43,7 +43,7 @@ test('MCP only starts a reviewed queue once, within the session allowance, until
   };
   const close = registerStudioMcp({ handle: (key, handler) => handlers.set(key, handler) },
     dir, 'helper', () => window, candidate => candidate === event,
-    process.platform === 'win32' ? undefined : () => path.join(dir, 'test.sock'));
+    process.platform === 'darwin' ? () => path.join(dir, 'test.sock') : undefined);
   t.after(() => {
     close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -52,6 +52,11 @@ test('MCP only starts a reviewed queue once, within the session allowance, until
   await assert.rejects(settings({}, true));
   await settings(event, true);
   const session = JSON.parse(fs.readFileSync(descriptor, 'utf8'));
+  if (process.platform === 'linux') {
+    assert.equal(fs.statSync(path.dirname(session.pipe)).mode & 0o777, 0o700);
+    assert.equal(fs.statSync(session.pipe).mode & 0o777, 0o600);
+    assert.ok(Buffer.byteLength(session.pipe) <= 107);
+  }
   await assert.rejects(request({ ...session, secret: 'invalid' }, 'workspace_status'));
   assert.deepEqual(forwarded, []);
   for (const [index, id] of ['first', 'second', 'third'].entries()) {
@@ -67,6 +72,17 @@ test('MCP only starts a reviewed queue once, within the session allowance, until
   sender.emit('did-start-navigation');
   assert.equal((await settings(event)).enabled, false);
   assert.ok(!fs.existsSync(descriptor));
+  if (process.platform === 'linux') {
+    assert.ok(!fs.existsSync(session.pipe));
+    // A process that exits without closing its server leaves a filesystem socket behind.
+    const folder = path.dirname(session.pipe);
+    fs.mkdirSync(folder, { mode: 0o700 });
+    require('node:child_process').execFileSync(process.execPath, ['-e',
+      "require('node:net').createServer().listen(process.argv[1], () => process.exit(0))", session.pipe]);
+    assert.ok(fs.lstatSync(session.pipe).isSocket());
+    clearStudioMcpSession(dir);
+    assert.ok(!fs.existsSync(folder));
+  }
   await assert.rejects(request(session, 'workspace_status'));
   await settings(event, true);
   const reopened = JSON.parse(fs.readFileSync(descriptor, 'utf8'));

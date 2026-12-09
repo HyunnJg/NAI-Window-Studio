@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
 import fs from 'fs';
 import net from 'node:net';
 import path from 'path';
@@ -6,9 +6,44 @@ import type { BrowserWindow, IpcMain, IpcMainInvokeEvent, WebContents } from 'el
 
 const sessionFilename = 'studio-mcp-session.json';
 
+function privateLinuxDirectory(directory: string) {
+  const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
+  return stat?.isDirectory() && stat.uid === process.getuid!() && (stat.mode & 0o777) === 0o700;
+}
+
+function linuxSocketDirectories(profile: string) {
+  const key = createHash('sha256').update(path.resolve(profile)).digest('hex').slice(0, 20);
+  const name = `nws-${process.getuid!()}-${key}`;
+  const fallback = path.join('/tmp', name);
+  const runtime = process.env.XDG_RUNTIME_DIR;
+  if (runtime && path.isAbsolute(runtime) && privateLinuxDirectory(runtime)) {
+    const preferred = path.join(runtime, name);
+    if (Buffer.byteLength(path.join(preferred, 'mcp.sock')) <= 107 && preferred !== fallback)
+      return [preferred, fallback];
+  }
+  return [fallback];
+}
+
+function studioPipeName(profile: string) {
+  if (process.platform !== 'linux') return '\\\\.\\pipe\\nai-window-studio-' + randomUUID();
+  const [directory] = linuxSocketDirectories(profile);
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  if (!privateLinuxDirectory(directory)) throw Error('Private Studio MCP directory unavailable');
+  return path.join(directory, 'mcp.sock');
+}
+
 export function clearStudioMcpSession(directory: string) {
   try {
     fs.rmSync(path.join(directory, sessionFilename), { force: true });
+    if (process.platform === 'linux') {
+      for (const folder of linuxSocketDirectories(directory)) {
+        if (!privateLinuxDirectory(folder)) continue;
+        const socket = path.join(folder, 'mcp.sock');
+        const stat = fs.lstatSync(socket, { throwIfNoEntry: false });
+        if (stat?.isSocket() && stat.uid === process.getuid!()) fs.unlinkSync(socket);
+        if (!fs.readdirSync(folder).length) fs.rmdirSync(folder);
+      }
+    }
   } catch {
     // An inaccessible descriptor must not prevent opening or closing the workspace.
     console.warn('Could not remove the inactive Studio MCP session file.');
@@ -17,7 +52,7 @@ export function clearStudioMcpSession(directory: string) {
 
 export function registerStudioMcp(ipc: IpcMain, directory: string, helper: string,
   getWindow: () => BrowserWindow | null, trusted: (e: IpcMainInvokeEvent) => boolean,
-  pipeName = () => '\\\\.\\pipe\\nai-window-studio-' + randomUUID()) {
+  pipeName = () => studioPipeName(directory)) {
   const file = path.join(directory, sessionFilename);
   let server: net.Server | undefined;
   let owner: WebContents | undefined;
@@ -90,6 +125,7 @@ export function registerStudioMcp(ipc: IpcMain, directory: string, helper: strin
           local.listen(pipe, resolve);
         });
         if (server !== local || !trusted(event)) throw Error('Disconnected');
+        if (process.platform === 'linux') fs.chmodSync(pipe, 0o600);
         fs.writeFileSync(file, JSON.stringify({ pipe, secret }), { mode: 0o600 });
         remaining = 6;
         session = randomUUID();
