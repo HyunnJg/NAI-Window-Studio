@@ -4,7 +4,13 @@ const { createInterface } = require('node:readline');
 const { once } = require('node:events');
 
 module.exports = async function verifyStudioMcp({ evaluate, click, until, checks }) {
-  assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token', false)")).ok);
+  const linux = process.platform === 'linux';
+  const saved = await evaluate(`window.electron.naiAuth.setToken('synthetic-never-a-real-token', ${linux})`);
+  assert.ok(saved.ok, saved.code);
+  if (linux) {
+    assert.equal(saved.status.storage, 'encrypted');
+    assert.ok((await evaluate('window.electron.naiAuth.check()')).status.locallyReadable);
+  }
   await click('[data-testid=open-api-settings]');
   await until(() => evaluate("!!document.querySelector('[data-testid=mcp-toggle]')"));
   await evaluate("document.querySelector('[data-testid=mcp-toggle]').closest('details').open=true");
@@ -80,5 +86,9 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     await call('workspace_status', {}, true);
     await click('[data-testid=nai-auth-dialog] header button');
     checks.push('installed stdio helper prepares six reviewed requests, starts once, stops after one saved PNG, reads the UI pick and disconnects');
+    if (linux) {
+      await require('./installed-workspace-export-probe.cjs')({ evaluate, projectId, imageId });
+      checks.push('encrypted credential, backup restoration, selected cut and decoded PNG/WebP exports verified');
+    }
   } finally { lines.close(); helper.stdin.end(); helper.kill(); }
 };

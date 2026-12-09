@@ -17,7 +17,9 @@ export function clearStudioMcpSession(directory: string) {
 
 export function registerStudioMcp(ipc: IpcMain, directory: string, helper: string,
   getWindow: () => BrowserWindow | null, trusted: (e: IpcMainInvokeEvent) => boolean,
-  pipeName = () => '\\\\.\\pipe\\nai-window-studio-' + randomUUID()) {
+  pipeName = () => process.platform === 'linux'
+    ? '/tmp/nai-window-studio-' + randomUUID() + '.sock'
+    : '\\\\.\\pipe\\nai-window-studio-' + randomUUID()) {
   const file = path.join(directory, sessionFilename);
   let server: net.Server | undefined;
   let owner: WebContents | undefined;
@@ -90,6 +92,7 @@ export function registerStudioMcp(ipc: IpcMain, directory: string, helper: strin
           local.listen(pipe, resolve);
         });
         if (server !== local || !trusted(event)) throw Error('Disconnected');
+        if (process.platform === 'linux') fs.chmodSync(pipe, 0o600);
         fs.writeFileSync(file, JSON.stringify({ pipe, secret }), { mode: 0o600 });
         remaining = 6;
         session = randomUUID();
