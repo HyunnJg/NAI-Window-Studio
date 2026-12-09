@@ -945,9 +945,20 @@ app.on('web-contents-created', (_event, contents) => {
         );
         assert.equal(set.ok, true);
         assert.equal(await evaluate("!document.querySelector('#live-queue-details').hidden"), true);
-        await evaluate(
-          "document.querySelectorAll('[data-queue-scene]').forEach(c=>c.click())",
-        );
+        const selectAll = '[data-testid=select-all-queue-scenes]';
+        const clearSelection = '[data-testid=clear-queue-selection]';
+        const selectionCount = () => evaluate("document.querySelector('[data-testid=queue-selection-count]').textContent");
+        assert.equal(await selectionCount(), '3개 중 0개 선택');
+        await click('[data-queue-scene="scene-2"]');
+        assert.equal(await selectionCount(), '3개 중 1개 선택');
+        await click(clearSelection);
+        assert.equal(await selectionCount(), '3개 중 0개 선택');
+        assert.ok(await evaluate("document.querySelector('[data-testid=prepare-live-queue]').matches(':disabled')"));
+        await click(selectAll);
+        assert.equal(await selectionCount(), '3개 중 3개 선택');
+        assert.ok(await evaluate("document.querySelector('[data-testid=select-all-queue-scenes]').matches(':disabled')"));
+        assert.equal((await evaluate('window.electron.generation.queueStatus()')).value.queue ?? null, null);
+        assert.equal(requests, 0);
         assert.equal(await evaluate("document.querySelector('#live-interval').value"), '10');
         await fill('#live-interval', '1');
         await fill('#live-repeats', '2');
@@ -973,6 +984,10 @@ app.on('web-contents-created', (_event, contents) => {
           await evaluate('window.electron.generation.queueStatus()')
         ).value.queue;
         assert.equal(reserved.items.length, 6);
+        assert.deepEqual(reserved.items.map(i => [i.sceneId, i.repeat]), [
+          ['scene-1', 1], ['scene-2', 1], ['scene-3', 1],
+          ['scene-1', 2], ['scene-2', 2], ['scene-3', 2],
+        ]);
         assert.equal(await evaluate("document.querySelectorAll('[data-queue-scene]:checked').length"), 3);
         assert.equal(new Set(reserved.items.map((i) => i.seed)).size, 6);
         assert.equal(
