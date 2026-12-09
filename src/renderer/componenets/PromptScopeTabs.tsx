@@ -1,3 +1,5 @@
+import type { ModelId } from '../../workspaceCatalog';
+
 export type PromptTab = 'prompt' | 'negative';
 
 interface Props {
@@ -7,6 +9,7 @@ interface Props {
   promptId: string;
   negativeId: string;
   hasNegative: boolean;
+  model: ModelId;
 }
 
 export default function PromptScopeTabs({
@@ -16,6 +19,7 @@ export default function PromptScopeTabs({
   promptId,
   negativeId,
   hasNegative,
+  model,
 }: Props) {
   return (
     <div
@@ -38,6 +42,7 @@ export default function PromptScopeTabs({
         onClick={() => onChange('negative')}
       >
         UC (부정){hasNegative && ' · 입력됨'}
+        {model === 'nai-diffusion-5-full-medium' && ' · 저장만'}
       </button>
     </div>
   );

@@ -1644,7 +1644,7 @@ export default function ConnectedWorkspace({
                     {mainModified && <small>수정됨</small>}
                   </div>
                 )}
-                <PromptScopeTabs scope="씬 전체" active={promptTab} onChange={setPromptTab}
+                <PromptScopeTabs scope="씬 전체" model={modelId(state.draft)} active={promptTab} onChange={setPromptTab}
                   promptId="live-prompt" negativeId="live-negative"
                   hasNegative={!!state.draft.negativePrompt.trim()} />
                 <label className="connected-sr-only" htmlFor="live-prompt">

@@ -1374,6 +1374,13 @@ app.on('web-contents-created', (_event, contents) => {
         await checkIndicator(charField(0, 'negative'), false);
         assert.ok(await evaluate(`document.getElementById('${charField(1,'prompt')}').checkVisibility() && document.getElementById('live-prompt').checkVisibility()`));
         await switchTo(charField(0, 'prompt'));
+        for (const [model, savedOnly] of [['nai-diffusion-5-full-medium', true], ['nai-diffusion-5-full', false]]) {
+          await evaluate(`(()=>{const select=document.querySelector('#live-model');select.value='${model}';select.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+          for (const id of ['live-negative', charField(0, 'negative'), charField(1, 'negative')]) {
+            assert.equal(await evaluate(`document.querySelector('${tab(id)}').textContent.includes('저장만')`), savedOnly);
+          }
+          assert.equal(await evaluate(`document.getElementById('${charField(1, 'negative')}').value`), 'purple beret');
+        }
         await fill(`[data-character-prompt="${ids[0]}"]`, 'person, red coat');
         await fill(`[data-character-prompt="${ids[1]}"]`, 'person, blue coat');
         await click(`[data-character-delete="${ids[1]}"]`);

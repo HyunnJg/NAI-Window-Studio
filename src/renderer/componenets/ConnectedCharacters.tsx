@@ -38,6 +38,7 @@ function CharacterPromptFields({
   return (
     <>
       <PromptScopeTabs
+        model={model}
         scope={scope}
         active={tab}
         onChange={setTab}
