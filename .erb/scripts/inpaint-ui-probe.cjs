@@ -34,7 +34,8 @@ module.exports = async ({
   async function button(label) {
     await until(() =>
       evaluate(`(() => {
-        const target = [...document.querySelectorAll('button:enabled')]
+        const scope = document.querySelector('.workspace-mask-editor[open]') ?? document;
+        const target = [...scope.querySelectorAll('button:enabled')]
           .find(b => b.textContent.trim() === ${JSON.stringify(label)});
         if (!target) return false;
         target.click();
@@ -103,7 +104,10 @@ module.exports = async ({
     "document.querySelector('.workspace-mask-editor header button').click()",
   );
   assert.equal(requestCount(), 0);
+  await fill('#live-steps', '29');
   await click('[data-testid=prepare-generation]');
+  await until(()=>evaluate("!!document.querySelector('[data-testid=send-high-steps]')"));
+  await click('[data-testid=send-high-steps]');
   await until(() =>
     evaluate(
       "document.querySelector('[data-testid=generated-png]')?.naturalWidth===128",
@@ -140,6 +144,15 @@ module.exports = async ({
   await fill('#result-inpaint-prompt', 'embroidered sleeve');
   await dot();
   await button('부분 수정 1장 생성');
+  await until(()=>evaluate("!!document.querySelector('[data-testid=cancel-high-steps]')"));
+  await click('[data-testid=cancel-high-steps]');
+  await until(()=>evaluate("document.querySelector('.workspace-mask-editor fieldset')?.disabled === false"));
+  assert.equal(await alpha(), 255);
+  assert.equal(await evaluate("document.querySelector('#result-inpaint-prompt').value"), 'embroidered sleeve');
+  assert.equal(requestCount(), 1);
+  await button('부분 수정 1장 생성');
+  await until(()=>evaluate("!!document.querySelector('[data-testid=send-high-steps]')"));
+  await click('[data-testid=send-high-steps]');
   await until(async () => (await snapshot()).project.images.length === 2);
   const after = (await snapshot()).project;
   assert.deepEqual(after.scenes, before.project.scenes);

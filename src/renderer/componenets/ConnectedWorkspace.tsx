@@ -182,7 +182,7 @@ export default function ConnectedWorkspace({
   const selectedSceneLabel = sceneLabels[selectedIndex];
   const generationEpoch = useRef(0);
   const [phase, setPhase] = useState('');
-  const [singlePlan, setSinglePlan] = useState<GenerationPlan>();
+  const [singlePlan, setSinglePlan] = useState<GenerationPlan & { resumeMask?: MaskImages }>();
   const singleConfirmation = useRef<HTMLElement>(null);
   const [queuePlan, setQueuePlan] = useState<GenerationQueuePlan>();
   const [queue, setQueue] = useState<GenerationQueueState>();
@@ -743,7 +743,12 @@ export default function ConnectedWorkspace({
           acknowledgedReferenceCounts.has(prepared.reference?.count ?? 0),
         )
       ) {
-        setSinglePlan(prepared);
+        const resumeMask = edit && maskImages?.result ? {
+          ...maskImages,
+          mask: new Blob([Uint8Array.from(edit.mask)], { type: 'image/png' }),
+          result: { ...maskImages.result, prompt: edit.prompt },
+        } : undefined;
+        setSinglePlan({ ...prepared, resumeMask });
         setPhase('single-confirm');
         return true;
       }
@@ -822,6 +827,8 @@ export default function ConnectedWorkspace({
   const cancel = async () => {
     try {
       unwrap(await client.cancel());
+      if (phase === 'single-confirm' && singlePlan?.resumeMask)
+        setMaskImages(singlePlan.resumeMask);
       setSinglePlan(undefined);
       setQueuePlan(undefined);
       if (phase === 'confirm' || phase === 'single-confirm') setPhase('');
@@ -1072,7 +1079,10 @@ export default function ConnectedWorkspace({
       return;
     }
     const scene = state.scenes.find(s => s.id === result.sceneId);
-    if (!scene) return;
+    if (!scene) {
+      setMessage('이 컷의 원본 씬을 찾을 수 없습니다.');
+      return;
+    }
     const sceneDraft = scene.id === state.selectedSceneId ? state.draft : scene.draft;
     const { prompt } = result.origin ? sceneDraft : result.draft;
     setMaskImages({

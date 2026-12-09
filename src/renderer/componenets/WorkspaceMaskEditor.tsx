@@ -246,6 +246,10 @@ export default function WorkspaceMaskEditor({
             aria-label="다시 그릴 영역"
             onPointerDown={(e) => paint(e, true)}
             onPointerMove={(e) => paint(e, false)}
+            onPointerUp={(e) => {
+              if (stroke.current?.id === e.pointerId)
+                stroke.current = undefined;
+            }}
             onLostPointerCapture={(e) => {
               if (stroke.current?.id === e.pointerId)
                 stroke.current = undefined;
@@ -256,7 +260,7 @@ export default function WorkspaceMaskEditor({
           <label htmlFor="result-inpaint-prompt">수정 프롬프트</label>
           <textarea id="result-inpaint-prompt" value={prompt} maxLength={65536}
             onChange={(event) => setPrompt(event.target.value)} />
-          <p>V3 Anime · {width}×{height} · 원본과 같은 씬에 새 컷으로 저장합니다.</p>
+          <p>V3 Anime · {width}×{height} · 원본과 같은 씬에 새 컷으로 저장합니다. 화질 태그와 UC 프리셋은 자동 추가하지 않습니다.</p>
         </>}
         <button type="button" onClick={save}>
           {images.result ? '부분 수정 1장 생성' : '마스크 적용'}
