@@ -944,7 +944,7 @@ app.on('web-contents-created', (_event, contents) => {
         // Inspect an earlier result while the remaining requests are running.
         assert.equal(await evaluate("document.querySelector('.workspace-results-tray').open"), true);
         await until(() => evaluate("document.querySelectorAll('[data-image-id]').length >= 2"));
-        const inspectedId = await evaluate("document.querySelector('[data-image-id]:last-child').dataset.imageId");
+        const inspectedId = await evaluate("Array.from(document.querySelectorAll('.connected-history [data-image-id]')).at(-1).dataset.imageId");
         const atPin = await evaluate(`(() => {
           document.querySelector('[data-image-id="${inspectedId}"]').dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
           return document.querySelectorAll('[data-image-id]').length;
@@ -1001,7 +1001,9 @@ app.on('web-contents-created', (_event, contents) => {
           })()`);
           assert.deepEqual(displayed, [220, 40, 25 * (saved.images.indexOf(image) + 1), 255]);
         };
-        const pair = saved.images.filter((image) => image.sceneId === sceneId);
+        const displayedIds = await evaluate("Array.from(document.querySelectorAll('.connected-history [data-image-id]'), b => b.dataset.imageId)");
+        const pair = displayedIds.map(id => saved.images.find(image => image.id === id));
+        assert.deepEqual(pair, saved.images.filter(image => image.sceneId === sceneId).reverse());
         const key = (selector, value, options = {}) => evaluate(`(() => {
           const target = document.querySelector(${JSON.stringify(selector)});
           target.focus();
@@ -1020,6 +1022,8 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(await key(controls, 'ㅔ', { ...koreanP, repeat: true }), false);
         await expectCanvas(pair[0], false);
         assert.equal(await key(controls, 'ㅔ', koreanP), false);
+        await expectCanvas(pair[0], true);
+        assert.equal(await key(controls, 'ArrowRight', { isComposing: true }), true);
         await expectCanvas(pair[0], true);
         assert.equal(await key(controls, 'ArrowRight'), false);
         await expectCanvas(pair[1], false);
@@ -1056,7 +1060,7 @@ app.on('web-contents-created', (_event, contents) => {
         await click(togglePicks);
         assert.equal(await evaluate(`document.querySelector('select[aria-label="선별할 씬"]').value`), sceneId);
         assert.equal(await evaluate("document.querySelector('#gallery-only-picked').checked"), true);
-        assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-image-id]')].map(b => b.dataset.imageId)"), [inspectedId]);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-image-id]')].map(b => b.dataset.imageId)"), [pair[0].id]);
         await click(togglePicks);
         checks.push('canvas pixels, scene navigation bounds, newly arrived count, shared picks and two original PNGs in the export ZIP verified');
 

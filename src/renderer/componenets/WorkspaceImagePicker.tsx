@@ -221,7 +221,19 @@ export default function WorkspaceImagePicker({
           </button>
         </p>
       )}
-      <div className={paired ? 'image-picker-pair' : 'image-picker-grid'}>
+      <div
+        className={paired ? 'image-picker-pair' : 'image-picker-grid'}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          if (!(e.target instanceof HTMLButtonElement)) return;
+          const cards = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-image-id]:enabled'));
+          const index = cards.indexOf(e.target);
+          if (index < 0) return;
+          e.preventDefault();
+          cards[index + (e.key === 'ArrowRight' ? 1 : -1)]?.focus();
+        }}
+      >
         {shown.map((image) => {
           const choosing = candidates && !paired;
           return renderCard(
