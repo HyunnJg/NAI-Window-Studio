@@ -282,9 +282,7 @@ export default function ConnectedImageHistory({
   const filterPicked = selecting && onlyPicked;
   const scoped =
     selecting && scene ? images.filter((i) => i.sceneId === scene) : images;
-  const visible = filterPicked
-    ? scoped.filter((image) => picks?.has(image.id))
-    : scoped;
+  const visible = scoped.filter((image) => !filterPicked || picks?.has(image.id)).reverse();
   const position = visible.findIndex((image) => image.id === selected);
   const pickedImages = scoped.filter((i) => picks?.has(i.id));
   const ids = pickedImages.map((i) => i.id);
@@ -677,12 +675,12 @@ export default function ConnectedImageHistory({
         />
       )}
       {picker?.scope === scope && projectId && (picker.kind === 'pick' ? (
-        <WorkspaceImagePicker images={[...visible].reverse()} picks={picks ?? new Set()}
+        <WorkspaceImagePicker images={visible} picks={picks ?? new Set()}
           opener={picker.opener} error={pickError} onRetry={() => setReload(n => n + 1)}
           onClose={() => setPicker(undefined)} renderCard={renderDialogCard}
           onPick={image => void changePicks([image.id], !picks?.has(image.id))} />
       ) : onBatch && (
-        <ResultBatchPicker images={[...visible].reverse()} restore={!!actionLabel} locked={batchLocked}
+        <ResultBatchPicker images={visible} restore={!!actionLabel} locked={batchLocked}
           opener={picker.opener} onApply={onBatch} onClose={() => setPicker(undefined)}
           renderCard={renderDialogCard} />
       ))}
@@ -694,7 +692,7 @@ export default function ConnectedImageHistory({
           <p className="connected-history-empty">선별한 결과가 없습니다.</p>
         )}
         {projectId &&
-          [...visible].reverse().map((image) => {
+          visible.map((image) => {
             const number = images.indexOf(image) + 1;
             return (
               <div className="result-card" key={projectId + ':' + image.id}>

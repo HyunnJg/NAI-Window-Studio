@@ -25,12 +25,32 @@ module.exports = async function checkSelection({ contents, evaluate, click, unti
   assert.ok(ids.length >= 2, 'fixture has two unmarked results');
   const card = (id) => `${picker} [data-image-id="${id}"]`;
   const mark = (id) => evaluate(`document.querySelector('${card(id)}').getAttribute('aria-pressed')`);
+  const focusCard = id => evaluate(`document.querySelector('${card(id)}').focus()`);
+  const arrow = (key, isComposing = false) => evaluate(`(() => {
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {
+      key: ${JSON.stringify(key)}, isComposing: ${isComposing}, bubbles: true, cancelable: true
+    }));
+    return document.activeElement.dataset.imageId;
+  })()`);
+  const order = await evaluate("Array.from(document.querySelectorAll('.image-picker-grid [data-image-id]'), b => b.dataset.imageId)");
+  assert.ok(order.length >= 3);
+  await focusCard(order[1]);
+  assert.equal(await arrow('ArrowRight', true), order[1]);
+  assert.equal(await arrow('ArrowLeft'), order[0]);
+  assert.equal(await arrow('ArrowLeft'), order[0]);
+  assert.equal(await arrow('ArrowRight'), order[1]);
+  assert.equal(await arrow('ArrowRight'), order[2]);
+  assert.equal(await count(), previous);
   await click(card(ids[0]));
   await until(async () => await mark(ids[0]) === 'true');
   await click(picker + ' nav button:nth-child(2)');
   await click(card(ids[0]));
   await click(card(ids[1]));
   await until(() => evaluate("Array.from(document.querySelectorAll('.image-picker-pair img')).filter(img => img.naturalWidth > 0).length === 2"));
+  await focusCard(ids[0]);
+  assert.equal(await arrow('ArrowRight'), ids[1]);
+  assert.equal(await arrow('ArrowRight'), ids[1]);
+  assert.equal(await arrow('ArrowLeft'), ids[0]);
   assert.equal(await count(), previous + 1, 'choosing a pair preserves picks');
   await click(card(ids[1]));
   await until(async () => await count() === previous + 2);
