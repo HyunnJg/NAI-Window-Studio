@@ -11,7 +11,7 @@ import {
   projectId,
 } from '../../workspaceProject';
 import type { ProjectImage, ProjectReply } from '../../workspaceProject';
-import { resultFilenames, validNameRule, type NameRule } from '../../resultNaming';
+import { resultFilenames, validNameRule } from '../../resultNaming';
 import type { GameAssetRow } from '../../gameAssetExport';
 import {
   gameAssetFilename,
@@ -199,19 +199,29 @@ export default function registerResultExport(
               (i) => selected.has(i.id) && !hidden.has(i.id),
             );
             projectCheck(visible.length === ids.length, 'PROJECT_NOT_FOUND');
-            if (options && typeof options === 'object' && 'format' in options && options.format === 'named') {
-              projectCheck(Object.keys(options).length === 2 && 'rule' in options && validNameRule(options.rule) && options.rule !== 'default');
-              const names = resultFilenames(project.images, project.scenes, options.rule as Exclude<NameRule,'default'>);
-              return {images: visible, game: undefined, names};
+            if (
+              options && typeof options === 'object' && 'format' in options &&
+              (options.format === 'named' || options.format === 'zip')
+            ) {
+              projectCheck(
+                !Array.isArray(options) && Object.keys(options).length === 2 &&
+                Object.hasOwn(options, 'format') && Object.hasOwn(options, 'rule') &&
+                'rule' in options && validNameRule(options.rule) &&
+                (options.format === 'zip' || options.rule !== 'default'),
+              );
+              const names = options.rule === 'default'
+                ? undefined
+                : resultFilenames(project.images, project.scenes, options.rule);
+              return { images: visible, game: undefined, names, zip: options.format === 'zip' };
             }
             const game = gameOptions(
               options,
               visible.map((image) => image.id),
             );
-            return { images: visible, game, names: undefined };
+            return { images: visible, game, names: undefined, zip: !!game };
           };
           const preview = await selection();
-          const single = !preview.game && preview.images.length === 1;
+          const single = !preview.zip && preview.images.length === 1;
           const ext = single ? 'png' : 'zip';
           const filename = single
             ? preview.names?.get(preview.images[0].id) ?? `sdstudio-${resultFileTag(preview.images[0])}-${preview.images[0].id.slice(0, 8)}.png`

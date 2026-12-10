@@ -9,7 +9,8 @@ import type { ResultNameSource } from '../../resultNaming';
 import type { GenerationClient } from '../../workspaceGeneration';
 import { projectErrorMessage } from '../projects/projectController';
 import { resultLabel, type ProjectClient, type ProjectImage } from '../../workspaceProject';
-import type { GameAssetRow } from '../../gameAssetExport';
+import type { ResultExportOptions } from '../../workspaceProject';
+import ResultZipDialog from './ResultZipDialog';
 import type { PromptPreset } from '../../promptLibrary';
 import type { SceneRecipe } from '../generation/sceneRecipe';
 import type { RecipeSource } from './RecipeSourceSummary';
@@ -166,6 +167,7 @@ interface Props {
   >;
   revision?: string;
   scenes?: { id: string; name: string }[];
+  currentSceneId?: string;
   queueSceneIds?: string[];
   onPrepareMissing?: (ids: string[]) => void;
   actionLabel?: string;
@@ -193,6 +195,7 @@ export default function ConnectedImageHistory({
   projects = undefined,
   revision = undefined,
   scenes = [],
+  currentSceneId = '',
   queueSceneIds = [],
   onPrepareMissing = undefined,
   actionLabel = '',
@@ -215,6 +218,7 @@ export default function ConnectedImageHistory({
       scope.queue.read(() => scope.client.image(scope.projectId!, id), signal),
     [scope],
   );
+  const [zipOpen, setZipOpen] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [picker, setPicker] = useState<{
     scope: typeof scope; kind: 'pick' | 'batch'; opener: HTMLButtonElement;
@@ -240,6 +244,7 @@ export default function ConnectedImageHistory({
     writingScope.current = undefined;
     setWriting(false);
     setPicker(undefined);
+    setZipOpen(false);
     setAssetDraft(undefined);
     setExportError('');
   }, [scope]);
@@ -294,9 +299,8 @@ export default function ConnectedImageHistory({
     assetDraft.selection !== assetSelection ||
     !picks ||
     !!pickError;
-  const saveIds = selecting
-    ? ids
-    : images.filter((i) => i.id === selected).map((i) => i.id);
+  const pngIds = images.filter((i) => i.id === selected).map((i) => i.id);
+  const sceneId = currentSceneId || images.find((i) => i.id === selected)?.sceneId;
   const count = images.filter((i) => picks?.has(i.id)).length;
   const missing = picks
     ? scenesWithoutPicks(
@@ -338,30 +342,31 @@ export default function ConnectedImageHistory({
     }
   };
   const [rule, setRule, names] = useNameRule(exportNameSource);
-  const saveLabel =
-    saveIds.length > 1 ? `ZIP 저장 (${saveIds.length}장)` : 'PNG 저장';
-  const save = async (rows?: GameAssetRow[], expectedEmotions: string[] = []) => {
+  const openAssets = () => {
+    setZipOpen(false);
+    setExportError('');
+    setAssetDraft({
+      scope, selection: assetSelection, images: pickedImages, scenes,
+      numbers: pickedImages.map((image) => images.indexOf(image) + 1),
+    });
+  };
+  const save = async (saveIds: string[], options?: ResultExportOptions) => {
     if (
       !projects ||
       !projectId ||
       savePending.current ||
       writing ||
       !saveIds.length ||
-      (rows && assetStale)
+      (options?.format === 'game-assets' && assetStale)
     )
       return;
     savePending.current = true;
     setSaving(true);
     setExportError('');
     try {
-      const reply = rows
-        ? await projects.exportResults(projectId, saveIds, {
-            format: 'game-assets',
-            rows,
-            ...(expectedEmotions.length ? { expectedEmotions } : {}),
-          })
-        : rule === 'default' ? await projects.exportResults(projectId, saveIds)
-        : await projects.exportResults(projectId, saveIds, { format: 'named', rule });
+      const reply = options
+        ? await projects.exportResults(projectId, saveIds, options)
+        : await projects.exportResults(projectId, saveIds);
       if (!reply.ok) {
         const errors = {
           PROJECT_BUSY: '다른 저장이 끝나면 다시 시도해 주세요.',
@@ -374,7 +379,9 @@ export default function ConnectedImageHistory({
           errors[reply.code as keyof typeof errors] ??
             projectErrorMessage(reply.code),
         );
-      } else if (rows && reply.value) {
+      } else if (options?.format === 'zip' && reply.value) {
+        setZipOpen(false);
+      } else if (options?.format === 'game-assets' && reply.value) {
         setAssetDraft((current) =>
           current === assetDraft ? undefined : current,
         );
@@ -509,12 +516,23 @@ export default function ConnectedImageHistory({
             <button
               type="button"
               data-testid="gallery-save"
-              disabled={
-                saving || writing || !saveIds.length || (selecting && !!pickError)
-              }
-              onClick={() => save()}
+              title="현재 미리보기 한 장을 PNG로 저장"
+              disabled={saving || writing || !pngIds.length}
+              onClick={() => save(pngIds, rule === 'default' ? undefined : { format: 'named', rule })}
             >
-              {saving ? '저장 중…' : saveLabel}
+              {saving && !zipOpen && !assetDraft ? '저장 중…' : 'PNG 저장'}
+            </button>
+            <button
+              type="button"
+              data-testid="gallery-zip"
+              aria-haspopup="dialog"
+              disabled={saving || writing || !projectId || !images.length || (!picks && !pickError)}
+              onClick={() => {
+                setExportError('');
+                setZipOpen(true);
+              }}
+            >
+              ZIP 저장
             </button>
           </>
         )}
@@ -528,9 +546,9 @@ export default function ConnectedImageHistory({
       </div>
       {projects && showPickControls && (
         <div className="gallery-export" role="group" aria-label="선별 및 내보내기 옵션">
-          {saveIds.length > 0 && <details><summary>저장 파일명</summary>
+          {pngIds.length > 0 && <details><summary>저장 파일명</summary>
             <ResultNameRule rule={rule} onChange={setRule} />
-            {names && <ul>{saveIds.map(id => <li key={id}>{names.get(id)}</li>)}</ul>}
+            {names && <ul>{pngIds.map(id => <li key={id}>{names.get(id)}</li>)}</ul>}
           </details>}
           {selecting && (
             <>
@@ -624,18 +642,7 @@ export default function ConnectedImageHistory({
                 writing ||
                 !!pickError
               }
-              onClick={() => {
-                setExportError('');
-                setAssetDraft({
-                  scope,
-                  selection: assetSelection,
-                  images: pickedImages,
-                  scenes,
-                  numbers: pickedImages.map(
-                    (image) => images.indexOf(image) + 1,
-                  ),
-                });
-              }}
+              onClick={openAssets}
             >
               게임 자산 ZIP
             </button>
@@ -648,10 +655,32 @@ export default function ConnectedImageHistory({
               </button>
             </small>
           )}
-          {exportError && !assetDraft && (
+          {exportError && !assetDraft && !zipOpen && (
             <small role="alert">{exportError}</small>
           )}
         </div>
+      )}
+      {zipOpen && (
+        <ResultZipDialog
+          ranges={{
+            picked: pickError ? [] : ids,
+            all: images.map((i) => i.id),
+            scene: images.filter((i) => i.sceneId === sceneId).map((i) => i.id),
+          }}
+          sceneLabel={scenes.find((item) => item.id === sceneId)?.name ?? sourceNames.get(sceneId ?? '') ?? ''}
+          filtered={!!(selecting && scene)}
+          rule={rule}
+          setRule={setRule}
+          names={names}
+          busy={saving || writing}
+          error={exportError || pickError}
+          onClose={() => {
+            setZipOpen(false);
+            setExportError('');
+          }}
+          onAssets={openAssets}
+          onSave={(targets) => save(targets, { format: 'zip', rule })}
+        />
       )}
       {assetDraft && assetDraft.scope === scope && (
         <GameAssetExportEditor
@@ -672,7 +701,11 @@ export default function ConnectedImageHistory({
             setAssetDraft(undefined);
             setExportError('');
           }}
-          onSave={save}
+          onSave={(rows, expectedEmotions) => save(ids, {
+            format: 'game-assets',
+            rows,
+            ...(expectedEmotions.length ? { expectedEmotions } : {}),
+          })}
         />
       )}
       {picker?.scope === scope && projectId && (picker.kind === 'pick' ? (

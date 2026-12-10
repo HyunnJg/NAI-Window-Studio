@@ -31,14 +31,31 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  const exportDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'sdstudio-gallery-smoke-'));
  const exported = path.join(exportDir,'selected.zip');
  try {
+  let cancelled = false;
+  dialog.showSaveDialog = async () => { cancelled = true; return {canceled:true}; };
+  await until(()=>evaluate("!!document.querySelector('[data-testid=gallery-zip]:enabled')"));
+  await click('[data-testid=gallery-zip]');
+  await until(()=>evaluate("document.querySelector('[data-testid=zip-all]')?.checked"));
+  assert.equal(await evaluate("document.querySelector('[data-testid=zip-picked]').disabled"), true);
+  await click('[data-testid=zip-scene]');
+  await click('[data-testid=zip-save]');
+  await until(()=>cancelled && evaluate("document.querySelector('[data-testid=zip-scene]')?.checked && !document.querySelector('[data-testid=zip-save]').disabled"));
+  await click('[data-testid=zip-close]');
+  assert.deepEqual((await evaluate(`window.electron.projects.resultPicks('${id}')`)).value,[]);
+  checks.push('direct ZIP defaults to all with no picks; cancelling the current scene save keeps its range without changing picks');
   dialog.showSaveDialog = async () => ({canceled:false,filePath:exported});
   await click('.gallery-export button[aria-pressed]');
   await click(`[data-image-id="${latest.id}"]`);
   await until(()=>evaluate("!document.querySelector('[data-testid=gallery-save]').disabled"));
   assert.equal(await evaluate("document.querySelector('[data-testid=gallery-save]').textContent"),'PNG 저장');
   await click(`[data-image-id="${before.project.images[0].id}"]`);
-  await until(()=>evaluate("document.querySelector('[data-testid=gallery-save]').textContent.includes('2장')"));
-  await click('[data-testid=gallery-save]');
+  await until(()=>evaluate("!document.querySelector('[data-testid=gallery-zip]').disabled"));
+  await click('.gallery-export button[aria-pressed]');
+  await until(()=>evaluate("document.querySelector('.gallery-export button[aria-pressed]').textContent.includes('(2)')"));
+  await click('[data-testid=gallery-zip]');
+  await until(()=>evaluate("document.querySelector('[data-testid=zip-picked]')?.checked"));
+  assert.match(await evaluate("document.querySelector('[data-testid=zip-save]').textContent"), /2장/);
+  await click('[data-testid=zip-save]');
   await until(()=>fs.existsSync(exported));
   const archive=await require('jszip').loadAsync(fs.readFileSync(exported),{checkCRC32:true});
   for(const [index, item] of Object.values(archive.files).entries()){
@@ -47,9 +64,7 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
     assert.deepEqual(await item.async('nodebuffer'),fs.readFileSync(path.join(folder,'images',image.sha256+'.png')));
   }
   assert.equal(Object.keys(archive.files).length,2);
-  await until(()=>evaluate("!document.querySelector('[data-testid=gallery-save]').disabled"));
-  await click('.gallery-export button[aria-pressed]');
-  await until(()=>evaluate("document.querySelector('.gallery-export button[aria-pressed]').textContent.includes('(2)')"));
+  await until(()=>evaluate("!document.querySelector('[data-testid=result-zip]')"));
   const persistedPicks = await evaluate(`window.electron.projects.resultPicks('${id}')`);
   assert.deepEqual(persistedPicks.value,before.project.images.map(image=>image.id));
   checks.push('gallery selection exports two same-seed original PNG records through a native-save dialog stub');
@@ -252,14 +267,19 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  assert.equal(await evaluate("document.querySelector('[data-testid=gallery-save]').textContent"),'PNG 저장');
  const singleDir=fs.mkdtempSync(path.join(require('os').tmpdir(),'sdstudio-pick-scope-'));
  try {
-  const single=path.join(singleDir,'picked.png');
+  const single=path.join(singleDir,'picked.zip');
   dialog.showSaveDialog=async()=>({canceled:false,filePath:single});
-  await click('[data-testid=gallery-save]');
+  await click('[data-testid=gallery-zip]');
+  assert.match(await evaluate("document.querySelector('[data-testid=zip-save]').textContent"), /1장/);
+  await click('[data-testid=zip-save]');
   await until(()=>fs.existsSync(single));
-  assert.deepEqual(fs.readFileSync(single),fs.readFileSync(path.join(profile,'projects-v1',sample.id,'images',sample.images[1].sha256+'.png')));
+  const zip=await require('jszip').loadAsync(fs.readFileSync(single),{checkCRC32:true});
+  assert.equal(Object.keys(zip.files).length,1);
+  assert.deepEqual(await Object.values(zip.files)[0].async('nodebuffer'),fs.readFileSync(path.join(profile,'projects-v1',sample.id,'images',sample.images[1].sha256+'.png')));
+  await until(()=>evaluate("!document.querySelector('[data-testid=result-zip]')"));
   assert.deepEqual((await evaluate(`window.electron.projects.resultPicks('${sample.id}')`)).value,sample.images.map(i=>i.id));
  } finally { dialog.showSaveDialog=chooseFile;fs.rmSync(singleDir,{recursive:true,force:true}); }
- checks.push('scene export preserves both durable picks and returns the original selected scene PNG');
+ checks.push('single-cut ZIP preserves both durable picks and contains only the filtered scene PNG');
 
  // Two selected queue scenes, one visible pick left; prepare only the other scene.
  await click(`[data-queue-scene="${sample.scenes[0].id}"]`);

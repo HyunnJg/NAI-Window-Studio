@@ -93,6 +93,57 @@ async function gallery(t) {
   };
 }
 
+test('direct ZIP defaults to picks, preserves the rule on cancel and never changes the current PNG or picks', async (t) => {
+  const g = await gallery(t);
+  await g.rerender({ currentSceneId: 's2', exportNameSource: { images: g.props.images, scenes: g.props.scenes } });
+  await g.click('gallery-zip');
+  const dialog = () => g.byId('result-zip');
+  const rule = () => dialog().findByType('select');
+  assert.equal(g.byId('zip-picked').props.checked, true);
+  assert.match(g.byId('zip-save').children.join(''), /3장/);
+  const previous = rule().props.value;
+  const setRule = value => act(() => rule().props.onChange({target: {value}}));
+  try {
+    setRule('scene');
+    g.change('zip-scene', 'scene');
+    assert.match(g.byId('zip-save').children.join(''), /1장/);
+    g.replies.push({ok:true, value:false});
+    await g.click('zip-save');
+    assert.deepEqual(g.calls.pop(), ['p1', ['other-scene'], { format:'zip', rule:'scene' }]);
+    assert.equal(g.byId('zip-scene').props.checked, true);
+    g.change('zip-all', 'all');
+    assert.equal(rule().props.value, 'scene');
+    await g.click('zip-save');
+    assert.deepEqual(g.calls.pop(), ['p1', g.props.images.map(i=>i.id), {format:'zip', rule:'scene'}]);
+    await g.click('gallery-zip');
+    assert.equal(g.byId('zip-picked').props.checked, true);
+  } finally {
+    setRule(previous);
+  }
+  await g.click('zip-close');
+  await g.click('gallery-save');
+  assert.deepEqual(g.calls.pop(), ['p1', ['two']]);
+  await g.click('gallery-zip');
+  await g.click('zip-assets');
+  assert.equal(g.renderer.root.findAllByType('tr').length, 4);
+  assert.equal(g.renderer.root.findAllByProps({ 'data-testid': 'result-zip' }).length, 0);
+});
+
+test('empty scopes cannot export, no picks defaults to all and a different project closes the dialog', async (t) => {
+  const g = await gallery(t);
+  await g.rerender({ projects: { ...g.props.projects, resultPicks: async () => ({ok:true, value:[]}) }, currentSceneId: 'empty' });
+  await g.click('gallery-zip');
+  assert.equal(g.byId('zip-picked').props.disabled, true);
+  assert.equal(g.byId('zip-all').props.checked, true);
+  assert.equal(g.byId('zip-scene').props.disabled, true);
+  assert.equal(g.byId('zip-assets').props.disabled, true);
+  await g.rerender({projectId:'next', images:[], selected:'', queueSceneIds:['empty']});
+  assert.equal(g.renderer.root.findAllByProps({ 'data-testid': 'result-zip' }).length, 0);
+  assert.equal(g.byId('gallery-zip').props.disabled, true);
+  assert.equal(g.byId('gallery-save').props.disabled, true);
+  assert.deepEqual(g.calls, []);
+});
+
 test('large grid and two-cut comparison share the picks exported by the sidebar', async (t) => {
   const g = await gallery(t);
   await g.click('image-picker-open');
@@ -111,9 +162,9 @@ test('large grid and two-cut comparison share the picks exported by the sidebar'
   // Returning from the picker preserves the initial single-result save mode.
   await g.click('gallery-save');
   assert.deepEqual(g.calls.pop(), ['p1', ['two']]);
-  g.enterSelect();
-  await g.click('gallery-save');
-  assert.deepEqual(g.calls.pop(), ['p1', ['two', 'other-scene', 'unpicked']]);
+  await g.click('gallery-zip');
+  await g.click('zip-save');
+  assert.deepEqual(g.calls.pop(), ['p1', ['two', 'other-scene', 'unpicked'], {format:'zip', rule:'default'}]);
 });
 
 test('game ZIP is optional; editable filenames use only picked cuts in the current scene', async (t) => {
@@ -127,8 +178,9 @@ test('game ZIP is optional; editable filenames use only picked cuts in the curre
   assert.deepEqual(g.calls.shift(), ['p1', ['two']]);
   g.enterSelect();
   g.filter('s1');
-  await g.click('gallery-save');
-  assert.deepEqual(g.calls.shift(), ['p1', ['one', 'two']]);
+  await g.click('gallery-zip');
+  await g.click('zip-save');
+  assert.deepEqual(g.calls.shift(), ['p1', ['one', 'two'], {format:'zip', rule:'default'}]);
   await g.click('gallery-game-assets');
   assert.equal(g.renderer.root.findAllByType('tr').length, 3);
   assert.equal(g.byId('game-asset-save').props.disabled, true);

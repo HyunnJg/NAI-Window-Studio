@@ -63,6 +63,39 @@ async function fixture(t) {
   };
 }
 
+test('explicit ZIP keeps one original and uses the project-wide numbering, including hidden cuts', async (t) => {
+  const f = await fixture(t);
+  const [first, second] = f.images;
+  second.sceneId = first.sceneId;
+  f.project.scenes = [{ id: first.sceneId, name: '정원' }];
+  f.project.trashedImageIds = [first.id];
+  const options = { format: 'zip', rule: 'scene' };
+  for (const invalid of [[], [first.id], [second.id, second.id]]) {
+    assert.equal((await f.save(invalid, options)).ok, false);
+  }
+  for (const invalid of [{...options, rule: 'other'}, {...options, extra: 1}, { format: 'zip' }]) {
+    assert.equal((await f.save([second.id], invalid)).ok, false);
+  }
+  assert.deepEqual(f.state.reads, []);
+  for (const rule of ['scene', 'default']) {
+    assert.deepEqual(await f.save([second.id], { ...options, rule }), { ok: true, value: true });
+    const zip = await JSZip.loadAsync(await fs.readFile(path.join(f.directory, 'export.zip')), { checkCRC32: true });
+    const entries = Object.values(zip.files);
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].name, rule === 'scene' ? '정원_02.png' : '001-7-' + second.id + '.png');
+    assert.deepEqual(await entries[0].async('nodebuffer'), f.data[1]);
+  }
+  f.state.choose = async () => undefined;
+  assert.deepEqual(await f.save([second.id], options), { ok: true, value: false });
+  assert.equal(f.state.reads.length, 2);
+  f.state.choose = async () => {
+    f.project.trashedImageIds.push(second.id);
+    return path.join(f.directory, 'later.zip');
+  };
+  assert.deepEqual(await f.save([second.id], options), { ok: false, code: 'PROJECT_NOT_FOUND' });
+  assert.equal(f.state.reads.length, 2);
+});
+
 test('a supplemental cut gets an unused number and preserves all 23 original ZIP entries', async (t) => {
   const { createGameAssetSession, restoreGameAssetRows } = require('../renderer/generation/gameAssetSession');
   const f = await fixture(t);

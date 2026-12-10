@@ -157,7 +157,7 @@ exports.checkGallery = async ({
     const wide = await toolbarLayout();
     const actionNames = labels => labels.map(label => label.replace(/ \(\d+\)$| \d+$/g, ''));
     assert.deepEqual(actionNames(wide.labels),
-      ['이미지 선별기', '목록에서 선별', 'PNG 저장', '여러 컷 정리', '휴지통']);
+      ['이미지 선별기', '목록에서 선별', 'PNG 저장', 'ZIP 저장', '여러 컷 정리', '휴지통']);
     assert.equal(wide.rows, 1);
     assert.ok(wide.fits);
     const visibleThumbnailIds = () => evaluate(`(() => {
@@ -226,7 +226,14 @@ exports.checkGallery = async ({
     const narrow = await toolbarLayout();
     assert.deepEqual(actionNames(narrow.labels), actionNames(wide.labels));
     assert.ok(narrow.fits && narrow.rows > 1, '390px result buttons wrap within the tray');
-    checks.push('five result actions share one row at 1400px and wrap at 390px in the same order');
+    checks.push('six result actions share one row at 1400px and wrap at 390px in the same order');
+    await click('[data-testid=gallery-zip]');
+    await until(() => evaluate("!!document.querySelector('[data-testid=result-zip][open]')"));
+    assert.ok(await evaluate(`(() => {
+      const d = document.querySelector('[data-testid=result-zip]');
+      return d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth;
+    })()`));
+    await click('[data-testid=zip-close]');
     await click('[data-testid=image-picker-open]');
     await until(() => evaluate("document.querySelector('.workspace-image-picker[open]')?.getBoundingClientRect().width === innerWidth"));
     await click('.workspace-image-picker nav button:nth-child(2)');

@@ -153,6 +153,11 @@ export type ProjectReply<T> =
   { ok: true; value: T } | { ok: false; code: ProjectErrorCode };
 export type BackupProgressListener = (completed: number, total: number) => void;
 
+export type ResultExportOptions =
+  | { format: 'game-assets'; rows: GameAssetRow[]; expectedEmotions?: string[] }
+  | { format: 'named'; rule: Exclude<NameRule, 'default'> }
+  | { format: 'zip'; rule: NameRule };
+
 export interface ProjectClient {
   addEditedCuts(id: string, revision: string, sceneId: string, sourceId: string | undefined,
     tool: EditTool, cuts: EditedCut[]): Promise<ProjectReply<ProjectSnapshot>>;
@@ -170,7 +175,7 @@ export interface ProjectClient {
   exportResults(
     id: string,
     imageIds: string[],
-    options?: { format: 'game-assets'; rows: GameAssetRow[]; expectedEmotions?: string[] } | { format: 'named'; rule: Exclude<NameRule, 'default'> },
+    options?: ResultExportOptions,
   ): Promise<ProjectReply<boolean>>;
   restartStorage(): Promise<ProjectReply<void>>;
   list(): Promise<ProjectReply<ProjectListing[]>>;

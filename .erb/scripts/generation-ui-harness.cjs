@@ -1241,7 +1241,9 @@ app.on('web-contents-created', (_event, contents) => {
         const originalDialog = dialog.showSaveDialog;
         try {
           dialog.showSaveDialog = async () => ({ canceled: false, filePath: destination });
-          await click('[data-testid=gallery-save]');
+          await click('[data-testid=gallery-zip]');
+          await until(() => evaluate("document.querySelector('[data-testid=zip-picked]')?.checked"));
+          await click('[data-testid=zip-save]');
           await until(() => fs.existsSync(destination));
           const zip = await JSZip.loadAsync(fs.readFileSync(destination));
           assert.equal(Object.keys(zip.files).length, 2);
