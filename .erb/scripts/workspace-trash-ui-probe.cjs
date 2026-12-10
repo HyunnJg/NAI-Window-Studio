@@ -245,6 +245,84 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  await until(() => JSON.parse(fs.readFileSync(manifest)).scenes.some(scene => scene.id === full.selectedSceneId && scene.draft.prompt === 'unsaved cleanup edit'));
  checks.push('empty frees 638 slots, reports exact orphan bytes, keeps unsaved input and restores the previous 639-result snapshot without another request');
 
+ // Delete two cuts from a disposable copy. Both surviving records share their PNG.
+ const cleanup = await evaluate(`window.electron.projects.copy('${id}', '${final.revision}', ${JSON.stringify({...content, name:'Batch removal fixture'})})`);
+ assert.equal(cleanup.ok, true);
+ const cuts = cleanup.value.project;
+ const extraCut = () => ({...cuts.images[0], id:require('node:crypto').randomUUID()});
+ const unpicked = extraCut(), trashed = extraCut();
+ cuts.images.push(unpicked, trashed);
+ cuts.trashedImageIds = [trashed.id];
+ const cutFolder = path.join(profile, 'projects-v1', cuts.id);
+ const cutFile = path.join(cutFolder, 'project.json');
+ fs.writeFileSync(cutFile, JSON.stringify(cuts));
+ await click('[data-testid=project-list]');
+ await until(()=>evaluate(`!!document.querySelector('[data-project-open="${cuts.id}"]')`));
+ await click(`[data-project-open="${cuts.id}"]`);
+ await until(()=>evaluate("document.querySelector('.gallery-export button[aria-pressed]')?.textContent.includes('(2)')"));
+ await openBatch(gallery);
+ await click('[data-testid=batch-unpicked]');
+ await click('[data-testid=batch-invert]');
+ await until(()=>evaluate("document.querySelector('[data-testid=apply-result-batch]').textContent.includes('2장')"));
+ await click('[data-testid=batch-invert]');
+ await click(batch + ` [data-image-id="${cuts.images[1].id}"]`);
+ assert.equal(await evaluate("document.querySelector('[data-testid=batch-unpicked]').textContent"), '미선별 컷 선택 (1장)');
+ await click('[data-testid=batch-remove]');
+ assert.match(await evaluate("document.querySelector('.workspace-image-picker [role=alert]').textContent"), /2장.*선별 1장/);
+ assert.equal(await evaluate("document.querySelector('.batch-remove-confirm strong').textContent"), '선별 1장 포함');
+ assert.equal(await evaluate("document.activeElement.dataset.testid"), 'batch-remove-cancel');
+ // Use real hover styles, without changing the saved theme of the test profile.
+ const submit = '[data-testid=batch-remove-confirm]';
+ const point = await evaluate(`(() => {
+   const r = document.querySelector('${submit}').getBoundingClientRect();
+   return { x: Math.round(r.x + r.width/2), y: Math.round(r.y + r.height/2) };
+ })()`);
+ contents.sendInputEvent({type:'mouseMove', ...point});
+ await until(()=>evaluate(`document.querySelector('${submit}').matches(':hover')`));
+ const ratios = await evaluate(`(() => {
+   const root = document.querySelector('[data-workspace-theme]');
+   const workspace = root.querySelector('.connected-workspace');
+   const original = root.dataset.workspaceTheme;
+   const light = workspace.classList.contains('pw-light');
+   const pastel = root.getAttribute('data-pastel');
+   const luminance = color => {
+     const [r,g,b] = color.match(/[0-9]+/g).map(n => {
+       const s = n/255;
+       return s <= .04045 ? s/12.92 : ((s+.055)/1.055) ** 2.4;
+     });
+     return .2126*r + .7152*g + .0722*b;
+   };
+   try {
+     return ['dark','neutral','light','blossom','sky','leaf'].map(theme => {
+       root.dataset.workspaceTheme = theme;
+       root.toggleAttribute('data-pastel', ['blossom','sky','leaf'].includes(theme));
+       workspace.classList.toggle('pw-light', !['dark','neutral'].includes(theme));
+       const style = getComputedStyle(document.querySelector('${submit}'));
+       const fg = luminance(style.color), bg = luminance(style.backgroundColor);
+       return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+     });
+   } finally {
+     root.dataset.workspaceTheme = original;
+     if (pastel === null) root.removeAttribute('data-pastel');
+     else root.setAttribute('data-pastel', pastel);
+     workspace.classList.toggle('pw-light', light);
+   }
+ })()`);
+ assert.ok(Math.min(...ratios) >= 4.5, 'hover contrast: ' + ratios.join(', '));
+ await click('[data-testid=batch-remove-cancel]');
+ assert.deepEqual(JSON.parse(fs.readFileSync(cutFile)).images, cuts.images);
+ await click('[data-testid=batch-remove]');
+ await click('[data-testid=batch-remove-confirm]');
+ await until(()=>evaluate("!document.querySelector('.workspace-image-picker[open]')"));
+ await idle();
+ const remaining = (await evaluate(`window.electron.projects.open('${cuts.id}')`)).value.project;
+ assert.deepEqual(remaining.images, [cuts.images[0], trashed]);
+ assert.deepEqual(remaining.trashedImageIds, [trashed.id]);
+ assert.deepEqual((await evaluate(`window.electron.projects.resultPicks('${cuts.id}')`)).value, [cuts.images[0].id]);
+ assert.ok(fs.existsSync(path.join(cutFolder, 'images', unpicked.sha256 + '.png')));
+ assert.equal(requestCount(), 2);
+ checks.push('batch removal confirms pick count once and preserves the shared PNG, other pick and previous trash');
+
  // Export one scene without clearing the retained choice in another scene.
  const split = await evaluate(`window.electron.projects.copy('${id}', '${final.revision}', ${JSON.stringify({...content,name:'Scene picks fixture'})})`);
  assert.equal(split.ok,true);

@@ -145,7 +145,7 @@ function Thumbnail({
 interface Props {
   exportNameSource?: ResultNameSource;
   trashButton?: ReactNode;
-  onRemove?: (id: string) => Promise<string | undefined>;
+  onRemove?: (ids: string[]) => Promise<string | undefined>;
   onBatch?: (ids: string[]) => Promise<string | undefined>;
   batchLocked?: boolean;
   onConvertPicks?: (ids: string[]) => void;
@@ -408,12 +408,12 @@ export default function ConnectedImageHistory({
     }
     return loader;
   };
-  const renderDialogCard: ResultCardRenderer = (image, marked, choose) => (
+  const renderDialogCard: ResultCardRenderer = (image, marked, choose, frozen) => (
     <Thumbnail key={image.id} image={image} number={images.indexOf(image) + 1}
       selected={selected === image.id && !!selectedURL} selectedURL={selectedURL}
       load={getLoader(image.id)} queue={queue} marked={marked} editingPicks
       markedLabel={picker?.kind === 'batch' ? '정리 대상 선택됨' : '선택됨'}
-      onSelect={choose} actionLabel="" disabled={disabled || saving || writing ||
+      onSelect={choose} actionLabel="" disabled={frozen || disabled || saving || writing ||
         (picker?.kind === 'batch' ? batchLocked : !picks || !!pickError)} />
   );
   const showPickControls =
@@ -724,6 +724,7 @@ export default function ConnectedImageHistory({
           onPick={image => void changePicks([image.id], !picks?.has(image.id))} />
       ) : onBatch && (
         <ResultBatchPicker images={visible} restore={!!actionLabel} locked={batchLocked}
+          picks={pickError ? undefined : picks} revision={revision} onRemove={onRemove}
           opener={picker.opener} onApply={onBatch} onClose={() => setPicker(undefined)}
           renderCard={renderDialogCard} />
       ))}
@@ -766,7 +767,7 @@ export default function ConnectedImageHistory({
                 />
                 {onRemove && <QuickDelete name={'결과 ' + number}
                   disabled={disabled || batchLocked || writing || saving}
-                  onDelete={async () => setExportError((await onRemove(image.id)) ?? '')} />}
+                  onDelete={async () => setExportError((await onRemove([image.id])) ?? '')} />}
               </div>
             );
           })}

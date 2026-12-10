@@ -6,6 +6,7 @@ export type ResultCardRenderer = (
   image: ProjectImage,
   marked: boolean,
   choose: () => void,
+  disabled?: boolean,
 ) => ReactNode;
 
 interface DialogProps {
@@ -68,6 +69,8 @@ interface GalleryProps {
   onClose: () => void;
 }
 
+type BatchAction = (ids: string[]) => Promise<string | undefined>;
+
 export function ResultBatchPicker({
   images,
   renderCard,
@@ -76,32 +79,62 @@ export function ResultBatchPicker({
   restore,
   locked,
   onApply,
+  onRemove,
+  picks,
+  revision,
 }: GalleryProps & {
   restore: boolean;
   locked: boolean;
-  onApply: (ids: string[]) => Promise<string | undefined>;
+  onApply: BatchAction;
+  onRemove?: BatchAction;
+  picks?: Set<string>;
+  revision?: string;
 }) {
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
-  const [submittedCount, setSubmittedCount] = useState(0);
-  const [error, setError] = useState('');
-  const ids = images
-    .filter((image) => selection.has(image.id))
-    .map((image) => image.id);
-  const busy = locked || submittedCount > 0;
-  async function apply() {
-    if (busy || !ids.length) return;
-    setSubmittedCount(ids.length);
-    setError('');
+  const [pending, setPending] = useState('');
+  const [error, setError] = useState<{ message: string; retry: string }>();
+  const [confirmation, setConfirmation] = useState<string>();
+  const visible = images.map(image => image.id);
+  const ids = visible.filter(id => selection.has(id));
+  const picked = ids.filter(id => picks?.has(id));
+  const unpicked = picks && visible.filter(id => !picks.has(id));
+  const busy = locked || !!pending;
+  const canRemove = !restore && !!onRemove && !!picks && ids.length > 0;
+  // A changed project, filter or pick invalidates the previous review, even at the same count.
+  const scope = JSON.stringify([revision, visible, ids, picked]);
+  const confirming = !!canRemove && confirmation === scope;
+  useEffect(() => {
+    if (!confirming) setConfirmation(undefined);
+  }, [confirming]);
+
+  function select(next: string[]) {
+    setSelection(new Set(next));
+    setError(undefined);
+  }
+
+  async function apply(remove: boolean) {
+    if (busy || !ids.length || (remove && !confirming)) return;
+    const action = remove ? onRemove : onApply;
+    if (!action) return;
+    setConfirmation(undefined);
+    setError(undefined);
+    const retry = remove ? '선택 영구 삭제' : restore ? '복원' : '휴지통으로 이동';
+    setPending(remove
+      ? `${ids.length}장을 영구 삭제하는 중…`
+      : restore
+        ? `원본 PNG를 확인하고 ${ids.length}장을 복원하는 중…`
+        : `${ids.length}장을 휴지통으로 옮기는 중…`);
     try {
-      const failure = await onApply(ids);
-      if (failure) setError(failure);
+      const failure = await action(ids);
+      if (failure) setError({ message: failure, retry });
       else onClose();
     } catch {
-      setError('처리하지 못했습니다. 다시 시도하세요.');
+      setError({ message: '처리하지 못했습니다.', retry });
     } finally {
-      setSubmittedCount(0);
+      setPending('');
     }
   }
+
   return (
     <ResultDialog
       title={restore ? '휴지통에서 여러 컷 복원' : '여러 컷 정리'}
@@ -110,46 +143,67 @@ export function ResultBatchPicker({
       locked={busy}
       onClose={onClose}
     >
-      <div className="result-list-actions">
-        <button
-          type="button"
-          disabled={busy || !images.length}
-          onClick={() =>
-            setSelection(
-              ids.length === images.length
-                ? new Set()
-                : new Set(images.map((i) => i.id)),
-            )
-          }
-        >
-          {ids.length === images.length ? '선택 해제' : '전체 선택'}
-        </button>
-        <button
-          type="button"
-          data-testid="apply-result-batch"
-          disabled={busy || !ids.length}
-          onClick={apply}
-        >
-          {ids.length}장 {restore ? '복원' : '휴지통으로 이동'}
-        </button>
-      </div>
-      <div role="status">
-        {submittedCount > 0 && (restore
-          ? `원본 PNG를 확인하고 ${submittedCount}장을 복원하는 중…`
-          : `${submittedCount}장을 휴지통으로 옮기는 중…`)}
-      </div>
-      {error && <p role="alert">{error}</p>}
+      {confirming ? (
+        <div key="confirm-removal" className="result-list-actions batch-remove-confirm">
+          <p role="alert">
+            선택한 {ids.length}장({picked.length
+              ? <strong>선별 {picked.length}장 포함</strong>
+              : '선별 0장'})을 영구 삭제할까요?
+            <br />휴지통을 거치지 않습니다. 프로젝트 이력과 원본 파일은 남습니다.
+          </p>
+          <button type="button" data-testid="batch-remove-cancel" autoFocus
+            onClick={() => setConfirmation(undefined)}>취소</button>
+          <button type="button" data-testid="batch-remove-confirm" className="batch-remove-submit" disabled={busy}
+            onClick={() => apply(true)}>{ids.length}장 영구 삭제</button>
+        </div>
+      ) : (
+        <div className="result-list-actions">
+          <button type="button" disabled={busy || !visible.length}
+            onClick={() => select(ids.length === visible.length ? [] : visible)}>
+            {ids.length === visible.length ? '선택 해제' : '전체 선택'}
+          </button>
+          <button type="button" data-testid="batch-invert" disabled={busy || !visible.length}
+            onClick={() => select(visible.filter(id => !selection.has(id)))}>
+            선택 반전
+          </button>
+          {!restore && (
+            <button type="button" data-testid="batch-unpicked" disabled={busy || !unpicked?.length}
+              onClick={() => unpicked && select(unpicked)}>
+              미선별 컷 선택{unpicked && ` (${unpicked.length}장)`}
+            </button>
+          )}
+          <button type="button" data-testid="apply-result-batch" disabled={busy || !ids.length}
+            onClick={() => apply(false)}>
+            {ids.length}장 {restore ? '복원' : '휴지통으로 이동'}
+          </button>
+          {!restore && onRemove && (
+            <button type="button" data-testid="batch-remove" className="batch-remove"
+              disabled={busy || !canRemove}
+              onClick={() => { setError(undefined); setConfirmation(scope); }}>
+              선택 영구 삭제
+            </button>
+          )}
+        </div>
+      )}
+      <div role="status">{pending}</div>
+      {!restore && !picks && <p>선별 정보를 확인할 수 없어 미선별 컷 선택과 영구 삭제가 잠겼습니다.</p>}
+      {error && <p role="alert">
+        {error.message} 남은 대상 {ids.length}장
+        {ids.length > 0 && !busy && (error.retry !== '선택 영구 삭제' || canRemove) &&
+          ` · ‘${error.retry}’ 버튼으로 다시 시도하세요.`}
+      </p>}
       <div className="image-picker-grid">
-        {images.map((image) =>
+        {images.map(image =>
           renderCard(image, selection.has(image.id), () => {
-            if (busy) return;
-            setSelection((previous) => {
+            if (busy || confirming) return;
+            setError(undefined);
+            setSelection(previous => {
               const next = new Set(previous);
               if (next.has(image.id)) next.delete(image.id);
               else next.add(image.id);
               return next;
             });
-          }),
+          }, busy || confirming),
         )}
       </div>
     </ResultDialog>
