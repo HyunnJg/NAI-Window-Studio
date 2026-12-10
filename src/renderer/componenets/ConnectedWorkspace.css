@@ -947,7 +947,7 @@
 .prompt-caret-weight {
   position: absolute;
   right: 22px;
-  bottom: -8px;
+  bottom: -6px;
   padding: 0 4px;
   background: var(--pw-input);
   color: var(--pw-accent);

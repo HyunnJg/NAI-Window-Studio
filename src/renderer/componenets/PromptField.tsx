@@ -6,7 +6,7 @@ import {
   useState,
   type TextareaHTMLAttributes,
 } from 'react';
-import { tagAt, inspectWeights } from '../../promptInspection';
+import { tagAt, inspectWeights, openRangeNote } from '../../promptInspection';
 import type { ModelId } from '../../workspaceCatalog';
 
 type Props = TextareaHTMLAttributes<HTMLTextAreaElement> & {
@@ -27,6 +27,8 @@ export default function PromptField({
   const [words, setWords] = useState<string[]>([]);
   const [active, setActive] = useState(0);
   const [caret, setCaret] = useState<number>();
+  const [typing, setTyping] = useState(false);
+  const idleTimer = useRef<ReturnType<typeof setTimeout>>();
   function trackCaret(el: HTMLTextAreaElement) {
     setCaret(
       document.activeElement === el && el.selectionStart === el.selectionEnd
@@ -36,11 +38,18 @@ export default function PromptField({
   }
   useEffect(() => {
     const el = input.current;
-    if (!el || attrs.hidden) return;
+    if (!el || attrs.hidden) {
+      setCaret(undefined);
+      setTyping(false);
+      return;
+    }
     // Chromium fires selectionchange on the textarea even for setSelectionRange.
     const update = () => trackCaret(el);
     el.addEventListener('selectionchange', update);
-    return () => el.removeEventListener('selectionchange', update);
+    return () => {
+      clearTimeout(idleTimer.current);
+      el.removeEventListener('selectionchange', update);
+    };
   }, [attrs.hidden]);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   function close() {
@@ -115,7 +124,9 @@ export default function PromptField({
             span.start <= caret &&
             caret <= span.start + span.text.length,
         )?.weight;
-  const notesId = audit?.notes.length ? `${attrs.id}-weight-notes` : undefined;
+  const notes = audit?.notes.filter((note) => !typing || note !== openRangeNote);
+  const notesId = notes?.length ? `${attrs.id}-weight-notes` : undefined;
+  const weightId = weight !== undefined ? `${attrs.id}-weight` : undefined;
   function alignHighlights() {
     if (input.current && highlights.current) {
       highlights.current.scrollTop = input.current.scrollTop;
@@ -131,7 +142,9 @@ export default function PromptField({
           ref={input}
           value={value}
           aria-autocomplete="list"
-          aria-describedby={notesId ?? attrs['aria-describedby']}
+          aria-describedby={
+            [attrs['aria-describedby'], weightId, notesId].filter(Boolean).join(' ') || undefined
+          }
           aria-controls={words.length ? attrs.id + '-tags' : undefined}
           aria-activedescendant={
             words.length ? attrs.id + '-tag-' + active : undefined
@@ -139,10 +152,17 @@ export default function PromptField({
           onChange={(event) => {
             onChange?.(event);
             trackCaret(event.currentTarget);
+            if (document.activeElement === event.currentTarget) {
+              clearTimeout(idleTimer.current);
+              setTyping(true);
+              idleTimer.current = setTimeout(() => setTyping(false), 400);
+            }
             suggest(event.currentTarget);
           }}
           onFocus={(event) => trackCaret(event.currentTarget)}
           onBlur={() => {
+            clearTimeout(idleTimer.current);
+            setTyping(false);
             setCaret(undefined);
             close();
           }}
@@ -229,7 +249,7 @@ export default function PromptField({
           </div>
         )}
         {weight !== undefined && (
-          <small className="prompt-caret-weight">현재 가중치 ×{weight}</small>
+          <small id={weightId} className="prompt-caret-weight">현재 가중치 ×{weight}</small>
         )}
       </div>
       {!attrs.hidden && words.length > 0 && (
@@ -250,9 +270,9 @@ export default function PromptField({
           ))}
         </div>
       )}
-      {notesId && audit && (
+      {notesId && notes && (
         <div id={notesId} className="prompt-weight-notes" role="status">
-          {audit.notes.map((note) => (
+          {notes.map((note) => (
             <div key={note}>{note}</div>
           ))}
         </div>

@@ -518,6 +518,7 @@ app.on('web-contents-created', (_event, contents) => {
         const readWeight = () => evaluate("document.querySelector('.prompt-caret-weight')?.textContent");
         await moveCaret(weighted.indexOf('red'));
         await until(async () => (await readWeight()) === '현재 가중치 ×1.3');
+        assert.equal(await evaluate("document.querySelector('#live-prompt').getAttribute('aria-describedby')"), 'live-prompt-weight');
         await moveCaret(weighted.indexOf('smile'));
         await until(async () => !(await readWeight()));
         await moveCaret(weighted.lastIndexOf('::'));
@@ -553,9 +554,17 @@ app.on('web-contents-created', (_event, contents) => {
             input.selectionStart === 3 && input.selectionEnd === 11;
         })()`));
         await click('.connected-prompt-tabs button:last-child');
+        await evaluate("document.querySelector('#live-negative').focus()");
         await fill('#live-negative', '{hat');
+        await evaluate("document.querySelector('#live-negative').setSelectionRange(2, 2)");
         assert.equal(await evaluate("document.querySelector('#live-negative + div .prompt-unmatched').textContent"), '{');
-        assert.match(await evaluate("document.querySelector('#live-negative-weight-notes').innerText"), /입력 끝/);
+        assert.equal(await evaluate("!!document.querySelector('#live-negative-weight-notes')"), false);
+        await until(() => evaluate("document.querySelector('#live-negative-weight-notes')?.innerText.includes('입력 끝')"));
+        assert.equal(await evaluate("document.querySelector('#live-negative').getAttribute('aria-describedby')"), 'live-negative-weight live-negative-weight-notes');
+        await fill('#live-negative', '{hats');
+        await evaluate("document.querySelector('#live-negative').blur()");
+        await until(() => evaluate("document.querySelector('#live-negative').getAttribute('aria-describedby') === 'live-negative-weight-notes'"));
+        await evaluate("document.querySelector('#live-negative').focus()");
         await fill('#live-negative', '1..5::hat');
         assert.match(await evaluate("document.querySelector('#live-negative-weight-notes').innerText"), /소수점/);
         await click('.connected-prompt-tabs button:first-child');
@@ -563,7 +572,8 @@ app.on('web-contents-created', (_event, contents) => {
         await click('.connected-prompt-tabs button:last-child');
         assert.match(await evaluate("document.querySelector('#live-negative-weight-notes').innerText"), /소수점/);
         await fill('#live-negative', '1.5::hat::');
-        assert.equal(await evaluate("document.querySelector('#live-negative').hasAttribute('aria-describedby')"), false);
+        await evaluate("document.querySelector('#live-negative').blur()");
+        await until(() => evaluate("!document.querySelector('#live-negative').hasAttribute('aria-describedby')"));
         assert.equal(await evaluate("document.querySelectorAll('.prompt-weight-notes').length"), 0);
         await fill('#live-negative', '');
         await click('.connected-prompt-tabs button:first-child');

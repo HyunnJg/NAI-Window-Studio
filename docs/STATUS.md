@@ -6,7 +6,7 @@
 
 [#205](https://github.com/HyunnJg/NAI-Window-Studio/issues/205)의 기준은 3.1.20 병합본 `dd617f3`이다. `PromptField.tsx`, 작업실 CSS와 Electron 회귀 검사에서 씬 전체·캐릭터별 프롬프트와 UC의 중복 미리보기를 정리한다. 가중 구간에 커서를 두면 계산 배율이 보이고, 문법을 고치면 해당 안내가 사라진다.
 
-Windows에서 타입 검사, 렌더러 빌드, 단위 검사 567건과 Electron의 와일드카드·캐릭터 시나리오가 통과했다. 링크 관련 단위 검사 2건은 건너뛰었다. 커서 이동, 탭 전환, 오류 수정, 한글 조합, 자동완성·실행 취소와 긴 입력의 스크롤을 확인했다. 실제 API 호출과 로컬 설치본 빌드는 생략했다. 다음 작업은 [#206 프로젝트 목록 정리](https://github.com/HyunnJg/NAI-Window-Studio/issues/206)다.
+[#211 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/211) 후 미지원 수치 배율과 미완성 안내 시점을 조정했다. Windows에서 타입 검사, 렌더러 빌드, 단위 검사 568건과 Electron의 와일드카드·캐릭터 시나리오가 통과했다. 링크 관련 단위 검사 2건은 건너뛰었다. 커서 이동과 접근성 설명 연결, 입력 중·포커스 이동 후 안내, 탭 전환, 오류 수정, 한글 조합, 자동완성·실행 취소와 긴 입력의 스크롤을 확인했다. 실제 API 호출과 로컬 설치본 빌드는 생략했다. 다음 작업은 [#206 프로젝트 목록 정리](https://github.com/HyunnJg/NAI-Window-Studio/issues/206)다.
 
 ## Windows 3.1.20 후보
 
