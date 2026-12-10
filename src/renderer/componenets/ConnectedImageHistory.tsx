@@ -721,7 +721,7 @@ export default function ConnectedImageHistory({
         <WorkspaceImagePicker images={visible} picks={picks ?? new Set()}
           opener={picker.opener} error={pickError} onRetry={() => setReload(n => n + 1)}
           onClose={() => setPicker(undefined)} renderCard={renderDialogCard}
-          onPick={image => void changePicks([image.id], !picks?.has(image.id))} />
+          disabled={disabled || saving || writing || !picks} onPick={changePicks} />
       ) : onBatch && (
         <ResultBatchPicker images={visible} restore={!!actionLabel} locked={batchLocked}
           picks={pickError ? undefined : picks} revision={revision} onRemove={onRemove}

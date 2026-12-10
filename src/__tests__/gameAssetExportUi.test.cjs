@@ -171,6 +171,52 @@ test('unavailable picks explain only that range and leave the other ZIP options 
   assert.equal(g.byId('zip-save').props.disabled, false);
 });
 
+test('picker shortcuts affect only visible picks, not hidden scenes, files or comparison candidates', async t => {
+  const g = await gallery(t);
+  const writes = [];
+  const save = g.props.projects.setResultPicks;
+  g.props.projects.setResultPicks = async (...args) => {
+    writes.push(args.slice(2));
+    return save(...args);
+  };
+  g.enterSelect();
+  g.filter('s1');
+  await g.click('image-picker-open');
+  const picker = () => g.renderer.root.findByProps({ 'aria-label': '이미지 선별기' });
+  const selectAll = async (isComposing = false) => {
+    let prevented = false;
+    await act(async () => {
+      picker().props.onKeyDown({
+        nativeEvent: { isComposing }, key: 'ㅁ', code: 'KeyA', ctrlKey: true,
+        preventDefault() { prevented = true; },
+      });
+      await tick();
+    });
+    return prevented;
+  };
+  assert.equal(await selectAll(true), false);
+  assert.equal(await selectAll(), true);
+  assert.deepEqual(writes, [[['unpicked'], true]]);
+  assert.equal(await selectAll(), true);
+  assert.equal(writes.length, 1);
+  const button = text => picker().findAllByType('button').find(b => b.children.includes(text));
+  const undo = () => picker().findAllByProps({ 'data-testid': 'undo-pick-all' })[0];
+  assert.ok(undo());
+  await act(async () => { undo().props.onClick(); await tick(); });
+  assert.deepEqual(writes[1], [['unpicked'], false]);
+  assert.equal(undo(), undefined);
+  await selectAll();
+  act(() => button('두 컷 비교').props.onClick());
+  assert.equal(undo(), undefined);
+  assert.equal(await selectAll(), false);
+  assert.equal(writes.length, 3);
+  act(() => button('닫기').props.onClick());
+  g.filter('');
+  await g.click('gallery-zip');
+  await g.click('zip-save');
+  assert.deepEqual(g.calls.pop()[1], ['one', 'two', 'other-scene', 'unpicked']);
+});
+
 test('large grid and two-cut comparison share the picks exported by the sidebar', async (t) => {
   const g = await gallery(t);
   await g.click('image-picker-open');

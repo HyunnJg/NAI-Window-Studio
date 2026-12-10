@@ -1,6 +1,16 @@
 # 현재 상태
 
-갱신일: 2026-12-10 (Asia/Seoul)
+갱신일: 2026-12-11 (Asia/Seoul)
+
+## 이미지 선별기 드래그와 범위 선택
+
+[#209](https://github.com/HyunnJg/NAI-Window-Studio/issues/209)의 기준은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48570346638)을 통과한 [#214](https://github.com/HyunnJg/NAI-Window-Studio/pull/214) 병합본 `8eddb43`이다. 작업실 이미지 선별기와 결과 목록의 선별 저장 연결, 단위 검사·Electron 선별기 검사를 다룬다.
+
+여러 장 선별에서 마우스로 훑어 선별·해제하고 Shift+클릭으로 표시 순서의 연속 구간에 같은 동작을 적용한다. Ctrl+A는 필터 안의 전체 선별, Delete는 포커스된 컷의 선별 해제, Esc는 드래그 취소 또는 창 닫기다. 저장 뒤 키보드 포커스를 복구한다. 좁은 창에서 카드가 격자 높이에 맞춰 잘리던 문제도 고쳤다.
+
+Windows 타입 검사, 프로덕션 빌드, 단위 검사 586건 통과·링크 관련 2건 건너뜀, Electron 기본 36+5+15건과 휴지통 20+4+15건을 확인했다. 합성 30장으로 빠른 드래그·되짚기·역방향 해제·취소·Shift 구간·Ctrl+A 후 포커스·Delete·두 컷 비교와 390px 스크롤을 확인했다. 기존 [native 고지 파일 미확인](licenses/APP_LICENSE_STATUS.md)은 남는다. 실계정 API 호출과 로컬 패키지·설치 검사는 하지 않았다. 리뷰·CI 확인 후 [#210](https://github.com/HyunnJg/NAI-Window-Studio/issues/210)의 선별·비교·정리·저장 통합 범위를 검토한다.
+
+[#215 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/215) 후 Ctrl+A로 추가한 컷만 되돌리는 버튼, Shift+Enter 범위 선택, 드래그 중 스크롤 미리보기, Esc 반복·보조키와 유효하지 않은 포인터 처리를 보완했다. 타입 검사, 렌더러 빌드, 관련 단위 검사 19건과 Electron 기본 36+5+15건을 다시 통과했다. 가장자리 자동 스크롤은 추가하지 않았다.
 
 ## 여러 컷 정리에서 영구 삭제
 

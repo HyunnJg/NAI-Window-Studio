@@ -45,6 +45,7 @@
 .workspace-image-picker nav [aria-pressed='true'] { font-weight: bold; text-decoration: underline; }
 .image-picker-grid, .image-picker-pair { display: grid; gap: 12px; }
 .image-picker-grid { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); }
+.workspace-image-picker .image-picker-grid { grid-auto-rows: max-content; user-select: none; }
 .image-picker-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .workspace-image-picker .connected-thumbnail { width: 100%; min-width: 0; }
 .workspace-image-picker .image-picker-grid .connected-thumbnail-preview { height: clamp(130px, 22vh, 210px); }
