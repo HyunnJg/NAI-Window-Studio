@@ -40,14 +40,17 @@ export function useNameRule(source?: ResultNameSource) {
 export function ResultNameRule({
   rule,
   onChange,
+  disabled = false,
 }: {
   rule: NameRule;
   onChange: (v: NameRule) => void;
+  disabled?: boolean;
 }) {
   return (
     <label>
       파일명 규칙{' '}
       <select
+        disabled={disabled}
         value={rule}
         onChange={(e) => {
           if (validNameRule(e.target.value)) onChange(e.target.value);

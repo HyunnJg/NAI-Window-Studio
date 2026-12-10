@@ -227,13 +227,18 @@ exports.checkGallery = async ({
     assert.deepEqual(actionNames(narrow.labels), actionNames(wide.labels));
     assert.ok(narrow.fits && narrow.rows > 1, '390px result buttons wrap within the tray');
     checks.push('six result actions share one row at 1400px and wrap at 390px in the same order');
-    await click('[data-testid=gallery-zip]');
+    await evaluate("document.querySelector('[data-testid=gallery-zip]').focus()");
+    contents.sendInputEvent({type:'keyDown',keyCode:'Enter'});
+    contents.sendInputEvent({type:'char',keyCode:'\r'});
+    contents.sendInputEvent({type:'keyUp',keyCode:'Enter'});
     await until(() => evaluate("!!document.querySelector('[data-testid=result-zip][open]')"));
     assert.ok(await evaluate(`(() => {
       const d = document.querySelector('[data-testid=result-zip]');
       return d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth;
     })()`));
-    await click('[data-testid=zip-close]');
+    contents.sendInputEvent({type:'keyDown',keyCode:'Escape'});
+    contents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
+    await until(() => evaluate("!document.querySelector('[data-testid=result-zip]') && document.activeElement.dataset.testid === 'gallery-zip'"));
     await click('[data-testid=image-picker-open]');
     await until(() => evaluate("document.querySelector('.workspace-image-picker[open]')?.getBoundingClientRect().width === innerWidth"));
     await click('.workspace-image-picker nav button:nth-child(2)');

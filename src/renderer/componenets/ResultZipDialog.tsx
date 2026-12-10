@@ -12,6 +12,7 @@ interface Props {
   setRule: (rule: NameRule) => void;
   names: Map<string, string> | undefined;
   busy: boolean;
+  picksUnavailable: boolean;
   error: string;
   onSave: (ids: string[]) => void;
   onAssets: () => void;
@@ -26,6 +27,7 @@ export default function ResultZipDialog({
   setRule,
   names,
   busy,
+  picksUnavailable,
   error,
   onSave,
   onAssets,
@@ -39,7 +41,7 @@ export default function ResultZipDialog({
   const labels = {
     picked: filtered ? '필터 내 선별 컷' : '선별 컷',
     all: '프로젝트 전체 결과',
-    scene: '현재 씬',
+    scene: '편집 중인 씬',
   };
   useLayoutEffect(() => {
     const modal = dialog.current;
@@ -83,13 +85,16 @@ export default function ResultZipDialog({
             />
             <span>
               {labels[key]}
+              {key === 'picked' && picksUnavailable && (
+                <small>선별 기록을 확인할 수 없습니다.</small>
+              )}
               {key === 'scene' && sceneLabel && ' · ' + sceneLabel}
             </span>
             <strong>{ranges[key].length}장</strong>
           </label>
         ))}
       </fieldset>
-      <ResultNameRule rule={rule} onChange={setRule} />
+      <ResultNameRule rule={rule} onChange={setRule} disabled={busy} />
       {names && ids.length > 0 && (
         <details>
           <summary>저장 파일명</summary>

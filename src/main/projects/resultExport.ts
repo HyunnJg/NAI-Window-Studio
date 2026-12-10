@@ -206,6 +206,7 @@ export default function registerResultExport(
               projectCheck(
                 !Array.isArray(options) && Object.keys(options).length === 2 &&
                 Object.hasOwn(options, 'format') && Object.hasOwn(options, 'rule') &&
+                // The in check also narrows the unknown IPC input for TypeScript.
                 'rule' in options && validNameRule(options.rule) &&
                 (options.format === 'zip' || options.rule !== 'default'),
               );

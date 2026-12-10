@@ -1069,6 +1069,8 @@
 .result-zip-dialog h2 { font-size: 18px; margin: 0; }
 .result-zip-dialog fieldset { min-width: 0; margin: 12px 0; border: 1px solid var(--pw-line); border-radius: 8px; padding: 8px; }
 .result-zip-dialog fieldset label { padding: 8px; cursor: pointer; }
+.result-zip-dialog fieldset label:has(:disabled) { opacity: 0.6; cursor: default; }
+.result-zip-dialog fieldset small { display: block; }
 .result-zip-dialog fieldset label:has(:checked) { color: var(--pw-accent); font-weight: 600; }
 .result-zip-dialog label strong { margin-left: auto; white-space: nowrap; }
 .result-zip-dialog > label { flex-wrap: wrap; }

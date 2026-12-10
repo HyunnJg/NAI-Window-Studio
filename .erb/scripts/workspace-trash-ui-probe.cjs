@@ -41,6 +41,7 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
   await click('[data-testid=zip-save]');
   await until(()=>cancelled && evaluate("document.querySelector('[data-testid=zip-scene]')?.checked && !document.querySelector('[data-testid=zip-save]').disabled"));
   await click('[data-testid=zip-close]');
+  await until(()=>evaluate("document.activeElement.dataset.testid === 'gallery-zip'"));
   assert.deepEqual((await evaluate(`window.electron.projects.resultPicks('${id}')`)).value,[]);
   checks.push('direct ZIP defaults to all with no picks; cancelling the current scene save keeps its range without changing picks');
   dialog.showSaveDialog = async () => ({canceled:false,filePath:exported});
@@ -65,6 +66,7 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
   }
   assert.equal(Object.keys(archive.files).length,2);
   await until(()=>evaluate("!document.querySelector('[data-testid=result-zip]')"));
+  await until(()=>evaluate("document.activeElement.dataset.testid === 'gallery-zip'"));
   const persistedPicks = await evaluate(`window.electron.projects.resultPicks('${id}')`);
   assert.deepEqual(persistedPicks.value,before.project.images.map(image=>image.id));
   checks.push('gallery selection exports two same-seed original PNG records through a native-save dialog stub');

@@ -219,6 +219,7 @@ export default function ConnectedImageHistory({
     [scope],
   );
   const [zipOpen, setZipOpen] = useState(false);
+  const zipOpener = useRef<HTMLButtonElement>();
   const [selecting, setSelecting] = useState(false);
   const [picker, setPicker] = useState<{
     scope: typeof scope; kind: 'pick' | 'batch'; opener: HTMLButtonElement;
@@ -240,6 +241,12 @@ export default function ConnectedImageHistory({
     numbers: number[];
   }>();
   const [exportError, setExportError] = useState('');
+  useEffect(() => {
+    if (zipOpen || saving || !zipOpener.current) return;
+    if (!assetDraft && zipOpener.current.isConnected)
+      zipOpener.current.focus({ preventScroll: true });
+    zipOpener.current = undefined;
+  }, [zipOpen, saving, assetDraft]);
   useEffect(() => {
     writingScope.current = undefined;
     setWriting(false);
@@ -527,12 +534,13 @@ export default function ConnectedImageHistory({
               data-testid="gallery-zip"
               aria-haspopup="dialog"
               disabled={saving || writing || !projectId || !images.length || (!picks && !pickError)}
-              onClick={() => {
+              onClick={(event) => {
+                zipOpener.current = event.currentTarget;
                 setExportError('');
                 setZipOpen(true);
               }}
             >
-              ZIP 저장
+              {selecting && ids.length && !pickError ? `ZIP 저장 · 선별 ${ids.length}장` : 'ZIP 저장'}
             </button>
           </>
         )}
@@ -673,7 +681,8 @@ export default function ConnectedImageHistory({
           setRule={setRule}
           names={names}
           busy={saving || writing}
-          error={exportError || pickError}
+          picksUnavailable={!!pickError}
+          error={exportError}
           onClose={() => {
             setZipOpen(false);
             setExportError('');

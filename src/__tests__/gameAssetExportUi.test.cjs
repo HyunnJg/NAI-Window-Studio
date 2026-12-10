@@ -144,6 +144,33 @@ test('empty scopes cannot export, no picks defaults to all and a different proje
   assert.deepEqual(g.calls, []);
 });
 
+test('filtered ZIP shows its count, locks naming while saving and never expands an emptied range', async (t) => {
+  const g = await gallery(t);
+  g.enterSelect();
+  g.filter('s1');
+  assert.match(g.byId('gallery-zip').children.join(''), /선별 2장/);
+  await g.click('gallery-zip');
+  let finish;
+  g.replies.push(new Promise(resolve => { finish = resolve; }));
+  act(() => { g.byId('zip-save').props.onClick(); });
+  assert.equal(g.byId('result-zip').findByType('select').props.disabled, true);
+  await act(async () => { finish({ok:true, value:false}); await tick(); });
+  assert.equal(g.byId('result-zip').findByType('select').props.disabled, false);
+  await g.rerender({images: g.props.images.slice(2)});
+  assert.equal(g.byId('zip-picked').props.checked, true);
+  assert.equal(g.byId('zip-save').props.disabled, true);
+});
+
+test('unavailable picks explain only that range and leave the other ZIP options usable', async (t) => {
+  const g = await gallery(t);
+  await g.rerender({ projects: { ...g.props.projects, resultPicks: async () => ({ok:false, code:'PROJECT_IO'}) } });
+  await g.click('gallery-zip');
+  assert.match(g.byId('zip-picked').parent.findByType('small').children.join(''), /선별 기록/);
+  assert.equal(g.byId('result-zip').findAllByProps({ role: 'alert' }).length, 0);
+  assert.equal(g.byId('zip-all').props.checked, true);
+  assert.equal(g.byId('zip-save').props.disabled, false);
+});
+
 test('large grid and two-cut comparison share the picks exported by the sidebar', async (t) => {
   const g = await gallery(t);
   await g.click('image-picker-open');
