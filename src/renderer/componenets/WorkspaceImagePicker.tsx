@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEventHandler, ReactNode } from 'react';
 import type { ProjectImage } from '../../workspaceProject';
+import { usePickerSelection } from './usePickerSelection';
 
 export type ResultCardRenderer = (
   image: ProjectImage,
@@ -14,6 +15,7 @@ interface DialogProps {
   summary: string;
   opener: HTMLButtonElement;
   locked?: boolean;
+  onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
   onClose: () => void;
   children: ReactNode;
 }
@@ -23,6 +25,7 @@ function ResultDialog({
   summary,
   opener,
   locked,
+  onKeyDown,
   onClose,
   children,
 }: DialogProps) {
@@ -45,6 +48,7 @@ function ResultDialog({
       ref={dialog}
       className="workspace-image-picker"
       aria-label={title}
+      onKeyDown={onKeyDown}
       onCancel={(event) => {
         event.preventDefault();
         if (!locked) onClose();
@@ -212,7 +216,8 @@ export function ResultBatchPicker({
 
 interface Props extends GalleryProps {
   picks: Set<string>;
-  onPick: (image: ProjectImage) => void;
+  onPick: (ids: string[], picked: boolean) => void;
+  disabled: boolean;
   error: string;
   onRetry: () => void;
 }
@@ -223,12 +228,16 @@ export default function WorkspaceImagePicker({
   opener,
   renderCard,
   onPick,
+  disabled,
   onClose,
   error,
   onRetry,
 }: Props) {
   // null is the multi-pick grid. An array holds the two comparison candidates in click order.
   const [comparison, setComparison] = useState<string[] | null>(null);
+  const selection = usePickerSelection(
+    images.map(image => image.id), picks, !comparison && !disabled && !error, onPick,
+  );
   const candidates = comparison?.filter((id) =>
     images.some((image) => image.id === id),
   );
@@ -239,7 +248,8 @@ export default function WorkspaceImagePicker({
   return (
     <ResultDialog
       title="이미지 선별기"
-      summary={`선별 ${images.filter((image) => picks.has(image.id)).length} / ${images.length}장`}
+      summary={`선별 ${images.filter(image => selection.marked(image.id)).length} / ${images.length}장`}
+      onKeyDown={selection.shortcut}
       opener={opener}
       onClose={onClose}
     >
@@ -265,7 +275,8 @@ export default function WorkspaceImagePicker({
           ? `비교할 컷 두 장을 고르세요 (${candidates.length}/2).`
           : paired
             ? '컷을 눌러 선별하고, 다시 눌러 해제하세요. 두 컷 모두 선별할 수 있습니다.'
-            : '남길 컷을 누르세요. 다시 누르면 선별이 해제됩니다.'}
+            : <>클릭하거나 드래그해 선별하세요. 선별한 컷에서 시작하면 해제됩니다. Shift+클릭으로 직전 동작을 범위에 적용합니다.
+              <br />Ctrl+A 표시된 컷 모두 선별 · Delete 포커스된 컷 선별 해제 · Esc 드래그 취소 또는 닫기</>}
       </p>
       {error && (
         <p role="alert">
@@ -277,6 +288,7 @@ export default function WorkspaceImagePicker({
       )}
       <div
         className={paired ? 'image-picker-pair' : 'image-picker-grid'}
+        {...(!comparison && selection.grid)}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
           if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -292,9 +304,10 @@ export default function WorkspaceImagePicker({
           const choosing = candidates && !paired;
           return renderCard(
             image,
-            choosing ? candidates.includes(image.id) : picks.has(image.id),
+            choosing ? candidates.includes(image.id) : selection.marked(image.id),
             () => {
-              if (!choosing) onPick(image);
+              if (!comparison) selection.toggle(image.id);
+              else if (!choosing) onPick([image.id], !picks.has(image.id));
               else
                 setComparison(
                   candidates.includes(image.id)

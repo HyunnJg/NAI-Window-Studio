@@ -241,6 +241,14 @@ exports.checkGallery = async ({
     await until(() => evaluate("!document.querySelector('[data-testid=result-zip]') && document.activeElement.dataset.testid === 'gallery-zip'"));
     await click('[data-testid=image-picker-open]');
     await until(() => evaluate("document.querySelector('.workspace-image-picker[open]')?.getBoundingClientRect().width === innerWidth"));
+    const grid = '.workspace-image-picker[open] .image-picker-grid';
+    const marks = () => evaluate(`Array.from(document.querySelectorAll('${grid} [aria-pressed=true]'), b => b.dataset.imageId)`);
+    const beforeScroll = await marks();
+    await evaluate(`document.querySelector('${grid}').scrollTop = 300`);
+    await until(() => evaluate(`document.querySelector('${grid}').scrollTop > 0`));
+    assert.ok(await evaluate(`Array.from(document.querySelectorAll('${grid} button')).every(card =>
+      card.clientHeight >= 130 && card.scrollHeight <= card.clientHeight + 1)`), 'scroll instead of cropping cards');
+    assert.deepEqual(await marks(), beforeScroll);
     await click('.workspace-image-picker nav button:nth-child(2)');
     for (const image of fixture.images.slice(0, 2))
       await click(`.workspace-image-picker [data-image-id="${image.id}"]`);

@@ -41,6 +41,64 @@ module.exports = async function checkSelection({ contents, evaluate, click, unti
   assert.equal(await arrow('ArrowRight'), order[1]);
   assert.equal(await arrow('ArrowRight'), order[2]);
   assert.equal(await count(), previous);
+  // Keep this fixture's original picks intact for the single-click and comparison checks below.
+  assert.deepEqual(order.slice(0, 3), ids.slice(0, 3));
+  contents.debugger.attach('1.3');
+  try {
+    const send = async (type, index, modifiers = 0) => {
+      const point = await evaluate(`(() => {
+        const r = document.querySelector('${card(order[index])}').getBoundingClientRect();
+        return {x:Math.round(r.x+r.width/2), y:Math.round(r.y+r.height/2)};
+      })()`);
+      await contents.debugger.sendCommand('Input.dispatchMouseEvent', {
+        type, ...point, modifiers, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
+      });
+    };
+    const sweep = async (reverse, cancel) => {
+      const first = reverse ? 2 : 0, last = reverse ? 0 : 2;
+      await send('mousePressed', first);
+      await send('mouseMoved', last);
+      await send('mouseMoved', 1);
+      await send('mouseMoved', last);
+      await until(async () => await mark(order[1]) === String(!reverse));
+      assert.equal(await count(), previous + (reverse ? 3 : 0));
+      if (cancel) {
+        contents.sendInputEvent({type:'keyDown', keyCode:'Escape'});
+        contents.sendInputEvent({type:'keyUp', keyCode:'Escape'});
+        await until(async () => await mark(order[1]) === 'false');
+      }
+      await send('mouseReleased', last);
+      await until(async () => await count() === previous + (reverse || cancel ? 0 : 3));
+    };
+    await sweep(false, true);
+    await sweep(false, false);
+    await sweep(true, false);
+    await send('mousePressed', 0);
+    await send('mouseReleased', 0);
+    await until(async () => await count() === previous + 1);
+    await send('mousePressed', 2, 8);
+    await send('mouseReleased', 2, 8);
+    await until(async () => await count() === previous + 3);
+    await focusCard(order[2]);
+    await arrow('Delete');
+    await until(async () => await count() === previous + 2);
+    assert.equal(await mark(order[2]), 'false');
+    await send('mousePressed', 0, 8);
+    await send('mouseReleased', 0, 8);
+    await until(async () => await count() === previous);
+    await focusCard(order[0]);
+    contents.sendInputEvent({type:'keyDown',keyCode:'A',modifiers:['control']});
+    contents.sendInputEvent({type:'keyUp',keyCode:'A',modifiers:['control']});
+    await until(async () => await count() === order.length);
+    assert.equal(await evaluate('document.activeElement.dataset.imageId'), order[0]);
+    await arrow('Delete');
+    await until(async () => await count() === order.length - 1);
+    await evaluate(`document.querySelector('${card(order.at(-1))}').dispatchEvent(
+      new MouseEvent('click', {bubbles:true,shiftKey:true,cancelable:true}))`);
+    await until(async () => await count() === previous);
+  } finally {
+    contents.debugger.detach();
+  }
   await click(card(ids[0]));
   await until(async () => await mark(ids[0]) === 'true');
   await click(picker + ' nav button:nth-child(2)');
