@@ -528,11 +528,16 @@ export class ProjectController {
       this.update({ panel: true, showTrash, batchNotice: undefined,
         projects: this.state.panel && this.state.showTrash === showTrash ? this.state.projects : [],
         target: '', history: [] });
-      this.update({
-        projects: unwrap(
-          await (showTrash ? this.client().listTrash() : this.client().list()),
-        ),
-      });
+      try {
+        this.update({
+          projects: unwrap(
+            await (showTrash ? this.client().listTrash() : this.client().list()),
+          ),
+        });
+      } catch (error) {
+        this.update({ projects: [] });
+        throw error;
+      }
     });
   }
 
@@ -655,6 +660,7 @@ export class ProjectController {
       const listed = new Map(this.state.projects.map((p) => [p.id, p]));
       this.update({ batchNotice: undefined });
       let completed = 0;
+      let operationError: ProjectError | undefined;
       try {
         for (const id of ids) {
           this.update({ operation: `${label} 중 · ${completed + 1} / ${ids.length}` });
@@ -675,28 +681,34 @@ export class ProjectController {
           }
           completed++;
         }
-      } finally {
-        // A filesystem operation can report an error after renaming. Reconcile against disk.
-        let projects: ProjectListing[];
-        try {
-          projects = unwrap(await (fromTrash ? client.listTrash() : client.list()));
-        } catch (error) {
-          this.update({
-            projects: [],
-            batchNotice: `${label} ${completed}개 성공 확인 · 목록을 새로 고쳐 나머지 상태를 확인하세요.`,
-          });
-          throw error;
-        }
-        const remaining = new Set(projects.map((p) => p.id));
-        const left = ids.filter((id) => remaining.has(id)).length;
-        this.update({
-          projects,
-          batchNotice: `${label} · 처리 ${ids.length - left}개 · 남은 대상 ${left}개`,
-        });
-        const last = this.state.lastTrashedProject;
-        if (fromTrash && last && !projects.some((p) => p.id === last.id && !p.deleting))
-          this.update({ lastTrashedProject: undefined });
+      } catch (error) {
+        operationError = error instanceof ProjectError ? error : new ProjectError('PROJECT_IO');
       }
+
+      // A filesystem operation can report an error after renaming. Reconcile against disk.
+      let projects: ProjectListing[];
+      try {
+        projects = unwrap(await (fromTrash ? client.listTrash() : client.list()));
+      } catch (error) {
+        this.update({
+          projects: [],
+          batchNotice: `${label} ${completed}개 성공 확인 · 목록을 새로 고쳐 나머지 상태를 확인하세요.`,
+        });
+        throw operationError ?? error;
+      }
+      const remaining = new Set(projects.map((p) => p.id));
+      const left = ids.filter((id) => remaining.has(id)).length;
+      this.update({
+        projects,
+        batchNotice: ids.length === 1 && !left
+          ? undefined
+          : `${label} · 처리 ${ids.length - left}개 · 남은 대상 ${left}개` +
+            (action === 'trash' && left < ids.length ? ' · 휴지통 탭에서 복원할 수 있습니다.' : ''),
+      });
+      const last = this.state.lastTrashedProject;
+      if (fromTrash && last && !projects.some((p) => p.id === last.id && !p.deleting))
+        this.update({ lastTrashedProject: undefined });
+      if (operationError) throw operationError;
     });
   }
 

@@ -45,6 +45,7 @@ export default function ProjectSelection({
   const chosen = projects.filter((p) => selected.has(p.id));
   const all = chosen.length === projects.length;
   const { showTrash, operation, batchNotice, error } = state;
+  const disabled = locked || !!pending;
   useEffect(() => {
     const present = new Set(state.projects.map((p) => p.id));
     setSelected(
@@ -60,9 +61,9 @@ export default function ProjectSelection({
     const ids = targets.map((p) => p.id);
     setConfirmation(undefined);
     if (!pending?.single) setSelected(new Set(ids));
-    if (pending?.single) controller.trashProject(pending.single);
-    else if (showTrash)
+    if (showTrash)
       controller.changeTrashedProjects(ids, restore ? 'restore' : 'purge');
+    else if (pending?.single) controller.trashProject(pending.single);
     else controller.trashProjects(ids);
   }
 
@@ -92,7 +93,7 @@ export default function ProjectSelection({
       <button
         type="button"
         disabled={locked}
-        data-project-trash-confirm={pending.single}
+        data-project-trash-confirm={showTrash ? undefined : pending.single}
         data-testid={
           showTrash ? 'project-purge-confirm' : 'project-move-confirm'
         }
@@ -118,7 +119,7 @@ export default function ProjectSelection({
                 <button
                   type="button"
                   data-testid="project-select-all"
-                  disabled={locked}
+                  disabled={disabled}
                   onClick={() => {
                     setConfirmation(undefined);
                     setSelected(new Set(all ? [] : projects.map((p) => p.id)));
@@ -138,7 +139,7 @@ export default function ProjectSelection({
                     type="button"
                     data-testid="project-restore-selection"
                     disabled={
-                      locked || !chosen.length || chosen.some((p) => p.deleting)
+                      disabled || !chosen.length || chosen.some((p) => p.deleting)
                     }
                     onClick={() => apply(chosen, true)}
                   >
@@ -152,7 +153,7 @@ export default function ProjectSelection({
                       ? 'project-purge-selection'
                       : 'project-move-selection'
                   }
-                  disabled={locked || !chosen.length}
+                  disabled={disabled || !chosen.length}
                   onClick={() => ask(chosen)}
                 >
                   {chosen.length}개{' '}
@@ -163,7 +164,7 @@ export default function ProjectSelection({
                     type="button"
                     className="project-empty"
                     data-testid="project-empty-trash"
-                    disabled={locked}
+                    disabled={disabled}
                     onClick={() => ask(projects)}
                   >
                     휴지통 비우기 ({projects.length}개)…
@@ -184,7 +185,7 @@ export default function ProjectSelection({
               aria-label={`${projectLabel(p)} · ${p.id.slice(0, 8)} 선택`}
               data-project-choice={p.id}
               checked={selected.has(p.id)}
-              disabled={locked || !!pending}
+              disabled={disabled}
               onChange={() => {
                 const next = new Set(selected);
                 if (next.has(p.id)) next.delete(p.id);
@@ -196,11 +197,33 @@ export default function ProjectSelection({
           return (
             <article key={p.id}>
               {showTrash ? (
-                <label>
-                  {choice}
-                  {projectLabel(p)} · {projectDetails(p)}{' '}
-                  {p.deleting && '· 삭제 진행 중'}
-                </label>
+                <>
+                  <label>
+                    {choice}
+                    {projectLabel(p)} · {projectDetails(p)}{' '}
+                    {p.deleting && '· 삭제 진행 중'}
+                  </label>
+                  <div className="project-row-actions">
+                    {!p.deleting && (
+                      <button
+                        type="button"
+                        data-project-restore={p.id}
+                        disabled={disabled}
+                        onClick={() => controller.changeTrashedProjects([p.id], 'restore')}
+                      >
+                        복원
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-project-purge={p.id}
+                      disabled={disabled}
+                      onClick={() => ask([p], p.id)}
+                    >
+                      {p.deleting ? '삭제 마치기' : '영구 삭제…'}
+                    </button>
+                  </div>
+                </>
               ) : (
                 <>
                   {choice}
@@ -209,7 +232,7 @@ export default function ProjectSelection({
                     type="button"
                     data-project-open={p.id}
                     onClick={() => controller.open(p.id)}
-                    disabled={locked || !!pending}
+                    disabled={disabled}
                   >
                     <strong>{projectLabel(p)}</strong>
                     <small>
@@ -222,7 +245,7 @@ export default function ProjectSelection({
                       type="button"
                       data-project-history={p.id}
                       aria-expanded={state.target === p.id}
-                      disabled={locked || !!pending}
+                      disabled={disabled}
                       onClick={() => controller.inspect(p.id)}
                     >
                       {state.target === p.id ? '이력 접기' : '이력 확인'}
@@ -230,13 +253,12 @@ export default function ProjectSelection({
                     <button
                       type="button"
                       data-project-trash={p.id}
-                      disabled={locked || !!pending}
+                      disabled={disabled}
                       onClick={() => ask([p], p.id)}
                     >
                       삭제
                     </button>
                   </div>
-                  {pending?.single === p.id && confirm}
                   {state.target === p.id && (
                     <section aria-label="복구 이력">
                       <h3>선택한 프로젝트 이력</h3>
@@ -252,7 +274,7 @@ export default function ProjectSelection({
                             onClick={() => {
                               controller.recover(p.id, hash);
                             }}
-                            disabled={locked || !!pending}
+                            disabled={disabled}
                           >
                             {hash.slice(0, 12)} 복사 복구
                           </button>
@@ -262,6 +284,7 @@ export default function ProjectSelection({
                   )}
                 </>
               )}
+              {pending?.single === p.id && confirm}
               {p.error && <p>{projectErrorMessage(p.error)}</p>}
             </article>
           );

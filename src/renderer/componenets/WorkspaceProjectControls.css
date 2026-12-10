@@ -139,7 +139,8 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.project-batch [role="alert"] { flex-basis: 100%; }
+.project-batch :is([role="status"], [role="alert"]) { flex-basis: 100%; }
+.workspace-project-dialog .project-list article > label { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 .workspace-project-dialog .project-list article { scroll-margin-top: 100px; }
 .project-delete-check,.workspace-project-dialog .project-list article p { flex-basis:100%; }
 .project-backup-recipe { display: flex; align-items: center; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }

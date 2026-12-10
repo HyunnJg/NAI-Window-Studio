@@ -148,7 +148,8 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  checks.push('dirty project trash can be cancelled; explicit discard moves its intact directory, and undo restores/reopens the saved identity');
  await click('[data-testid=project-list]');await until(()=>evaluate(`!!document.querySelector('[data-project-trash="${id}"]')`));await click(`[data-project-trash="${id}"]`);await click(`[data-project-trash-confirm="${id}"]`);
  await until(()=>fs.existsSync(trash));await until(()=>evaluate("!document.querySelector('[data-testid=project-list]').disabled"));await click('[data-testid=project-list]');await click('[data-testid=project-trash-tab]');
- await until(()=>evaluate(`!!document.querySelector('[data-project-choice="${id}"]')`));await click(`[data-project-choice="${id}"]`);await click('[data-testid=project-restore-selection]');await until(()=>!fs.existsSync(trash));
+ await until(()=>evaluate(`!!document.querySelector('[data-project-restore="${id}"]:enabled')`));
+ await click(`[data-project-restore="${id}"]`);await until(()=>!fs.existsSync(trash));
  await until(()=>evaluate("!document.querySelector('[data-testid=project-active-tab]').disabled"));await click('[data-testid=project-active-tab]');await until(()=>evaluate(`!!document.querySelector('[data-project-open="${id}"]')`));await click(`[data-project-open="${id}"]`);
  await until(()=>evaluate("document.querySelector('[data-testid=generated-png]')?.naturalWidth===2"));await idle();
  await click('[data-testid=trash-result]');await until(async()=> (await snapshot()).project.trashedImageIds.length===1);await idle();
@@ -319,6 +320,8 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  assert.deepEqual(await checked(), []);
  await click(toggleAll);
  assert.deepEqual((await checked()).sort(), [...pair].sort());
+ await fill('.project-search', sample.name + ' ');
+ assert.deepEqual((await checked()).sort(), [...pair].sort());
  await click(toggleAll);
  assert.deepEqual(await checked(), []);
  await click(toggleAll);
@@ -339,6 +342,9 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  assert.deepEqual(await checked(), []);
  await click('[data-testid=project-empty-trash]');
  assert.match(await evaluate("document.querySelector('.project-delete-check').textContent"), /2개/);
+ await click('.project-delete-check button:first-of-type');
+ await click(`[data-project-purge="${twin.id}"]`);
+ assert.equal(await evaluate("document.querySelector('[data-testid=project-select-all]').disabled"), true);
  await click('.project-delete-check button:first-of-type');
  await click(toggleAll);
  assert.deepEqual((await checked()).sort(), [...pair].sort());

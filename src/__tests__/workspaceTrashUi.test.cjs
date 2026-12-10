@@ -103,5 +103,12 @@ test('refresh cancels empty-trash confirmation and keeps only remaining selected
   assert.equal(button('project-restore-selection').props.disabled, true);
   const selected = renderer.root.findAllByType('input').filter(n => n.props.checked);
   assert.deepEqual(selected.map(n => n.props['data-project-choice']), ['two', 'three']);
+  assert.equal(renderer.root.findAllByProps({'data-project-restore':'two'}).length, 0);
+  const finish = renderer.root.findByProps({'data-project-purge':'two'});
+  assert.equal(finish.props.children, '삭제 마치기');
+  act(() => finish.props.onClick());
+  assert.equal(button('project-select-all').props.disabled, true);
+  click('project-purge-confirm');
+  assert.deepEqual(calls.at(-1), [['two'], 'purge']);
   act(() => renderer.unmount());
 });

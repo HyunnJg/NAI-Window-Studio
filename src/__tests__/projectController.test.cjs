@@ -74,6 +74,29 @@ test('a failed move leaves the dirty current project open and only the remaining
   assert.equal(c.getSnapshot().error, 'PROJECT_BUSY');
 });
 
+test('failed manual refresh invalidates the pending target list on both tabs', async () => {
+  for (const trash of [false, true]) {
+    const method = trash ? 'listTrash' : 'list';
+    const f = fixture({ [method]: async () => ({ ok: true, value: [{ id: 'one' }] }) });
+    await f.controller.list(trash);
+    const original = f.controller.getSnapshot().projects;
+    f.client[method] = async () => ({ ok: false, code: 'PROJECT_IO' });
+    assert.equal(await f.controller.list(trash), false);
+    assert.notEqual(f.controller.getSnapshot().projects, original);
+    assert.deepEqual(f.controller.getSnapshot().projects, []);
+  }
+});
+
+test('the original batch error survives a second failure while refreshing', async () => {
+  const f = fixture({
+    trashProject: async () => ({ ok: false, code: 'PROJECT_BUSY' }),
+    list: async () => ({ ok: false, code: 'PROJECT_IO' }),
+  });
+  await f.controller.trashProjects(['a', 'b']);
+  assert.equal(f.controller.getSnapshot().error, 'PROJECT_BUSY');
+  assert.match(f.controller.getSnapshot().batchNotice, /목록.*새로 고쳐/);
+});
+
 test('a failed refresh never offers the stale list for another batch', async () => {
   const f = fixture({
     listTrash: async () => ({ ok: true, value: [{ id: 'one' }] }),

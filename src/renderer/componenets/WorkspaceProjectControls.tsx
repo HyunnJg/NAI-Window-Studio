@@ -371,7 +371,7 @@ export default function WorkspaceProjectControls({
             </nav>
             {state.panel && (
               <ProjectSelection
-                key={`${state.showTrash}:${query}`}
+                key={`${state.showTrash}:${query.trim().toLocaleLowerCase()}`}
                 projects={matches}
                 state={state}
                 controller={controller}
