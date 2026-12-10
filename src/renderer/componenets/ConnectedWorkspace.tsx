@@ -2303,6 +2303,7 @@ export default function ConnectedWorkspace({
                 projects={projects}
                 revision={view.revision}
                 scenes={state.scenes}
+                currentSceneId={state.selectedSceneId}
                 client={client}
                 projectId={view.id}
                 images={images}

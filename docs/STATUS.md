@@ -2,6 +2,16 @@
 
 갱신일: 2026-12-10 (Asia/Seoul)
 
+## 결과 목록에서 ZIP 저장
+
+[#207](https://github.com/HyunnJg/NAI-Window-Studio/issues/207)의 기준은 #212 병합본 `7dc9376`이다. 결과 목록과 ZIP 대화상자, 원본 내보내기 옵션·처리기, 단위 검사와 Electron 검사에서 선별 컷·전체 결과·현재 씬의 ZIP 저장을 확인한다. 프로젝트 저장 형식은 유지한다.
+
+결과 목록의 PNG 버튼은 미리보기 한 장을 저장한다. ZIP 버튼에서는 선별 컷, 전체 결과, 편집 중인 씬을 수량과 함께 고르고 게임 자산 ZIP으로도 이동할 수 있다. [#212](https://github.com/HyunnJg/NAI-Window-Studio/pull/212)는 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48557634813) 통과 후 병합했다.
+
+Windows에서 타입 검사와 프로덕션 빌드, 단위 검사 577건 통과·2건 건너뜀, Electron 기본 36+5+15건·대기열 11+3+15건·휴지통 19+4+15건을 확인했다. 1400px 한 줄 배치와 390px 줄바꿈, 한 장 ZIP의 원본 일치, 저장 취소와 필터 밖 선별 유지도 확인했다. 빌드 고지 수집에는 기존 [native 고지 파일 미확인](licenses/APP_LICENSE_STATUS.md)이 남는다. 실계정 API 호출과 로컬 설치본 빌드는 하지 않았다. 리뷰와 CI 확인 후 [#208](https://github.com/HyunnJg/NAI-Window-Studio/issues/208)로 이어간다.
+
+[#213 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/213) 후 선별 수와 편집 중인 씬을 구분하고 저장 중 파일명 변경을 막았다. 타입 검사, 렌더러 빌드, 관련 단위 검사 29건과 Electron 기본 36+5+15건·휴지통 19+4+15건을 다시 통과했다. 키보드로 열고 닫기, 저장 취소·완료 뒤 ZIP 버튼으로 포커스 복귀를 확인했다.
+
 ## 프로젝트 목록과 일괄 정리
 
 [#206](https://github.com/HyunnJg/NAI-Window-Studio/issues/206)의 기준은 #211 병합본 `3cdfd70`이다. 프로젝트 관리 화면과 선택 도구, 프로젝트 컨트롤러, 단위 검사와 Electron 휴지통 검사에서 검색 결과 선택과 일괄 이동·복원·영구 삭제를 다룬다. 저장 형식과 IPC는 유지한다.
