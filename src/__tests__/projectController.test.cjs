@@ -21,7 +21,69 @@ test('a partial project purge refreshes the remaining targets and preserves the 
   assert.deepEqual(attempted, ['one', 'two']);
   assert.deepEqual(f.controller.getSnapshot().projects.map(p => p.id), ['two', 'three']);
   assert.equal(f.controller.getSnapshot().error, 'PROJECT_IO');
+  assert.match(f.controller.getSnapshot().batchNotice, /처리 1개 · 남은 대상 2개/);
   assert.equal(f.controller.dirty(), true);
+});
+
+test('a batch asks once before moving anything, saves first and moves the current project last', async () => {
+  const moved = [];
+  const f = fixture({
+    trashProject: async (id) => {
+      moved.push(id);
+      f.calls.push('trash');
+      return { ok: true };
+    },
+  });
+  const c = f.controller;
+  await c.open('current');
+  const current = c.getSnapshot().id;
+  f.edit();
+  const ids = [current, 'other', 'other'];
+  await c.trashProjects(ids);
+  assert.ok(c.getSnapshot().confirm);
+  await c.confirm('cancel');
+  assert.deepEqual(moved, []);
+  assert.ok(c.dirty());
+  await c.trashProjects(ids);
+  await c.confirm('save');
+  assert.deepEqual(f.calls, ['open', 'save', 'trash', 'trash']);
+  assert.deepEqual(moved, ['other', current]);
+  assert.equal(c.getSnapshot().id, undefined);
+  assert.equal(c.getSnapshot().lastTrashedProject, undefined);
+});
+
+test('a failed move leaves the dirty current project open and only the remaining targets in the list', async () => {
+  const attempted = [];
+  const f = fixture({
+    trashProject: async (id) => {
+      attempted.push(id);
+      return id === 'busy' ? { ok: false, code: 'PROJECT_BUSY' } : { ok: true };
+    },
+    list: async () => ({ ok: true, value: [{ id: 'busy' }, { id: current }] }),
+  });
+  const c = f.controller;
+  await c.open('current');
+  const current = c.getSnapshot().id;
+  f.edit();
+  await c.trashProjects([current, 'one', 'busy']);
+  await c.confirm('discard');
+  assert.deepEqual(attempted, ['one', 'busy']);
+  assert.equal(c.getSnapshot().id, current);
+  assert.ok(c.dirty());
+  assert.match(c.getSnapshot().batchNotice, /처리 1개 · 남은 대상 2개/);
+  assert.equal(c.getSnapshot().error, 'PROJECT_BUSY');
+});
+
+test('a failed refresh never offers the stale list for another batch', async () => {
+  const f = fixture({
+    listTrash: async () => ({ ok: true, value: [{ id: 'one' }] }),
+    restoreProject: async () => ({ ok: true }),
+  });
+  await f.controller.list(true);
+  f.client.listTrash = async () => ({ ok: false, code: 'PROJECT_IO' });
+  assert.equal(await f.controller.changeTrashedProjects(['one'], 'restore'), false);
+  assert.deepEqual(f.controller.getSnapshot().projects, []);
+  assert.match(f.controller.getSnapshot().batchNotice, /1개 성공 확인.*새로 고쳐/);
 });
 
 function fixture(overrides = {}) {

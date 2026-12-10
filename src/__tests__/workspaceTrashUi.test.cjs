@@ -76,3 +76,32 @@ test('empty confirmation expires on revision change and explicit cancel does not
   assert.deepEqual(calls,['b']);
   act(()=> renderer.unmount());
 });
+
+test('refresh cancels empty-trash confirmation and keeps only remaining selected IDs', () => {
+  const Selection = require('../renderer/componenets/ProjectSelection').default;
+  const calls = [];
+  const controller = {
+    changeTrashedProjects: (ids, action) => { calls.push([ids, action]); },
+  };
+  let renderer;
+  const render = (projects) => React.createElement(Selection, {
+    projects, controller, locked: false, filtered: false,
+    state: { projects, showTrash: true },
+  });
+  const first = { id: 'one' }, second = { id: 'two' }, third = { id: 'three' };
+  act(() => { renderer = create(render([first, second])); });
+  const button = id => renderer.root.findByProps({ 'data-testid': id });
+  const click = id => act(() => button(id).props.onClick());
+  click('project-empty-trash');
+  act(() => renderer.update(render([first, second, third])));
+  assert.equal(renderer.root.findAllByProps({ 'data-testid': 'project-purge-confirm' }).length, 0);
+  assert.deepEqual(calls, []);
+  click('project-empty-trash');
+  click('project-purge-confirm');
+  assert.deepEqual(calls, [[['one', 'two', 'three'], 'purge']]);
+  act(() => renderer.update(render([{ ...second, deleting: true }, third, { id: 'new' }])));
+  assert.equal(button('project-restore-selection').props.disabled, true);
+  const selected = renderer.root.findAllByType('input').filter(n => n.props.checked);
+  assert.deepEqual(selected.map(n => n.props['data-project-choice']), ['two', 'three']);
+  act(() => renderer.unmount());
+});

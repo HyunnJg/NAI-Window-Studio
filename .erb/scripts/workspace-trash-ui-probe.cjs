@@ -132,7 +132,10 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  await until(()=>evaluate("document.querySelector('.project-list').children.length===0"));
  await fill('.project-search','Synthetic trash');
  await until(()=>evaluate(`!!document.querySelector('[data-project-open="${id}"]')`));
- await click('.project-row-actions summary');
+ assert.equal(await evaluate("!!document.querySelector('.project-row-actions summary')"), false);
+ await click(`[data-project-history="${id}"]`);
+ await until(()=>evaluate(`!!document.querySelector('[data-project-open="${id}"]').closest('article').querySelector('[aria-label="복구 이력"]')`));
+ await click(`[data-project-history="${id}"]`);
  checks.push('filtering the picker hides unmatched projects and finds a saved project by name');
  await click(`[data-project-trash="${id}"]`);await click(`[data-project-trash-confirm="${id}"]`);await until(()=>evaluate("document.querySelector('[data-testid=project-confirm]')?.open"));
  await click('[data-testid=project-confirm-cancel]');assert.equal(fs.existsSync(folder),true);assert.equal(fs.existsSync(trash),false);
@@ -292,30 +295,54 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
 
  // Two disposable projects share a name but have different contents.
  const twin = (await evaluate(`window.electron.projects.create(${JSON.stringify({...content, name:sample.name})})`)).value.project;
+ for (let n = 0; n < 12; n++) {
+   const extra = await evaluate(`window.electron.projects.create(${JSON.stringify({...content, name:'Scroll fixture ' + n})})`);
+   assert.equal(extra.ok, true);
+ }
  await click('[data-testid=project-list]');
  await until(()=>evaluate(`!!document.querySelector('[data-project-trash="${sample.id}"]')`));
  for (const [projectId, count] of [[sample.id, 1], [twin.id, 0]]) {
    const row = await evaluate(`document.querySelector('[data-project-open="${projectId}"]').textContent`);
    assert.ok(row.includes(sample.name) && row.includes('결과 ' + count + '장') && row.includes(projectId.slice(0,8)));
  }
- await click(`[data-project-trash="${sample.id}"]`);
- await click(`[data-project-trash-confirm="${sample.id}"]`);
- await until(()=>fs.existsSync(path.join(profile,'projects-v1','.trash',sample.id)));
- await until(() => evaluate("!!document.querySelector('[data-testid=project-list]:enabled') && !document.querySelector('[data-testid=project-dialog][open]')"));
- await click('[data-testid=project-list]');
- await until(()=>evaluate(`!!document.querySelector('[data-project-trash="${twin.id}"]')`));
- await click(`[data-project-trash="${twin.id}"]`);
- await click(`[data-project-trash-confirm="${twin.id}"]`);
- await until(()=>evaluate(`!document.querySelector('[data-project-open="${twin.id}"]')`));
- await click('[data-testid=project-trash-tab]');
+ assert.equal(await evaluate(`(() => {
+   const panel = document.querySelector('[data-testid=project-dialog]');
+   panel.scrollTop = panel.scrollHeight;
+   const rect = panel.querySelector('.project-batch').getBoundingClientRect();
+   return panel.scrollTop > 0 && rect.top >= 0 && rect.bottom < innerHeight;
+ })()`), true);
  const pair = [sample.id, twin.id];
- const selectBoth = async () => {
-   for (const key of pair) {
-     await until(()=>evaluate(`!!document.querySelector('[data-project-choice="${key}"]')`));
-     await click(`[data-project-choice="${key}"]`);
-   }
- };
- await selectBoth();
+ const toggleAll = '[data-testid=project-select-all]';
+ const checked = () => evaluate("Array.from(document.querySelectorAll('[data-project-choice]:checked'), el => el.dataset.projectChoice)");
+ await click(toggleAll);
+ await fill('.project-search', sample.name);
+ assert.deepEqual(await checked(), []);
+ await click(toggleAll);
+ assert.deepEqual((await checked()).sort(), [...pair].sort());
+ await click(toggleAll);
+ assert.deepEqual(await checked(), []);
+ await click(toggleAll);
+ await click('[data-testid=project-move-selection]');
+ const moveWarning = await evaluate("document.querySelector('.project-delete-check').textContent");
+ assert.ok(moveWarning.includes('현재 프로젝트') && pair.every(key => moveWarning.includes(key.slice(0,8))));
+ await click('[data-testid=project-move-confirm]');
+ await until(()=>evaluate("!!document.querySelector('[data-testid=project-trash-tab]:enabled') && !document.querySelector('[data-project-open]')"));
+ assert.ok(pair.every(key => fs.existsSync(path.join(profile,'projects-v1','.trash',key))));
+ assert.ok(fs.existsSync(folder));
+ await click('[data-testid=project-trash-tab]');
+ await until(()=>evaluate(`!!document.querySelector('[data-project-choice="${twin.id}"]')`));
+ await fill('.project-search', twin.id);
+ assert.equal(await evaluate("!!document.querySelector('[data-testid=project-empty-trash]')"), false);
+ await click(toggleAll);
+ assert.deepEqual(await checked(), [twin.id]);
+ await fill('.project-search', '');
+ assert.deepEqual(await checked(), []);
+ await click('[data-testid=project-empty-trash]');
+ assert.match(await evaluate("document.querySelector('.project-delete-check').textContent"), /2개/);
+ await click('.project-delete-check button:first-of-type');
+ await click(toggleAll);
+ assert.deepEqual((await checked()).sort(), [...pair].sort());
+ checks.push('search-scoped selection resets on filter changes; a batch moves both matching projects and empty-trash confirmation can be cancelled');
  await click('[data-testid=project-restore-selection]');
  await until(()=>evaluate(`!document.querySelector('[data-project-choice="${twin.id}"]')`));
  for (const key of pair) {
@@ -323,7 +350,8 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
    assert.equal((await evaluate(`window.electron.projects.trashProject('${key}')`)).ok,true);
  }
  await click('[aria-label="목록 새로 고침"]');
- await selectBoth();
+ await until(()=>evaluate(`!!document.querySelector('[data-project-choice="${twin.id}"]:enabled')`));
+ await click(toggleAll);
  await click('[data-testid=project-purge-selection]');
  const warning = await evaluate("document.querySelector('.project-delete-check').textContent");
  assert.ok(warning.includes('2개') && pair.every(key => warning.includes(key.slice(0,8))));
@@ -335,4 +363,21 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  assert.equal((await evaluate('window.electron.projects.listTrash()')).value.some(p=>pair.includes(p.id)),false);
  assert.ok(fs.existsSync(folder));
  checks.push('same-name projects show distinct result counts and IDs; both restore together and purge only after reviewing both targets');
+
+ // A locked second project stops the batch. Only the untouched rows stay checked.
+ await click('[data-testid=project-active-tab]');
+ await until(()=>evaluate("!!document.querySelector('[data-project-open]:enabled')"));
+ await fill('.project-search', 'Scroll fixture');
+ await click(toggleAll);
+ const ordered = await checked();
+ assert.equal(ordered.length, 12);
+ const lock = path.join(profile, 'projects-v1', ordered[1], 'write.lock');
+ fs.writeFileSync(lock, 'synthetic busy project', {flag:'wx'});
+ await click('[data-testid=project-move-selection]');
+ await click('[data-testid=project-move-confirm]');
+ await until(()=>evaluate("!!document.querySelector('.project-batch [role=alert]')"));
+ assert.match(await evaluate("document.querySelector('.project-batch').textContent"), /처리 1개 · 남은 대상 11개/);
+ assert.deepEqual(await checked(), ordered.slice(1));
+ assert.ok(fs.existsSync(lock) && fs.existsSync(folder));
+ checks.push('a locked project stops the batch with counts and only the remaining projects checked');
 };

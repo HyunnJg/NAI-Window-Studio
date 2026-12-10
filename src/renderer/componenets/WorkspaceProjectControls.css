@@ -117,7 +117,30 @@
 .project-search { width:100%; padding:9px 12px; margin-top:12px; color:inherit; background:transparent; border:1px solid #617181; border-radius:5px; }
 .workspace-project-dialog .project-open-row { flex:1; text-align:left; min-width:0; overflow-wrap:anywhere; }
 .project-open-row small { opacity:.75; }
-.project-row-actions summary { cursor:pointer; padding:8px; }
+.project-row-actions { display: flex; flex-wrap: wrap; }
+.workspace-project-dialog .project-list section { flex-basis: 100%; }
+.workspace-project-dialog .project-open-row { flex-basis: 240px; }
+.project-batch {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: inherit;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--pw-line, #617181);
+}
+.project-batch:empty { display: none; }
+.project-batch .project-empty { margin-left: auto; }
+.project-batch .project-delete-check ul {
+  max-height: min(20vh, 160px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.project-batch [role="alert"] { flex-basis: 100%; }
+.workspace-project-dialog .project-list article { scroll-margin-top: 100px; }
 .project-delete-check,.workspace-project-dialog .project-list article p { flex-basis:100%; }
 .project-backup-recipe { display: flex; align-items: center; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
 .workspace-project-dialog.project-manager {

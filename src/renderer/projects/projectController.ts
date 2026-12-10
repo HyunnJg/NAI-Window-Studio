@@ -106,6 +106,7 @@ export interface ProjectView {
   trashedImages: ProjectImage[];
   showTrash: boolean;
   lastTrashedProject?: ProjectListing;
+  batchNotice?: string;
   operation: string;
   message: string;
   error?: ProjectErrorCode;
@@ -524,7 +525,7 @@ export class ProjectController {
 
   async list(showTrash = false) {
     return this.execute('목록 읽는 중', async () => {
-      this.update({ panel: true, showTrash,
+      this.update({ panel: true, showTrash, batchNotice: undefined,
         projects: this.state.panel && this.state.showTrash === showTrash ? this.state.projects : [],
         target: '', history: [] });
       this.update({
@@ -540,6 +541,10 @@ export class ProjectController {
   }
 
   async inspect(id: string) {
+    if (this.state.target === id && !this.state.operation) {
+      this.update({ target: '', history: [] });
+      return true;
+    }
     return this.execute('이력 읽는 중', async () => {
       this.update({
         target: id,
@@ -586,7 +591,7 @@ export class ProjectController {
     await action();
   }
 
-  private resetInput() {
+  private resetInput(keepPanel = false) {
     this.options.reset();
     const initial = this.options.workspace();
     this.update({
@@ -600,7 +605,7 @@ export class ProjectController {
       imageRecords: [],
       trashedImages: [],
       showTrash: false,
-      panel: false,
+      panel: keepPanel,
       error: undefined,
       baseline: JSON.stringify({
         name: '새 프로젝트',
@@ -618,49 +623,81 @@ export class ProjectController {
   }
 
   async trashProject(id: string) {
+    return this.trashProjects([id]);
+  }
+
+  async trashProjects(ids: string[]) {
+    const current = this.state.id;
+    const targets = [...new Set(ids)];
+    const includesCurrent = current && targets.includes(current);
+    // Resolve dirty input before moving anything. Leave the editor intact if an earlier move fails.
+    const ordered = includesCurrent
+      ? [...targets.filter((id) => id !== current), current]
+      : targets;
     const move = async () => {
-      await this.execute('휴지통으로 이동 중', async () => {
-        const entry =
-          this.state.id === id
-            ? { id, name: this.state.name }
-            : (this.state.projects.find((p) => p.id === id) ?? { id });
-        unwrap(await this.client().trashProject(id));
-        if (this.state.id === id) this.resetInput();
-        this.update({
-          lastTrashedProject: entry,
-          target: '',
-          history: [],
-          projects: unwrap(await this.client().list()),
-        });
-      });
+      await this.changeProjects(ordered, 'trash');
     };
-    if (this.state.id === id) return this.guard('프로젝트 휴지통 이동', move);
+    if (includesCurrent) return this.guard('프로젝트 휴지통 이동', move);
     return move();
   }
 
   async changeTrashedProjects(ids: string[], action: 'restore' | 'purge') {
-    return this.execute(action === 'restore' ? '프로젝트 복원 중' : '영구 삭제 중', async () => {
-      if (!this.state.showTrash || !ids.length) throw new ProjectError('PROJECT_INPUT');
+    return this.changeProjects([...new Set(ids)], action);
+  }
+
+  private async changeProjects(ids: string[], action: 'trash' | 'restore' | 'purge') {
+    const fromTrash = action !== 'trash';
+    const label = { trash: '휴지통 이동', restore: '복원', purge: '영구 삭제' }[action];
+    return this.execute(label + ' 중', async () => {
+      if (!ids.length || this.state.showTrash !== fromTrash)
+        throw new ProjectError('PROJECT_INPUT');
+      const client = this.client();
+      const listed = new Map(this.state.projects.map((p) => [p.id, p]));
+      this.update({ batchNotice: undefined });
+      let completed = 0;
       try {
-        for (const [index, id] of ids.entries()) {
-          this.update({ operation: `${action === 'restore' ? '복원' : '영구 삭제'} 중 · ${index + 1} / ${ids.length}` });
-          if (action === 'restore') unwrap(await this.client().restoreProject(id));
-          else unwrap(await this.client().purgeProject(id, true));
-          if (this.state.lastTrashedProject?.id === id)
-            this.update({ lastTrashedProject: undefined });
+        for (const id of ids) {
+          this.update({ operation: `${label} 중 · ${completed + 1} / ${ids.length}` });
+          if (action === 'trash') {
+            const current = this.state.id === id;
+            const entry = current ? { id, name: this.state.name } : listed.get(id) ?? { id };
+            unwrap(await client.trashProject(id));
+            if (current) this.resetInput(ids.length > 1);
+            this.update({
+              lastTrashedProject: ids.length === 1 ? entry : undefined,
+              target: '', history: [],
+            });
+          } else {
+            if (action === 'restore') unwrap(await client.restoreProject(id));
+            else unwrap(await client.purgeProject(id, true));
+            if (this.state.lastTrashedProject?.id === id)
+              this.update({ lastTrashedProject: undefined });
+          }
+          completed++;
         }
       } finally {
-        const projects = unwrap(await this.client().listTrash());
-        this.update({ projects });
+        // A filesystem operation can report an error after renaming. Reconcile against disk.
+        let projects: ProjectListing[];
+        try {
+          projects = unwrap(await (fromTrash ? client.listTrash() : client.list()));
+        } catch (error) {
+          this.update({
+            projects: [],
+            batchNotice: `${label} ${completed}개 성공 확인 · 목록을 새로 고쳐 나머지 상태를 확인하세요.`,
+          });
+          throw error;
+        }
+        const remaining = new Set(projects.map((p) => p.id));
+        const left = ids.filter((id) => remaining.has(id)).length;
+        this.update({
+          projects,
+          batchNotice: `${label} · 처리 ${ids.length - left}개 · 남은 대상 ${left}개`,
+        });
         const last = this.state.lastTrashedProject;
-        if (last && !projects.some((entry) => entry.id === last.id && !entry.deleting))
+        if (fromTrash && last && !projects.some((p) => p.id === last.id && !p.deleting))
           this.update({ lastTrashedProject: undefined });
       }
     });
-  }
-
-  async purgeProject(id: string) {
-    return this.changeTrashedProjects([id], 'purge');
   }
 
   async restoreProject(id: string, open = false) {

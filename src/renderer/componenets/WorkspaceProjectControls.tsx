@@ -1,12 +1,12 @@
 /* eslint react/require-default-props: ["error", {"functions": "defaultArguments"}] */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ProjectController,
   projectErrorMessage,
 } from '../projects/projectController';
 import { copyAssetBytes, isProjectCapacityCode } from '../../workspaceProject';
 import WorkspaceBackupDialog from './WorkspaceBackupDialog';
-import ProjectTrashSelection, { projectDetails } from './ProjectTrashSelection';
+import ProjectSelection, { projectLabel } from './ProjectSelection';
 import './WorkspaceProjectControls.css';
 
 interface Props {
@@ -26,7 +26,6 @@ export default function WorkspaceProjectControls({
     controller.getSnapshot,
   );
   const [query, setQuery] = useState('');
-  const [deleteId, setDeleteId] = useState('');
   const [copying, setCopying] = useState(false);
   const [includeResults, setIncludeResults] = useState(true);
   const copyDialog = useRef<HTMLDialogElement>(null);
@@ -35,21 +34,21 @@ export default function WorkspaceProjectControls({
   }, [copying]);
   useEffect(() => {
     setQuery('');
-    setDeleteId('');
   }, [state.panel, state.showTrash]);
-  const label = (p: (typeof state.projects)[number]) =>
-    p.name ?? `프로젝트 ${p.id.slice(0, 8)}`;
-  const matches = state.projects
-    .filter((p) =>
-      `${label(p)} ${p.id}`
-        .toLocaleLowerCase()
-        .includes(query.trim().toLocaleLowerCase()),
-    )
-    .sort(
-      (a, b) =>
-        Number(b.id === state.id) - Number(a.id === state.id) ||
-        label(a).localeCompare(label(b), 'ko', { numeric: true }),
-    );
+  const matches = useMemo(() => {
+    if (mode === 'bar' || !state.panel) return [];
+    const searchTerm = query.trim().toLocaleLowerCase();
+    const names = new Intl.Collator('ko', { numeric: true });
+    return state.projects
+      .filter((p) =>
+        `${projectLabel(p)} ${p.id}`.toLocaleLowerCase().includes(searchTerm),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.id === state.id) - Number(a.id === state.id) ||
+          names.compare(projectLabel(a), projectLabel(b)),
+      );
+  }, [mode, state.panel, state.projects, state.id, query]);
   const emptyList = state.showTrash
     ? '휴지통이 비었습니다.'
     : '저장된 프로젝트가 없습니다.';
@@ -335,10 +334,8 @@ export default function WorkspaceProjectControls({
               aria-label="프로젝트 검색"
               placeholder="이름 또는 ID로 검색"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setDeleteId('');
-              }}
+              disabled={!!state.operation}
+              onChange={(event) => setQuery(event.target.value)}
             />
             <nav
               className="project-picker-tools"
@@ -372,164 +369,21 @@ export default function WorkspaceProjectControls({
                 ↻
               </button>
             </nav>
-            {connected && state.showTrash ? (
-              state.panel && (
-                <ProjectTrashSelection
-                  key={query}
-                  projects={matches}
-                  controller={controller}
-                  locked={locked || !!state.operation}
-                />
-              )
-            ) : (
-              <div className="project-list">
-                {matches.map((p) => (
-                  <article key={p.id}>
-                    {state.showTrash ? (
-                      <>
-                        <strong>{label(p)}</strong>{' '}
-                        <small>{p.id.slice(0, 8)}</small>
-                        {!p.deleting && (
-                          <button
-                            type="button"
-                            data-project-restore={p.id}
-                            disabled={locked || !!state.operation}
-                            onClick={() => controller.restoreProject(p.id)}
-                          >
-                            복원
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          data-project-purge={p.id}
-                          disabled={locked || !!state.operation}
-                          onClick={() => setDeleteId(p.id)}
-                        >
-                          {p.deleting ? '삭제 마치기' : '영구 삭제'}
-                        </button>
-                        {deleteId === p.id && (
-                          <div className="project-delete-check">
-                            <span>
-                              이 프로젝트의 이미지·입력·저장 이력을 영구
-                              삭제할까요? 복원할 수 없습니다.
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteId('')}
-                            >
-                              취소
-                            </button>
-                            <button
-                              type="button"
-                              data-project-purge-confirm={p.id}
-                              disabled={locked || !!state.operation}
-                              onClick={() => {
-                                setDeleteId('');
-                                controller.purgeProject(p.id);
-                              }}
-                            >
-                              영구 삭제
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          className="project-open-row"
-                          type="button"
-                          data-project-open={p.id}
-                          onClick={() => controller.open(p.id)}
-                          disabled={!!state.operation}
-                        >
-                          <strong>{label(p)}</strong>
-                          <small>
-                            {p.id === state.id ? '현재 프로젝트 · ' : ''}
-                            {connected ? projectDetails(p) : p.id.slice(0, 8)}
-                          </small>
-                        </button>
-                        <details className="project-row-actions">
-                          <summary aria-label={`${label(p)} 관리`}>
-                            관리
-                          </summary>
-                          <button
-                            type="button"
-                            data-project-history={p.id}
-                            disabled={!!state.operation}
-                            onClick={() => controller.inspect(p.id)}
-                          >
-                            이력 확인
-                          </button>
-                          <button
-                            type="button"
-                            data-project-trash={p.id}
-                            disabled={locked || !!state.operation}
-                            onClick={() => setDeleteId(p.id)}
-                          >
-                            삭제
-                          </button>
-                        </details>
-                        {deleteId === p.id && (
-                          <div className="project-delete-check">
-                            <span>이 프로젝트를 휴지통으로 옮길까요?</span>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteId('')}
-                            >
-                              취소
-                            </button>
-                            <button
-                              type="button"
-                              data-project-trash-confirm={p.id}
-                              disabled={locked || !!state.operation}
-                              onClick={() => {
-                                setDeleteId('');
-                                controller.trashProject(p.id);
-                              }}
-                            >
-                              휴지통으로 이동
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    )}
-                    {p.error && <p>{projectErrorMessage(p.error)}</p>}
-                  </article>
-                ))}
-              </div>
+            {state.panel && (
+              <ProjectSelection
+                key={`${state.showTrash}:${query}`}
+                projects={matches}
+                state={state}
+                controller={controller}
+                locked={locked || !!state.operation}
+                filtered={!!query.trim()}
+              />
             )}
-            {state.operation && <p role="status">{state.operation}</p>}
-            {!state.operation && matches.length === 0 && (
+            {!state.operation && !state.error && matches.length === 0 && (
               <p>{query.trim() ? '검색 결과가 없습니다.' : emptyList}</p>
             )}
             {state.showTrash && (
               <small>원본 이미지와 이력은 함께 보관됩니다.</small>
-            )}
-            {!state.showTrash && state.target && (
-              <section aria-label="복구 이력">
-                <h3>선택한 프로젝트 이력</h3>
-                <p>선택한 저장본을 새 프로젝트로 복구합니다.</p>
-                {state.history.length === 0 ? (
-                  <p>보관된 이전 이력이 없습니다.</p>
-                ) : (
-                  state.history.map((hash) => (
-                    <button
-                      type="button"
-                      key={hash}
-                      data-project-recover={hash}
-                      onClick={() => {
-                        controller.recover(state.target, hash);
-                      }}
-                      disabled={!!state.operation}
-                    >
-                      {hash.slice(0, 12)} 복사 복구
-                    </button>
-                  ))
-                )}
-              </section>
-            )}
-            {state.error && (
-              <p role="alert">{projectErrorMessage(state.error)}</p>
             )}
           </dialog>
           {copying && (
