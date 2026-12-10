@@ -249,15 +249,42 @@ exports.checkGallery = async ({
     assert.ok(await evaluate(`Array.from(document.querySelectorAll('${grid} button')).every(card =>
       card.clientHeight >= 130 && card.scrollHeight <= card.clientHeight + 1)`), 'scroll instead of cropping cards');
     assert.deepEqual(await marks(), beforeScroll);
+    // The two entry buttons share one grid. Temporary cleanup marks are never saved as picks.
+    const currentScroll = () => evaluate(`document.querySelector('${grid}').scrollTop`);
+    const top = await currentScroll();
+    await click('[data-testid=picker-organize]');
+    await until(() => evaluate("!!document.querySelector('[data-mode=batch]')"));
+    assert.equal(await currentScroll(), top);
+    await click('[data-testid=batch-unpicked]');
+    assert.equal(await evaluate(`document.querySelectorAll('${grid} .picker-kept').length`), beforeScroll.length);
+    const targets = await marks();
+    assert.ok(targets.length && targets.every(id => !beforeScroll.includes(id)));
+    await click('[data-testid=picker-zip]');
+    await until(()=>evaluate("!!document.querySelector('[data-testid=result-zip][open]')"));
+    assert.ok(await evaluate("document.querySelector('[data-testid=zip-picked]').checked"));
+    await click('[data-testid=zip-close]');
+    await until(()=>evaluate("document.activeElement.dataset.testid === 'picker-zip'"));
+    assert.deepEqual(await marks(), targets);
+    await click('.workspace-image-picker header button');
+    await click('[data-testid=open-result-batch]');
+    await until(() => evaluate("!!document.querySelector('[data-mode=batch]')"));
+    assert.equal(await currentScroll(), top);
+    assert.deepEqual(await marks(), []);
+    await click('.workspace-image-picker nav button:first-child');
+    assert.deepEqual(await marks(), beforeScroll);
+    assert.equal(await currentScroll(), top);
     await click('.workspace-image-picker nav button:nth-child(2)');
     for (const image of fixture.images.slice(0, 2))
       await click(`.workspace-image-picker [data-image-id="${image.id}"]`);
     await until(() => evaluate("Array.from(document.querySelectorAll('.image-picker-pair img')).filter(img => img.naturalWidth > 0).length === 2"));
     assert.ok(await evaluate("Array.from(document.querySelectorAll('.image-picker-pair button'), b => b.getBoundingClientRect()).every(r => r.left >= 0 && r.right <= innerWidth)"));
+    await click('[data-testid=picker-organize]');
+    assert.equal(await currentScroll(), top);
+    assert.ok(await evaluate("document.querySelector('.workspace-image-picker').scrollWidth <= innerWidth"));
     contents.sendInputEvent({type:'keyDown',keyCode:'Escape'});
     contents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
     await until(() => evaluate("!document.querySelector('.workspace-image-picker[open]')"));
-    assert.equal(await evaluate("document.activeElement.dataset.testid"), 'image-picker-open');
+    assert.equal(await evaluate("document.activeElement.dataset.testid"), 'open-result-batch');
     checks.push('fullscreen grid and comparison fit desktop and 390px viewports; closing returns to the result list');
     await click(`[data-image-id="${fixture.images[0].id}"]`);
     assert.equal(

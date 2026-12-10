@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { ResultBatchPicker } = require('../renderer/componenets/WorkspaceImagePicker');
+const ResultBatchPicker = require('../renderer/componenets/WorkspaceImagePicker').default;
 
 function openPicker(t, overrides = {}) {
   const calls = [];
@@ -95,7 +95,9 @@ test('failed removal keeps the remaining targets and requires a fresh confirmati
   await p.click('선택 영구 삭제');
   await p.click('2장 영구 삭제');
   assert.equal(attempts, 2);
-  assert.deepEqual(p.calls, ['close']);
+  assert.deepEqual(p.calls, []);
+  assert.deepEqual(p.marked(), []);
+  assert.ok(p.button('0장 휴지통으로 이동').props.disabled);
 });
 
 test('no unpicked cuts preserves the selection and no remaining targets suppresses retry advice', async t => {

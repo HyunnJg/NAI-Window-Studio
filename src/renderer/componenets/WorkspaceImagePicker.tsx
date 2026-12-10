@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEventHandler, ReactNode } from 'react';
 import type { ProjectImage } from '../../workspaceProject';
 import { usePickerSelection } from './usePickerSelection';
@@ -8,6 +8,7 @@ export type ResultCardRenderer = (
   marked: boolean,
   choose: () => void,
   disabled?: boolean,
+  mode?: PickerMode,
 ) => ReactNode;
 
 interface DialogProps {
@@ -30,7 +31,8 @@ function ResultDialog({
   children,
 }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // The grid must be visible before the parent restores its scroll position.
+  useLayoutEffect(() => {
     const element = dialog.current;
     const list = opener.closest(
       '.workspace-result-scroll, .result-trash-history',
@@ -75,44 +77,51 @@ interface GalleryProps {
 
 type BatchAction = (ids: string[]) => Promise<string | undefined>;
 
-export function ResultBatchPicker({
-  images,
-  renderCard,
-  opener,
-  onClose,
-  restore,
-  locked,
-  onApply,
-  onRemove,
-  picks,
-  revision,
-}: GalleryProps & {
-  restore: boolean;
-  locked: boolean;
-  onApply: BatchAction;
+export type PickerMode = 'pick' | 'compare' | 'batch' | 'restore';
+
+interface Props extends GalleryProps {
+  savedScroll?: { current: number };
+  initialMode?: 'pick' | 'batch';
+  restore?: boolean;
+  locked?: boolean;
+  onApply?: BatchAction;
   onRemove?: BatchAction;
   picks?: Set<string>;
   revision?: string;
-}) {
+  onPick?: (ids: string[], picked: boolean) => void;
+  disabled?: boolean;
+  error?: string;
+  onRetry?: () => void;
+  onZip?: (button: HTMLButtonElement) => void;
+}
+
+function useBatchActions({
+  images, restore, locked, onApply, onRemove, onClose, picks, revision,
+}: Props, active: boolean) {
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
+  const [receipt, setReceipt] = useState('');
   const [pending, setPending] = useState('');
   const [error, setError] = useState<{ message: string; retry: string }>();
   const [confirmation, setConfirmation] = useState<string>();
   const visible = images.map(image => image.id);
   const ids = visible.filter(id => selection.has(id));
+  useEffect(() => {
+    if (ids.length !== selection.size) setSelection(new Set(ids));
+  }, [ids, selection]);
   const picked = ids.filter(id => picks?.has(id));
   const unpicked = picks && visible.filter(id => !picks.has(id));
   const busy = locked || !!pending;
   const canRemove = !restore && !!onRemove && !!picks && ids.length > 0;
   // A changed project, filter or pick invalidates the previous review, even at the same count.
   const scope = JSON.stringify([revision, visible, ids, picked]);
-  const confirming = !!canRemove && confirmation === scope;
+  const confirming = active && !!canRemove && confirmation === scope;
   useEffect(() => {
     if (!confirming) setConfirmation(undefined);
   }, [confirming]);
 
   function select(next: string[]) {
     setSelection(new Set(next));
+    setReceipt('');
     setError(undefined);
   }
 
@@ -131,7 +140,11 @@ export function ResultBatchPicker({
     try {
       const failure = await action(ids);
       if (failure) setError({ message: failure, retry });
-      else onClose();
+      else if (restore || ids.length === visible.length) onClose();
+      else {
+        select([]);
+        setReceipt(remove ? `${ids.length}장 영구 삭제 완료` : `${ids.length}장 휴지통으로 이동 완료`);
+      }
     } catch {
       setError({ message: '처리하지 못했습니다.', retry });
     } finally {
@@ -139,14 +152,17 @@ export function ResultBatchPicker({
     }
   }
 
-  return (
-    <ResultDialog
-      title={restore ? '휴지통에서 여러 컷 복원' : '여러 컷 정리'}
-      summary={`${ids.length} / ${images.length}장 선택`}
-      opener={opener}
-      locked={busy}
-      onClose={onClose}
-    >
+  function change(targets: string[], add: boolean) {
+    const next = new Set(ids);
+    for (const id of targets) {
+      if (add) next.add(id);
+      else next.delete(id);
+    }
+    select([...next]);
+  }
+
+  const controls = (
+    <>
       {confirming ? (
         <div key="confirm-removal" className="result-list-actions batch-remove-confirm">
           <p role="alert">
@@ -189,111 +205,138 @@ export function ResultBatchPicker({
           )}
         </div>
       )}
-      <div role="status">{pending}</div>
+      <div role="status">{pending || receipt}</div>
       {!restore && !picks && <p>선별 정보를 확인할 수 없어 미선별 컷 선택과 영구 삭제가 잠겼습니다.</p>}
       {error && <p role="alert">
         {error.message} 남은 대상 {ids.length}장
         {ids.length > 0 && !busy && (error.retry !== '선택 영구 삭제' || canRemove) &&
           ` · ‘${error.retry}’ 버튼으로 다시 시도하세요.`}
       </p>}
-      <div className="image-picker-grid">
-        {images.map(image =>
-          renderCard(image, selection.has(image.id), () => {
-            if (busy || confirming) return;
-            setError(undefined);
-            setSelection(previous => {
-              const next = new Set(previous);
-              if (next.has(image.id)) next.delete(image.id);
-              else next.add(image.id);
-              return next;
-            });
-          }, busy || confirming),
-        )}
-      </div>
-    </ResultDialog>
+    </>
   );
+  return { controls, selection, change, busy, confirming };
 }
 
-interface Props extends GalleryProps {
-  picks: Set<string>;
-  onPick: (ids: string[], picked: boolean) => void;
-  disabled: boolean;
-  error: string;
-  onRetry: () => void;
-}
-
-export default function WorkspaceImagePicker({
-  images,
-  picks,
-  opener,
-  renderCard,
-  onPick,
-  disabled,
-  onClose,
-  error,
-  onRetry,
-}: Props) {
-  // null is the multi-pick grid. An array holds the two comparison candidates in click order.
-  const [comparison, setComparison] = useState<string[] | null>(null);
-  const selection = usePickerSelection(
-    images.map(image => image.id), picks, !comparison && !disabled && !error, onPick,
+export default function WorkspaceImagePicker(props: Props) {
+  const { images, renderCard, opener, onClose, onPick, onZip, onRetry, error, disabled, picks } = props;
+  const [mode, setMode] = useState<PickerMode>(
+    props.restore ? 'restore' : props.initialMode ?? (onPick ? 'pick' : 'batch'),
   );
-  const candidates = comparison?.filter((id) =>
-    images.some((image) => image.id === id),
-  );
-  const paired = candidates?.length === 2;
+  const organizing = mode === 'batch' || mode === 'restore';
+  const batch = useBatchActions(props, organizing);
+  const busy = organizing ? batch.busy : !!disabled;
+  const [comparison, setComparison] = useState<string[]>([]);
+  const candidates = comparison.filter(id => images.some(image => image.id === id));
+  const paired = mode === 'compare' && candidates.length === 2;
   const shown = paired
-    ? candidates.map((id) => images.find((image) => image.id === id)!)
+    ? candidates.map(id => images.find(image => image.id === id)!)
     : images;
+  const marked = organizing ? batch.selection : picks ?? new Set<string>();
+  const selection = usePickerSelection(
+    images.map(image => image.id), marked,
+    !busy && !batch.confirming && (organizing || (mode === 'pick' && !!picks && !error)),
+    organizing ? batch.change : (ids, picked) => onPick?.(ids, picked), mode,
+  );
+  const grid = useRef<HTMLDivElement>(null);
+  const localScroll = useRef(0);
+  const scroll = props.savedScroll ?? localScroll;
+  useLayoutEffect(() => {
+    if (!paired && grid.current) grid.current.scrollTop = scroll.current;
+  }, [paired, mode, scroll]);
+
+  function switchMode(next: PickerMode) {
+    if (!paired) scroll.current = grid.current?.scrollTop ?? 0;
+    setComparison([]);
+    setMode(next);
+  }
+
+  function choose(image: ProjectImage) {
+    if (mode !== 'compare') selection.toggle(image.id);
+    else if (paired) onPick?.([image.id], !picks?.has(image.id));
+    else {
+      if (grid.current) scroll.current = grid.current.scrollTop;
+      setComparison(candidates.includes(image.id)
+        ? candidates.filter(id => id !== image.id)
+        : [...candidates, image.id]);
+    }
+  }
+
+  const targets = images.filter(image => selection.marked(image.id));
+  const included = mode === 'batch' && targets.filter(image => picks?.has(image.id)).length;
+  const kept = images.filter(image => picks?.has(image.id)).length;
+  const canSwitch = !busy && !batch.confirming;
   return (
     <ResultDialog
-      title="이미지 선별기"
-      summary={`선별 ${images.filter(image => selection.marked(image.id)).length} / ${images.length}장`}
+      title={props.restore ? '휴지통에서 여러 컷 복원' : '이미지 선별기'}
+      summary={`${props.restore ? '복원 대상' : organizing ? '정리 대상' : '선별'} ${targets.length} / ${images.length}장`}
       onKeyDown={selection.shortcut}
       opener={opener}
+      locked={organizing && batch.busy}
       onClose={onClose}
     >
-      <nav aria-label="선별 방식">
-        <button
-          type="button"
-          aria-pressed={!comparison}
-          onClick={() => setComparison(null)}
-        >
-          여러 장 선별
-        </button>
-        <button
-          type="button"
-          aria-pressed={!!comparison}
-          disabled={images.length < 2}
-          onClick={() => { selection.resetAll(); setComparison([]); }}
-        >
-          {paired ? '다른 두 컷 고르기' : '두 컷 비교'}
-        </button>
-        {selection.undoAll && (
-          <button type="button" data-testid="undo-pick-all" onClick={selection.undoAll}>
-            전체 선별 되돌리기
+      {onPick && !props.restore && (
+        <nav aria-label="선별 방식">
+          <button type="button" aria-pressed={mode === 'pick'} disabled={!canSwitch}
+            onClick={() => switchMode('pick')}>여러 장 선별</button>
+          <button type="button" aria-pressed={mode === 'compare'} disabled={!canSwitch || images.length < 2}
+            onClick={() => switchMode('compare')}>
+            {paired ? '다른 두 컷 고르기' : '두 컷 비교'}
           </button>
-        )}
-      </nav>
-      <p>
-        {candidates && !paired
-          ? `비교할 컷 두 장을 고르세요 (${candidates.length}/2).`
-          : paired
-            ? '컷을 눌러 선별하고, 다시 눌러 해제하세요. 두 컷 모두 선별할 수 있습니다.'
-            : <>드래그로 선별하거나 선별한 컷에서 시작해 해제하세요. 스크롤 후 Shift+클릭 또는 Shift+Enter로 범위를 이어갑니다.
-              <br />Ctrl+A 표시된 컷 모두 선별 · Delete 현재 컷 선별만 해제(파일 유지) · Esc 드래그 취소 또는 닫기</>}
-      </p>
-      {error && (
+          {props.onApply && (
+            <button type="button" data-testid="picker-organize" aria-pressed={organizing}
+              disabled={!canSwitch || props.locked} onClick={() => switchMode('batch')}>
+              여러 컷 정리
+            </button>
+          )}
+          {mode === 'pick' && selection.undoAll && (
+            <button type="button" data-testid="undo-pick-all" onClick={selection.undoAll}>
+              전체 선별 되돌리기
+            </button>
+          )}
+          {onZip && (
+            <button type="button" className="picker-zip" data-testid="picker-zip" aria-haspopup="dialog"
+              disabled={!canSwitch || !images.length} onClick={event => onZip(event.currentTarget)}>
+              {kept ? `ZIP 저장 · 선별 ${kept}장` : 'ZIP 저장'}
+            </button>
+          )}
+        </nav>
+      )}
+      {organizing ? (
+        <>
+          {!props.restore && !batch.confirming && (
+            <p className="batch-hint">
+              클릭하거나 드래그해 정리 대상을 고르세요. ✓는 선별한 컷입니다.
+              {!!included && <strong> 선별 {included}장 포함</strong>}
+            </p>
+          )}
+          {batch.controls}
+        </>
+      ) : (
+        <p>
+          {mode === 'compare' && !paired
+            ? `비교할 컷 두 장을 고르세요 (${candidates.length}/2).`
+            : paired
+              ? '컷을 눌러 선별하고, 다시 눌러 해제하세요. 두 컷 모두 선별할 수 있습니다.'
+              : <>드래그로 선별하거나 선별한 컷에서 시작해 해제하세요. 스크롤 후 Shift+클릭 또는 Shift+Enter로 범위를 이어갑니다.
+                <br />Ctrl+A 표시된 컷 모두 선별 · Delete 현재 컷 선별만 해제(파일 유지) · Esc 드래그 취소 또는 닫기</>}
+        </p>
+      )}
+      {error && !organizing && (
         <p role="alert">
           {error}{' '}
-          <button type="button" onClick={onRetry}>
-            선별 다시 읽기
-          </button>
+          <button type="button" onClick={onRetry}>선별 다시 읽기</button>
         </p>
       )}
       <div
+        ref={grid}
+        key={paired ? 'pair' : 'grid'}
         className={paired ? 'image-picker-pair' : 'image-picker-grid'}
-        {...(!comparison && selection.grid)}
+        data-mode={mode}
+        {...(mode !== 'compare' && selection.grid)}
+        onScroll={event => {
+          if (!paired) scroll.current = event.currentTarget.scrollTop;
+          if (mode !== 'compare') selection.grid.onScroll(event);
+        }}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
           if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -305,23 +348,13 @@ export default function WorkspaceImagePicker({
           cards[index + (e.key === 'ArrowRight' ? 1 : -1)]?.focus();
         }}
       >
-        {shown.map((image) => {
-          const choosing = candidates && !paired;
-          return renderCard(
-            image,
-            choosing ? candidates.includes(image.id) : selection.marked(image.id),
-            () => {
-              if (!comparison) selection.toggle(image.id);
-              else if (!choosing) onPick([image.id], !picks.has(image.id));
-              else
-                setComparison(
-                  candidates.includes(image.id)
-                    ? candidates.filter((id) => id !== image.id)
-                    : [...candidates, image.id],
-                );
-            },
-          );
-        })}
+        {shown.map(image => renderCard(
+          image,
+          mode === 'compare' && !paired ? candidates.includes(image.id) : selection.marked(image.id),
+          () => choose(image),
+          busy || batch.confirming || (!organizing && (!picks || !!error)),
+          paired ? 'pick' : mode,
+        ))}
       </div>
     </ResultDialog>
   );

@@ -20,13 +20,14 @@ export function usePickerSelection(
   picks: Set<string>,
   enabled: boolean,
   onPick: (ids: string[], picked: boolean) => void,
+  mode: string,
 ) {
   const anchor = useRef<string>();
   const focusAfterSave = useRef<HTMLButtonElement>();
   const stroke = useRef<Stroke>();
   const [preview, setPreview] = useState<Stroke>();
   const [added, setAdded] = useState<string[]>([]);
-  const scope = JSON.stringify(order);
+  const scope = JSON.stringify([mode, order]);
 
   function cancel() {
     stroke.current = undefined;

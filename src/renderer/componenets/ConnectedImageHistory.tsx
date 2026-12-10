@@ -16,8 +16,8 @@ import type { SceneRecipe } from '../generation/sceneRecipe';
 import type { RecipeSource } from './RecipeSourceSummary';
 import GameAssetExportEditor from './GameAssetExportEditor';
 import { createGameAssetSession } from '../generation/gameAssetSession';
-import WorkspaceImagePicker, { ResultBatchPicker } from './WorkspaceImagePicker';
-import type { ResultCardRenderer } from './WorkspaceImagePicker';
+import WorkspaceImagePicker from './WorkspaceImagePicker';
+import type { PickerMode, ResultCardRenderer } from './WorkspaceImagePicker';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { scenesWithoutPicks } from '../generation/generationPresentation';
 
@@ -27,7 +27,8 @@ interface ThumbnailProps {
   selected: boolean;
   marked?: boolean;
   editingPicks: boolean;
-  markedLabel?: string;
+  mode?: PickerMode;
+  kept?: boolean;
   selectedURL: string;
   load: () => ReturnType<GenerationClient['image']>;
   queue: ThumbnailQueue;
@@ -41,7 +42,8 @@ function Thumbnail({
   selected,
   marked = undefined,
   editingPicks,
-  markedLabel = '선별됨',
+  mode = 'pick',
+  kept = false,
   selectedURL,
   load,
   queue,
@@ -114,11 +116,14 @@ function Thumbnail({
         <span
           className="gallery-mark"
           data-picked={!!marked}
-          aria-label={marked ? markedLabel : undefined}
+          aria-label={marked ? {
+            pick: '선별됨', batch: '정리 대상', compare: '비교 대상', restore: '복원 대상',
+          }[mode] : undefined}
         >
-          {marked ? '✓' : ''}
+          {marked ? (mode === 'batch' ? '−' : mode === 'compare' ? '◆' : '✓') : ''}
         </span>
       )}
+      {kept && <span className="picker-kept">✓ 선별</span>}
       <span className="connected-thumbnail-preview">
         {source && !failed ? (
           <img
@@ -226,6 +231,8 @@ export default function ConnectedImageHistory({
   }>();
   const [scene, setScene] = useState('');
   const [onlyPicked, setOnlyPicked] = useState(false);
+  const pickerScroll = useRef(0);
+  useEffect(() => { pickerScroll.current = 0; }, [scope, scene, selecting, onlyPicked]);
   const [picks, setPicks] = useState<Set<string>>();
   const [pickError, setPickError] = useState('');
   const [reload, setReload] = useState(0);
@@ -349,6 +356,11 @@ export default function ConnectedImageHistory({
     }
   };
   const [rule, setRule, names] = useNameRule(exportNameSource);
+  const openZip = (opener: HTMLButtonElement) => {
+    zipOpener.current = opener;
+    setExportError('');
+    setZipOpen(true);
+  };
   const openAssets = () => {
     setZipOpen(false);
     setExportError('');
@@ -408,13 +420,12 @@ export default function ConnectedImageHistory({
     }
     return loader;
   };
-  const renderDialogCard: ResultCardRenderer = (image, marked, choose, frozen) => (
+  const renderDialogCard: ResultCardRenderer = (image, marked, choose, frozen, mode) => (
     <Thumbnail key={image.id} image={image} number={images.indexOf(image) + 1}
       selected={selected === image.id && !!selectedURL} selectedURL={selectedURL}
       load={getLoader(image.id)} queue={queue} marked={marked} editingPicks
-      markedLabel={picker?.kind === 'batch' ? '정리 대상 선택됨' : '선택됨'}
-      onSelect={choose} actionLabel="" disabled={frozen || disabled || saving || writing ||
-        (picker?.kind === 'batch' ? batchLocked : !picks || !!pickError)} />
+      mode={mode} kept={(mode === 'batch' || mode === 'compare') && !pickError && picks?.has(image.id)}
+      onSelect={choose} actionLabel="" disabled={!!frozen || disabled || saving || writing} />
   );
   const showPickControls =
     images.length > 0 || (projectId && queueSceneIds.length > 0);
@@ -534,11 +545,7 @@ export default function ConnectedImageHistory({
               data-testid="gallery-zip"
               aria-haspopup="dialog"
               disabled={saving || writing || !projectId || !images.length || (!picks && !pickError)}
-              onClick={(event) => {
-                zipOpener.current = event.currentTarget;
-                setExportError('');
-                setZipOpen(true);
-              }}
+              onClick={event => openZip(event.currentTarget)}
             >
               {selecting && ids.length && !pickError ? `ZIP 저장 · 선별 ${ids.length}장` : 'ZIP 저장'}
             </button>
@@ -717,17 +724,20 @@ export default function ConnectedImageHistory({
           })}
         />
       )}
-      {picker?.scope === scope && projectId && (picker.kind === 'pick' ? (
-        <WorkspaceImagePicker images={visible} picks={picks ?? new Set()}
-          opener={picker.opener} error={pickError} onRetry={() => setReload(n => n + 1)}
-          onClose={() => setPicker(undefined)} renderCard={renderDialogCard}
-          disabled={disabled || saving || writing || !picks} onPick={changePicks} />
-      ) : onBatch && (
-        <ResultBatchPicker images={visible} restore={!!actionLabel} locked={batchLocked}
-          picks={pickError ? undefined : picks} revision={revision} onRemove={onRemove}
-          opener={picker.opener} onApply={onBatch} onClose={() => setPicker(undefined)}
-          renderCard={renderDialogCard} />
-      ))}
+      {picker?.scope === scope && projectId && (
+        <WorkspaceImagePicker
+          images={visible} savedScroll={pickerScroll} initialMode={picker.kind} restore={!!actionLabel}
+          opener={picker.opener} renderCard={renderDialogCard}
+          onClose={() => setPicker(undefined)}
+          revision={revision} picks={pickError ? undefined : picks}
+          error={pickError} onRetry={() => setReload(n => n + 1)}
+          onPick={projects ? changePicks : undefined}
+          onZip={projects ? openZip : undefined}
+          disabled={disabled || saving || writing}
+          locked={batchLocked || saving || writing}
+          onApply={onBatch} onRemove={onRemove}
+        />
+      )}
       <div className="connected-history" aria-label="저장된 결과 목록">
         {!images.length && (
           <p className="connected-history-empty">아직 이미지가 없습니다.</p>
