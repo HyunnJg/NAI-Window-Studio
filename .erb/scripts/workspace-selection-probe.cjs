@@ -63,7 +63,8 @@ module.exports = async function checkSelection({ contents, evaluate, click, unti
       await until(async () => await mark(order[1]) === String(!reverse));
       assert.equal(await count(), previous + (reverse ? 3 : 0));
       if (cancel) {
-        contents.sendInputEvent({type:'keyDown', keyCode:'Escape'});
+        contents.sendInputEvent({type:'keyDown', keyCode:'Escape', modifiers:['shift']});
+        contents.sendInputEvent({type:'keyDown', keyCode:'Escape', modifiers:['isAutoRepeat']});
         contents.sendInputEvent({type:'keyUp', keyCode:'Escape'});
         await until(async () => await mark(order[1]) === 'false');
       }
@@ -71,8 +72,20 @@ module.exports = async function checkSelection({ contents, evaluate, click, unti
       await until(async () => await count() === previous + (reverse || cancel ? 0 : 3));
     };
     await sweep(false, true);
+    await send('mousePressed', 0);
+    await evaluate(`document.querySelector('.workspace-image-picker .image-picker-grid').scrollTop = 250`);
+    await until(() => evaluate("document.querySelectorAll('.image-picker-grid [aria-pressed=true]').length > 1"));
+    contents.sendInputEvent({type:'keyDown', keyCode:'Escape'});
+    contents.sendInputEvent({type:'keyUp', keyCode:'Escape'});
+    await until(async () => await mark(order[0]) === 'false');
+    await send('mouseReleased', 0);
+    await evaluate(`document.querySelector('.workspace-image-picker .image-picker-grid').scrollTop = 0`);
+    assert.equal(await count(), previous);
     await sweep(false, false);
     await sweep(true, false);
+    await evaluate(`document.querySelector('${card(order[0])}').dispatchEvent(
+      new PointerEvent('pointerdown', {bubbles:true,pointerType:'mouse',button:0,pointerId:99}))`);
+    assert.equal(await mark(order[0]), 'false');
     await send('mousePressed', 0);
     await send('mouseReleased', 0);
     await until(async () => await count() === previous + 1);
@@ -93,9 +106,11 @@ module.exports = async function checkSelection({ contents, evaluate, click, unti
     assert.equal(await evaluate('document.activeElement.dataset.imageId'), order[0]);
     await arrow('Delete');
     await until(async () => await count() === order.length - 1);
-    await evaluate(`document.querySelector('${card(order.at(-1))}').dispatchEvent(
-      new MouseEvent('click', {bubbles:true,shiftKey:true,cancelable:true}))`);
+    await focusCard(order.at(-1));
+    contents.sendInputEvent({type:'keyDown', keyCode:'Enter', modifiers:['shift']});
+    contents.sendInputEvent({type:'keyUp', keyCode:'Enter', modifiers:['shift']});
     await until(async () => await count() === previous);
+    await focusCard(order[0]);
   } finally {
     contents.debugger.detach();
   }

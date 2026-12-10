@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
+import type { KeyboardEvent, MouseEvent, PointerEvent, UIEvent } from 'react';
 
 type Stroke = {
   pointerId: number;
@@ -25,6 +25,7 @@ export function usePickerSelection(
   const focusAfterSave = useRef<HTMLButtonElement>();
   const stroke = useRef<Stroke>();
   const [preview, setPreview] = useState<Stroke>();
+  const [added, setAdded] = useState<string[]>([]);
   const scope = JSON.stringify(order);
 
   function cancel() {
@@ -34,6 +35,7 @@ export function usePickerSelection(
 
   useEffect(() => {
     anchor.current = undefined;
+    setAdded([]);
     cancel();
   }, [scope]);
   useEffect(() => {
@@ -54,9 +56,10 @@ export function usePickerSelection(
     return () => window.removeEventListener('blur', cancel);
   }, []);
 
-  function commit(ids: string[], picked: boolean) {
+  function commit(ids: string[], picked: boolean, selectAll = false) {
     const changed = ids.filter(id => picks.has(id) !== picked);
     if (!enabled || !changed.length) return;
+    setAdded(selectAll ? changed : []);
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLButtonElement &&
         document.activeElement.dataset.imageId) focusAfterSave.current = document.activeElement;
     onPick(changed, picked);
@@ -73,7 +76,12 @@ export function usePickerSelection(
     const id = cardId(event.target);
     if (!id) return;
     // Capture on the grid so the trailing native click cannot toggle a card again.
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotFoundError') return;
+      throw error;
+    }
     stroke.current = {
       pointerId: event.pointerId, picked: !picks.has(id), ids: new Set([id]),
       x: event.clientX, y: event.clientY,
@@ -81,10 +89,12 @@ export function usePickerSelection(
     setPreview(stroke.current);
   }
 
-  function extend(event: PointerEvent<HTMLDivElement>) {
+  function extend(event: PointerEvent<HTMLDivElement> | UIEvent<HTMLDivElement>) {
     const active = stroke.current;
-    if (!active || active.pointerId !== event.pointerId) return;
-    const dx = event.clientX - active.x, dy = event.clientY - active.y;
+    if (!active || ('pointerId' in event && active.pointerId !== event.pointerId)) return;
+    const x = 'clientX' in event ? event.clientX : active.x;
+    const y = 'clientY' in event ? event.clientY : active.y;
+    const dx = x - active.x, dy = y - active.y;
     // A fast sweep can skip entire cards between two delivered mouse events.
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 32));
     let ids = active.ids;
@@ -97,7 +107,7 @@ export function usePickerSelection(
         ids.add(id);
       }
     }
-    stroke.current = { ...active, ids, x: event.clientX, y: event.clientY };
+    stroke.current = { ...active, ids, x, y };
     if (ids.size !== active.ids.size) setPreview(stroke.current);
   }
 
@@ -112,7 +122,7 @@ export function usePickerSelection(
     commit(ids, active.picked);
   }
 
-  function range(event: MouseEvent<HTMLDivElement>) {
+  function range(event: MouseEvent<HTMLDivElement> | KeyboardEvent<HTMLDialogElement>) {
     if (!enabled || !event.shiftKey || !anchor.current) return;
     const id = cardId(event.target);
     if (!id) return;
@@ -125,18 +135,22 @@ export function usePickerSelection(
   }
 
   function shortcut(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.nativeEvent.isComposing || event.altKey || event.shiftKey) return;
-    if (event.key === 'Escape' && stroke.current) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape' && (stroke.current || event.repeat)) {
       event.preventDefault();
       event.stopPropagation();
       cancel();
       return;
     }
-    if (!enabled || stroke.current) return;
+    if (!enabled || stroke.current || event.altKey) return;
+    if (event.shiftKey) {
+      if (!event.ctrlKey && !event.metaKey && (event.key === 'Enter' || event.key === ' ')) range(event);
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && (event.code === 'KeyA' || event.key.toLowerCase() === 'a')) {
       event.preventDefault();
       anchor.current = undefined;
-      commit(order, true);
+      commit(order, true, true);
     } else if (event.key === 'Delete' && !event.ctrlKey && !event.metaKey) {
       const id = cardId(event.target);
       if (!id) return;
@@ -148,9 +162,14 @@ export function usePickerSelection(
 
   return {
     toggle, shortcut,
+    undoAll: enabled && !preview && added.length && order.every(id => picks.has(id))
+      ? () => commit(added, false)
+      : undefined,
+    resetAll: () => setAdded([]),
     marked: (id: string) => preview?.ids.has(id) ? preview.picked : picks.has(id),
     grid: {
       onPointerDown: start, onPointerMove: extend, onPointerUp: finish,
+      onScroll: extend,
       onPointerCancel: cancel, onLostPointerCapture: cancel, onClickCapture: range,
       onDragStart: (event: MouseEvent<HTMLDivElement>) => event.preventDefault(),
     },

@@ -265,18 +265,23 @@ export default function WorkspaceImagePicker({
           type="button"
           aria-pressed={!!comparison}
           disabled={images.length < 2}
-          onClick={() => setComparison([])}
+          onClick={() => { selection.resetAll(); setComparison([]); }}
         >
           {paired ? '다른 두 컷 고르기' : '두 컷 비교'}
         </button>
+        {selection.undoAll && (
+          <button type="button" data-testid="undo-pick-all" onClick={selection.undoAll}>
+            전체 선별 되돌리기
+          </button>
+        )}
       </nav>
       <p>
         {candidates && !paired
           ? `비교할 컷 두 장을 고르세요 (${candidates.length}/2).`
           : paired
             ? '컷을 눌러 선별하고, 다시 눌러 해제하세요. 두 컷 모두 선별할 수 있습니다.'
-            : <>클릭하거나 드래그해 선별하세요. 선별한 컷에서 시작하면 해제됩니다. Shift+클릭으로 직전 동작을 범위에 적용합니다.
-              <br />Ctrl+A 표시된 컷 모두 선별 · Delete 포커스된 컷 선별 해제 · Esc 드래그 취소 또는 닫기</>}
+            : <>드래그로 선별하거나 선별한 컷에서 시작해 해제하세요. 스크롤 후 Shift+클릭 또는 Shift+Enter로 범위를 이어갑니다.
+              <br />Ctrl+A 표시된 컷 모두 선별 · Delete 현재 컷 선별만 해제(파일 유지) · Esc 드래그 취소 또는 닫기</>}
       </p>
       {error && (
         <p role="alert">

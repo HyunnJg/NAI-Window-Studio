@@ -200,9 +200,16 @@ test('picker shortcuts affect only visible picks, not hidden scenes, files or co
   assert.equal(await selectAll(), true);
   assert.equal(writes.length, 1);
   const button = text => picker().findAllByType('button').find(b => b.children.includes(text));
+  const undo = () => picker().findAllByProps({ 'data-testid': 'undo-pick-all' })[0];
+  assert.ok(undo());
+  await act(async () => { undo().props.onClick(); await tick(); });
+  assert.deepEqual(writes[1], [['unpicked'], false]);
+  assert.equal(undo(), undefined);
+  await selectAll();
   act(() => button('두 컷 비교').props.onClick());
+  assert.equal(undo(), undefined);
   assert.equal(await selectAll(), false);
-  assert.equal(writes.length, 1);
+  assert.equal(writes.length, 3);
   act(() => button('닫기').props.onClick());
   g.filter('');
   await g.click('gallery-zip');

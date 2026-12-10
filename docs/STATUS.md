@@ -10,6 +10,8 @@
 
 Windows 타입 검사, 프로덕션 빌드, 단위 검사 586건 통과·링크 관련 2건 건너뜀, Electron 기본 36+5+15건과 휴지통 20+4+15건을 확인했다. 합성 30장으로 빠른 드래그·되짚기·역방향 해제·취소·Shift 구간·Ctrl+A 후 포커스·Delete·두 컷 비교와 390px 스크롤을 확인했다. 기존 [native 고지 파일 미확인](licenses/APP_LICENSE_STATUS.md)은 남는다. 실계정 API 호출과 로컬 패키지·설치 검사는 하지 않았다. 리뷰·CI 확인 후 [#210](https://github.com/HyunnJg/NAI-Window-Studio/issues/210)의 선별·비교·정리·저장 통합 범위를 검토한다.
 
+[#215 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/215) 후 Ctrl+A로 추가한 컷만 되돌리는 버튼, Shift+Enter 범위 선택, 드래그 중 스크롤 미리보기, Esc 반복·보조키와 유효하지 않은 포인터 처리를 보완했다. 타입 검사, 렌더러 빌드, 관련 단위 검사 19건과 Electron 기본 36+5+15건을 다시 통과했다. 가장자리 자동 스크롤은 추가하지 않았다.
+
 ## 여러 컷 정리에서 영구 삭제
 
 [#208](https://github.com/HyunnJg/NAI-Window-Studio/issues/208)의 기준은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48563202613)을 통과한 [#213](https://github.com/HyunnJg/NAI-Window-Studio/pull/213) 병합본 `dc084e5`이다. 작업실 결과 목록과 여러 컷 정리 화면, 단위 검사와 Electron 휴지통 검사에서 표시 범위 안의 선택·삭제와 기존 이미지 보존을 확인한다.
