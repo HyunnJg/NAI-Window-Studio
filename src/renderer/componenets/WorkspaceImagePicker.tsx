@@ -97,6 +97,7 @@ export function ResultBatchPicker({
   const visible = images.map(image => image.id);
   const ids = visible.filter(id => selection.has(id));
   const picked = ids.filter(id => picks?.has(id));
+  const unpicked = picks && visible.filter(id => !picks.has(id));
   const busy = locked || !!pending;
   const canRemove = !restore && !!onRemove && !!picks && ids.length > 0;
   // A changed project, filter or pick invalidates the previous review, even at the same count.
@@ -143,9 +144,12 @@ export function ResultBatchPicker({
       onClose={onClose}
     >
       {confirming ? (
-        <div className="result-list-actions batch-remove-confirm">
+        <div key="confirm-removal" className="result-list-actions batch-remove-confirm">
           <p role="alert">
-            선택한 {ids.length}장(선별 {picked.length}장 포함)을 영구 삭제할까요? 휴지통에서 복원할 수 없습니다.
+            선택한 {ids.length}장({picked.length
+              ? <strong>선별 {picked.length}장 포함</strong>
+              : '선별 0장'})을 영구 삭제할까요?
+            <br />휴지통을 거치지 않습니다. 프로젝트 이력과 원본 파일은 남습니다.
           </p>
           <button type="button" data-testid="batch-remove-cancel" autoFocus
             onClick={() => setConfirmation(undefined)}>취소</button>
@@ -163,9 +167,9 @@ export function ResultBatchPicker({
             선택 반전
           </button>
           {!restore && (
-            <button type="button" data-testid="batch-unpicked" disabled={busy || !picks || !visible.length}
-              onClick={() => select(visible.filter(id => !picks?.has(id)))}>
-              미선별 컷 선택
+            <button type="button" data-testid="batch-unpicked" disabled={busy || !unpicked?.length}
+              onClick={() => unpicked && select(unpicked)}>
+              미선별 컷 선택{unpicked && ` (${unpicked.length}장)`}
             </button>
           )}
           <button type="button" data-testid="apply-result-batch" disabled={busy || !ids.length}
@@ -183,7 +187,11 @@ export function ResultBatchPicker({
       )}
       <div role="status">{pending}</div>
       {!restore && !picks && <p>선별 정보를 확인할 수 없어 미선별 컷 선택과 영구 삭제가 잠겼습니다.</p>}
-      {error && <p role="alert">{error.message} 남은 대상 {ids.length}장 · ‘{error.retry}’ 버튼으로 다시 시도하세요.</p>}
+      {error && <p role="alert">
+        {error.message} 남은 대상 {ids.length}장
+        {ids.length > 0 && !busy && (error.retry !== '선택 영구 삭제' || canRemove) &&
+          ` · ‘${error.retry}’ 버튼으로 다시 시도하세요.`}
+      </p>}
       <div className="image-picker-grid">
         {images.map(image =>
           renderCard(image, selection.has(image.id), () => {

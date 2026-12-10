@@ -35,7 +35,9 @@ function openPicker(t, overrides = {}) {
   return {
     calls, button, click,
     update: patch => act(() => { Object.assign(props, patch); view.update(render()); }),
-    text: () => view.root.findAllByType('p').map(p => p.children.join('')).join(' '),
+    text: () => view.root.findAllByType('p').map(p =>
+      p.children.map(child => typeof child === 'string' ? child : child.children.join('')).join('')
+    ).join(' '),
     marked: () => view.root.findAllByProps({ 'aria-pressed': true }).map(card => card.props['data-id']),
   };
 }
@@ -45,12 +47,13 @@ test('batch selection stays within the displayed cuts and removal requires a sep
   await p.click('전체 선택');
   assert.deepEqual(p.marked(), ['c', 'b', 'a']);
   await p.click('선택 해제');
-  await p.click('미선별 컷 선택');
+  await p.click('미선별 컷 선택 (2장)');
   assert.deepEqual(p.marked(), ['c', 'a']);
   await p.click('선택 반전');
   assert.deepEqual(p.marked(), ['b']);
   await p.click('선택 영구 삭제');
   assert.match(p.text(), /1장.*선별 1장/);
+  assert.match(p.text(), /휴지통.*프로젝트 이력.*원본/);
   await p.click('취소');
   assert.deepEqual(p.calls, []);
   await p.click('전체 선택');
@@ -83,7 +86,7 @@ test('failed removal keeps the remaining targets and requires a fresh confirmati
     attempts += 1;
     return attempts === 1 ? '저장 실패' : undefined;
   } });
-  await p.click('미선별 컷 선택');
+  await p.click('미선별 컷 선택 (2장)');
   await p.click('선택 영구 삭제');
   await p.click('2장 영구 삭제');
   assert.match(p.text(), /저장 실패.*남은 대상 2장.*선택 영구 삭제/);
@@ -93,6 +96,17 @@ test('failed removal keeps the remaining targets and requires a fresh confirmati
   await p.click('2장 영구 삭제');
   assert.equal(attempts, 2);
   assert.deepEqual(p.calls, ['close']);
+});
+
+test('no unpicked cuts preserves the selection and no remaining targets suppresses retry advice', async t => {
+  const p = openPicker(t, { picks: new Set(['c','b','a']), onRemove: async () => '저장 실패' });
+  await p.click('전체 선택');
+  assert.ok(p.button('미선별 컷 선택 (0장)').props.disabled);
+  await p.click('선택 영구 삭제');
+  await p.click('3장 영구 삭제');
+  p.update({ images: [{ id: 'new' }] });
+  assert.match(p.text(), /저장 실패.*남은 대상 0장/);
+  assert.doesNotMatch(p.text(), /다시 시도/);
 });
 
 test('unreadable picks do not become unpicked cuts, and trash and restore stay available', async t => {
