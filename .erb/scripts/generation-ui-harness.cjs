@@ -507,6 +507,24 @@ app.on('web-contents-created', (_event, contents) => {
         await fill('#live-seed', '7');
         const weighted = '1.3::red coat, gold trim::, smile';
         await fill('#live-prompt', weighted);
+        assert.equal(await evaluate("document.querySelector('.connected-scene-prompts').innerText.includes('가중치 범위 확인')"), false);
+        const moveCaret = async (start, end = start) => {
+          await evaluate(`(() => {
+            const input = document.querySelector('#live-prompt');
+            input.focus();
+            input.setSelectionRange(${start}, ${end});
+          })()`);
+        };
+        const readWeight = () => evaluate("document.querySelector('.prompt-caret-weight')?.textContent");
+        await moveCaret(weighted.indexOf('red'));
+        await until(async () => (await readWeight()) === '현재 가중치 ×1.3');
+        assert.equal(await evaluate("document.querySelector('#live-prompt').getAttribute('aria-describedby')"), 'live-prompt-weight');
+        await moveCaret(weighted.indexOf('smile'));
+        await until(async () => !(await readWeight()));
+        await moveCaret(weighted.lastIndexOf('::'));
+        await until(async () => (await readWeight()) === '현재 가중치 ×1.3');
+        await moveCaret(5, weighted.length);
+        await until(async () => !(await readWeight()));
         for (const theme of ['light', 'dark']) {
           await click('[data-testid=toggle-workspace-theme]');
           await click(`[data-theme-option="${theme}"]`);
@@ -536,8 +554,27 @@ app.on('web-contents-created', (_event, contents) => {
             input.selectionStart === 3 && input.selectionEnd === 11;
         })()`));
         await click('.connected-prompt-tabs button:last-child');
+        await evaluate("document.querySelector('#live-negative').focus()");
         await fill('#live-negative', '{hat');
+        await evaluate("document.querySelector('#live-negative').setSelectionRange(2, 2)");
         assert.equal(await evaluate("document.querySelector('#live-negative + div .prompt-unmatched').textContent"), '{');
+        assert.equal(await evaluate("!!document.querySelector('#live-negative-weight-notes')"), false);
+        await until(() => evaluate("document.querySelector('#live-negative-weight-notes')?.innerText.includes('입력 끝')"));
+        assert.equal(await evaluate("document.querySelector('#live-negative').getAttribute('aria-describedby')"), 'live-negative-weight live-negative-weight-notes');
+        await fill('#live-negative', '{hats');
+        await evaluate("document.querySelector('#live-negative').blur()");
+        await until(() => evaluate("document.querySelector('#live-negative').getAttribute('aria-describedby') === 'live-negative-weight-notes'"));
+        await evaluate("document.querySelector('#live-negative').focus()");
+        await fill('#live-negative', '1..5::hat');
+        assert.match(await evaluate("document.querySelector('#live-negative-weight-notes').innerText"), /소수점/);
+        await click('.connected-prompt-tabs button:first-child');
+        assert.equal(await evaluate("document.querySelectorAll('.prompt-weight-notes').length"), 0);
+        await click('.connected-prompt-tabs button:last-child');
+        assert.match(await evaluate("document.querySelector('#live-negative-weight-notes').innerText"), /소수점/);
+        await fill('#live-negative', '1.5::hat::');
+        await evaluate("document.querySelector('#live-negative').blur()");
+        await until(() => evaluate("!document.querySelector('#live-negative').hasAttribute('aria-describedby')"));
+        assert.equal(await evaluate("document.querySelectorAll('.prompt-weight-notes').length"), 0);
         await fill('#live-negative', '');
         await click('.connected-prompt-tabs button:first-child');
         await fill('#live-prompt', '1.3::bl::, smile');
@@ -1487,7 +1524,10 @@ app.on('web-contents-created', (_event, contents) => {
         for (const kind of ['prompt', 'negative']) {
           const fieldId = charField(1, kind);
           await switchTo(fieldId);
+          await fill('#' + fieldId, '{hat]');
+          assert.match(await evaluate(`document.getElementById('${fieldId}-weight-notes').innerText`), /괄호/);
           await fill('#' + fieldId, '{{hat}}');
+          assert.equal(await evaluate("document.querySelectorAll('.prompt-weight-notes').length"), 0);
           assert.equal(await evaluate(`document.querySelector('#${fieldId} + div [data-weight]').dataset.weight`), '1.1025');
         }
         await fill('#' + charField(1, 'negative'), 'purple beret');

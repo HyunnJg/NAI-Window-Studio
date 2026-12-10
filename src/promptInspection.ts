@@ -25,6 +25,8 @@ interface WeightSpan {
   unmatched?: boolean;
 }
 
+export const openRangeNote = '강조 범위가 입력 끝까지 이어집니다.';
+
 export function inspectWeights(text: string, model: ModelId) {
   const spans: WeightSpan[] = [];
   const notes: string[] = [];
@@ -90,12 +92,15 @@ export function inspectWeights(text: string, model: ModelId) {
           (numeric < 0 &&
             model.startsWith('nai-diffusion-4-') &&
             !model.startsWith('nai-diffusion-4-5')))
-      )
+      ) {
+        // Keep the unsupported syntax visible without claiming it multiplies the tag.
+        numeric = 1;
         notes.push(
           at +
             1 +
             '번째 문자 · 선택한 모델이 이 수치 가중치를 지원하지 않습니다.',
         );
+      }
     } else {
       depth += token === '{' || token === ']' ? 1 : -1;
       if (token === '{' || token === '[') opens.push(delimiter);
@@ -111,6 +116,6 @@ export function inspectWeights(text: string, model: ModelId) {
   add(text.length);
   if (numericOpener) opens.push(numericOpener);
   for (const opener of opens) opener.unmatched = true;
-  if (opens.length) notes.push('강조 범위가 입력 끝까지 이어집니다.');
+  if (opens.length) notes.push(openRangeNote);
   return { spans, notes };
 }

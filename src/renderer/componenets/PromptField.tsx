@@ -6,7 +6,7 @@ import {
   useState,
   type TextareaHTMLAttributes,
 } from 'react';
-import { tagAt, inspectWeights } from '../../promptInspection';
+import { tagAt, inspectWeights, openRangeNote } from '../../promptInspection';
 import type { ModelId } from '../../workspaceCatalog';
 
 type Props = TextareaHTMLAttributes<HTMLTextAreaElement> & {
@@ -26,7 +26,31 @@ export default function PromptField({
   const token = useRef(0);
   const [words, setWords] = useState<string[]>([]);
   const [active, setActive] = useState(0);
-  const [inspect, setInspect] = useState(false);
+  const [caret, setCaret] = useState<number>();
+  const [typing, setTyping] = useState(false);
+  const idleTimer = useRef<ReturnType<typeof setTimeout>>();
+  function trackCaret(el: HTMLTextAreaElement) {
+    setCaret(
+      document.activeElement === el && el.selectionStart === el.selectionEnd
+        ? el.selectionStart
+        : undefined,
+    );
+  }
+  useEffect(() => {
+    const el = input.current;
+    if (!el || attrs.hidden) {
+      setCaret(undefined);
+      setTyping(false);
+      return;
+    }
+    // Chromium fires selectionchange on the textarea even for setSelectionRange.
+    const update = () => trackCaret(el);
+    el.addEventListener('selectionchange', update);
+    return () => {
+      clearTimeout(idleTimer.current);
+      el.removeEventListener('selectionchange', update);
+    };
+  }, [attrs.hidden]);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   function close() {
     token.current++;
@@ -90,6 +114,19 @@ export default function PromptField({
     () => (attrs.hidden ? undefined : inspectWeights(value, model)),
     [value, model, attrs.hidden],
   );
+  // Include the insertion point immediately before a closing delimiter.
+  const weight =
+    caret === undefined
+      ? undefined
+      : audit?.spans.find(
+          (span) =>
+            span.weight !== 1 &&
+            span.start <= caret &&
+            caret <= span.start + span.text.length,
+        )?.weight;
+  const notes = audit?.notes.filter((note) => !typing || note !== openRangeNote);
+  const notesId = notes?.length ? `${attrs.id}-weight-notes` : undefined;
+  const weightId = weight !== undefined ? `${attrs.id}-weight` : undefined;
   function alignHighlights() {
     if (input.current && highlights.current) {
       highlights.current.scrollTop = input.current.scrollTop;
@@ -105,15 +142,30 @@ export default function PromptField({
           ref={input}
           value={value}
           aria-autocomplete="list"
+          aria-describedby={
+            [attrs['aria-describedby'], weightId, notesId].filter(Boolean).join(' ') || undefined
+          }
           aria-controls={words.length ? attrs.id + '-tags' : undefined}
           aria-activedescendant={
             words.length ? attrs.id + '-tag-' + active : undefined
           }
           onChange={(event) => {
             onChange?.(event);
+            trackCaret(event.currentTarget);
+            if (document.activeElement === event.currentTarget) {
+              clearTimeout(idleTimer.current);
+              setTyping(true);
+              idleTimer.current = setTimeout(() => setTyping(false), 400);
+            }
             suggest(event.currentTarget);
           }}
-          onBlur={close}
+          onFocus={(event) => trackCaret(event.currentTarget)}
+          onBlur={() => {
+            clearTimeout(idleTimer.current);
+            setTyping(false);
+            setCaret(undefined);
+            close();
+          }}
           onScroll={alignHighlights}
           onClick={close}
           onCompositionStart={() => {
@@ -196,6 +248,9 @@ export default function PromptField({
             {value.endsWith('\n') && '\u200b'}
           </div>
         )}
+        {weight !== undefined && (
+          <small id={weightId} className="prompt-caret-weight">현재 가중치 ×{weight}</small>
+        )}
       </div>
       {!attrs.hidden && words.length > 0 && (
         <div role="listbox" aria-label="영문 태그 후보" id={attrs.id + '-tags'}>
@@ -215,27 +270,12 @@ export default function PromptField({
           ))}
         </div>
       )}
-      {!attrs.hidden && (
-        <details onToggle={(e) => setInspect(e.currentTarget.open)}>
-          <summary>가중치 범위 확인</summary>
-          {inspect && audit && (
-            <div className="prompt-weight-preview">
-              {audit.spans.map((s) =>
-                s.weight === 1 ? (
-                  s.text
-                ) : (
-                  <mark key={s.start}>
-                    {s.text}
-                    <small> ×{s.weight}</small>
-                  </mark>
-                ),
-              )}
-              {audit.notes.map((note) => (
-                <p key={note}>{note}</p>
-              ))}
-            </div>
-          )}
-        </details>
+      {notesId && notes && (
+        <div id={notesId} className="prompt-weight-notes" role="status">
+          {notes.map((note) => (
+            <div key={note}>{note}</div>
+          ))}
+        </div>
       )}
     </>
   );

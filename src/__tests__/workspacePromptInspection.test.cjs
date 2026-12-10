@@ -51,6 +51,18 @@ test('weight preview preserves input, resolves scope and reports model limits', 
   assert.match(inspectWeights('{hat]', 'nai-diffusion-3').notes.join(), /괄호/);
 });
 
+test('unsupported numeric weights warn without displaying a multiplier', () => {
+  for (const [model, value, expected] of [
+    ['nai-diffusion-3', 1.5, 1],
+    ['nai-diffusion-4-full', -1, 1],
+    ['nai-diffusion-4-5-full', -1, -1],
+  ]) {
+    const { spans, notes } = inspectWeights(value + '::hat::', model);
+    assert.equal(spans[1].weight, expected);
+    assert.equal(notes.length, expected === 1 ? 1 : 0);
+  }
+});
+
 test('inline emphasis identifies the remaining open delimiters without changing the text', () => {
   const model = 'nai-diffusion-5-full';
   const text = '1.3::red coat, gold trim::, smile';
