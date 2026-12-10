@@ -245,6 +245,43 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  await until(() => JSON.parse(fs.readFileSync(manifest)).scenes.some(scene => scene.id === full.selectedSceneId && scene.draft.prompt === 'unsaved cleanup edit'));
  checks.push('empty frees 638 slots, reports exact orphan bytes, keeps unsaved input and restores the previous 639-result snapshot without another request');
 
+ // Delete two cuts from a disposable copy. Both surviving records share their PNG.
+ const cleanup = await evaluate(`window.electron.projects.copy('${id}', '${final.revision}', ${JSON.stringify({...content, name:'Batch removal fixture'})})`);
+ assert.equal(cleanup.ok, true);
+ const cuts = cleanup.value.project;
+ const extraCut = () => ({...cuts.images[0], id:require('node:crypto').randomUUID()});
+ const unpicked = extraCut(), trashed = extraCut();
+ cuts.images.push(unpicked, trashed);
+ cuts.trashedImageIds = [trashed.id];
+ const cutFolder = path.join(profile, 'projects-v1', cuts.id);
+ const cutFile = path.join(cutFolder, 'project.json');
+ fs.writeFileSync(cutFile, JSON.stringify(cuts));
+ await click('[data-testid=project-list]');
+ await until(()=>evaluate(`!!document.querySelector('[data-project-open="${cuts.id}"]')`));
+ await click(`[data-project-open="${cuts.id}"]`);
+ await until(()=>evaluate("document.querySelector('.gallery-export button[aria-pressed]')?.textContent.includes('(2)')"));
+ await openBatch(gallery);
+ await click('[data-testid=batch-unpicked]');
+ await click('[data-testid=batch-invert]');
+ await until(()=>evaluate("document.querySelector('[data-testid=apply-result-batch]').textContent.includes('2장')"));
+ await click('[data-testid=batch-invert]');
+ await click(batch + ` [data-image-id="${cuts.images[1].id}"]`);
+ await click('[data-testid=batch-remove]');
+ assert.match(await evaluate("document.querySelector('.workspace-image-picker [role=alert]').textContent"), /2장.*선별 1장/);
+ await click('[data-testid=batch-remove-cancel]');
+ assert.deepEqual(JSON.parse(fs.readFileSync(cutFile)).images, cuts.images);
+ await click('[data-testid=batch-remove]');
+ await click('[data-testid=batch-remove-confirm]');
+ await until(()=>evaluate("!document.querySelector('.workspace-image-picker[open]')"));
+ await idle();
+ const remaining = (await evaluate(`window.electron.projects.open('${cuts.id}')`)).value.project;
+ assert.deepEqual(remaining.images, [cuts.images[0], trashed]);
+ assert.deepEqual(remaining.trashedImageIds, [trashed.id]);
+ assert.deepEqual((await evaluate(`window.electron.projects.resultPicks('${cuts.id}')`)).value, [cuts.images[0].id]);
+ assert.ok(fs.existsSync(path.join(cutFolder, 'images', unpicked.sha256 + '.png')));
+ assert.equal(requestCount(), 2);
+ checks.push('batch removal confirms pick count once and preserves the shared PNG, other pick and previous trash');
+
  // Export one scene without clearing the retained choice in another scene.
  const split = await evaluate(`window.electron.projects.copy('${id}', '${final.revision}', ${JSON.stringify({...content,name:'Scene picks fixture'})})`);
  assert.equal(split.ok,true);

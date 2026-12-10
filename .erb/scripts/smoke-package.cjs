@@ -28,7 +28,7 @@ const generationCases = new Map([
   ['generation-characters', { phase: 'characters', requests: 3, checks: 8 }],
   ['generation-img2img', { phase: 'img2img', requests: 2, checks: 7 }],
   ['generation-reference', { phase: 'reference', requests: 3, checks: 10 }],
-  ['generation-trash', { phase: 'trash', requests: 2, checks: 14 }],
+  ['generation-trash', { phase: 'trash', requests: 2, checks: 20 }],
 ]);
 const generationCase = generationCases.get(process.argv[3]);
 const generationMode = !!generationCase;

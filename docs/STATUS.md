@@ -2,6 +2,14 @@
 
 갱신일: 2026-12-10 (Asia/Seoul)
 
+## 여러 컷 정리에서 영구 삭제
+
+[#208](https://github.com/HyunnJg/NAI-Window-Studio/issues/208)의 기준은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48563202613)을 통과한 [#213](https://github.com/HyunnJg/NAI-Window-Studio/pull/213) 병합본 `dc084e5`이다. 작업실 결과 목록과 여러 컷 정리 화면, 단위 검사와 Electron 휴지통 검사에서 표시 범위 안의 선택·삭제와 기존 이미지 보존을 확인한다.
+
+여러 컷 정리에 선택 반전·미선별 컷 선택·선택 영구 삭제를 추가했다. 총 장수와 포함된 선별 수를 확인하고 한 번에 처리한다. 확인 중에 목록·선별 대상·리비전이 달라지면 다시 확인해야 한다. 실패하면 선택을 유지하고 남은 장수와 재시도할 버튼을 안내한다.
+
+Windows 타입 검사, 프로덕션 빌드, 단위 검사 584건 통과·링크 관련 2건 건너뜀, Electron 휴지통 20+4+15건과 Windows 무설치 패키지 휴지통 20건을 확인했다. 패키지 검사의 기대 건수도 현재 시나리오에 맞췄다. 임시 프로필에서 선별 1장을 포함한 2장의 삭제 취소와 재확인, 다른 결과·기존 휴지통·공유 PNG 보존을 확인했다. 패키지 필수 고지 파일은 확인했으며 기존 [native 고지 파일 미확인](licenses/APP_LICENSE_STATUS.md)은 남아 있다. 실제 API 호출과 로컬 설치·덮어 설치 검사는 하지 않았다. 다음은 이 변경의 리뷰와 CI 확인이다.
+
 ## 결과 목록에서 ZIP 저장
 
 [#207](https://github.com/HyunnJg/NAI-Window-Studio/issues/207)의 기준은 #212 병합본 `7dc9376`이다. 결과 목록과 ZIP 대화상자, 원본 내보내기 옵션·처리기, 단위 검사와 Electron 검사에서 선별 컷·전체 결과·현재 씬의 ZIP 저장을 확인한다. 프로젝트 저장 형식은 유지한다.

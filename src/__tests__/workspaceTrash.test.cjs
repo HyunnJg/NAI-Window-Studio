@@ -52,6 +52,31 @@ test('direct deletion removes only the confirmed active cut and its pick from th
   assert.deepEqual(new ProjectStore(f.profile).open(f.id), removed);
   assert.deepEqual(Buffer.from(f.store.image(f.id, other)), png());
 });
+test('batch removal preserves the existing trash, unselected picks, shared PNG and reference input', async t => {
+  const f = fixture(t);
+  const asset = await f.store.importReference(f.id, f.snapshot.revision, png());
+  const content = structuredClone(f.content);
+  content.scenes[0].draft.reference = {...asset, role:'character', strength:1, preferSameOutfit:false};
+  let saved = f.store.save(f.id, f.snapshot.revision, content);
+  const input = {...f.input, draft:content.scenes[0].draft};
+  for (let i = 0; i < 3; i++) saved = f.store.addPNG(f.id, saved.revision, input, png());
+  const [first, second, keep, trash] = saved.project.images.map(image => image.id);
+  f.store.setResultPicks(f.id, saved.revision, [first, keep, trash], true);
+  const hidden = f.store.setImageDeleted(f.id, saved.revision, trash, true);
+  const upload = f.store.referenceImage(f.id, content.selectedSceneId);
+  assert.throws(() => f.store.setImageDeleted(f.id, saved.revision, [first, second], 'remove'), {code:'PROJECT_CONFLICT'});
+  assert.throws(() => f.store.setImageDeleted(f.id, hidden.revision, [first, trash], 'remove'), {code:'PROJECT_NOT_FOUND'});
+  assert.deepEqual(f.store.open(f.id), hidden);
+  const removed = f.store.setImageDeleted(f.id, hidden.revision, [first, second], 'remove');
+  const reopened = new ProjectStore(f.profile);
+  assert.deepEqual(reopened.open(f.id), removed);
+  assert.deepEqual(removed.project.images, hidden.project.images.slice(2));
+  assert.deepEqual(removed.project.trashedImageIds, [trash]);
+  assert.deepEqual(reopened.resultPicks(f.id), [keep, trash]);
+  assert.deepEqual(Buffer.from(reopened.image(f.id, keep)), png());
+  assert.deepEqual(reopened.referenceImage(f.id, content.selectedSceneId), upload);
+  assert.deepEqual(reopened.recover(f.id, hidden.revision).project.images, hidden.project.images);
+});
 test('result mutation rejects stale revisions, unknown IDs, nonboolean flags and invalid v6 ID sets',t=>{
  const f=fixture(t), hidden=f.store.setImageDeleted(f.id,f.snapshot.revision,f.image.id,true);
  assert.throws(()=>f.store.setImageDeleted(f.id,f.snapshot.revision,f.image.id,false),{code:'PROJECT_CONFLICT'});

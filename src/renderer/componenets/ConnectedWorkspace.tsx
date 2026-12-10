@@ -2283,7 +2283,7 @@ export default function ConnectedWorkspace({
                     휴지통 {view.trashedImages.length}
                   </button>
                 }
-                onRemove={id => setResultDeleted([id], 'remove')}
+                onRemove={ids => setResultDeleted(ids, 'remove')}
                 onBatch={(ids) => setResultDeleted(ids, true)}
                 batchLocked={locked}
                 onConvertPicks={setConversionIds}
