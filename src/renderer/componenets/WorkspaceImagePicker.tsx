@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEventHandler, ReactNode } from 'react';
 import type { ProjectImage } from '../../workspaceProject';
 import { usePickerSelection } from './usePickerSelection';
@@ -96,15 +96,14 @@ interface Props extends GalleryProps {
 }
 
 function useBatchActions({
-  images, restore, locked, onApply, onRemove, onClose, picks, revision,
-}: Props, active: boolean) {
+  restore, locked, onApply, onRemove, onClose, picks, revision,
+}: Props, active: boolean, visible: string[]) {
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [receipt, setReceipt] = useState('');
   const [pending, setPending] = useState('');
   const [error, setError] = useState<{ message: string; retry: string }>();
   const [confirmation, setConfirmation] = useState<string>();
-  const visible = images.map(image => image.id);
-  const ids = visible.filter(id => selection.has(id));
+  const ids = useMemo(() => visible.filter(id => selection.has(id)), [visible, selection]);
   useEffect(() => {
     if (ids.length !== selection.size) setSelection(new Set(ids));
   }, [ids, selection]);
@@ -206,7 +205,6 @@ function useBatchActions({
         </div>
       )}
       <div role="status">{pending || receipt}</div>
-      {!restore && !picks && <p>선별 정보를 확인할 수 없어 미선별 컷 선택과 영구 삭제가 잠겼습니다.</p>}
       {error && <p role="alert">
         {error.message} 남은 대상 {ids.length}장
         {ids.length > 0 && !busy && (error.retry !== '선택 영구 삭제' || canRemove) &&
@@ -223,7 +221,9 @@ export default function WorkspaceImagePicker(props: Props) {
     props.restore ? 'restore' : props.initialMode ?? (onPick ? 'pick' : 'batch'),
   );
   const organizing = mode === 'batch' || mode === 'restore';
-  const batch = useBatchActions(props, organizing);
+  const visible = useMemo(() => images.map(image => image.id), [images]);
+  const batch = useBatchActions(props, organizing, visible);
+  const loadingPicks = !picks && !error;
   const busy = organizing ? batch.busy : !!disabled;
   const [comparison, setComparison] = useState<string[]>([]);
   const candidates = comparison.filter(id => images.some(image => image.id === id));
@@ -233,7 +233,7 @@ export default function WorkspaceImagePicker(props: Props) {
     : images;
   const marked = organizing ? batch.selection : picks ?? new Set<string>();
   const selection = usePickerSelection(
-    images.map(image => image.id), marked,
+    visible, marked,
     !busy && !batch.confirming && (organizing || (mode === 'pick' && !!picks && !error)),
     organizing ? batch.change : (ids, picked) => onPick?.(ids, picked), mode,
   );
@@ -288,14 +288,14 @@ export default function WorkspaceImagePicker(props: Props) {
               여러 컷 정리
             </button>
           )}
-          {mode === 'pick' && selection.undoAll && (
-            <button type="button" data-testid="undo-pick-all" onClick={selection.undoAll}>
-              전체 선별 되돌리기
+          {selection.undoAll && (
+            <button type="button" data-testid={organizing ? 'undo-batch-all' : 'undo-pick-all'} onClick={selection.undoAll}>
+              {organizing ? '전체 선택 되돌리기' : '전체 선별 되돌리기'}
             </button>
           )}
           {onZip && (
             <button type="button" className="picker-zip" data-testid="picker-zip" aria-haspopup="dialog"
-              disabled={!canSwitch || !images.length} onClick={event => onZip(event.currentTarget)}>
+              disabled={!canSwitch || !images.length || loadingPicks} onClick={event => onZip(event.currentTarget)}>
               {kept ? `ZIP 저장 · 선별 ${kept}장` : 'ZIP 저장'}
             </button>
           )}
@@ -305,8 +305,9 @@ export default function WorkspaceImagePicker(props: Props) {
         <>
           {!props.restore && !batch.confirming && (
             <p className="batch-hint">
-              클릭하거나 드래그해 정리 대상을 고르세요. ✓는 선별한 컷입니다.
+              클릭·드래그로 정리 대상 선택 · ✓ 선별한 컷
               {!!included && <strong> 선별 {included}장 포함</strong>}
+              <br />Ctrl+A 전체 선택 · Delete 현재 컷을 정리 대상에서 제외(파일 유지)
             </p>
           )}
           {batch.controls}
@@ -321,10 +322,12 @@ export default function WorkspaceImagePicker(props: Props) {
                 <br />Ctrl+A 표시된 컷 모두 선별 · Delete 현재 컷 선별만 해제(파일 유지) · Esc 드래그 취소 또는 닫기</>}
         </p>
       )}
-      {error && !organizing && (
+      {mode === 'batch' && loadingPicks && <p role="status">선별 기록을 읽는 중…</p>}
+      {error && !props.restore && (
         <p role="alert">
-          {error}{' '}
-          <button type="button" onClick={onRetry}>선별 다시 읽기</button>
+          {error}{mode === 'batch' && ' 선별 기록을 읽어야 미선별 컷 선택과 영구 삭제가 가능합니다.'}{' '}
+          {onRetry && <button type="button" data-testid="picker-reload-picks" disabled={busy}
+            onClick={onRetry}>선별 다시 읽기</button>}
         </p>
       )}
       <div

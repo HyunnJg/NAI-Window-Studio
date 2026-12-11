@@ -217,6 +217,57 @@ test('picker shortcuts affect only visible picks, not hidden scenes, files or co
   assert.deepEqual(g.calls.pop()[1], ['one', 'two', 'other-scene', 'unpicked']);
 });
 
+test('cleanup waits for picks before ZIP and retries failed reads without losing targets', async t => {
+  const g = await gallery(t);
+  let finish;
+  await g.rerender({
+    onBatch: async () => {}, onRemove: async () => {},
+    projects: { ...g.props.projects, resultPicks: () => new Promise(resolve => { finish = resolve; }) },
+  });
+  const reply = value => act(async () => { finish(value); await tick(); });
+  await g.click('open-result-batch');
+  assert.ok(g.byId('picker-zip').props.disabled);
+  await reply({ ok: false, code: 'PROJECT_IO' });
+  assert.ok(!g.byId('picker-zip').props.disabled);
+  await g.click('batch-invert');
+  assert.ok(g.byId('batch-remove').props.disabled);
+  assert.ok(g.byId('batch-unpicked').props.disabled);
+  await g.click('picker-reload-picks');
+  assert.ok(g.byId('picker-zip').props.disabled);
+  await reply({ ok: true, value: ['one'] });
+  assert.ok(!g.byId('batch-remove').props.disabled);
+  assert.ok(!g.byId('batch-unpicked').props.disabled);
+  assert.ok(!g.byId('picker-zip').props.disabled);
+  await g.click('picker-zip');
+  assert.equal(g.byId('zip-picked').props.checked, true);
+  await g.click('zip-save');
+  assert.deepEqual(g.calls.pop()[1], ['one']);
+});
+
+test('undo in cleanup restores only the targets before Ctrl+A and expires on toolbar changes', async t => {
+  const g = await gallery(t);
+  await g.rerender({onBatch: async () => {}});
+  await g.click('open-result-batch');
+  const picker = () => g.renderer.root.findByType('dialog');
+  const all = () => act(() => picker().props.onKeyDown({
+    nativeEvent: {}, key: 'a', ctrlKey: true, preventDefault() {},
+  }));
+  const targets = () => picker().findAllByType('button')
+    .filter(b => b.props['data-image-id'] && b.props['aria-pressed']).map(b => b.props['data-image-id']);
+  await g.click('batch-unpicked');
+  assert.deepEqual(targets(), ['unpicked']);
+  all();
+  assert.equal(targets().length, 4);
+  await g.click('undo-batch-all');
+  assert.deepEqual(targets(), ['unpicked']);
+  all();
+  await g.click('batch-invert');
+  await g.click('batch-invert');
+  assert.equal(targets().length, 4);
+  assert.equal(picker().findAllByProps({'data-testid': 'undo-batch-all'}).length, 0);
+  assert.deepEqual((await g.props.projects.resultPicks()).value, ['one','two','other-scene']);
+});
+
 test('both picker entries share filters, preserve picks and never export temporary cleanup targets', async t => {
   const g = await gallery(t);
   const moved = [];

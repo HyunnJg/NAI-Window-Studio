@@ -46,6 +46,7 @@
 .workspace-image-picker nav { flex-wrap: wrap; }
 .workspace-image-picker .picker-zip { margin-left: auto; }
 .workspace-image-picker .batch-hint { margin: 8px 0 0; color: var(--pw-muted); }
+.workspace-image-picker .batch-hint strong { white-space: nowrap; }
 .workspace-image-picker .picker-kept {
   position: absolute;
   top: 8px;

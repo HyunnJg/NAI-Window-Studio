@@ -259,6 +259,35 @@ exports.checkGallery = async ({
     assert.equal(await evaluate(`document.querySelectorAll('${grid} .picker-kept').length`), beforeScroll.length);
     const targets = await marks();
     assert.ok(targets.length && targets.every(id => !beforeScroll.includes(id)));
+    const focusKept = () => evaluate(`(() => {
+      const card = document.querySelector('${grid} .picker-kept').closest('button');
+      card.focus({preventScroll:true});
+      return card.dataset.imageId;
+    })()`);
+    const selectAll = async () => {
+      await focusKept();
+      contents.sendInputEvent({type:'keyDown', keyCode:'A', modifiers:['control']});
+      contents.sendInputEvent({type:'keyUp', keyCode:'A', modifiers:['control']});
+      await until(async () => (await marks()).length === fixture.images.length);
+    };
+    await selectAll();
+    assert.ok(await evaluate(`Array.from(document.querySelectorAll('${grid} .picker-kept')).every(b => {
+      const card = b.closest('button');
+      const rect = card.getBoundingClientRect();
+      const kept = b.getBoundingClientRect();
+      const target = card.querySelector('.gallery-mark[data-picked=true]').getBoundingClientRect();
+      return rect.left <= target.left && target.right < kept.left && kept.right <= rect.right;
+    })`), 'cleanup and saved pick badges do not overlap');
+    await click('[data-testid=undo-batch-all]');
+    assert.deepEqual(await marks(), targets);
+    await selectAll();
+    const excluded = await focusKept();
+    contents.sendInputEvent({type:'keyDown', keyCode:'Delete'});
+    contents.sendInputEvent({type:'keyUp', keyCode:'Delete'});
+    await until(async () => !(await marks()).includes(excluded));
+    assert.equal((await marks()).length, fixture.images.length - 1);
+    await click('[data-testid=batch-unpicked]');
+    assert.deepEqual(await marks(), targets);
     await click('[data-testid=picker-zip]');
     await until(()=>evaluate("!!document.querySelector('[data-testid=result-zip][open]')"));
     assert.ok(await evaluate("document.querySelector('[data-testid=zip-picked]').checked"));
