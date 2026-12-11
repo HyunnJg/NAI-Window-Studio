@@ -2,11 +2,12 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { NameRule } from '../../resultNaming';
 import { ResultNameRule } from './ResultNameRule';
 
-type Range = 'picked' | 'all' | 'scene';
+type Range = 'picked' | 'filtered' | 'all' | 'scene';
 
 interface Props {
   ranges: Record<Range, string[]>;
   filtered: boolean;
+  onlyPicked: boolean;
   sceneLabel: string;
   rule: NameRule;
   setRule: (rule: NameRule) => void;
@@ -22,6 +23,7 @@ interface Props {
 export default function ResultZipDialog({
   ranges,
   filtered,
+  onlyPicked,
   sceneLabel,
   rule,
   setRule,
@@ -35,11 +37,15 @@ export default function ResultZipDialog({
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [range, setRange] = useState<Range>(
-    ranges.picked.length ? 'picked' : 'all',
+    ranges.picked.length || onlyPicked ? 'picked' : filtered ? 'filtered' : 'all',
   );
+  const options: Range[] = ['picked'];
+  if (filtered && !onlyPicked) options.push('filtered');
+  options.push('all', 'scene');
   const ids = ranges[range];
   const labels = {
     picked: filtered ? '필터 내 선별 컷' : '선별 컷',
+    filtered: '현재 필터 결과 전체',
     all: '프로젝트 전체 결과',
     scene: '편집 중인 씬',
   };
@@ -72,7 +78,7 @@ export default function ResultZipDialog({
       </header>
       <fieldset disabled={busy}>
         <legend>저장 범위</legend>
-        {(['picked', 'all', 'scene'] as const).map((key) => (
+        {options.map((key) => (
           <label key={key}>
             <input
               type="radio"

@@ -217,6 +217,64 @@ test('picker shortcuts affect only visible picks, not hidden scenes, files or co
   assert.deepEqual(g.calls.pop()[1], ['one', 'two', 'other-scene', 'unpicked']);
 });
 
+test('newly saved picks leave cleanup, while deliberately targeted older picks stay', async t => {
+  const g = await gallery(t);
+  const moved = [];
+  await g.rerender({onBatch: async ids => { moved.push(ids); }});
+  await g.click('open-result-batch');
+  const dialog = () => g.renderer.root.findByType('dialog');
+  const card = id => dialog().findByProps({'data-image-id': id});
+  const toggle = id => act(async () => { card(id).props.onClick({detail:1}); await tick(); });
+  await g.click('batch-unpicked');
+  await toggle('one');
+  act(() => dialog().findByType('nav').findAllByType('button')[0].props.onClick());
+  await toggle('unpicked');
+  await g.click('picker-organize');
+  assert.equal(card('unpicked').props['aria-pressed'], false);
+  assert.equal(card('one').props['aria-pressed'], true);
+  await g.click('apply-result-batch');
+  assert.deepEqual(moved, [['one']]);
+});
+
+test('filter ZIP exports exactly the displayed scene in project order, independent of edit scene and cleanup', async t => {
+  const g = await gallery(t);
+  await g.rerender({ currentSceneId: 's2', onBatch: async () => {} });
+  g.enterSelect();
+  g.filter('s1');
+  await g.click('open-result-batch');
+  await g.click('batch-unpicked');
+  await g.click('picker-zip');
+  assert.equal(g.byId('zip-picked').props.checked, true);
+  assert.equal(g.byId('result-zip').findAllByProps({value:'filtered'}).length, 1);
+  g.change('zip-filtered', 'filtered');
+  await g.click('zip-save');
+  assert.deepEqual(g.calls.pop()[1], ['one', 'two', 'unpicked']);
+});
+
+test('a scene without picks defaults to its filter, never the whole project or an expanded empty range', async t => {
+  const g = await gallery(t);
+  await g.rerender({projects: {...g.props.projects, resultPicks: async () => ({ok:true, value:['one']})}});
+  g.enterSelect();
+  g.filter('s2');
+  await g.click('gallery-zip');
+  assert.equal(g.byId('zip-all').props.checked, false);
+  assert.equal(g.byId('zip-filtered').props.checked, true);
+  await g.rerender({images:g.props.images.filter(i=>i.id!=='other-scene')});
+  assert.equal(g.byId('zip-save').props.disabled, true);
+  assert.equal(g.byId('zip-all').props.checked, false);
+});
+
+test('picked-only view never offers hidden cuts as the filtered range', async t => {
+  const g = await gallery(t);
+  g.enterSelect();
+  g.filter('s1');
+  act(() => g.renderer.root.findByProps({id:'gallery-only-picked'}).props.onChange({target:{checked:true}}));
+  await g.click('gallery-zip');
+  assert.equal(g.byId('result-zip').findAllByProps({value:'filtered'}).length, 0);
+  await g.click('zip-save');
+  assert.deepEqual(g.calls.pop()[1], ['one','two']);
+});
+
 test('cleanup waits for picks before ZIP and retries failed reads without losing targets', async t => {
   const g = await gallery(t);
   let finish;

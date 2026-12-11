@@ -99,6 +99,21 @@ function useBatchActions({
   restore, locked, onApply, onRemove, onClose, picks, revision,
 }: Props, active: boolean, visible: string[]) {
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
+  const lastPicks = useRef(picks);
+  useLayoutEffect(() => {
+    if (restore || !picks) return;
+    const previous = lastPicks.current;
+    lastPicks.current = picks;
+    if (!previous) return;
+    // Keep intentional cleanup of older picks. Only a newly saved pick vetoes a target.
+    setSelection(current => {
+      const next = new Set(current);
+      for (const id of current) {
+        if (picks.has(id) && !previous.has(id)) next.delete(id);
+      }
+      return next.size === current.size ? current : next;
+    });
+  }, [picks, restore]);
   const [receipt, setReceipt] = useState('');
   const [pending, setPending] = useState('');
   const [error, setError] = useState<{ message: string; retry: string }>();

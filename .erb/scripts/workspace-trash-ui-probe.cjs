@@ -262,6 +262,20 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  await until(()=>evaluate("document.querySelector('.gallery-export button[aria-pressed]')?.textContent.includes('(2)')"));
  await openBatch(gallery);
  await click('[data-testid=batch-unpicked]');
+ const rescued = batch + ` [data-image-id="${unpicked.id}"]`;
+ const chooseAgain = async (from, to) => {
+   await click(batch + ' nav button:first-child');
+   await until(()=>evaluate(`document.querySelector('${rescued}:enabled')?.getAttribute('aria-pressed') === '${from}'`));
+   await click(rescued);
+   await until(()=>evaluate(`document.querySelector('${rescued}:enabled')?.getAttribute('aria-pressed') === '${to}'`));
+   await click('[data-testid=picker-organize]');
+   await until(()=>evaluate("!!document.querySelector('[data-testid=apply-result-batch]')"));
+   assert.ok(await evaluate("document.querySelector('[data-testid=apply-result-batch]').disabled"));
+   assert.ok(await evaluate("document.querySelector('[data-testid=batch-remove]').disabled"));
+ };
+ await chooseAgain(false, true);
+ await chooseAgain(true, false);
+ await click('[data-testid=batch-unpicked]');
  await click('[data-testid=batch-invert]');
  await until(()=>evaluate("document.querySelector('[data-testid=apply-result-batch]').textContent.includes('2장')"));
  await click('[data-testid=batch-invert]');
@@ -325,7 +339,7 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  assert.deepEqual((await evaluate(`window.electron.projects.resultPicks('${cuts.id}')`)).value, [cuts.images[0].id]);
  assert.ok(fs.existsSync(path.join(cutFolder, 'images', unpicked.sha256 + '.png')));
  assert.equal(requestCount(), 2);
- checks.push('batch removal confirms pick count once and preserves the shared PNG, other pick and previous trash');
+ checks.push('new picks leave cleanup and stay out after unpick; removal preserves the shared PNG, other pick and previous trash');
 
  // Export one scene without clearing the retained choice in another scene.
  const split = await evaluate(`window.electron.projects.copy('${id}', '${final.revision}', ${JSON.stringify({...content,name:'Scene picks fixture'})})`);
@@ -376,6 +390,18 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  assert.equal(await evaluate(`document.querySelector('${missingButton}').disabled`),true);
  await click(`[data-image-id="${sample.images[1].id}"]`);
  await until(()=>evaluate(`!document.querySelector('${missingButton}').disabled`));
+ const filterDir = fs.mkdtempSync(path.join(require('os').tmpdir(),'sdstudio-zip-filter-'));
+ try {
+   const output = path.join(filterDir,'filtered.zip');
+   dialog.showSaveDialog = async () => ({canceled:false,filePath:output});
+   await click('[data-testid=gallery-zip]');
+   await until(()=>evaluate("document.querySelector('[data-testid=zip-filtered]')?.checked"));
+   await click('[data-testid=zip-save]');
+   await until(()=>fs.existsSync(output) && evaluate("!document.querySelector('[data-testid=result-zip]')"));
+   const files = Object.values((await require('jszip').loadAsync(fs.readFileSync(output),{checkCRC32:true})).files);
+   assert.equal(files.length,1);
+   assert.deepEqual(await files[0].async('nodebuffer'),fs.readFileSync(path.join(profile,'projects-v1',sample.id,'images',sample.images[1].sha256+'.png')));
+ } finally { dialog.showSaveDialog=chooseFile;fs.rmSync(filterDir,{recursive:true,force:true}); }
  await filterScene('');
  await fill('#live-repeats','2');
  await click(missingButton);
