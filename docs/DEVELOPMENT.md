@@ -1,6 +1,6 @@
 # 개발 시작과 검증 기록
 
-Windows x64 3.1.20의 대응 소스 ZIP에는 앱 커밋의 추적 파일과 잠금 파일, 설치본에 포함된 외부 구성요소의 소스와 빌드 자료가 들어 있다. 앱 ZIP을 풀고 루트에서 아래 절차를 실행한다. 3.1.20 데스크톱 빌드는 서브모듈 초기화 없이 진행할 수 있다. [3.1.20 대응 소스 ZIP](https://github.com/HyunnJg/SDStudio/releases/download/v3.1.20/NAI-Window-Studio-corresponding-sources-3.1.20-win-x64.zip) · [구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
+Windows x64 3.1.21의 대응 소스 ZIP에는 앱 커밋의 추적 파일과 잠금 파일, 설치본에 포함된 외부 구성요소의 소스와 빌드 자료가 들어 있다. 앱 ZIP을 풀고 루트에서 아래 절차를 실행한다. 3.1.21 데스크톱 빌드는 서브모듈 초기화 없이 진행할 수 있다. [3.1.21 대응 소스 ZIP](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.21/NAI-Window-Studio-corresponding-sources-3.1.21-win-x64.zip) · [구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
 
 별도 Python 로컬 AI 빌드는 `src/localai/BiRefNet` 서브모듈을 사용한다. 구버전 rc.5의 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 3.1.12의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. [별도 로컬 빌드용 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
 
@@ -33,7 +33,7 @@ $studioExe = Join-Path $env:LOCALAPPDATA 'Programs\sdstudio-hyunnjg\NAI Window S
 
 #168 이후 설치 후보를 확인할 때는 `-ShortcutIcon Executable`을 생략한다. 후보 바로가기는 설치된 `resources/assets/icon.ico`를 가리켜야 한다. 두 검사 모두 바로가기의 대상과 앱 ID, 셸이 반환한 아이콘의 픽셀을 확인한다.
 
-업데이트 전부터 고정한 항목은 Windows 시작 화면에서 직접 확인한다. 별도 테스트 사용자에서 3.1.15의 Studio를 시작에 고정하고, 같은 설치 위치에 후보를 덮어쓴 뒤 기존 고정 항목과 **모든 앱** 항목을 먼저 비교한다. 그 결과를 기록한 다음 고정을 풀고 다시 고정해 세 번째 아이콘을 확인한다. [이전 아이콘](https://github.com/HyunnJg/SDStudio/blob/73c1c88/assets/icons/64x64.png) · [새 아이콘](../assets/icons/64x64.png) · [확인 결과를 모으는 이슈 #165](https://github.com/HyunnJg/SDStudio/issues/165)
+업데이트 전부터 고정한 항목은 Windows 시작 화면에서 직접 확인한다. 별도 테스트 사용자에서 3.1.15의 Studio를 시작에 고정하고, 같은 설치 위치에 후보를 덮어쓴 뒤 기존 고정 항목과 **모든 앱** 항목을 먼저 비교한다. 그 결과를 기록한 다음 고정을 풀고 다시 고정해 세 번째 아이콘을 확인한다. [이전 아이콘](https://github.com/HyunnJg/NAI-Window-Studio/blob/73c1c88/assets/icons/64x64.png) · [새 아이콘](../assets/icons/64x64.png) · [확인 결과를 모으는 이슈 #165](https://github.com/HyunnJg/NAI-Window-Studio/issues/165)
 
 ## 데스크톱 아이콘 재생성
 

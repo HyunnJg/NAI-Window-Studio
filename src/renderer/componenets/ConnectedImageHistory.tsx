@@ -679,11 +679,13 @@ export default function ConnectedImageHistory({
         <ResultZipDialog
           ranges={{
             picked: pickError ? [] : ids,
+            filtered: selecting && scene && !filterPicked ? scoped.map(i => i.id) : [],
             all: images.map((i) => i.id),
             scene: images.filter((i) => i.sceneId === sceneId).map((i) => i.id),
           }}
           sceneLabel={scenes.find((item) => item.id === sceneId)?.name ?? sourceNames.get(sceneId ?? '') ?? ''}
           filtered={!!(selecting && scene)}
+          onlyPicked={filterPicked}
           rule={rule}
           setRule={setRule}
           names={names}

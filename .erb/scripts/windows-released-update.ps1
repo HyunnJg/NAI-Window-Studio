@@ -18,19 +18,19 @@ function Install-PerUser([string]$setup, [string]$executableName = 'sdstudio-hyu
 function Get-ReleaseInstaller([string]$version, [string]$sha256, [string]$product = 'SDStudio') {
     $asset = "$product-Setup-$version-win-x64.exe"
     $setup = Join-Path $env:RUNNER_TEMP $asset
-    Invoke-WebRequest -Uri "https://github.com/HyunnJg/SDStudio/releases/download/v$version/$asset" -OutFile $setup
+    Invoke-WebRequest -Uri "https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v$version/$asset" -OutFile $setup
     if ((Get-FileHash -LiteralPath $setup).Hash -ne $sha256) { throw "Published $version installer checksum mismatch" }
     return $setup
 }
 
 $migrationVersion = '3.1.12-rc.5'
-$baselineVersion = '3.1.19'
+$baselineVersion = '3.1.20'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $migration = Get-ReleaseInstaller $migrationVersion '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662'
 $bridge = Get-ReleaseInstaller '3.1.12-rc.6' '379360e773e2b4f69b1791b152b49a9d2db8cc8377e77dd65e849e76b93ec0ed'
-$baseline = Get-ReleaseInstaller $baselineVersion 'da06b38607926e8033e8ce041cca6b2793e5f8ce28758fadc360af9d10401c32' 'NAI-Window-Studio'
+$baseline = Get-ReleaseInstaller $baselineVersion 'a63f6984c25e9e6cacd8bb8cf3223b5efda6ed77f003864d1848b3fc3285bb46' 'NAI-Window-Studio'
 $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
@@ -67,6 +67,8 @@ if ($setupInfo.FileDescription -ne $description -or $setupInfo.ProductName -ne $
 node .erb/scripts/installed-update-probe.cjs $after open-release
 $env:SDSTUDIO_USER_DATA_DIR = Join-Path $env:RUNNER_TEMP 'fresh-restored-workspace'
 node .erb/scripts/installed-update-probe.cjs $after restore-release
+node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-trash
+if ($LASTEXITCODE -ne 0) { throw "Installed cleanup and filtered ZIP verification failed" }
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-wildcard
 if ($LASTEXITCODE -ne 0) { throw "Installed wildcard verification failed" }
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-mcp

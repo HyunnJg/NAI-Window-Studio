@@ -67,16 +67,18 @@ test('a changed selection scope, revision or pick cancels confirmation even at t
   const p = openPicker(t);
   await p.click('전체 선택');
   for (const change of [
-    { revision: 'r2' }, { picks: new Set(['c']) },
-    { images: [{ id: 'c' }, { id: 'b' }, { id: 'new' }] },
+    { revision: 'r2' }, { images: [{ id: 'c' }, { id: 'b' }, { id: 'new' }] },
+    { picks: new Set(['c']) },
   ]) {
     await p.click('선택 영구 삭제');
+    const confirm = p.button(p.marked().length + '장 영구 삭제');
+    assert.ok(confirm);
     p.update(change);
-    assert.equal(p.button('3장 영구 삭제'), undefined);
+    assert.equal(p.button(p.marked().length + '장 영구 삭제'), undefined);
     assert.ok(p.button('선택 영구 삭제'));
   }
   assert.deepEqual(p.calls, []);
-  assert.deepEqual(p.marked(), ['c', 'b']);
+  assert.deepEqual(p.marked(), ['b']);
 });
 
 test('failed removal keeps the remaining targets and requires a fresh confirmation to retry', async t => {
