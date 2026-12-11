@@ -20,13 +20,20 @@ export function usePickerSelection(
   picks: Set<string>,
   enabled: boolean,
   onPick: (ids: string[], picked: boolean) => void,
+  mode: string,
 ) {
   const anchor = useRef<string>();
   const focusAfterSave = useRef<HTMLButtonElement>();
   const stroke = useRef<Stroke>();
   const [preview, setPreview] = useState<Stroke>();
   const [added, setAdded] = useState<string[]>([]);
-  const scope = JSON.stringify(order);
+  const scope = JSON.stringify([mode, order]);
+  const canUndoAll = added.length > 0 && order.every(id => picks.has(id));
+
+  // Cleanup toolbar actions replace the temporary targets outside commit().
+  useEffect(() => {
+    if (mode === 'batch' && added.length && !canUndoAll) setAdded([]);
+  }, [mode, added, canUndoAll]);
 
   function cancel() {
     stroke.current = undefined;
@@ -162,10 +169,9 @@ export function usePickerSelection(
 
   return {
     toggle, shortcut,
-    undoAll: enabled && !preview && added.length && order.every(id => picks.has(id))
+    undoAll: enabled && !preview && canUndoAll
       ? () => commit(added, false)
       : undefined,
-    resetAll: () => setAdded([]),
     marked: (id: string) => preview?.ids.has(id) ? preview.picked : picks.has(id),
     grid: {
       onPointerDown: start, onPointerMove: extend, onPointerUp: finish,

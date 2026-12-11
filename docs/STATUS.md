@@ -2,6 +2,16 @@
 
 갱신일: 2026-12-11 (Asia/Seoul)
 
+## 이미지 선별기에서 비교·정리·ZIP 저장
+
+[#216 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/216)의 기준은 `3b6d655`다. 선별 기록을 읽는 도중 전체 범위로 ZIP이 열릴 수 있는 문제를 재현하고 수정했다. 정리 탭에서 임시 대상을 유지한 채 선별 기록을 다시 읽을 수 있다. 정리 단축키 안내와 Ctrl+A 되돌리기를 추가했다.
+
+[#210](https://github.com/HyunnJg/NAI-Window-Studio/issues/210)의 기준은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48576694074)을 통과한 [#215](https://github.com/HyunnJg/NAI-Window-Studio/pull/215) 병합본 `8455a87`이다. 결과 목록과 선별기, 범위 선택, 스타일, 관련 단위 검사와 Electron 검사를 다룬다.
+
+결과 목록의 이미지 선별기와 여러 컷 정리가 같은 창의 해당 탭에서 시작한다. 여러 장 선별·두 컷 비교·여러 컷 정리·ZIP 저장을 창을 닫지 않고 이어갈 수 있다. 정리 대상은 붉은 점선과 빼기 기호로, 기존 선별은 체크 표시로 구분한다. 일부만 정리하면 남은 결과를 계속 볼 수 있다.
+
+Windows 타입 검사와 프로덕션 빌드, 단위 589건 통과·링크 관련 2건 건너뜀, Electron 기본 36+5+15건·휴지통 20+4+15건을 확인했다. 390px 창에서 두 진입점·비교·ZIP 왕복 시 격자 위치와 선별 표시가 유지되고, 닫으면 임시 대상만 초기화됨을 확인했다. 정리와 선별 배지의 간격, Ctrl+A 되돌리기, Delete로 대상 한 장 제외, ZIP 닫기 후 포커스도 검사했다. 씬 필터에서 ZIP을 저장해 파일 수와 원본 PNG 바이트, 필터 밖 선별 보존도 검사했다. 기존 [native 고지 파일 미확인](licenses/APP_LICENSE_STATUS.md)은 남는다. 실계정 API 호출과 로컬 패키지·설치 검사는 하지 않았다. 다음은 CI 확인 후 통합된 작업 흐름에서 남은 개선점 검토다.
+
 ## 이미지 선별기 드래그와 범위 선택
 
 [#209](https://github.com/HyunnJg/NAI-Window-Studio/issues/209)의 기준은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48570346638)을 통과한 [#214](https://github.com/HyunnJg/NAI-Window-Studio/pull/214) 병합본 `8eddb43`이다. 작업실 이미지 선별기와 결과 목록의 선별 저장 연결, 단위 검사·Electron 선별기 검사를 다룬다.

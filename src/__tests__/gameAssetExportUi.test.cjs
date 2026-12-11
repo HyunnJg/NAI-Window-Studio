@@ -217,6 +217,99 @@ test('picker shortcuts affect only visible picks, not hidden scenes, files or co
   assert.deepEqual(g.calls.pop()[1], ['one', 'two', 'other-scene', 'unpicked']);
 });
 
+test('cleanup waits for picks before ZIP and retries failed reads without losing targets', async t => {
+  const g = await gallery(t);
+  let finish;
+  await g.rerender({
+    onBatch: async () => {}, onRemove: async () => {},
+    projects: { ...g.props.projects, resultPicks: () => new Promise(resolve => { finish = resolve; }) },
+  });
+  const reply = value => act(async () => { finish(value); await tick(); });
+  await g.click('open-result-batch');
+  assert.ok(g.byId('picker-zip').props.disabled);
+  await reply({ ok: false, code: 'PROJECT_IO' });
+  assert.ok(!g.byId('picker-zip').props.disabled);
+  await g.click('batch-invert');
+  assert.ok(g.byId('batch-remove').props.disabled);
+  assert.ok(g.byId('batch-unpicked').props.disabled);
+  await g.click('picker-reload-picks');
+  assert.ok(g.byId('picker-zip').props.disabled);
+  await reply({ ok: true, value: ['one'] });
+  assert.ok(!g.byId('batch-remove').props.disabled);
+  assert.ok(!g.byId('batch-unpicked').props.disabled);
+  assert.ok(!g.byId('picker-zip').props.disabled);
+  await g.click('picker-zip');
+  assert.equal(g.byId('zip-picked').props.checked, true);
+  await g.click('zip-save');
+  assert.deepEqual(g.calls.pop()[1], ['one']);
+});
+
+test('undo in cleanup restores only the targets before Ctrl+A and expires on toolbar changes', async t => {
+  const g = await gallery(t);
+  await g.rerender({onBatch: async () => {}});
+  await g.click('open-result-batch');
+  const picker = () => g.renderer.root.findByType('dialog');
+  const all = () => act(() => picker().props.onKeyDown({
+    nativeEvent: {}, key: 'a', ctrlKey: true, preventDefault() {},
+  }));
+  const targets = () => picker().findAllByType('button')
+    .filter(b => b.props['data-image-id'] && b.props['aria-pressed']).map(b => b.props['data-image-id']);
+  await g.click('batch-unpicked');
+  assert.deepEqual(targets(), ['unpicked']);
+  all();
+  assert.equal(targets().length, 4);
+  await g.click('undo-batch-all');
+  assert.deepEqual(targets(), ['unpicked']);
+  all();
+  await g.click('batch-invert');
+  await g.click('batch-invert');
+  assert.equal(targets().length, 4);
+  assert.equal(picker().findAllByProps({'data-testid': 'undo-batch-all'}).length, 0);
+  assert.deepEqual((await g.props.projects.resultPicks()).value, ['one','two','other-scene']);
+});
+
+test('both picker entries share filters, preserve picks and never export temporary cleanup targets', async t => {
+  const g = await gallery(t);
+  const moved = [];
+  await g.rerender({onBatch: async targets => { moved.push(targets); }});
+  g.enterSelect();
+  g.filter('s1');
+  await g.click('open-result-batch');
+  const dialog = () => g.renderer.root.findByProps({ 'aria-label': '이미지 선별기' });
+  const card = id => dialog().findByProps({ 'data-image-id': id });
+  const switchTo = name => act(() => dialog().findAllByType('button')
+    .find(b => b.children.includes(name)).props.onClick());
+  const toggle = id => act(async () => { card(id).props.onClick({detail:1}); await tick(); });
+  assert.equal(dialog().findAllByProps({'data-image-id':'other-scene'}).length, 0);
+  assert.equal(card('one').findAllByProps({className:'picker-kept'}).length, 1);
+  await toggle('unpicked');
+  assert.equal(card('unpicked').props['aria-pressed'], true);
+  await g.click('picker-zip');
+  await g.click('zip-save');
+  assert.deepEqual(g.calls.pop()[1], ['one','two']);
+  assert.equal(card('unpicked').props['aria-pressed'], true);
+  switchTo('여러 장 선별');
+  assert.equal(card('unpicked').props['aria-pressed'], false);
+  switchTo('두 컷 비교');
+  await toggle('one');
+  await toggle('two');
+  await toggle('two');
+  await g.click('picker-organize');
+  assert.equal(card('two').findAllByProps({className:'picker-kept'}).length, 0);
+  assert.equal(card('unpicked').props['aria-pressed'], true);
+  await g.click('apply-result-batch');
+  assert.deepEqual(moved, [['unpicked']]);
+  assert.equal(card('unpicked').props['aria-pressed'], false);
+  switchTo('닫기');
+  await g.click('image-picker-open');
+  await g.click('picker-organize');
+  assert.equal(card('one').props['aria-pressed'], false);
+  assert.equal(card('one').findAllByProps({className:'picker-kept'}).length, 1);
+  await g.click('picker-zip');
+  await g.click('zip-save');
+  assert.deepEqual(g.calls.pop()[1], ['one']);
+});
+
 test('large grid and two-cut comparison share the picks exported by the sidebar', async (t) => {
   const g = await gallery(t);
   await g.click('image-picker-open');

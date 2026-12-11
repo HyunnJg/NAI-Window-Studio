@@ -313,6 +313,10 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  assert.deepEqual(JSON.parse(fs.readFileSync(cutFile)).images, cuts.images);
  await click('[data-testid=batch-remove]');
  await click('[data-testid=batch-remove-confirm]');
+ await until(()=>evaluate("document.querySelector('.workspace-image-picker [role=status]')?.textContent.includes('2장 영구 삭제 완료')"));
+ await click('.workspace-image-picker nav button:first-child');
+ assert.equal(await evaluate("document.querySelectorAll('.workspace-image-picker [data-image-id][aria-pressed=true]').length"), 1);
+ await click(batch + ' header button');
  await until(()=>evaluate("!document.querySelector('.workspace-image-picker[open]')"));
  await idle();
  const remaining = (await evaluate(`window.electron.projects.open('${cuts.id}')`)).value.project;
@@ -349,7 +353,8 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
  try {
   const single=path.join(singleDir,'picked.zip');
   dialog.showSaveDialog=async()=>({canceled:false,filePath:single});
-  await click('[data-testid=gallery-zip]');
+  await click('[data-testid=image-picker-open]');
+  await click('[data-testid=picker-zip]');
   assert.match(await evaluate("document.querySelector('[data-testid=zip-save]').textContent"), /1장/);
   await click('[data-testid=zip-save]');
   await until(()=>fs.existsSync(single));
@@ -357,6 +362,9 @@ module.exports=async({contents,evaluate,click,fill,until,checks,profile,requestC
   assert.equal(Object.keys(zip.files).length,1);
   assert.deepEqual(await Object.values(zip.files)[0].async('nodebuffer'),fs.readFileSync(path.join(profile,'projects-v1',sample.id,'images',sample.images[1].sha256+'.png')));
   await until(()=>evaluate("!document.querySelector('[data-testid=result-zip]')"));
+  await until(()=>evaluate("document.activeElement.dataset.testid === 'picker-zip'"));
+  await click(batch + ' header button');
+  assert.equal(await evaluate(`document.querySelector('select[aria-label="선별할 씬"]').value`), other.id);
   assert.deepEqual((await evaluate(`window.electron.projects.resultPicks('${sample.id}')`)).value,sample.images.map(i=>i.id));
  } finally { dialog.showSaveDialog=chooseFile;fs.rmSync(singleDir,{recursive:true,force:true}); }
  checks.push('single-cut ZIP preserves both durable picks and contains only the filtered scene PNG');
