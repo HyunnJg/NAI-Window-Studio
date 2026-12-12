@@ -11,6 +11,7 @@ import type { MutableRefObject } from 'react';
 import { readRecipeShelf, recipesUsingPreset } from '../generation/savedRecipes';
 import type { PresetUse } from '../generation/presetPresentation';
 import type { WorkspaceDraft } from '../preview/workspaceDraft';
+import { PROJECT_LIMITS } from '../../workspaceProject';
 import type {
   LibraryClient,
   LibraryReply,
@@ -89,13 +90,20 @@ export default function PromptLibrary({
     if (confirm) keepEditing.current?.focus();
   }, [confirm]);
   const [purgeConfirmed, setPurgeConfirmed] = useState(false);
-  const [options, setOptions] = useState<PresetApplication>({
+  const [requestedOptions, setOptions] = useState<PresetApplication>({
     mode: 'replace',
     prompt: true,
     negative: true,
     presets: draft.family === 'v5',
     characterId,
   });
+  // Undo can remove the selected card while the editor stays open.
+  const options = useMemo(() => {
+    const id = requestedOptions.characterId;
+    return id && !draft.characters.some((c) => c.id === id)
+      ? { ...requestedOptions, characterId: undefined }
+      : requestedOptions;
+  }, [draft.characters, requestedOptions]);
   const alive = useRef(true);
   const guard = useRef(onGuard);
   guard.current = onGuard;
@@ -262,6 +270,17 @@ export default function PromptLibrary({
     options.negative && 'UC',
     editor.kind === 'main' && options.presets && '자동 추가',
   ].filter(Boolean).join(' · ');
+  let applicationHint = '입력 내용과 적용 대상을 확인하세요.';
+  if (!appliedFields) {
+    applicationHint = '세부 설정에서 적용할 항목을 선택하세요.';
+  } else if (
+    editor.kind === 'character' && !options.characterId &&
+    draft.characters.length >= PROJECT_LIMITS.characters
+  ) {
+    applicationHint = `캐릭터 카드는 최대 ${PROJECT_LIMITS.characters}개입니다. 기존 캐릭터를 선택해 적용하세요.`;
+  } else if (editor.kind === 'main' && draft.family !== 'v5' && options.presets) {
+    applicationHint = '이 모델은 자동 추가를 지원하지 않습니다. 세부 설정에서 품질·UC 적용을 해제하세요.';
+  }
   const patch = (value: Partial<PresetContent>) => {
     guard.current(JSON.stringify({ ...editor, ...value }) !== baseline);
     setEditor((previous) => ({ ...previous, ...value }));
@@ -631,12 +650,7 @@ export default function PromptLibrary({
                   </details>
                 )}
                 {!preview && (dirty || hasName) && (
-                  <p role="status">
-                    {!appliedFields ? '세부 설정에서 적용할 항목을 선택하세요.'
-                      : editor.kind === 'main' && draft.family !== 'v5' && options.presets
-                        ? '이 모델은 자동 추가를 지원하지 않습니다. 세부 설정에서 품질·UC 적용을 해제하세요.'
-                        : '입력 내용과 적용 대상을 확인하세요.'}
-                  </p>
+                  <p role="status">{applicationHint}</p>
                 )}
                 {dirty && (
                   <p>

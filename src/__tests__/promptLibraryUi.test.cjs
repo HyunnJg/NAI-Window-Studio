@@ -324,6 +324,53 @@ test('failed library save retains editing state and exposes error without a save
   assert.equal(f.guards.at(-1), true);
 });
 
+test('undo after targeting the new character restores add, its preview and the next actual target', async (t) => {
+  const draft = createConnectedWorkspaceState().draft;
+  const applied = [];
+  const f = await fixture(t, {}, {
+    kind: 'character',
+    draft,
+    onApply: (value, target) => applied.push({ value, target }),
+  });
+  const props = f.renderer.root.props;
+  const byId = (id) => f.renderer.root.findByProps({ 'data-testid': id });
+  act(() => byId('library-prompt').props.onChange({ target: { value: 'blue coat' } }));
+  act(() => byId('library-apply').props.onClick());
+  const first = applied[0];
+  const undo = { name: '편집본', run: () => f.renderer.update(React.createElement(Library, props)) };
+  act(() => f.renderer.update(React.createElement(Library, { ...props, draft: first.value, undo })));
+  act(() => byId('library-character-target').props.onChange({ target: { value: first.target } }));
+  assert.equal(byId('library-character-target').props.value, first.target);
+  act(() => byId('library-undo').props.onClick());
+  assert.equal(byId('library-character-target').props.value, '');
+  assert.equal(byId('library-apply').props.disabled, false);
+  assert.equal(f.renderer.root.findAllByType('pre')[0].children.join(''), 'blue coat');
+  act(() => byId('library-apply').props.onClick());
+  assert.equal(applied[1].value.characters.length, 1);
+  assert.equal(applied[1].target, applied[1].value.characters[0].id);
+  assert.notEqual(applied[1].target, first.target);
+});
+
+test('the card limit explains why add is disabled and still allows replacing a chosen character', async (t) => {
+  const draft = createConnectedWorkspaceState().draft;
+  draft.characters = Array.from({ length: 32 }, (_, i) => ({
+    id: 'c' + i, prompt: 'original', negativePrompt: '', enabled: false, cell: { row: 2, column: 2 },
+  }));
+  const f = await fixture(t, {}, { kind: 'character', draft });
+  const byId = (id) => f.renderer.root.findByProps({ 'data-testid': id });
+  const hasLimitHint = () => f.renderer.root.findAllByProps({ role: 'status' })
+    .some((node) => node.children.join('').includes('32개'));
+  act(() => byId('library-prompt').props.onChange({ target: { value: 'new' } }));
+  assert.equal(byId('library-apply').props.disabled, true);
+  assert.ok(hasLimitHint());
+  act(() => byId('library-character-target').props.onChange({ target: { value: 'c23' } }));
+  assert.equal(hasLimitHint(), false);
+  assert.equal(byId('library-apply').props.disabled, false);
+  act(() => byId('library-apply').props.onClick());
+  assert.equal(f.applied[0].characters.length, 32);
+  assert.equal(f.applied[0].characters[23].prompt, 'new');
+});
+
 test('selecting a saved character preset opens application options and keeps the requested character as the target', async (t) => {
   const draft = createConnectedWorkspaceState().draft;
   draft.characters = ['left', 'right'].map((id) => ({
