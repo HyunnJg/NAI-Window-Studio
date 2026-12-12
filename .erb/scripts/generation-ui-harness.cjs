@@ -465,6 +465,7 @@ app.on('web-contents-created', (_event, contents) => {
           assert.ok(await evaluate("['live-sampler','live-noise-schedule','live-cfg-rescale'].every(id=>document.getElementById(id).disabled)"));
           await select('live-model', 'nai-diffusion-4-5-full');
           assert.deepEqual(await values(), ['k_dpmpp_2m','exponential','0.35']);
+          assert.equal(await evaluate("!!document.querySelector('[data-testid=transparent-background]')"), false);
           assert.equal(await evaluate("document.querySelector('[data-testid=sampling-override]') === null"), true);
           await click('[data-testid=prepare-generation]');
           await until(() => evaluate("document.querySelector('[data-testid=generated-png]')?.naturalWidth===2"));
@@ -871,7 +872,7 @@ app.on('web-contents-created', (_event, contents) => {
         );
         await until(() =>
           evaluate(
-            "!document.querySelector('[data-testid=resume-live-queue]').matches(':disabled')",
+            "!!document.querySelector('[data-testid=resume-live-queue]:enabled')",
           ),
         );
         await click('[data-testid=resume-live-queue]');
@@ -901,7 +902,7 @@ app.on('web-contents-created', (_event, contents) => {
         lock = path.join(profile, 'projects-v1', id, 'write.lock');
         await until(() =>
           evaluate(
-            "!document.querySelector('[data-testid=resume-live-queue]').matches(':disabled')",
+            "!!document.querySelector('[data-testid=resume-live-queue]:enabled')",
           ),
         );
         await click('[data-testid=resume-live-queue]');
@@ -1017,7 +1018,7 @@ app.on('web-contents-created', (_event, contents) => {
         );
         await until(() =>
           evaluate(
-            "!document.querySelector('[data-testid=resume-live-queue]').matches(':disabled')",
+            "!!document.querySelector('[data-testid=resume-live-queue]:enabled')",
           ),
         );
         await click('[data-testid=resume-live-queue]');
@@ -1083,17 +1084,70 @@ app.on('web-contents-created', (_event, contents) => {
         await click(selectAll);
         assert.equal(await selectionCount(), '3개 중 3개 선택');
         assert.equal(await reviewLabel(), '선택한 씬 6장 예약 검토');
+        const resume = '[data-testid=resume-live-queue]';
+        assert.equal(await evaluate(`!!document.querySelector('${resume}')`), false);
+        assert.ok(await evaluate(`(() => {
+          const copies = document.querySelector('#live-repeats').getBoundingClientRect();
+          const interval = document.querySelector('#live-interval').getBoundingClientRect();
+          const review = document.querySelector('[data-testid=prepare-live-queue]').getBoundingClientRect();
+          return copies.top === interval.top && copies.right < interval.left &&
+            review.top > interval.bottom && review.left === copies.left && review.right === interval.right;
+        })()`), 'both settings fit above one full-width review action');
+        assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /3개 씬 × 2장 · 10초 간격/);
+        if (process.env.SDSTUDIO_GENERATION_SCREENSHOT)
+          fs.writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.review.png', (await contents.capturePage()).toPNG());
         assert.ok(await evaluate(`(() => {
           const button = document.querySelector('[data-testid=prepare-live-queue]');
           const { left, right, top, bottom } = button.getBoundingClientRect();
           return [top + 1, bottom - 1].every(y => button.contains(document.elementFromPoint((left + right) / 2, y)));
         })()`), 'the full reservation button is visible at 1440×900');
+        assert.ok(await evaluate(`(() => {
+          const root = document.querySelector('.connected-workspace');
+          root.style.setProperty('--user-sidebar-width', '220px');
+          const copies = document.querySelector('#live-repeats').getBoundingClientRect();
+          const interval = document.querySelector('#live-interval').getBoundingClientRect();
+          const panel = document.querySelector('#live-queue-details');
+          const fits = panel.scrollWidth <= panel.clientWidth && copies.bottom < interval.top &&
+            copies.left === interval.left && copies.right === interval.right;
+          root.style.removeProperty('--user-sidebar-width');
+          return fits;
+        })()`), 'the narrowest automation panel stacks the settings without clipping');
+        assert.ok(await evaluate(`(() => {
+          const root = document.querySelector('.connected-workspace');
+          const settings = document.querySelector('.connected-queue-settings');
+          root.style.setProperty('--user-sidebar-width', '248px');
+          settings.style.fontSize = '20px';
+          const copies = document.querySelector('#live-repeats').getBoundingClientRect();
+          const interval = document.querySelector('#live-interval').getBoundingClientRect();
+          const aligned = copies.right < interval.left && copies.top === interval.top && copies.bottom === interval.bottom;
+          root.style.removeProperty('--user-sidebar-width');
+          settings.style.removeProperty('font-size');
+          return aligned;
+        })()`), 'larger, wrapping labels keep the two inputs aligned');
         assert.ok(await evaluate("document.querySelector('[data-testid=select-all-queue-scenes]').matches(':disabled')"));
         assert.equal((await evaluate('window.electron.generation.queueStatus()')).value.queue ?? null, null);
         assert.equal(requests, 0);
         assert.equal(await evaluate("document.querySelector('#live-interval').value"), '10');
-        await fill('#live-interval', '1');
+        const queueFields = () => evaluate(`['live-repeats','live-interval'].map(id => {
+          const input = document.getElementById(id);
+          return [input.getAttribute('aria-invalid'), getComputedStyle(input).borderTopColor];
+        })`);
+        const normalFields = await queueFields();
+        await fill('#live-repeats', '21');
+        const overLimit = await queueFields();
+        assert.equal(overLimit[0][0], 'true');
+        assert.notEqual(overLimit[0][1], normalFields[0][1]);
+        assert.deepEqual(overLimit[1], normalFields[1]);
+        assert.ok(await evaluate("document.querySelector('[data-testid=prepare-live-queue]').matches(':disabled')"));
+        assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /60장까지/);
         await fill('#live-repeats', '2');
+        await fill('#live-interval', '');
+        assert.deepEqual(await queueFields(), [normalFields[0], overLimit[0]]);
+        assert.ok(await evaluate("document.querySelector('[data-testid=prepare-live-queue]').matches(':disabled')"));
+        assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /0~3600초/);
+        await fill('#live-interval', '1');
+        assert.deepEqual(await queueFields(), normalFields);
+        assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /짧은 간격/);
         await click('[data-testid=prepare-live-queue]');
         await until(() =>
           evaluate("!!document.querySelector('[data-testid=queue-confirm]')"),
@@ -1115,6 +1169,7 @@ app.on('web-contents-created', (_event, contents) => {
         const reserved = (
           await evaluate('window.electron.generation.queueStatus()')
         ).value.queue;
+        assert.equal(await evaluate(`!!document.querySelector('${resume}')`), false);
         assert.equal(reserved.items.length, 6);
         assert.deepEqual(reserved.items.map(i => [i.sceneId, i.repeat]), [
           ['scene-1', 1], ['scene-2', 1], ['scene-3', 1],
@@ -1134,6 +1189,7 @@ app.on('web-contents-created', (_event, contents) => {
 
         await click('[data-testid=send-live-queue]');
         await until(() => evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('다음 생성')"));
+        assert.equal(await evaluate(`!!document.querySelector('${resume}')`), false);
         // Inspect an earlier result while the remaining requests are running.
         assert.equal(await evaluate("document.querySelector('.workspace-results-tray').open"), true);
         await until(() => evaluate("document.querySelectorAll('[data-queue-image]').length >= 2"));
@@ -1340,9 +1396,14 @@ app.on('web-contents-created', (_event, contents) => {
         );
         await until(() =>
           evaluate(
-            "!document.querySelector('[data-testid=resume-live-queue]').matches(':disabled')",
+            "!!document.querySelector('[data-testid=resume-live-queue]:enabled')",
           ),
         );
+        assert.ok(await evaluate(`(() => {
+          const review = document.querySelector('[data-testid=prepare-live-queue]').getBoundingClientRect();
+          const next = document.querySelector('${resume}').getBoundingClientRect();
+          return next.top > review.bottom && next.left === review.left && next.right === review.right;
+        })()`), 'stopped queue offers a separate full-width resume action');
         const stopped = (
           await evaluate('window.electron.generation.queueStatus()')
         ).value.queue;
@@ -1395,7 +1456,7 @@ app.on('web-contents-created', (_event, contents) => {
         );
         await until(() =>
           evaluate(
-            "!document.querySelector('[data-testid=resume-live-queue]').matches(':disabled')",
+            "!!document.querySelector('[data-testid=resume-live-queue]:enabled')",
           ),
         );
         await fill('[data-testid=live-prompt]', originalPrompt);
@@ -1519,9 +1580,38 @@ app.on('web-contents-created', (_event, contents) => {
         const checkIndicator = async (fieldId, expected) => {
           assert.equal(await evaluate(`document.querySelector('${tab(fieldId)}').textContent.includes('입력됨')`), expected);
         };
+        const transparent = '[data-testid=transparent-background]';
+        const togglePosition = () => evaluate(`(() => {
+          const checkbox = document.querySelector('${transparent}');
+          if (!checkbox?.checkVisibility()) return null;
+          const { x, y } = checkbox.getBoundingClientRect();
+          return [x, y];
+        })()`);
+        const promptPosition = await togglePosition();
+        assert.ok(promptPosition);
         await switchTo('live-negative');
+        assert.deepEqual(await togglePosition(), promptPosition);
+        await click(transparent);
+        await fill('#live-negative', 'transparent background');
+        assert.ok(await evaluate(`document.querySelector('.connected-scene-prompts small[role=status]').getBoundingClientRect().top >
+          document.querySelector('#live-negative').getBoundingClientRect().bottom`));
         await fill('#live-negative', 'scene haze');
+        if (process.env.SDSTUDIO_GENERATION_SCREENSHOT)
+          fs.writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.uc.png', (await contents.capturePage()).toPNG());
+        assert.ok(await evaluate(`(() => {
+          const root = document.querySelector('.connected-workspace');
+          root.style.setProperty('--user-editor-width', '240px');
+          const title = document.querySelector('#scene-input-heading').getBoundingClientRect();
+          const label = document.querySelector('${transparent}').closest('label').getBoundingClientRect();
+          const panel = document.querySelector('.connected-scene-prompts').getBoundingClientRect();
+          const fits = title.right < label.left && label.right <= panel.right && label.top < title.bottom;
+          root.style.removeProperty('--user-editor-width');
+          return fits;
+        })()`), 'the V5 scene title and transparency control fit together at minimum width');
         await switchTo('live-prompt');
+        assert.deepEqual(await togglePosition(), promptPosition);
+        assert.ok(await evaluate(`document.querySelector('${transparent}').checked`));
+        await click(transparent);
         await checkIndicator('live-negative', true);
         for (const kind of ['prompt', 'negative']) {
           const fieldId = charField(1, kind);
@@ -1563,6 +1653,7 @@ app.on('web-contents-created', (_event, contents) => {
         );
         await evaluate("(()=>{const s=document.querySelector('#live-model');s.value='nai-diffusion-3';s.dispatchEvent(new Event('change',{bubbles:true}))})()");
         await until(()=>evaluate("!!document.querySelector('[data-testid=disable-live-characters]')"));
+        assert.equal(await togglePosition(), null);
         assert.equal(await evaluate("document.querySelector('[data-testid=disable-live-characters]').matches(':disabled')"),false);
         await click('[data-testid=disable-live-characters]');
         assert.equal(await evaluate("[...document.querySelectorAll('[data-character-enabled]')].every(c=>!c.checked)"),true);

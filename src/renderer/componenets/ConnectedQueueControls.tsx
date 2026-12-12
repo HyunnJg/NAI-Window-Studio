@@ -9,6 +9,7 @@ interface Props {
   selected: string[];
   repeats: string;
   intervalText: string;
+  intervalValid: boolean;
   onIntervalChange: (value: string) => void;
   queue: GenerationQueueState | undefined;
   aiStarted: boolean;
@@ -17,7 +18,6 @@ interface Props {
   offline: boolean;
   reviewing: boolean;
   running: boolean;
-  canResume: boolean;
   onSelection: (ids: string[]) => void;
   onRepeats: (value: string) => void;
   onPrepare: () => void;
@@ -43,6 +43,7 @@ export default function ConnectedQueueControls({
   selected,
   repeats,
   intervalText,
+  intervalValid,
   onIntervalChange,
   queue,
   aiStarted,
@@ -51,7 +52,6 @@ export default function ConnectedQueueControls({
   offline,
   reviewing,
   running,
-  canResume,
   onSelection,
   onRepeats,
   onPrepare,
@@ -74,7 +74,13 @@ export default function ConnectedQueueControls({
     ? queue.items.filter((item) => item.status === 'pending').length
     : 0;
   const count = Number(repeats);
-  const total = Number.isInteger(count) && count > 0 ? selected.length * count : 0;
+  const validCount = Number.isInteger(count) && count > 0 && count <= 60;
+  const total = validCount ? selected.length * count : 0;
+  let summary = '예약할 씬을 선택하세요.';
+  if (!intervalValid) summary = '요청 간격은 0~3600초 사이의 정수로 입력하세요.';
+  else if (!validCount) summary = '씬당 장수는 1~60 사이의 정수로 입력하세요.';
+  else if (total > 60) summary = `총 ${total}장 · 한 번에 60장까지 예약할 수 있습니다.`;
+  else if (total) summary = `${selected.length}개 씬 × ${count}장 · ${Number(intervalText)}초 간격`;
   const pendingLabel = reviewing ? '확인 대기' : labels.pending;
   let status = queue?.stopped ? '중지' : '준비';
   if (running) status = '실행 중';
@@ -92,8 +98,7 @@ export default function ConnectedQueueControls({
       data-testid="connected-queue"
     >
       <div className="connected-queue-summary">
-        <strong>반복 생성</strong>
-        <span data-testid="live-queue-progress">
+        <span data-testid="live-queue-progress" hidden={!queue && !running}>
           {completed} / {queue?.items.length ?? 0} · {status}
           {aiStarted && ' · AI 요청'}
           {unsent > 0 && ` · ${pendingLabel} ${unsent}건`}
@@ -148,11 +153,13 @@ export default function ConnectedQueueControls({
       )}
       <div id="live-queue-details">
         <fieldset disabled={disabled}>
-          <legend>예약할 씬</legend>
-          <div className="connected-queue-selection-actions">
+          <legend>
+            예약할 씬
             <span role="status" data-testid="queue-selection-count">
               {scenes.length}개 중 {selected.length}개 선택
             </span>
+          </legend>
+          <div className="connected-queue-selection-actions">
             <button
               type="button"
               data-testid="select-all-queue-scenes"
@@ -189,52 +196,59 @@ export default function ConnectedQueueControls({
               </label>
             ))}
           </div>
-          <label htmlFor="live-repeats">
-            선택한 씬당 장수
-            <input
-              id="live-repeats"
-              type="number"
-              min="1"
-              max="60"
-              value={repeats}
-              onChange={(event) => onRepeats(event.target.value)}
-            />
-          </label>
-
-          <button
-            type="button"
-            data-testid="prepare-live-queue"
-            aria-describedby={offline ? 'offline-queue-hint' : undefined}
-            disabled={!canPrepare || !total || total > 60}
-            onClick={onPrepare}
-          >
-            선택한 씬 {total > 0 && `${total}장 `}예약 검토
-          </button>
-          {offline && <p id="offline-queue-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
-          {total > 60 && <p role="status">한 번에 60장까지 예약할 수 있습니다.</p>}
-          <label htmlFor="live-interval">
-            요청 간격 (초)
-            <input
-              id="live-interval"
-              type="number"
-              min="0"
-              max="3600"
-              step="1"
-              value={intervalText}
-              onChange={(e) => onIntervalChange(e.target.value)}
-            />
-          </label>
-          {intervalText.trim() && [0, 1, 2].includes(Number(intervalText)) && (
-            <small>짧은 간격에서는 요청 제한에 걸릴 수 있습니다.</small>
-          )}
-          <button
-            type="button"
-            data-testid="resume-live-queue"
-            disabled={!canResume || !canPrepare}
-            onClick={onResume}
-          >
-            남은 작업 계속
-          </button>
+          <div className="connected-queue-settings">
+            <label htmlFor="live-repeats">
+              씬당 장수
+              <input
+                id="live-repeats"
+                type="number"
+                min="1"
+                max="60"
+                aria-invalid={!validCount || total > 60}
+                value={repeats}
+                onChange={(event) => onRepeats(event.target.value)}
+              />
+            </label>
+            <label htmlFor="live-interval">
+              요청 간격 (초)
+              <input
+                id="live-interval"
+                type="number"
+                min="0"
+                max="3600"
+                step="1"
+                aria-invalid={!intervalValid}
+                value={intervalText}
+                onChange={(event) => onIntervalChange(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="connected-queue-actions">
+            <span role="status">{summary}</span>
+            {intervalValid && Number(intervalText) <= 2 && (
+              <small>짧은 간격에서는 요청 제한에 걸릴 수 있습니다.</small>
+            )}
+            {offline && <p id="offline-queue-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
+            <button
+              type="button"
+              data-testid="prepare-live-queue"
+              aria-describedby={offline ? 'offline-queue-hint' : undefined}
+              disabled={!canPrepare || !total || total > 60}
+              onClick={onPrepare}
+            >
+              선택한 씬 {total > 0 && `${total}장 `}예약 검토
+            </button>
+            {unsent > 0 && !reviewing && (
+              <button
+                type="button"
+                data-testid="resume-live-queue"
+                disabled={!canPrepare}
+                onClick={onResume}
+              >
+                남은 작업 계속
+              </button>
+            )}
+          </div>
         </fieldset>
         {queue && (
           <ol className="connected-queue-items">
