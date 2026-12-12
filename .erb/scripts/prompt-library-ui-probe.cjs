@@ -1,20 +1,31 @@
 // Synthetic offline library probe: real renderer/preload/store; no account/token/file path import.
 const assert = require('node:assert/strict');
 const { BrowserWindow } = require('electron');
+const fs = require('node:fs');
 module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   const initialEntries = (await evaluate('window.electron.promptLibrary.read()')).value.entries.length;
+  const capture = async label => {
+    if (!process.env.SDSTUDIO_GENERATION_SCREENSHOT || process.env.SDSTUDIO_GENERATION_PHASE !== 'create') return;
+    await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+    fs.writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.library-' + label + '.png', (await contents.capturePage()).toPNG());
+  };
   const beforeProjects = (await evaluate('window.electron.projects.list()')).value.map(p => [p.id, p.revision]);
   const before = await evaluate("[document.querySelector('#live-prompt').value,document.querySelector('#live-negative').value,document.querySelector('#live-quality').value,document.querySelector('#live-uc-preset').value]");
   const select = (selector, value) => evaluate(`(()=>{const input=document.querySelector(${JSON.stringify(selector)});input.value=${JSON.stringify(value)};input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   const waitReady = () => until(() => evaluate("!!document.querySelector('dialog[open] [data-testid=prompt-library] fieldset:enabled')"));
   const close = async () => { await click('[data-testid=library-close]'); await until(() => evaluate("!document.querySelector('[data-testid=prompt-library]')")); };
   await click('[data-testid=open-prompt-library]'); await click('[data-testid=manage-tab-presets]'); await waitReady();
+  assert.ok(await evaluate(`['library-name','library-prompt','library-negative','library-mode','library-save','library-apply']
+    .every(id => document.querySelector('[data-testid=' + id + ']')?.checkVisibility())`));
+  assert.equal(await evaluate("document.querySelector('.library-options').open"), false);
   await click('[data-testid=library-new]');
   await fill('[data-testid=library-name]', 'Synthetic library main');
   await fill('[data-testid=library-prompt]', 'synthetic reusable garden');
   await fill('[data-testid=library-negative]', 'synthetic blur');
+  await click('.library-options summary');
   await select('.library-preset-settings select', 'none');
   await select('.library-preset-settings label:last-child select', 'none');
+  await click('.library-options summary');
   await click('[data-testid=library-save]');
   await until(async () => (await evaluate('window.electron.promptLibrary.read()')).value.entries.length === initialEntries + 1);
   await waitReady();
@@ -22,6 +33,32 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   assert.ok((await evaluate("document.querySelector('[data-testid=library-save-state]').textContent")).includes('저장됨'));
   assert.ok((await evaluate("document.querySelector('[data-testid=prompt-library] .library-list').textContent")).includes('Synthetic library main'));
   assert.equal(await evaluate("!!document.querySelector('.connected-input .preset-chip')"),false);
+  await capture('main');
+  const applyPoint = await evaluate(`(() => {
+    const r = document.querySelector('[data-testid=library-apply]').getBoundingClientRect();
+    return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+  })()`);
+  contents.sendInputEvent({ type: 'mouseMove', ...applyPoint });
+  await until(() => evaluate("document.querySelector('[data-testid=library-apply]').matches(':hover')"));
+  assert.ok(await evaluate(`(() => {
+    const style = getComputedStyle(document.querySelector('[data-testid=library-apply]'));
+    return style.color !== style.backgroundColor;
+  })()`), 'the primary action label remains visible on hover');
+  const saved = (await evaluate('window.electron.promptLibrary.read()')).value;
+  await fill('[data-testid=library-prompt]', 'synthetic one-off forest');
+  await click('.library-preview summary');
+  assert.equal(await evaluate("document.querySelector('.library-preview pre').textContent"), 'synthetic one-off forest');
+  await capture('edit');
+  await click('.library-preview summary');
+  await click('[data-testid=library-apply]');
+  await until(() => evaluate("document.querySelector('#live-prompt').value === 'synthetic one-off forest'"));
+  assert.deepEqual((await evaluate('window.electron.promptLibrary.read()')).value, saved);
+  await click('[data-testid=library-undo]');
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), before[0]);
+  await click('[data-testid=library-kind-character]');
+  await click('[data-testid=library-keep-editing]');
+  assert.equal(await evaluate("document.querySelector('[data-testid=library-prompt]').value"), 'synthetic one-off forest');
+  await fill('[data-testid=library-prompt]', 'synthetic reusable garden');
   await click('[data-testid=library-apply]');
   await until(() => evaluate("document.querySelector('#live-prompt').value==='synthetic reusable garden'"));
   assert.ok((await evaluate("document.querySelector('[data-testid=applied-main-preset]').textContent")).includes('Synthetic library main'));
@@ -34,13 +71,12 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   await click('[data-testid=library-apply]');
   assert.equal(await evaluate("document.querySelector('#live-prompt').value"), [before[0], 'synthetic reusable garden'].filter(v => v.length).join('\n'));
   await click('[data-testid=library-undo]');
-  await click('[data-testid=library-edit]');
   await click('[data-testid=library-delete]'); await waitReady();
   await until(() => evaluate("!!document.querySelector('[data-testid=library-restore]')"));
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=library-apply], [data-testid=library-save]')"), false);
   await click('[data-testid=library-restore]'); await waitReady();
   await until(() => evaluate("!!document.querySelector('[data-testid=library-apply]')"));
   checks.push('offline library saves main text independently; explicit replace/append and undo preserve unrelated input; trash restores the preset');
-  await click('[data-testid=library-edit]');
   await fill('[data-testid=library-name]', 'unsaved editor');
   BrowserWindow.fromWebContents(contents).close();
   await new Promise(resolve => setTimeout(resolve, 100));
@@ -73,7 +109,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   await click('[data-testid=undo-scene-preset]');
   assert.equal(await evaluate("document.querySelector('#live-prompt').value"), promptBeforeQuickApply);
   await click('[data-testid=open-prompt-library]'); await click('[data-testid=manage-tab-presets]'); await waitReady();
-  await select('select[aria-label="프리셋 종류"]', 'character');
+  await click('[data-testid=library-kind-character]');
   await click('[data-testid=library-new]');
   await fill('[data-testid=library-name]', 'Synthetic library character');
   await fill('[data-testid=library-prompt]', 'person, synthetic blue coat');
@@ -88,6 +124,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   const entry = (await evaluate('window.electron.promptLibrary.read()')).value.entries.filter(p => p.kind === 'character').at(-1);
   await click(`[data-library-entry="${entry.id}"]`);
   assert.equal(await evaluate("document.querySelector('[data-testid=library-character-target]').value"), id);
+  await capture('character');
   await click('[data-testid=library-apply]');
   assert.equal(await evaluate("document.querySelectorAll('[data-character-id]').length"), 1);
   checks.push('character preset adds only when explicitly requested; an existing UUID keeps its identity without duplicating cards');
@@ -96,6 +133,12 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   win.setContentSize(390, 844);
   await until(() => evaluate('innerWidth === 390'));
   assert.equal(await evaluate("(()=>{const d=document.querySelector('[data-testid=prompt-library]').closest('dialog');return d.scrollWidth<=d.clientWidth && d.getBoundingClientRect().right<=innerWidth})()"), true);
+  await evaluate("document.querySelector('[data-testid=library-apply]').scrollIntoView({block:'center'})");
+  await capture('narrow');
+  assert.ok(await evaluate(`['library-save','library-apply'].every(id => {
+    const rect = document.querySelector('[data-testid=' + id + ']').getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight;
+  })`));
   await close();
   await click('[data-testid=open-prompt-library]'); await click('[data-testid=manage-tab-presets]'); await waitReady();
   assert.equal(await evaluate("!!document.querySelector('[aria-label=\"기존 V3 세션 JSON\"]')"), false);
