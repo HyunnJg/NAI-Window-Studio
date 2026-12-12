@@ -71,6 +71,8 @@ node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-trash
 if ($LASTEXITCODE -ne 0) { throw "Installed cleanup and filtered ZIP verification failed" }
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-wildcard
 if ($LASTEXITCODE -ne 0) { throw "Installed wildcard verification failed" }
+node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-card-batch
+if ($LASTEXITCODE -ne 0) { throw "Installed card batch verification failed" }
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-mcp
 if ($LASTEXITCODE -ne 0) { throw "Installed MCP verification failed" }
 $backups = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'installed-workspace-backup') -Directory)

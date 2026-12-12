@@ -242,6 +242,31 @@
   background: color-mix(in srgb, var(--pw-accent) 12%, var(--pw-input));
 }
 .emotion-options small { display: block; color: var(--pw-muted); line-height: 1.4; }
+.recipe-cut-batch, .cut-batch-summary {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.recipe-cut-batch textarea { width: 100%; box-sizing: border-box; }
+@media (min-width: 1120px) {
+  .workspace-saved-presets .emotion-options { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 1720px) {
+  .workspace-saved-presets .emotion-options { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+.cut-batch-pages { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; text-align: center; }
+.cut-batch-summary {
+  padding: 12px;
+  border-left: 3px solid var(--pw-accent);
+  background: var(--pw-input);
+  overflow-wrap: anywhere;
+}
+.cut-batch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cut-batch-actions button { flex: 1 1 144px; }
+.cut-batch-actions [data-testid='review-cut-batch'] {
+  border-color: var(--pw-accent);
+  font-weight: 600;
+}
 .library-list button {
   width: 100%;
   text-align: left;
@@ -644,7 +669,8 @@
   max-height: 160px;
   overflow: auto;
   overflow-wrap: anywhere;
-  padding-left: 24px;
+  padding-left: 32px;
+  list-style: decimal;
 }
 .connected-sidebar {
   border-left: 1px solid var(--pw-line);

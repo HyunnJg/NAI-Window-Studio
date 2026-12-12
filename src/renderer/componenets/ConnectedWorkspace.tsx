@@ -2048,7 +2048,7 @@ export default function ConnectedWorkspace({
               >
                 <h3>
                   총 {queuePlan.total}회 요청 · 이미지 {queuePlan.total}장 ·
-                  간격 {queuePlan.intervalSeconds}초
+                  간격 {queuePlan.intervalSeconds}초 · 한 번에 최대 60장
                 </h3>
                 {!runtimeOptions.offline && window.electron?.naiAuth && (
                   <ImageAnlasBalance key={queuePlan.ticket} client={window.electron.naiAuth} onOpenAuth={onOpenAuth} />
@@ -2375,7 +2375,7 @@ export default function ConnectedWorkspace({
               canPrepare={
                 !interruption && !runtimeOptions.offline && intervalValid
               }
-              onCreate={(scenes) => {
+              onCreate={(scenes, repeatCount) => {
                 const existing = project.content().scenes;
                 const { ids, additions } = matchRecipeScenes(existing, scenes);
                 if (existing.length + additions.length > PROJECT_LIMITS.scenes)
@@ -2386,8 +2386,9 @@ export default function ConnectedWorkspace({
                     scenes: [...existing, ...additions],
                   }));
                   setSceneIds(ids);
+                  setLibraryRequest(undefined);
                 });
-                void prepareQueue(false, ids);
+                void prepareQueue(false, ids, undefined, repeatCount);
               }}
             />
             <ConnectedQueueControls

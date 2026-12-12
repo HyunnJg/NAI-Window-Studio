@@ -168,6 +168,14 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   sentSteps.push(parsed.parameters.steps);
+  if (phase === 'card-batch') {
+    assert.ok(number <= 4);
+    assert.equal(parsed.parameters.director_reference_images.length, 1);
+    assert.match(parsed.parameters.v4_prompt.caption.char_captions[0].char_caption, /traveler, blue coat/);
+    response.writeHead(200, { 'Content-Type': 'application/zip' });
+    response.end(await payload);
+    return;
+  }
   if (phase === 'scope-start') {
     assert.equal(parsed.parameters.tag_hint_transparent_background, true);
     assert.equal(parsed.parameters.straight_alpha, true);
@@ -490,6 +498,8 @@ app.on('web-contents-created', (_event, contents) => {
           assert.equal(requests,0);
           checks.push('a new process reopens the same advanced sampling settings');
         }
+      } else if (phase === 'card-batch') {
+        await require('./card-cut-batch-probe.cjs')({contents, evaluate, click, fill, until, checks, requests: () => requests, expectedPNG});
       } else if (phase === 'scope-start' || phase === 'scope-open') {
         await require('./shoot-scope-probe.cjs')({phase,evaluate,click,fill,until,checks,requests:()=>requests});
       } else if (phase === 'release-flow' || phase === 'release-reopen') {

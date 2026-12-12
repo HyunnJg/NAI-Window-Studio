@@ -4,6 +4,7 @@ import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { PROJECT_LIMITS } from '../../workspaceProject';
 import EmotionPicker from './EmotionPicker';
+import RecipeCutActions from './RecipeCutActions';
 import RecipeAssistant from './RecipeAssistant';
 import RecipeScopePicker from './RecipeScopePicker';
 import RecipeSourceSummary from './RecipeSourceSummary';
@@ -20,8 +21,7 @@ import {
   blankRecipe,
   appendSuggestedCuts,
   recipeHasPlaceholder,
-  buildRecipeScenes,
-  matchRecipeScenes,
+  previewRecipe,
   validRecipe,
   validCutStrength,
   cutParagraphStart,
@@ -33,6 +33,10 @@ import {
   type RecipeReferenceChoice,
   type RecipeScope,
 } from '../generation/sceneRecipe';
+
+function withSceneIds(scenes: WorkspaceScene[]) {
+  return scenes.map((scene) => ({ ...scene, id: crypto.randomUUID() }));
+}
 
 function referenceLabel(choice: RecipeReferenceChoice | undefined) {
   if (!choice) return '찾을 수 없는 참조';
@@ -83,7 +87,7 @@ export default function SceneRecipePanel({
   onSettings: () => void;
   onReveal: () => void;
   disabled: boolean;
-  onCreate: (scenes: WorkspaceScene[]) => void;
+  onCreate: (scenes: WorkspaceScene[], count?: number) => void;
 }) {
   const repeats = Number(repeatsText);
   const validRepeats = Number.isInteger(repeats) && repeats >= 1 && repeats <= 60;
@@ -197,23 +201,14 @@ export default function SceneRecipePanel({
         : undefined;
   }
   const start = sourcePrompt ? cutParagraphStart(sourcePrompt) : undefined;
-  const hasCuts = recipe.situations.some((row) => row.cutMode);
   const jobs = recipeJobs(recipe, scope);
   const count = jobs.length;
-  const preview = useMemo(() => {
+  const preview = useMemo<
+    { scenes?: WorkspaceScene[]; added?: number; error?: string } | undefined
+  >(() => {
     if (!count || count > 60) return undefined;
     try {
-      const scenes = buildRecipeScenes(
-        recipe,
-        base,
-        presets,
-        60,
-        () => '',
-        sources,
-        scope,
-      );
-      const added = matchRecipeScenes(sources, scenes).additions.length;
-      return { scenes, added };
+      return previewRecipe(recipe, base, presets, sources, scope);
     } catch (e) {
       return { error: (e as Error).message };
     }
@@ -436,6 +431,27 @@ export default function SceneRecipePanel({
               </select>
             </label>
           ))}
+        {!recipe.characterIds.length &&
+          (actors.length > 1 || !!recipe.cutActorId) && (
+            <label>
+              컷을 적용할 현재 씬의 카드
+              <select
+                data-testid="recipe-actor-target"
+                value={recipe.cutActorId ?? ''}
+                onChange={(e) => edit({ cutActorId: e.target.value })}
+              >
+                <option value="">
+                  {actors.length === 1 ? '활성 카드 사용' : '카드 선택'}
+                </option>
+                {actors.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    캐릭터 {base.draft.characters.indexOf(c) + 1} ·{' '}
+                    {c.prompt.split('\n')[0].slice(0, 70)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         <EmotionPicker
           testId="emotion-cuts"
           label={
@@ -445,49 +461,34 @@ export default function SceneRecipePanel({
           }
           selected={emotions}
           onSelect={setEmotions}
-          action="추가"
-          onAdd={(selected) => {
-            try {
-              const cuts = selected.map(({ name, emotion }) =>
-                useActor
-                  ? { name, emotion, setting: '' }
-                  : { name, emotion: '', setting: emotion },
-              );
-              const next = appendSuggestedCuts(recipe, cuts, useActor);
-              setApplied({
-                before: recipe,
-                after: next,
-                beforeRepeats: repeatsText,
-                afterRepeats: repeatsText,
-              });
-              setRecipe(next);
-              setEmotions([]);
-              setError('');
-            } catch (e) {
-              setError((e as Error).message);
-            }
-          }}
-        />
-        {hasCuts &&
-          !recipe.characterIds.length &&
-          (actors.length > 1 || !!recipe.cutActorId) && (
-            <label>
-              컷을 적용할 현재 씬의 카드
-              <select
-                value={recipe.cutActorId ?? ''}
-                onChange={(e) => edit({ cutActorId: e.target.value })}
-              >
-                <option value="">
-                  {actors.length === 1 ? '활성 카드 사용' : '카드 선택'}
-                </option>
-                {actors.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.prompt.split('\n')[0].slice(0, 70)}
-                  </option>
-                ))}
-              </select>
-            </label>
+          renderActions={(selected) => (
+            <RecipeCutActions
+              key={JSON.stringify([loaded, base.id])}
+              emotions={selected}
+              recipe={recipe}
+              useActor={useActor}
+              base={base}
+              presets={presets}
+              sources={sources}
+              canPrepare={canPrepare}
+              onCommit={(next, scenes) => {
+                setApplied({
+                  before: recipe,
+                  after: next,
+                  beforeRepeats: repeatsText,
+                  afterRepeats: scenes ? '1' : repeatsText,
+                });
+                setRecipe(next);
+                setEmotions([]);
+                setError('');
+                if (scenes) {
+                  onRepeats('1');
+                  onCreate(withSceneIds(scenes), 1);
+                }
+              }}
+            />
           )}
+        />
         {recipe.situations.map((row, i) => (
           // Rows are controlled inputs with no component-local state.
           // eslint-disable-next-line react/no-array-index-key
@@ -732,12 +733,7 @@ export default function SceneRecipePanel({
           onClick={() => {
             try {
               if (!preview?.scenes || exceedsCapacity) return;
-              onCreate(
-                preview.scenes.map((scene) => ({
-                  ...scene,
-                  id: crypto.randomUUID(),
-                })),
-              );
+              onCreate(withSceneIds(preview.scenes));
               setError('');
             } catch (e) {
               setError((e as Error).message);

@@ -131,6 +131,10 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   const counts = () => evaluate("document.querySelector('[data-testid=recipe-scene-counts]')?.textContent");
   assert.match(await counts(), /새 씬 1개 · 기존 씬 0개 재사용.*전송을 취소해도 씬은 남습니다/);
   const beforeReview = await evaluate("document.querySelector('#live-scene').length");
+  const recipeReady = () => until(() =>
+    evaluate("!document.querySelector('[data-testid=queue-confirm]') && !!document.querySelector('[data-testid=prepare-recipe]:enabled')"),
+  );
+  await recipeReady();
   await click('[data-testid=prepare-recipe]');
   await until(() => evaluate("!!document.querySelector('[data-testid=queue-confirm]')"));
   assert.match(await evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent"), /확인 대기 2건/);
@@ -140,7 +144,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   assert.equal(await evaluate("document.querySelector('#live-scene').length"), beforeReview + 1);
   assert.equal(requests(), 0);
   assert.match(await evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent"), /미전송 2건/);
-  await until(() => evaluate("!document.querySelector('[data-testid=queue-confirm]') && document.querySelector('[data-testid=prepare-recipe]')?.disabled === false"));
+  await recipeReady();
   await click('[data-testid=prepare-recipe]');
   await until(() =>
     evaluate("!!document.querySelector('[data-testid=queue-confirm]')"),

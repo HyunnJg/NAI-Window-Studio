@@ -323,3 +323,23 @@ export function buildRecipeScenes(
     return { id: uuid(), name, draft, naming };
   });
 }
+
+export function previewRecipe(
+  recipe: SceneRecipe,
+  base: WorkspaceScene,
+  presets: PromptPreset[],
+  sources: WorkspaceScene[],
+  scope?: RecipeScope,
+) {
+  const scenes = buildRecipeScenes(
+    recipe,
+    base,
+    presets,
+    60,
+    () => '',
+    sources,
+    scope,
+  );
+  const added = matchRecipeScenes(sources, scenes).additions.length;
+  return { scenes, added };
+}
