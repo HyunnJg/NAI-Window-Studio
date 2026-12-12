@@ -10,6 +10,19 @@ import {
   validPieces,
 } from '../../workspacePromptPieces';
 
+function appendPiece(input: string, token: string) {
+  const head = input.trimEnd();
+  if (!head) return token;
+  // A new paragraph may be intentional, especially in a character prompt.
+  if (input.slice(head.length).includes('\n')) return input + token;
+  return head + (head.endsWith(',') ? ' ' : ', ') + token;
+}
+
+function shortCardName(label: string) {
+  const chars = Array.from(label.slice(0, 66));
+  return chars.length > 32 ? chars.slice(0, 31).join('') + '…' : label;
+}
+
 export default function PromptPiecePanel({
   sceneLabel,
   draft,
@@ -59,8 +72,7 @@ export default function PromptPiecePanel({
   }
   const insert = (key: string) => {
     if (disabled || blocked || current === undefined) return;
-    const token = `<${key}>`;
-    const next = [current, token].filter(Boolean).join(', ');
+    const next = appendPiece(current, `<${key}>`);
     if (targetId) {
       onInsert({
         characters: draft.characters.map((c) =>
@@ -153,7 +165,7 @@ export default function PromptPiecePanel({
                 <option value="">씬 전체</option>
                 {targetId && !card && <option disabled value={targetId}>삭제된 캐릭터</option>}
                 {draft.characters.map((c, i) => {
-                  const name = characterLabels[c.id] || c.prompt.trim().slice(0, 32) || '작성 대기';
+                  const name = shortCardName(characterLabels[c.id] || c.prompt.trim() || '작성 대기');
                   const reason = !supportsCards ? '모델 미지원' : !c.enabled ? '꺼짐' : '';
                   return (
                     <option key={c.id} value={c.id} disabled={!!reason}>
@@ -181,7 +193,7 @@ export default function PromptPiecePanel({
           {!blocked && (
             <p className="piece-current" role="status">
               <strong>{destination} 끝부분</strong>
-              {current ? (current.length > 100 ? '…' + current.slice(-100) : current) : '비어 있음'}
+              {current?.trim() ? (current.length > 100 ? '…' + current.slice(-100) : current) : '비어 있음'}
             </p>
           )}
           <div className="piece-buttons">

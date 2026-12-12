@@ -4,6 +4,8 @@
 
 ## 와일드카드 삽입 대상
 
+[#226 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/226#issuecomment-7650552109) 기준 `3f7ad91`. PromptPiecePanel에서 끝 쉼표를 재사용하고 공백뿐인 입력은 비어 있는 것으로 처리한다. 의도한 문단 구분은 유지한다. 선택 목록의 긴 이름은 32자 이내로 줄이고 카드 번호와 꺼짐 표시는 남긴다. 두 회귀 검사의 수정 전 실패와 수정 후 통과, 관련 단위 25건·타입 검사·렌더러 빌드·Electron 와일드카드 4건 통과를 확인했다. 실계정 요청은 없다.
+
 [#221](https://github.com/HyunnJg/NAI-Window-Studio/issues/221) 기준은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48964902310)을 통과한 [#225](https://github.com/HyunnJg/NAI-Window-Studio/pull/225) 병합본 `cbb40b4`다. 와일드카드 관리와 작업실의 입력 연결, 스타일, 단위·Electron 검사와 문서를 다룬다.
 
 삽입 전 씬 전체 또는 캐릭터 카드와 프롬프트·UC를 선택한다. 기본값은 씬 전체 프롬프트다. 선택한 칸의 끝부분과 삽입 버튼에 대상이 보인다. 이름이 같은 두 카드 중 두 번째 UC에만 조각을 덧붙이고 같은 시드로 두 후보를 검토한 뒤 전송 없이 취소했다. ID 기준 재정렬, 삭제·꺼짐, 미지원 모델과 저장만 되는 UC도 검사했다.

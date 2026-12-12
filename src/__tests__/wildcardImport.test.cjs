@@ -184,7 +184,7 @@ test('deletion accounts for positive, negative, disabled character and nested pi
   ]);
 });
 
-function insertionPanel(t) {
+function insertionPanel(t, labels = { a: '여행자', b: '여행자' }) {
   const React = require('react');
   const { act, create } = require('react-test-renderer');
   const Panel = require('../renderer/componenets/PromptPiecePanel').default;
@@ -200,7 +200,7 @@ function insertionPanel(t) {
   const render = (draft, disabled = false) => act(() => {
     const panel = React.createElement(Panel, {
       sceneLabel: '정원 (씬 2)', draft, pieces, disabled,
-      characterLabels: { a: '여행자', b: '여행자' },
+      characterLabels: labels,
       onInsert: (patch) => changes.push(patch),
     });
     if (renderer) renderer.update(panel);
@@ -214,11 +214,34 @@ function insertionPanel(t) {
   return {
     source, changes, render, choose, button,
     options: () => byId('piece-target').findAllByType('option'),
+    tail: () => renderer.root.findByProps({ className: 'piece-current' }).children.at(-1),
     uc: () => act(() => byId('piece-uc').props.onClick()),
     insert: () => act(() => button().props.onClick()),
     message: () => byId('piece-target-hint').children.join(''),
   };
 }
+
+test('insertion handles a trailing tag separator, empty input and intentional line breaks', (t) => {
+  const f = insertionPanel(t);
+  for (const [prompt, prefix] of [
+    ['hat, ', 'hat, '], ['hat,', 'hat, '], ['hat  ', 'hat, '], ['   ', ''],
+    ['hat,\n\n', 'hat,\n\n'], ['1.2::hat::\n', '1.2::hat::\n'],
+  ]) {
+    f.render({ ...f.source, prompt });
+    if (!prompt.trim()) assert.equal(f.tail(), '비어 있음');
+    f.insert();
+    assert.deepEqual(f.changes.at(-1), { prompt: prefix + '<인물.표정>' });
+  }
+});
+
+test('long preset labels and prompt fallbacks keep the card number and disabled state', (t) => {
+  const f = insertionPanel(t, { a: '유'.repeat(120) });
+  const [a, b] = f.source.characters;
+  f.render({ ...f.source, characters: [a, { ...b, enabled: false, prompt: '🌿'.repeat(40) }] });
+  assert.deepEqual(f.options().map(o => o.children.join('')), [
+    '씬 전체', '캐릭터 1 · ' + '유'.repeat(31) + '…', '캐릭터 2 · ' + '🌿'.repeat(31) + '… · 꺼짐',
+  ]);
+});
 
 test('insertion distinguishes matching card labels and expands candidates only in the chosen UC', (t) => {
   const f = insertionPanel(t);

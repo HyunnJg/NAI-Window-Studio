@@ -20,7 +20,7 @@ module.exports = async ({ contents, evaluate, click, fill, until }) => {
   assert.equal(ids.length, 2);
   for (const id of ids) {
     await fill(`[data-character-prompt="${id}"]`, 'traveler');
-    await fill(`[data-character-negative="${id}"]`, 'hat');
+    await fill(`[data-character-negative="${id}"]`, id === ids[1] ? 'hat, ' : 'hat');
   }
   await click('[data-testid=open-wildcards]');
   await fill('[aria-label="조각 이름"]', '인물.표정');
@@ -37,7 +37,7 @@ module.exports = async ({ contents, evaluate, click, fill, until }) => {
   })()`);
   await click('[data-testid=piece-uc]');
   assert.match(await label(), /캐릭터 2 UC에 삽입/);
-  assert.match(await evaluate("document.querySelector('.piece-current').textContent"), /hat$/);
+  assert.match(await evaluate("document.querySelector('.piece-current').textContent"), /hat, $/);
   await capture('target');
   const size = win.getContentSize();
   win.setMinimumSize(360, 500);
