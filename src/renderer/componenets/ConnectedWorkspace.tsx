@@ -333,14 +333,6 @@ export default function ConnectedWorkspace({
   const recipeUses = useRef<(token: string) => string[]>(null);
   const copyRecipe = useRef<(draft: SceneRecipe) => void>(null);
   const recipeBrowser = useRef<RecipeBrowserControls>(null);
-  const [presetUndo, setPresetUndo] = useState<{
-    scene: string;
-    epoch: number;
-    before: WorkspaceDraft;
-    beforeNaming?: import('../../resultNaming').NamingContext;
-    after: string;
-    name: string;
-  }>();
   const [uses, setUses] = useState<
     (PresetUse & {
       sceneId: string;
@@ -349,6 +341,16 @@ export default function ConnectedWorkspace({
       inputEpoch: number;
     })[]
   >([]);
+  const [presetUndo, setPresetUndo] = useState<{
+    scene: string;
+    epoch: number;
+    before: WorkspaceDraft;
+    beforeCharacter: string;
+    beforeNaming?: import('../../resultNaming').NamingContext;
+    beforeUses: typeof uses;
+    after: string;
+    name: string;
+  }>();
   const presetScope = useRef({ id: view.id, inputEpoch: view.inputEpoch });
   useEffect(() => {
     const previous = presetScope.current;
@@ -1193,63 +1195,80 @@ export default function ConnectedWorkspace({
   };
   const applyPresetDraft = (
     draft: WorkspaceDraft,
-    characterId?: string,
-    preset?: PresetUse,
+    characterId: string | undefined,
+    preset: PresetUse,
   ) => {
     if (locked) return;
-    setPresetUndo(
-      preset
-        ? {
-            scene: state.selectedSceneId,
-            epoch: view.inputEpoch,
-            before: structuredClone(state.draft),
-            beforeNaming: recipeBase?.naming,
-            after: JSON.stringify(draft),
-            name: preset.name,
-          }
-        : undefined,
-    );
+    // Keep the edit marker out of the 120-character filename context.
+    const name = preset.id
+      ? preset.name
+      : [preset.name, '편집본'].filter(Boolean).join(' · ');
+    setPresetUndo({
+      scene: state.selectedSceneId,
+      epoch: view.inputEpoch,
+      before: structuredClone(state.draft),
+      beforeCharacter: state.selectedCharacter,
+      beforeNaming: recipeBase?.naming,
+      beforeUses: uses,
+      after: JSON.stringify(draft),
+      name,
+    });
     setSinglePlan(undefined);
     setQueuePlan(undefined);
     setState((previous) => ({
       ...previous,
       draft,
-      scenes: preset ? previous.scenes.map(s => s.id === previous.selectedSceneId
-        ? { ...s, naming: { recipe: '', situation: '', number: 0, ...s.naming, preset: preset.name } } : s) : previous.scenes,
-      selectedCharacter:
-        characterId ??
-        (draft.characters.some((c) => c.id === previous.selectedCharacter)
-          ? previous.selectedCharacter
-          : (draft.characters[0]?.id ?? '')),
+      scenes: previous.scenes.map(s => s.id === previous.selectedSceneId
+        ? { ...s, naming: { recipe: '', situation: '', number: 0, ...s.naming, preset: preset.name } } : s),
+      selectedCharacter: characterId ?? previous.selectedCharacter,
     }));
-    if (preset)
-      setUses((previous) => [
-        ...previous.filter(
-          (item) =>
-            !(
-              item.sceneId === state.selectedSceneId &&
-              item.projectId === view.id &&
-              item.kind === preset.kind &&
-              item.characterId === characterId
-            ),
-        ),
-        {
-          ...preset,
-          characterId,
-          sceneId: state.selectedSceneId,
-          projectId: view.id,
-          fingerprint: presetTextKey(draft, characterId),
-          inputEpoch: view.inputEpoch,
-        },
-      ]);
-    else
-      setUses((previous) =>
-        previous.filter(
-          (item) =>
-            item.sceneId !== state.selectedSceneId || item.projectId !== view.id,
-        ),
-      );
+    setUses((previous) => [
+      ...previous.filter(
+        (item) =>
+          !(
+            item.sceneId === state.selectedSceneId &&
+            item.projectId === view.id &&
+            item.kind === preset.kind &&
+            item.characterId === characterId
+          ),
+      ),
+      {
+        ...preset,
+        name,
+        characterId,
+        sceneId: state.selectedSceneId,
+        projectId: view.id,
+        fingerprint: presetTextKey(draft, characterId),
+        inputEpoch: view.inputEpoch,
+      },
+    ]);
     setMessage('');
+  };
+  const availableUndo =
+    presetUndo?.scene === state.selectedSceneId &&
+    presetUndo.epoch === view.inputEpoch &&
+    presetUndo.after === JSON.stringify(state.draft)
+      ? presetUndo
+      : undefined;
+  const undoPresetDraft = () => {
+    if (locked || !availableUndo) return;
+    const { before, beforeCharacter, beforeNaming, beforeUses } = availableUndo;
+    setState((old) => ({
+      ...old,
+      draft: before,
+      selectedCharacter: beforeCharacter,
+      scenes: old.scenes.map((s) => {
+        if (s.id !== old.selectedSceneId) return s;
+        const { naming, ...rest } = s;
+        return beforeNaming ? { ...rest, naming: beforeNaming } : rest;
+      }),
+    }));
+    setUses(beforeUses.map((item) =>
+      item.projectId === undefined ? { ...item, projectId: view.id } : item,
+    ));
+    setPresetUndo(undefined);
+    setQueuePlan(undefined);
+    setSinglePlan(undefined);
   };
   const quickPresetSelect = (kind: PresetKind, characterId?: string) => {
     const entries = presets.filter(
@@ -1525,41 +1544,15 @@ export default function ConnectedWorkspace({
                     </button>
                   </div>
                 )}
-                {presetUndo?.scene === state.selectedSceneId &&
-                  presetUndo.epoch === view.inputEpoch &&
-                  presetUndo.after === JSON.stringify(state.draft) && (
-                    <button
-                      data-testid="undo-scene-preset"
-                      type="button"
-                      onClick={() => {
-                        const { before } = presetUndo;
-                        setState((old) => ({
-                          ...old,
-                          draft: before,
-                          scenes: old.scenes.map(s => {
-                            if (s.id !== old.selectedSceneId) return s;
-                            const { naming, ...rest } = s;
-                            return presetUndo.beforeNaming ? { ...rest, naming: presetUndo.beforeNaming } : rest;
-                          }),
-                          selectedCharacter: before.characters.some(
-                            (c) => c.id === old.selectedCharacter,
-                          )
-                            ? old.selectedCharacter
-                            : (before.characters[0]?.id ?? ''),
-                        }));
-                        setUses((old) =>
-                          old.filter(
-                            (u) => u.sceneId !== state.selectedSceneId,
-                          ),
-                        );
-                        setPresetUndo(undefined);
-                        setQueuePlan(undefined);
-                        setSinglePlan(undefined);
-                      }}
-                    >
-                      ‘{presetUndo.name}’ 적용 되돌리기
-                    </button>
-                  )}
+                {availableUndo && (
+                  <button
+                    data-testid="undo-scene-preset"
+                    type="button"
+                    onClick={undoPresetDraft}
+                  >
+                    ‘{availableUndo.name}’ 적용 되돌리기
+                  </button>
+                )}
               </details>
               <div className="connected-model-settings">
                 <ModelSizeControls
@@ -2591,6 +2584,7 @@ export default function ConnectedWorkspace({
               initialId={libraryRequest.initialId}
               onLibraryChange={acceptLibrary}
               onApply={applyPresetDraft}
+              undo={availableUndo && { name: availableUndo.name, run: undoPresetDraft }}
             />
           )}
         </WorkspaceManager>

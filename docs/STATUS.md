@@ -2,6 +2,16 @@
 
 갱신일: 2026-12-12 (Asia/Seoul)
 
+## 프리셋 편집과 적용
+
+[#220](https://github.com/HyunnJg/NAI-Window-Studio/issues/220) 기준은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48961460542)을 통과한 [#224](https://github.com/HyunnJg/NAI-Window-Studio/pull/224) 병합본 `d7b1375`다. 프리셋 목록과 편집·적용 화면, 작업실의 적용 되돌리기, 스타일, 단위·Electron 검사와 문서를 다룬다.
+
+목록에서 메인·캐릭터를 전환하고 한 화면에서 이름·프롬프트·UC와 대상·방식을 확인한다. 이름 없이 편집본만 적용하거나 프리셋만 저장할 수 있다. 빈 프로젝트에서 캐릭터 적용을 되돌려도 ‘미저장 변경’이 남던 원인은 파일명 정보였다. 작업실과 라이브러리에서 같은 복원 처리를 쓰고 적용 버튼에 마우스를 올려도 글자가 보이게 했다.
+
+Windows에서 타입 검사·프로덕션 빌드와 단위 595건 통과, 심볼릭 링크 관련 2건 건너뜀. Electron 생성·다시 열기·오프라인 36+5+15건, 대기열·다시 열기·오프라인 11+3+15건을 통과했다. 첫 진입, 기존 항목 수정과 원본 보존, 교체·덧붙이기, 전환 경고와 취소, 휴지통 복원, 폭 390px 창의 버튼 배치를 확인했다. 합성 응답을 썼으며 실계정 호출·로컬 설치 검사는 하지 않았다. 기존 [native 고지 파일 미확인](licenses/APP_LICENSE_STATUS.md)은 남는다.
+
+다음은 이 변경의 PR 리뷰와 [#221 와일드카드 삽입 대상 확인](https://github.com/HyunnJg/NAI-Window-Studio/issues/221)이다.
+
 ## 씬 전체와 예약할 씬의 조작 위치
 
 [#224 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/224) 기준 `fbbb9d3`. 폭 248px·글자 20px에서 줄바꿈으로 입력칸이 어긋나는 현상을 재현하고 아래쪽을 맞췄다. 합계 60장 초과와 빈 간격에 해당하는 칸만 오류로 표시한다. 단위 검사에 간격 유효성을 명시했다. 렌더러 빌드와 관련 단위 8건, Electron 대기열 11+3+15건을 통과했다. Windows 배율 설정은 변경하지 않았다.
@@ -11,8 +21,6 @@
 V5 투명 배경을 씬 전체 제목 옆에 고정했다. 예약할 씬의 장수·간격과 요약 아래에 검토 버튼을 두고, 미전송 건을 이어갈 때만 계속 버튼을 별도 줄로 표시한다. [macOS 초안](https://github.com/HyunnJg/NAI-Window-Studio/pull/201)은 병합 없이 닫고 [호환성 과제](https://github.com/HyunnJg/NAI-Window-Studio/issues/190)는 계획에서 제외했다.
 
 Windows 타입 검사·프로덕션 빌드와 단위 593건 통과, 심볼릭 링크 관련 2건 건너뜀. Electron에서 좌측 240px·우측 220px, 1440×900의 검토 버튼 전체 노출, UC 전환과 태그 경고, V3·V4.5 미표시, 3씬 × 2장 검토, 중단 후 5건 재검토, 오류 복구, 조합·와일드카드·샘플링을 확인했다. 병렬 실행 중 오프라인 검사에서 창 너비 복원 대기 1회 초과 후 같은 빌드로 단독 2회 통과했다. 실계정 요청과 로컬 설치 검사는 하지 않았다. 기존 [native 고지 파일 미확인](licenses/APP_LICENSE_STATUS.md)은 남는다.
-
-다음은 이 변경의 PR 리뷰와 [#220 프리셋 편집·적용 통합](https://github.com/HyunnJg/NAI-Window-Studio/issues/220)이다.
 
 ## Windows 3.1.21
 

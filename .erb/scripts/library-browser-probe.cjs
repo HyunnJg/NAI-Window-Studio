@@ -43,8 +43,16 @@ module.exports = async function checkLibraryBrowser({ contents, evaluate, click,
   await press(actor.name, chosen);
   await press('현재 씬에 적용…', chosen);
   await until(() => evaluate("!!document.querySelector('[data-testid=library-apply]:enabled')"));
+  const projectStatus = () => evaluate("document.querySelector('[data-testid=project-dirty]').textContent");
+  const beforeApply = await projectStatus();
+  assert.doesNotMatch(beforeApply, /미저장 변경/);
   await click('[data-testid=library-apply]');
   await until(() => evaluate("document.querySelector('[data-character-prompt]')?.value.includes('synthetic blue coat')"));
+  assert.equal(await projectStatus(), '미저장 변경');
+  await click('[data-testid=library-undo]');
+  assert.equal(await projectStatus(), beforeApply, 'undo restores the complete scene, including filename context');
+  assert.equal(await evaluate("document.querySelectorAll('[data-character-id]').length"), 0);
+  await click('[data-testid=library-apply]');
   await click('[data-testid=library-close]');
   await open();
   await press('여러 항목 정리');
