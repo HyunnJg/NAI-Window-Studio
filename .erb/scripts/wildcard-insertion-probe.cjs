@@ -25,7 +25,12 @@ module.exports = async ({ contents, evaluate, click, fill, until }) => {
   await click('[data-testid=open-wildcards]');
   await click('[data-testid=piece-emotions] summary');
   await click('[data-testid=piece-emotions] input[value=sad]');
+  await click('[data-testid=piece-emotions] button');
   await click('[data-testid=piece-emotions] input[value=happy]');
+  assert.equal(await evaluate("document.querySelector('[data-testid=piece-emotions] button').disabled"), true);
+  await click('[data-testid=piece-reset]');
+  assert.equal(await evaluate("document.querySelector('[data-testid=piece-emotions] button').disabled"), false);
+  await click('[data-testid=piece-emotions] input[value=sad]');
   await capture('emotions');
   await click('[data-testid=piece-emotions] button');
   assert.equal(await evaluate("document.querySelector('[data-testid=piece-multi]').checked"), true);

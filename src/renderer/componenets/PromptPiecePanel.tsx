@@ -95,6 +95,13 @@ export default function PromptPiecePanel({
   const uses = deleting ? scenePieceUses(editing, draft) : [];
   const recipes = deleting ? recipeUses(`<${editing}>`) : [];
   const lines = editor.multi ? multiPieceLines(editor.text) : undefined;
+  const openPiece = (piece: PromptPiece = empty) => {
+    setEditing(piece.key);
+    setEditor(piece);
+    setDeleting(false);
+    setNotice('');
+    setError('');
+  };
   const savePiece = () => {
     if (lines && !lines.candidates.length) return;
     const piece = lines
@@ -260,14 +267,9 @@ export default function PromptPiecePanel({
             <select
               data-testid="piece-editor-key"
               value={editing}
-              onChange={(e) => {
-                const piece = pieces.find((p) => p.key === e.target.value);
-                setEditing(piece?.key ?? '');
-                setDeleting(false);
-                setNotice('');
-                setEditor(piece ?? empty);
-                setError('');
-              }}
+              onChange={(e) =>
+                openPiece(pieces.find((p) => p.key === e.target.value))
+              }
             >
               <option value="">새 조각</option>
               {pieces.map((p) => (
@@ -310,14 +312,25 @@ export default function PromptPiecePanel({
           {lines && lines.ignored > 0 && (
             <small>빈 줄 {lines.ignored}개 제외</small>
           )}
-          <button
-            data-testid="save-scene-piece"
-            type="button"
-            disabled={!editor.key.trim() || !editor.text.trim()}
-            onClick={savePiece}
-          >
-            이 씬에 저장
-          </button>
+          <div className="piece-edit-actions">
+            <button
+              data-testid="save-scene-piece"
+              type="button"
+              disabled={!editor.key.trim() || !editor.text.trim()}
+              onClick={savePiece}
+            >
+              이 씬에 저장
+            </button>
+            {changed && (
+              <button
+                data-testid="piece-reset"
+                type="button"
+                onClick={() => openPiece(original)}
+              >
+                편집 되돌리기
+              </button>
+            )}
+          </div>
           {editing && (
             <button type="button" onClick={() => setDeleting(true)}>
               조각 삭제

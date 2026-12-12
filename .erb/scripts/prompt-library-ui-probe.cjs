@@ -49,6 +49,12 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   const mainGroup = () => evaluate(`document.querySelector('select[aria-label="메인 프리셋 바로 적용"] option[value="${mainId}"]').parentElement.label`);
   await click(star);
   assert.equal(await mainGroup(), '즐겨찾기');
+  assert.ok(await evaluate(`(() => {
+    const current = document.querySelector('[data-library-entry="${mainId}"]');
+    const favorite = document.querySelector('${star}');
+    return getComputedStyle(current).boxShadow.includes('inset')
+      && !getComputedStyle(favorite).boxShadow.includes('inset');
+  })()`));
   const applyPoint = await evaluate(`(() => {
     const r = document.querySelector('[data-testid=library-apply]').getBoundingClientRect();
     return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };

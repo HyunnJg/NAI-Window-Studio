@@ -214,7 +214,7 @@ function insertionPanel(t, labels = { a: '여행자', b: '여행자' }) {
   const choose = value => act(() => byId('piece-target').props.onChange({ target: { value } }));
   const button = () => renderer.root.findByProps({ 'data-piece-insert': pieces[0].key });
   return {
-    source, changes, render, choose, button, byId, saves,
+    source, changes, render, choose, button, byId, saves, root: renderer.root,
     options: () => byId('piece-target').findAllByType('option'),
     tail: () => renderer.root.findByProps({ className: 'piece-current' }).children.at(-1),
     uc: () => act(() => byId('piece-uc').props.onClick()),
@@ -245,6 +245,38 @@ test('copying an emotion subset keeps canonical order, protects edits and only s
   act(() => f.byId('save-scene-piece').props.onClick());
   assert.deepEqual(f.saves[0], [...f.source.pieces, make('기본.감정2', 'happy, smile\nembarrassed, flustered, blush', true)]);
   assert.equal(f.changes.length, 0);
+});
+
+test('discard piece edits restores an existing piece or clears a new copy without changing insertion or saving', (t) => {
+  const { act } = require('react-test-renderer');
+  const f = insertionPanel(t);
+  const input = label => f.root.findByProps({ 'aria-label': label });
+  const picker = f.byId('piece-emotions');
+  const select = id => act(() => picker.findByProps({ value: id }).props.onChange({ target: { checked: true } }));
+  const reset = () => act(() => f.byId('piece-reset').props.onClick());
+  const copy = () => picker.findByType('button');
+  f.choose('b');
+  f.uc();
+  select('happy');
+  act(() => copy().props.onClick());
+  select('sad');
+  assert.equal(copy().props.disabled, true);
+  reset();
+  assert.equal(input('조각 이름').props.value, '');
+  assert.equal(input('조각 내용').props.value, '');
+  assert.equal(f.byId('piece-multi').props.checked, false);
+  assert.equal(copy().props.disabled, false);
+  act(() => f.byId('piece-editor-key').props.onChange({ target: { value: '인물.표정' } }));
+  act(() => input('조각 내용').props.onChange({ target: { value: 'changed' } }));
+  act(() => f.byId('piece-multi').props.onChange({ target: { checked: false } }));
+  reset();
+  assert.equal(input('조각 이름').props.value, '인물.표정');
+  assert.equal(input('조각 내용').props.value, 'smile\ntears');
+  assert.equal(f.byId('piece-multi').props.checked, true);
+  assert.equal(f.byId('piece-target').props.value, 'b');
+  assert.equal(f.byId('piece-uc').props['aria-pressed'], true);
+  assert.equal(f.root.findAllByProps({ 'data-testid': 'piece-reset' }).length, 0);
+  assert.deepEqual([f.saves, f.changes], [[], []]);
 });
 
 test('insertion handles a trailing tag separator, empty input and intentional line breaks', (t) => {
