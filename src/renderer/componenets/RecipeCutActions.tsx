@@ -198,6 +198,12 @@ export default function RecipeCutActions({
           <strong>
             기본 감정 {emotions.length}개 + 추가 연출 {selected.length}개
           </strong>
+          {!selected.length && !problem && (
+            <small>
+              연출을 한 줄 이상 입력하거나 후보를 선택하세요. 감정만 추가하려면
+              추가 연출에서 ‘없음’을 고르세요.
+            </small>
+          )}
           {review && (
             <>
               <span>

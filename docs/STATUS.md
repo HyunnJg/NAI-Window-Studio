@@ -4,6 +4,8 @@
 
 ## 감정과 추가 연출 묶음
 
+[#228 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/228#issuecomment-7652347974) 기준 `c2792d2`. 붙여넣기가 비었거나 와일드카드를 전부 해제하면 연출 선택 방법과 감정만 추가하는 방법을 안내한다. 잘못된 입력은 해당 오류만 표시한다. RecipeCutActions 회귀 검사에서 안내 누락을 재현했고 보완 후 감정만 10개 추가하는 동작까지 확인했다. 관련 단위 6건, 타입 검사, 컴포넌트 ESLint, 프로덕션 빌드와 Electron 묶음 검사 4건이 통과했다. 실계정 호출은 없다.
+
 [#223](https://github.com/HyunnJg/NAI-Window-Studio/issues/223) 기준은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48974244242)을 통과한 [#227](https://github.com/HyunnJg/NAI-Window-Studio/pull/227) 병합본 `dc1f70d`이다. 조합 편집의 감정 선택과 추가 연출, 예약 검토 연결, 스타일·단위 검사·Electron 합성 시나리오와 문서를 다룬다.
 
 ‘조합 편집 → 기본 감정 10종 · 추가 연출’에서 와일드카드 후보를 고르거나 한 줄씩 붙여넣어 조합에 추가하고, 컷당 한 장씩 바로 예약 검토할 수 있다. 기준 씬의 인물·복장·UC와 참조를 유지한다. 기존 컷과 선택 인물 수를 반영한 장수, 참조 추가분, 재사용할 씬 수와 새 씬을 저장할 수 있는지 검토 전에 확인한다. 실행 전 취소해도 새 씬은 남는다.

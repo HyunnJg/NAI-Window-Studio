@@ -146,6 +146,42 @@ test('batch review checks new scene slots, length and request limits before any 
   assert.deepEqual(f.repeats, []);
 });
 
+test('empty extra selection explains both ways forward without hiding invalid input', (t) => {
+  const f = fixture(t);
+  const checkHint = (shown) => {
+    const hint = f.byId('emotion-cuts').findAll(
+      (el) => el.type === 'small' && el.children.join('').includes('‘없음’'),
+    );
+    assert.equal(hint.length, shown ? 1 : 0);
+  };
+  f.all();
+  f.paste(' ');
+  checkHint(true);
+  assert.equal(f.byId('add-recipe-batch').props.disabled, true);
+  assert.equal(f.byId('review-cut-batch').props.disabled, true);
+  f.paste('이름\t');
+  checkHint(false);
+  assert.match(
+    f.byId('emotion-cuts').findByProps({ role: 'alert' }).children.join(''),
+    /태그/,
+  );
+  f.change(f.byId('extra-cut-source'), '카드.연출');
+  checkHint(false);
+  f.change(f.byId('extra-cuts-all'), false);
+  checkHint(true);
+  f.change(f.byId('extra-cut-source'), '');
+  checkHint(false);
+  assert.equal(f.byId('add-recipe-batch').props.disabled, false);
+  f.click('add-recipe-batch');
+  assert.equal(
+    f.byId('scene-recipe-editor').findAllByProps({
+      'data-testid': 'remove-recipe-row',
+    }).length,
+    10,
+  );
+  assert.deepEqual(f.reviews, []);
+});
+
 test('offline batch can be added to the editor without preparing or mutating the source', (t) => {
   const f = fixture(t, { canPrepare: false });
   f.all();
