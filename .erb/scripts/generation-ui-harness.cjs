@@ -642,6 +642,9 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(requests, 2);
         await click('[data-testid=director-tools] header button');
         checks.push('wildcard queue saved both originals and the local Pixel Snap edit in the source scene');
+        await require('./wildcard-insertion-probe.cjs')({ contents, evaluate, click, fill, until });
+        assert.equal(requests, 2);
+        checks.push('only the chosen second character UC receives the wildcard and both candidates can be reviewed without sending');
       } else if (phase === 'empty') {
         assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token',false)")).ok);
         await evaluate(`(() => {

@@ -239,7 +239,8 @@ test('the current scene piece editor inserts existing names and saves wildcard c
   act(() => {
     renderer = create(React.createElement(Panel, {
       sceneLabel: '정원', pieces, disabled: false,
-      onInsert: (text) => { inserted = text; },
+      draft: { ...base.draft, prompt: 'sunset', pieces },
+      onInsert: (patch) => { inserted = patch; },
       onChange: (next) => { updated = next; },
     }));
   });
@@ -249,8 +250,8 @@ test('the current scene piece editor inserts existing names and saves wildcard c
   assert.equal(root.findAllByType('details').length, 0);
   assert.equal(root.findAllByProps({ type: 'file' }).length, 0);
   act(() => root.findByProps({ 'data-piece-insert': 'art.weather' }).props.onClick());
-  assert.equal(inserted, '<art.weather>');
-  act(() => root.findByType('select').props.onChange({ target: { value: 'art.weather' } }));
+  assert.deepEqual(inserted, { prompt: 'sunset, <art.weather>' });
+  act(() => root.findByProps({ 'data-testid': 'piece-editor-key' }).props.onChange({ target: { value: 'art.weather' } }));
   act(() => root.findByType('textarea').props.onChange({ target: { value: '{rain|snow}\n\nclear' } }));
   act(() => root.findByProps({ 'data-testid': 'save-scene-piece' }).props.onClick());
   assert.deepEqual(updated, [{ key: 'art.weather', text: '{rain|snow}\nclear', multi: true }]);
