@@ -24,13 +24,13 @@ function Get-ReleaseInstaller([string]$version, [string]$sha256, [string]$produc
 }
 
 $migrationVersion = '3.1.12-rc.5'
-$baselineVersion = '3.1.20'
+$baselineVersion = '3.1.21'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $migration = Get-ReleaseInstaller $migrationVersion '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662'
 $bridge = Get-ReleaseInstaller '3.1.12-rc.6' '379360e773e2b4f69b1791b152b49a9d2db8cc8377e77dd65e849e76b93ec0ed'
-$baseline = Get-ReleaseInstaller $baselineVersion 'a63f6984c25e9e6cacd8bb8cf3223b5efda6ed77f003864d1848b3fc3285bb46' 'NAI-Window-Studio'
+$baseline = Get-ReleaseInstaller $baselineVersion '55134a9722b2b221eecc1171bd65b9aa66360f33c4fedb75d956fa1167bff045' 'NAI-Window-Studio'
 $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }

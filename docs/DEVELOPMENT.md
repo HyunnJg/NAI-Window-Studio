@@ -1,6 +1,6 @@
 # 개발 시작과 검증 기록
 
-Windows x64 3.1.21의 대응 소스 ZIP에는 앱 커밋의 추적 파일과 잠금 파일, 설치본에 포함된 외부 구성요소의 소스와 빌드 자료가 들어 있다. 앱 ZIP을 풀고 루트에서 아래 절차를 실행한다. 3.1.21 데스크톱 빌드는 서브모듈 초기화 없이 진행할 수 있다. [3.1.21 대응 소스 ZIP](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.21/NAI-Window-Studio-corresponding-sources-3.1.21-win-x64.zip) · [구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
+Windows x64 3.1.22의 대응 소스 ZIP에는 앱 커밋의 추적 파일과 잠금 파일, 설치본에 포함된 외부 구성요소의 소스와 빌드 자료가 들어 있다. 앱 ZIP을 풀고 루트에서 아래 절차를 실행한다. 3.1.22 데스크톱 빌드는 서브모듈 초기화 없이 진행할 수 있다. [3.1.22 대응 소스 ZIP](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.22/NAI-Window-Studio-corresponding-sources-3.1.22-win-x64.zip) · [구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
 
 별도 Python 로컬 AI 빌드는 `src/localai/BiRefNet` 서브모듈을 사용한다. 구버전 rc.5의 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 3.1.12의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. [별도 로컬 빌드용 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
 
