@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { emotionCuts } from '../../workspaceEmotionCuts';
 
 type Emotion = (typeof emotionCuts)[number];
@@ -6,13 +7,17 @@ type Props = {
   label: string;
 } & (
   | { onCopy: (cut: Emotion) => void }
-  | {
+  | ({
       selected: string[];
       onSelect: (ids: string[]) => void;
-      onAdd: (cuts: Emotion[]) => void;
-      action: string;
-      blockedReason?: string;
-    }
+    } & (
+      | { renderActions: (cuts: Emotion[]) => ReactNode }
+      | {
+          onAdd: (cuts: Emotion[]) => void;
+          action: string;
+          blockedReason?: string;
+        }
+    ))
 );
 
 export default function EmotionPicker({ testId, label, ...mode }: Props) {
@@ -23,7 +28,10 @@ export default function EmotionPicker({ testId, label, ...mode }: Props) {
     : emotionCuts.filter((cut) => mode.selected.includes(cut.assetId));
   return (
     <details className="emotion-picker" data-testid={testId}>
-      <summary>{`기본 감정 ${emotionCuts.length}종`}</summary>
+      <summary>
+        {`기본 감정 ${emotionCuts.length}종`}
+        {'renderActions' in mode && ' · 추가 연출'}
+      </summary>
       <fieldset>
         <legend>{label}</legend>
         {!single && (
@@ -77,7 +85,8 @@ export default function EmotionPicker({ testId, label, ...mode }: Props) {
             );
           })}
         </div>
-        {!single && (
+        {'renderActions' in mode && mode.renderActions(selected)}
+        {'onAdd' in mode && (
           <>
             {selected.length > 0 && mode.blockedReason && (
               <small>{mode.blockedReason}</small>
