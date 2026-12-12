@@ -22,12 +22,12 @@ const generationCases = new Map([
   ['generation-mcp', { phase: 'mcp', requests: 1, checks: process.platform === 'linux' ? 4 : 3 }],
   ['generation-wildcard', { phase: 'wildcard', requests: 2, checks: 4 }],
   ['generation-card-batch', { phase: 'card-batch', requests: 4, checks: 4 }],
-  ['generation', { phase: 'create', requests: 3, checks: 33 }],
+  ['generation', { phase: 'create', requests: 3, checks: 36 }],
   ['generation-empty', { phase: 'empty', requests: 3, checks: 5 }],
-  ['generation-queue', { phase: 'queue', requests: 13, checks: 10 }],
-  ['generation-errors', { phase: 'queue-errors', requests: 4, checks: 8 }],
-  ['generation-characters', { phase: 'characters', requests: 3, checks: 8 }],
-  ['generation-img2img', { phase: 'img2img', requests: 2, checks: 7 }],
+  ['generation-queue', { phase: 'queue', requests: 13, checks: 11 }],
+  ['generation-errors', { phase: 'queue-errors', requests: 4, checks: 9 }],
+  ['generation-characters', { phase: 'characters', requests: 3, checks: 10 }],
+  ['generation-img2img', { phase: 'img2img', requests: 2, checks: 8 }],
   ['generation-reference', { phase: 'reference', requests: 3, checks: 10 }],
   ['generation-trash', { phase: 'trash', requests: 2, checks: 20 }],
 ]);
@@ -193,6 +193,11 @@ child.on('exit', (code) => {
     inspectorInjectedHarness: true,
   };
   fs.writeFileSync(report, JSON.stringify(data, null, 2));
+  if (generationMode && data.checks?.length !== generationCase.checks) {
+    process.stderr.write(
+      `Packaged ${generationCase.phase}: expected ${generationCase.checks} checks, got ${data.checks?.length ?? 0}\n`,
+    );
+  }
   if (
     data.error ||
     !data.ready ||
