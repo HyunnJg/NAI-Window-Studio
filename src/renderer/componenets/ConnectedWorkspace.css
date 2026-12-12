@@ -634,6 +634,7 @@
 .connected-queue-settings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+  align-items: end;
   gap: 8px;
   margin: 12px 0 8px;
 }
@@ -651,6 +652,9 @@
   color: var(--pw-text);
   border: 1px solid var(--pw-line);
   padding: 8px;
+}
+.connected-queue-settings input[aria-invalid='true'] {
+  --field-edge: light-dark(#952e32, #ffadaf);
 }
 .connected-queue-actions {
   display: grid;

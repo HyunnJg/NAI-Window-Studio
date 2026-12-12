@@ -4,6 +4,8 @@
 
 ## 씬 전체와 예약할 씬의 조작 위치
 
+[#224 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/224) 기준 `fbbb9d3`. 폭 248px·글자 20px에서 줄바꿈으로 입력칸이 어긋나는 현상을 재현하고 아래쪽을 맞췄다. 합계 60장 초과와 빈 간격에 해당하는 칸만 오류로 표시한다. 단위 검사에 간격 유효성을 명시했다. 렌더러 빌드와 관련 단위 8건, Electron 대기열 11+3+15건을 통과했다. Windows 배율 설정은 변경하지 않았다.
+
 기준은 Windows 3.1.21 병합본 `b8173bc`다. [#218 투명 배경](https://github.com/HyunnJg/NAI-Window-Studio/issues/218)과 [#219 예약 설정](https://github.com/HyunnJg/NAI-Window-Studio/issues/219)을 위해 ConnectedWorkspace, ConnectedQueueControls, 작업실 스타일, Electron 생성 검사와 문서를 다룬다.
 
 V5 투명 배경을 씬 전체 제목 옆에 고정했다. 예약할 씬의 장수·간격과 요약 아래에 검토 버튼을 두고, 미전송 건을 이어갈 때만 계속 버튼을 별도 줄로 표시한다. [macOS 초안](https://github.com/HyunnJg/NAI-Window-Studio/pull/201)은 병합 없이 닫고 [호환성 과제](https://github.com/HyunnJg/NAI-Window-Studio/issues/190)는 계획에서 제외했다.

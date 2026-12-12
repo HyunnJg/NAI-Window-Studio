@@ -20,7 +20,7 @@ test('queue scene names open their exact visible result, including repeated name
   let view;
   act(() => {
     view = create(React.createElement(Queue, {
-      scenes: [], selected: [], intervalText: '10', repeats: '1',
+      scenes: [], selected: [], intervalText: '10', intervalValid: true, repeats: '1',
       queue: { items }, hasResult: id => id !== 'trashed', onResult: id => opened.push(id),
     }));
   });

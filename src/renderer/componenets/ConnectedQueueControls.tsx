@@ -204,7 +204,7 @@ export default function ConnectedQueueControls({
                 type="number"
                 min="1"
                 max="60"
-                aria-invalid={!validCount}
+                aria-invalid={!validCount || total > 60}
                 value={repeats}
                 onChange={(event) => onRepeats(event.target.value)}
               />

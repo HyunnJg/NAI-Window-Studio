@@ -1112,18 +1112,41 @@ app.on('web-contents-created', (_event, contents) => {
           root.style.removeProperty('--user-sidebar-width');
           return fits;
         })()`), 'the narrowest automation panel stacks the settings without clipping');
+        assert.ok(await evaluate(`(() => {
+          const root = document.querySelector('.connected-workspace');
+          const settings = document.querySelector('.connected-queue-settings');
+          root.style.setProperty('--user-sidebar-width', '248px');
+          settings.style.fontSize = '20px';
+          const copies = document.querySelector('#live-repeats').getBoundingClientRect();
+          const interval = document.querySelector('#live-interval').getBoundingClientRect();
+          const aligned = copies.right < interval.left && copies.top === interval.top && copies.bottom === interval.bottom;
+          root.style.removeProperty('--user-sidebar-width');
+          settings.style.removeProperty('font-size');
+          return aligned;
+        })()`), 'larger, wrapping labels keep the two inputs aligned');
         assert.ok(await evaluate("document.querySelector('[data-testid=select-all-queue-scenes]').matches(':disabled')"));
         assert.equal((await evaluate('window.electron.generation.queueStatus()')).value.queue ?? null, null);
         assert.equal(requests, 0);
         assert.equal(await evaluate("document.querySelector('#live-interval').value"), '10');
+        const queueFields = () => evaluate(`['live-repeats','live-interval'].map(id => {
+          const input = document.getElementById(id);
+          return [input.getAttribute('aria-invalid'), getComputedStyle(input).borderTopColor];
+        })`);
+        const normalFields = await queueFields();
         await fill('#live-repeats', '21');
+        const overLimit = await queueFields();
+        assert.equal(overLimit[0][0], 'true');
+        assert.notEqual(overLimit[0][1], normalFields[0][1]);
+        assert.deepEqual(overLimit[1], normalFields[1]);
         assert.ok(await evaluate("document.querySelector('[data-testid=prepare-live-queue]').matches(':disabled')"));
         assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /60장까지/);
         await fill('#live-repeats', '2');
         await fill('#live-interval', '');
+        assert.deepEqual(await queueFields(), [normalFields[0], overLimit[0]]);
         assert.ok(await evaluate("document.querySelector('[data-testid=prepare-live-queue]').matches(':disabled')"));
         assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /0~3600초/);
         await fill('#live-interval', '1');
+        assert.deepEqual(await queueFields(), normalFields);
         assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /짧은 간격/);
         await click('[data-testid=prepare-live-queue]');
         await until(() =>
