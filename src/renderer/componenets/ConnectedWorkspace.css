@@ -1373,7 +1373,56 @@
 }
 .workspace-manager > header nav { display:flex; flex-wrap:wrap; gap:4px; }
 .workspace-manager nav [aria-pressed='true'] { border-color:var(--pw-accent); box-shadow:inset 0 -2px var(--pw-accent); }
-.workspace-manager .workspace-pieces { display:grid; gap:10px; }
+.workspace-manager .workspace-pieces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px 24px;
+  max-width: 1320px;
+  overflow-wrap: anywhere;
+}
+.piece-heading, .workspace-pieces > p, .piece-import { grid-column: 1 / -1; }
+.piece-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.piece-heading button { flex: none; }
+.workspace-pieces h3, .workspace-pieces p { margin: 0; }
+.workspace-pieces fieldset, .workspace-pieces label { grid-template-columns: minmax(0, 1fr); }
+.workspace-pieces .piece-insertion { gap: 12px; }
+.piece-current {
+  background: var(--pw-input);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.piece-current strong { display: block; color: var(--pw-muted); }
+.piece-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 32%);
+  align-items: end;
+  gap: 12px;
+}
+.piece-controls .connected-prompt-tabs { min-height: 42px; }
+.piece-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 8px;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+.piece-buttons button { overflow-wrap: anywhere; }
+@media (min-width: 1040px) {
+  .workspace-manager .workspace-pieces {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .piece-buttons { max-height: 48vh; }
+}
+@media (max-width: 620px) {
+  .piece-heading { display: grid; }
+  .piece-controls { grid-template-columns: minmax(0, 1fr); }
+}
 .workspace-manager fieldset { min-width:0; }
 .connected-workspace .connected-canvas-actions :is([data-testid='result-use-variation'],[data-testid='result-director-tools']) {
   order:-1; font-weight:600; border-color:var(--field-edge);

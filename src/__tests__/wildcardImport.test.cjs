@@ -7,7 +7,7 @@ const {
   wildcardExample,
   wildcardRequest,
 } = require('../wildcardImport');
-const { expandDraft } = require('../workspacePromptPieces');
+const { expandDraft, expandGenerationDraft, shotChoices } = require('../workspacePromptPieces');
 
 const make = (key, text, multi = false) => ({ key, text, multi });
 const draft = { prompt: '<인물.표정>', negativePrompt: '', characters: [] };
@@ -184,6 +184,104 @@ test('deletion accounts for positive, negative, disabled character and nested pi
   ]);
 });
 
+function insertionPanel(t) {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const Panel = require('../renderer/componenets/PromptPiecePanel').default;
+  const pieces = [make('인물.표정', 'smile\ntears', true)];
+  const source = {
+    family: 'v5', prompt: 'garden', negativePrompt: 'fog', pieces,
+    characters: ['a', 'b'].map(id => ({
+      id, prompt: 'blue coat', negativePrompt: 'hat', enabled: true, cell: { row: 2, column: 2 },
+    })),
+  };
+  const changes = [];
+  let renderer;
+  const render = (draft, disabled = false) => act(() => {
+    const panel = React.createElement(Panel, {
+      sceneLabel: '정원 (씬 2)', draft, pieces, disabled,
+      characterLabels: { a: '여행자', b: '여행자' },
+      onInsert: (patch) => changes.push(patch),
+    });
+    if (renderer) renderer.update(panel);
+    else renderer = create(panel);
+  });
+  render(source);
+  t.after(() => act(() => renderer.unmount()));
+  const byId = id => renderer.root.findByProps({ 'data-testid': id });
+  const choose = value => act(() => byId('piece-target').props.onChange({ target: { value } }));
+  const button = () => renderer.root.findByProps({ 'data-piece-insert': pieces[0].key });
+  return {
+    source, changes, render, choose, button,
+    options: () => byId('piece-target').findAllByType('option'),
+    uc: () => act(() => byId('piece-uc').props.onClick()),
+    insert: () => act(() => button().props.onClick()),
+    message: () => byId('piece-target-hint').children.join(''),
+  };
+}
+
+test('insertion distinguishes matching card labels and expands candidates only in the chosen UC', (t) => {
+  const f = insertionPanel(t);
+  const original = structuredClone(f.source);
+  assert.deepEqual(f.options().map(o => o.children.join('')), ['씬 전체', '캐릭터 1 · 여행자', '캐릭터 2 · 여행자']);
+  f.choose('b');
+  f.uc();
+  assert.match(f.button().children.join(''), /캐릭터 2 UC에 삽입/);
+  f.insert();
+  const updated = { ...f.source, ...f.changes[0] };
+  assert.deepEqual(f.source, original);
+  assert.deepEqual(updated.characters[0], original.characters[0]);
+  assert.deepEqual(updated.characters[1], { ...original.characters[1], negativePrompt: 'hat, <인물.표정>' });
+  const [choice] = shotChoices(updated, 7);
+  assert.deepEqual(choice.fields, ['캐릭터 2 부정']);
+  for (const [index, text] of ['smile', 'tears'].entries()) {
+    const result = expandGenerationDraft(updated, 7, { candidate: { key: choice.key, index } });
+    assert.equal(result.characters[1].negativePrompt, 'hat, ' + text);
+    assert.equal(result.characters[0].negativePrompt, 'hat');
+    assert.equal(result.prompt, 'garden');
+    assert.equal(result.negativePrompt, 'fog');
+  }
+  f.choose('');
+  f.insert();
+  assert.deepEqual(f.changes[1], { negativePrompt: 'fog, <인물.표정>' });
+});
+
+test('insertion follows the card ID across reordering and never falls back for a missing, disabled or unsupported card', (t) => {
+  const f = insertionPanel(t);
+  const [a, b] = f.source.characters;
+  f.choose(b.id);
+  f.render({ ...f.source, characters: [b, a] });
+  f.insert();
+  assert.equal(f.changes[0].characters[0].prompt, 'blue coat, <인물.표정>');
+  assert.deepEqual(f.changes[0].characters[1], a);
+  f.render({ ...f.source, characters: [a, { ...b, enabled: false }] });
+  assert.ok(f.options()[2].props.disabled);
+  assert.match(f.message(), /꺼져/);
+  f.insert();
+  f.render({ ...f.source, family: 'v4.5', model: 'nai-diffusion-3' });
+  assert.match(f.message(), /모델/);
+  f.insert();
+  f.render({ ...f.source, characters: [a] });
+  assert.ok(f.button().props.disabled);
+  assert.match(f.message(), /없습니다/);
+  f.insert();
+  f.render(f.source, true);
+  f.insert();
+  assert.equal(f.changes.length, 1);
+});
+
+test('UC identifies stored-only Medium inputs and waiting cards before insertion', (t) => {
+  const f = insertionPanel(t);
+  f.uc();
+  f.render({ ...f.source, model: 'nai-diffusion-5-full-medium' });
+  assert.match(f.message(), /저장만/);
+  f.insert();
+  assert.deepEqual(f.changes[0], { negativePrompt: 'fog, <인물.표정>' });
+  f.render({ ...f.source, characters: [{ ...f.source.characters[0], prompt: '  ' }] });
+  f.choose('a');
+  assert.match(f.message(), /프롬프트/);
+});
+
 test('current scene deletion lists saved recipe use and waits for explicit confirmation', (t) => {
   const React = require('react');
   const { act, create } = require('react-test-renderer');
@@ -211,7 +309,7 @@ test('current scene deletion lists saved recipe use and waits for explicit confi
     root.findAllByType('button').find((b) => b.children.join('') === name);
   act(() =>
     root
-      .findByType('select')
+      .findByProps({ 'data-testid': 'piece-editor-key' })
       .props.onChange({ target: { value: '인물.표정' } }),
   );
   act(() => button('조각 삭제').props.onClick());

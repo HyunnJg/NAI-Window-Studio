@@ -2555,18 +2555,13 @@ export default function ConnectedWorkspace({
             <PromptPiecePanel
               key={`${view.inputEpoch}:${state.selectedSceneId}`}
               sceneLabel={selectedSceneLabel}
+              characterLabels={characterLabels}
               pieces={state.draft.pieces ?? []}
               draft={state.draft}
               recipeUses={(key) => recipeUses.current?.(key) ?? []}
               disabled={locked}
               onChange={(pieces) => patch({ pieces })}
-              onInsert={(piece) => {
-                const key =
-                  promptTab === 'negative' ? 'negativePrompt' : 'prompt';
-                patch({
-                  [key]: [state.draft[key], piece].filter(Boolean).join(', '),
-                });
-              }}
+              onInsert={patch}
             />
           ) : (
             <PromptLibrary

@@ -1,6 +1,7 @@
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import WildcardImporter from './WildcardImporter';
 import { scenePieceUses } from '../../wildcardImport';
+import { characterLimit } from '../../workspaceCatalog';
 import type { WorkspaceDraft } from '../preview/workspaceDraft';
 import { useState } from 'react';
 import {
@@ -12,6 +13,7 @@ import {
 export default function PromptPiecePanel({
   sceneLabel,
   draft,
+  characterLabels = {},
   recipeUses,
   pieces,
   disabled,
@@ -20,11 +22,12 @@ export default function PromptPiecePanel({
 }: {
   sceneLabel: string;
   draft: WorkspaceDraft;
+  characterLabels?: Record<string, string>;
   recipeUses: (token: string) => string[];
   pieces: PromptPiece[];
   disabled: boolean;
   onChange: (pieces: PromptPiece[]) => void;
-  onInsert: (text: string) => void;
+  onInsert: (patch: Partial<WorkspaceDraft>) => void;
 }) {
   const [error, setError] = useState('');
   const empty = { key: '', text: '', multi: false };
@@ -33,6 +36,42 @@ export default function PromptPiecePanel({
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState('');
+  const [targetId, setTargetId] = useState('');
+  const [field, setField] = useState<'prompt' | 'negativePrompt'>('prompt');
+  const supportsCards = characterLimit(draft) > 0;
+  const index = draft.characters.findIndex((c) => c.id === targetId);
+  const card = draft.characters[index];
+  const current = targetId ? card?.[field] : draft[field];
+  const scope = targetId ? (card ? `캐릭터 ${index + 1}` : '삭제된 캐릭터') : '씬 전체';
+  const destination = scope + (field === 'prompt' ? ' 프롬프트' : ' UC');
+  let blocked = '';
+  if (targetId) {
+    if (!card) blocked = '선택한 캐릭터가 없습니다. 삽입 대상을 다시 선택하세요.';
+    else if (!supportsCards) blocked = '현재 모델에서는 캐릭터 입력을 사용할 수 없습니다.';
+    else if (!card.enabled) blocked = `${scope} 카드가 꺼져 있습니다. 다른 대상을 선택하세요.`;
+  }
+  let hint = blocked;
+  if (!blocked && field === 'negativePrompt') {
+    if (draft.model === 'nai-diffusion-5-full-medium')
+      hint = '이 모델에서 UC는 저장만 합니다. 후보별 촬영에는 프롬프트를 사용하세요.';
+    else if (card && !card.prompt.trim())
+      hint = '이 카드의 프롬프트를 입력해야 UC가 촬영에 사용됩니다.';
+  }
+  const insert = (key: string) => {
+    if (disabled || blocked || current === undefined) return;
+    const token = `<${key}>`;
+    const next = [current, token].filter(Boolean).join(', ');
+    if (targetId) {
+      onInsert({
+        characters: draft.characters.map((c) =>
+          c.id === targetId ? { ...c, [field]: next } : c,
+        ),
+      });
+    } else {
+      onInsert({ [field]: next });
+    }
+    setNotice('');
+  };
   const uses = deleting ? scenePieceUses(editing, draft) : [];
   const recipes = deleting ? recipeUses(`<${editing}>`) : [];
   const lines = editor.multi ? multiPieceLines(editor.text) : undefined;
@@ -60,13 +99,32 @@ export default function PromptPiecePanel({
   };
   return (
     <section className="workspace-pieces" aria-label="현재 씬의 프롬프트 조각">
-      <h3>현재 씬 · {sceneLabel}</h3>
-      <p>
-        프롬프트에 {'{맑음|비}'}처럼 선택지를 입력하거나 저장한 조각을 넣으세요.
-        같은 시드는 같은 선택을 사용합니다.
-      </p>
-      {importing ? (
-        <fieldset disabled={disabled}>
+      <div className="piece-heading">
+        <div>
+          <h3>현재 씬 · {sceneLabel}</h3>
+          <p>
+            입력란에 {'{맑음|비}'}처럼 선택지를 쓰거나 저장한 조각을 넣으세요.
+            같은 시드는 같은 선택을 사용합니다.
+          </p>
+        </div>
+        {!importing && (
+          <button
+            type="button"
+            data-testid="open-wildcard-import"
+            disabled={disabled}
+            onClick={() => {
+              setError('');
+              setNotice('');
+              setDeleting(false);
+              setImporting(true);
+            }}
+          >
+            와일드카드 가져오기
+          </button>
+        )}
+      </div>
+      {importing && (
+        <fieldset className="piece-import" disabled={disabled}>
           <WildcardImporter
             pieces={pieces}
             sceneLabel={sceneLabel}
@@ -80,39 +138,75 @@ export default function PromptPiecePanel({
             }}
           />
         </fieldset>
-      ) : (
-        <button
-          type="button"
-          data-testid="open-wildcard-import"
-          disabled={disabled}
-          onClick={() => {
-            setError('');
-            setNotice('');
-            setDeleting(false);
-            setImporting(true);
-          }}
-        >
-          와일드카드 가져오기
-        </button>
       )}
-      {!importing &&
-        pieces.map((p) => (
-          <button
-            type="button"
-            key={p.key}
-            data-piece-insert={p.key}
-            disabled={disabled}
-            onClick={() => onInsert(`<${p.key}>`)}
-          >
-            {p.key} · 프롬프트에 삽입
-          </button>
-        ))}
+      {!importing && (
+        <fieldset className="piece-insertion" disabled={disabled}>
+          <legend>와일드카드 삽입</legend>
+          <div className="piece-controls">
+            <label>
+              삽입 대상
+              <select
+                data-testid="piece-target"
+                value={targetId}
+                onChange={(e) => setTargetId(e.target.value)}
+              >
+                <option value="">씬 전체</option>
+                {targetId && !card && <option disabled value={targetId}>삭제된 캐릭터</option>}
+                {draft.characters.map((c, i) => {
+                  const name = characterLabels[c.id] || c.prompt.trim().slice(0, 32) || '작성 대기';
+                  const reason = !supportsCards ? '모델 미지원' : !c.enabled ? '꺼짐' : '';
+                  return (
+                    <option key={c.id} value={c.id} disabled={!!reason}>
+                      {[`캐릭터 ${i + 1}`, name, reason].filter(Boolean).join(' · ')}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+            <div className="connected-prompt-tabs" role="group" aria-label="삽입할 입력란">
+              {(['prompt', 'negativePrompt'] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  data-testid={key === 'prompt' ? 'piece-prompt' : 'piece-uc'}
+                  aria-pressed={field === key}
+                  onClick={() => setField(key)}
+                >
+                  {key === 'prompt' ? '프롬프트' : 'UC (부정)'}
+                </button>
+              ))}
+            </div>
+          </div>
+          {hint && <p role="status" data-testid="piece-target-hint">{hint}</p>}
+          {!blocked && (
+            <p className="piece-current" role="status">
+              <strong>{destination} 끝부분</strong>
+              {current ? (current.length > 100 ? '…' + current.slice(-100) : current) : '비어 있음'}
+            </p>
+          )}
+          <div className="piece-buttons">
+            {!pieces.length && <p>조각을 저장하거나 가져오면 여기에 표시됩니다.</p>}
+            {pieces.map((p) => (
+              <button
+                type="button"
+                key={p.key}
+                data-piece-insert={p.key}
+                disabled={disabled || !!blocked}
+                onClick={() => insert(p.key)}
+              >
+                {p.key} · {destination}에 삽입
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {!importing && (
         <fieldset disabled={disabled}>
           <legend>조각 편집</legend>
           <label>
             편집할 조각
             <select
+              data-testid="piece-editor-key"
               value={editing}
               onChange={(e) => {
                 const piece = pieces.find((p) => p.key === e.target.value);

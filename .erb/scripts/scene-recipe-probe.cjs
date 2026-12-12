@@ -28,12 +28,12 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await fill('[aria-label="조각 내용"]', 'red coat\n \nblue coat\n');
   assert.match(await evaluate("document.querySelector('.workspace-pieces').textContent"), /빈 줄 2개 제외/);
   await click('[data-testid=save-scene-piece]');
-  await select('.workspace-pieces select', '');
+  await select('[data-testid=piece-editor-key]', '');
   await fill('[aria-label="조각 이름"]', 'art.weather');
   await click('.workspace-pieces input[type=checkbox]');
   await fill('[aria-label="조각 내용"]', '{rain|snow}\n \n');
   await click('[data-testid=save-scene-piece]');
-  await until(() => evaluate("document.querySelector('.workspace-pieces select').value === 'art.weather'"));
+  await until(() => evaluate("document.querySelector('[data-testid=piece-editor-key]').value === 'art.weather'"));
   assert.equal(await evaluate("document.querySelector('.workspace-pieces textarea').value"), '{rain|snow}');
   await click('[data-piece-insert="art.coat"]');
   await click('[data-piece-insert="art.weather"]');
@@ -506,10 +506,10 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click(reopen);
   await until(() => evaluate("document.querySelector('#live-prompt').value.includes('<인물.표정>')"));
   await click('[data-testid=open-wildcards]');
-  await select('.workspace-pieces select', '인물.표정');
+  await select('[data-testid=piece-editor-key]', '인물.표정');
   assert.equal(await evaluate("document.querySelector('.workspace-pieces textarea').value"), 'soft smile\nsurprised, wide eyes');
   await evaluate("Array.from(document.querySelectorAll('.workspace-pieces button')).find(b => b.textContent==='조각 삭제').click()");
-  assert.ok(await evaluate("document.querySelector('.workspace-pieces [aria-label] button:last-child').disabled"));
+  assert.ok(await evaluate("document.querySelector('.workspace-pieces [aria-label=\"조각 삭제 확인\"] button:last-child').disabled"));
   checks.push('pasted and file JSON share preview, duplicate defaults to skip, selected scene reopens with inserted wildcard and deletion guard');
   await click('[data-testid=library-close]');
   const beforeCreation = requests();
