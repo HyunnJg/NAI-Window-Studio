@@ -2,6 +2,14 @@
 
 갱신일: 2026-12-12 (Asia/Seoul)
 
+## Windows 3.1.22
+
+기준은 [#228](https://github.com/HyunnJg/NAI-Window-Studio/pull/228) 병합본 `c1f3295`다. [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/48979828318) 통과 후 병합했다. 이번 배포에서는 루트와 배포 패키지 버전·잠금 파일, Windows 덮어 설치 기준, 워크플로 표시, README와 개발·상태·결정 기록을 갱신한다.
+
+리뷰 보완본에서 시스템 설정 포함 7개 테마 × 390·1120·1720px × 연출 0·40개로 42가지 배치를 검사했다. 빈 후보 안내와 버튼 활성화, 열 수, 가로 넘침과 버튼 노출을 확인했다. Windows 3.1.22 후보의 타입 검사, 프로덕션 빌드, 단위 613건(심볼릭 링크 2건 건너뜀), Electron 합성 묶음 4건이 통과했다. 실계정 요청과 사용자 PC의 실제 설치는 하지 않았다. 기존 [native 고지 파일 미확인](licenses/APP_LICENSE_STATUS.md)은 남아 있다.
+
+정식 3.1.21 공개 설치본·대응 소스·체크섬의 SHA-256을 대조했다. Windows CI에서 해당 버전 위에 덮어 설치한 후보로 프로젝트와 저장 조합, 백업 복원, 50장 검토와 보충 촬영을 확인한다. 설치 검사 해시, 배포 설치본, 동봉 바이너리와 대응 소스를 대조하고 게시 후 공개 다운로드까지 검증한다. [3.1.22 설치본·대응 소스·검증 기록](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.22)
+
 ## 감정과 추가 연출 묶음
 
 [#228 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/228#issuecomment-7652347974) 기준 `c2792d2`. 붙여넣기가 비었거나 와일드카드를 전부 해제하면 연출 선택 방법과 감정만 추가하는 방법을 안내한다. 잘못된 입력은 해당 오류만 표시한다. RecipeCutActions 회귀 검사에서 안내 누락을 재현했고 보완 후 감정만 10개 추가하는 동작까지 확인했다. 관련 단위 6건, 타입 검사, 컴포넌트 ESLint, 프로덕션 빌드와 Electron 묶음 검사 4건이 통과했다. 실계정 호출은 없다.
