@@ -86,6 +86,10 @@ import {
   presetTextKey,
 } from '../generation/presetPresentation';
 import type { PresetUse } from '../generation/presetPresentation';
+import {
+  groupPresets,
+  usePresetShortcuts,
+} from '../generation/presetShortcuts';
 import needsSingleUsageConfirmation from '../generation/workspaceUx';
 import ConnectedReference from './ConnectedReference';
 import {
@@ -330,6 +334,14 @@ export default function ConnectedWorkspace({
   const [maskImages, setMaskImages] = useState<MaskImages>();
   const [imageChoice, setImageChoice] = useState<File>();
   const [presets, setPresets] = useState<PromptPreset[]>([]);
+  const { shortcuts, change: changeShortcut } = usePresetShortcuts(presets);
+  const quickGroups = useMemo(
+    () => ({
+      main: groupPresets(presets, 'main', shortcuts),
+      character: groupPresets(presets, 'character', shortcuts),
+    }),
+    [presets, shortcuts],
+  );
   const recipeUses = useRef<(token: string) => string[]>(null);
   const copyRecipe = useRef<(draft: SceneRecipe) => void>(null);
   const recipeBrowser = useRef<RecipeBrowserControls>(null);
@@ -1199,6 +1211,7 @@ export default function ConnectedWorkspace({
     preset: PresetUse,
   ) => {
     if (locked) return;
+    if (preset.id) changeShortcut(preset.id, 'apply');
     // Keep the edit marker out of the 120-character filename context.
     const name = preset.id
       ? preset.name
@@ -1271,19 +1284,20 @@ export default function ConnectedWorkspace({
     setSinglePlan(undefined);
   };
   const quickPresetSelect = (kind: PresetKind, characterId?: string) => {
-    const entries = presets.filter(
-      (preset) => preset.kind === kind && !preset.deleted,
-    );
-    if (!entries.length) return null;
+    const groups = quickGroups[kind];
+    if (!groups.length) return null;
     const label =
       kind === 'main' ? '메인 프리셋 바로 적용' : '이 캐릭터에 프리셋 바로 적용';
     return (
       <select
         aria-label={label}
+        title="바로 적용하면 프롬프트와 UC를 교체합니다. 덧붙이려면 프리셋 편집에서 적용하세요."
         value=""
         disabled={locked}
         onChange={(event) => {
-          const preset = entries.find((entry) => entry.id === event.target.value);
+          const preset = groups
+            .flatMap((group) => group.entries)
+            .find((entry) => entry.id === event.target.value);
           if (!preset) return;
           const next = applyPromptPreset(state.draft, presetContent(preset), {
             mode: 'replace',
@@ -1302,10 +1316,14 @@ export default function ConnectedWorkspace({
         }}
       >
         <option value="">{label}</option>
-        {entries.map((preset) => (
-          <option key={preset.id} value={preset.id}>
-            {preset.name}
-          </option>
+        {groups.map((group) => (
+          <optgroup key={group.label} label={group.label}>
+            {group.entries.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
     );
@@ -2577,6 +2595,8 @@ export default function ConnectedWorkspace({
               }}
               leaveRef={presetLeave}
               initialId={libraryRequest.initialId}
+              favorites={shortcuts.favorites}
+              onFavorite={(id) => changeShortcut(id, 'star')}
               onLibraryChange={acceptLibrary}
               onApply={applyPresetDraft}
               undo={availableUndo && { name: availableUndo.name, run: undoPresetDraft }}

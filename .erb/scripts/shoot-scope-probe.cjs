@@ -106,6 +106,7 @@ module.exports = async ({
     const sceneIds = project.scenes.map(scene => scene.id);
     const shotSceneIds = new Set(project.images.map(image => image.sceneId));
     assert.ok(sceneIds.some(id => shotSceneIds.has(id)) && sceneIds.some(id => !shotSceneIds.has(id)));
+    await until(() => evaluate("!!document.querySelector('[data-testid=select-all-queue-scenes]:enabled')"));
     await click('[data-testid=select-all-queue-scenes]');
     assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-queue-scene]:checked')].map(input => input.dataset.queueScene)"), sceneIds);
     await fill('#live-repeats', '2');

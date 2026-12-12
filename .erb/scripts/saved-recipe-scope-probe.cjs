@@ -56,7 +56,8 @@ module.exports = async ({ phase, evaluate, click, until, checks, requests }) => 
   await click('[data-testid=prepare-recipe]');
   await until(() => evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length === 2"));
   assert.ok(await evaluate("Array.from(document.querySelectorAll('[data-testid=queue-confirm] li')).every(row => row.textContent.includes('red coat · 분노'))"));
-  await click('[data-testid=queue-confirm] button:last-of-type');
+  await click('[data-testid=queue-confirm] > button:last-of-type');
+  await until(() => evaluate("!document.querySelector('[data-testid=queue-confirm]') && !!document.querySelector('[data-testid=manage-recipe]:enabled')"));
   assert.equal(await evaluate(`localStorage.getItem('${key}')`), stored);
   await select(sidebar + ' select', ' ');
   await select(sidebar + ' select', recipe.name);
@@ -65,6 +66,7 @@ module.exports = async ({ phase, evaluate, click, until, checks, requests }) => 
   await click('[data-testid=recipe-scope] summary');
   await select(cut, '2');
   await click('[data-testid=manage-recipe]');
+  await until(() => evaluate("!!document.querySelector('[data-testid=emotion-cuts] summary')"));
   await click('[data-testid=emotion-cuts] summary');
   await click('[data-testid=emotion-cuts] input[type=checkbox]');
   await click('[data-testid=emotion-cuts] button');

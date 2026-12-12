@@ -196,12 +196,14 @@ function insertionPanel(t, labels = { a: '여행자', b: '여행자' }) {
     })),
   };
   const changes = [];
+  const saves = [];
   let renderer;
   const render = (draft, disabled = false) => act(() => {
     const panel = React.createElement(Panel, {
       sceneLabel: '정원 (씬 2)', draft, pieces, disabled,
       characterLabels: labels,
       onInsert: (patch) => changes.push(patch),
+      onChange: (next) => saves.push(next),
     });
     if (renderer) renderer.update(panel);
     else renderer = create(panel);
@@ -212,7 +214,7 @@ function insertionPanel(t, labels = { a: '여행자', b: '여행자' }) {
   const choose = value => act(() => byId('piece-target').props.onChange({ target: { value } }));
   const button = () => renderer.root.findByProps({ 'data-piece-insert': pieces[0].key });
   return {
-    source, changes, render, choose, button,
+    source, changes, render, choose, button, byId, saves,
     options: () => byId('piece-target').findAllByType('option'),
     tail: () => renderer.root.findByProps({ className: 'piece-current' }).children.at(-1),
     uc: () => act(() => byId('piece-uc').props.onClick()),
@@ -220,6 +222,30 @@ function insertionPanel(t, labels = { a: '여행자', b: '여행자' }) {
     message: () => byId('piece-target-hint').children.join(''),
   };
 }
+
+test('copying an emotion subset keeps canonical order, protects edits and only saves on request', (t) => {
+  const { act } = require('react-test-renderer');
+  const f = insertionPanel(t);
+  f.source.pieces.push(make('기본.감정', 'old', true));
+  f.render(f.source);
+  f.choose('b');
+  f.uc();
+  const select = id => act(() => f.byId('piece-emotions').findByProps({ value: id }).props.onChange({ target: { checked: true } }));
+  const copy = () => f.byId('piece-emotions').findByType('button');
+  select('embarrassed');
+  select('happy');
+  assert.equal(f.byId('piece-emotions').findAllByType('input').length, 11);
+  act(() => copy().props.onClick());
+  assert.equal(f.saves.length, 0);
+  assert.equal(f.changes.length, 0);
+  assert.equal(f.byId('piece-target').props.value, 'b');
+  assert.equal(f.byId('piece-uc').props['aria-pressed'], true);
+  select('sad');
+  assert.equal(copy().props.disabled, true);
+  act(() => f.byId('save-scene-piece').props.onClick());
+  assert.deepEqual(f.saves[0], [...f.source.pieces, make('기본.감정2', 'happy, smile\nembarrassed, flustered, blush', true)]);
+  assert.equal(f.changes.length, 0);
+});
 
 test('insertion handles a trailing tag separator, empty input and intentional line breaks', (t) => {
   const f = insertionPanel(t);

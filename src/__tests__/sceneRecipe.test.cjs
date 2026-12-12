@@ -247,7 +247,7 @@ test('the current scene piece editor inserts existing names and saves wildcard c
   t.after(() => act(() => renderer.unmount()));
   const { root } = renderer;
   assert.match(root.findByType('h3').children.join(''), /현재 씬 · 정원/);
-  assert.equal(root.findAllByType('details').length, 0);
+  assert.deepEqual(root.findAllByType('details').map(el => el.props['data-testid']), ['piece-emotions']);
   assert.equal(root.findAllByProps({ type: 'file' }).length, 0);
   act(() => root.findByProps({ 'data-piece-insert': 'art.weather' }).props.onClick());
   assert.deepEqual(inserted, { prompt: 'sunset, <art.weather>' });

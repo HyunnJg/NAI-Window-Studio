@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import type { MutableRefObject } from 'react';
+import EmotionPicker from './EmotionPicker';
 import { readRecipeShelf, recipesUsingPreset } from '../generation/savedRecipes';
 import type { PresetUse } from '../generation/presetPresentation';
 import type { WorkspaceDraft } from '../preview/workspaceDraft';
@@ -44,6 +45,8 @@ interface Props {
   ) => void;
   undo?: { name: string; run: () => void };
   initialId?: string;
+  favorites?: string[];
+  onFavorite?: (id: string) => void;
   onLibraryChange?: (snapshot: LibrarySnapshot) => void;
   onGuard: (blocked: boolean) => void;
 }
@@ -71,6 +74,8 @@ export default function PromptLibrary({
   undo,
   onGuard,
   initialId,
+  favorites = [],
+  onFavorite,
   onLibraryChange,
 }: Props) {
   const [snapshot, setSnapshot] = useState<LibrarySnapshot>();
@@ -186,10 +191,31 @@ export default function PromptLibrary({
       guard.current(false);
     };
   }, [client, invoke, initialId]);
-  const openEditor = (content: PresetContent, id?: string) => {
+  const beforeEmotion = useRef<PresetApplication>();
+  const openEditor = (
+    content: PresetContent,
+    id?: string,
+    source: 'browse' | 'emotion' | 'saved' = 'browse',
+  ) => {
     const value = presetContent(content);
+    if (source === 'emotion') {
+      beforeEmotion.current ??= options;
+      setOptions({
+        ...options,
+        mode: 'append',
+        prompt: true,
+        negative: false,
+        presets: false,
+      });
+    } else if (source === 'browse' && beforeEmotion.current) {
+      setOptions({
+        ...beforeEmotion.current,
+        characterId: options.characterId,
+      });
+      beforeEmotion.current = undefined;
+    }
     setEditor(value);
-    setBaseline(JSON.stringify(value));
+    setBaseline(source === 'emotion' ? '' : JSON.stringify(value));
     setEditorId(id);
     setFilter(value.kind);
     setPurgeConfirmed(false);
@@ -293,7 +319,7 @@ export default function PromptLibrary({
         const entry = editorId
           ? value.entries.find((p) => p.id === editorId)
           : value.entries.at(-1);
-        if (entry) openEditor(entry, entry.id);
+        if (entry) openEditor(entry, entry.id, 'saved');
         setMessage('');
       },
     );
@@ -394,6 +420,33 @@ export default function PromptLibrary({
             >
               현재 입력으로 새 프리셋
             </button>
+            {!trash && (
+              <EmotionPicker
+                testId="preset-emotions"
+                label={
+                  filter === 'main'
+                    ? '새 메인 프리셋으로 복사'
+                    : '새 캐릭터 프리셋으로 복사'
+                }
+                onCopy={({ name, emotion }) =>
+                  leave(() =>
+                    openEditor(
+                      {
+                        kind: filter,
+                        name,
+                        prompt: emotion,
+                        negativePrompt: '',
+                        ...(filter === 'main'
+                          ? { qualityTags: 'none', ucPreset: 'none' }
+                          : {}),
+                      },
+                      undefined,
+                      'emotion',
+                    ),
+                  )
+                }
+              />
+            )}
             <div className="library-list-tools">
               <label>
                 <input
@@ -431,6 +484,23 @@ export default function PromptLibrary({
                 >
                   {p.name}
                 </button>
+                {!trash && onFavorite && (
+                  <button
+                    type="button"
+                    className="library-star"
+                    aria-label={`${p.name} 즐겨찾기`}
+                    aria-pressed={favorites.includes(p.id)}
+                    title={
+                      favorites.includes(p.id)
+                        ? '즐겨찾기 해제'
+                        : '바로 적용 목록 맨 위에 고정'
+                    }
+                    disabled={blocked}
+                    onClick={() => onFavorite(p.id)}
+                  >
+                    {favorites.includes(p.id) ? '★' : '☆'}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
