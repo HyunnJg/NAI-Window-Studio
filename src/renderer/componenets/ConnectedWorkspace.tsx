@@ -1656,7 +1656,24 @@ export default function ConnectedWorkspace({
                 </button>
               )}
               <section className="connected-scene-prompts" aria-labelledby="scene-input-heading">
-                <h3 id="scene-input-heading">씬 전체</h3>
+                <header>
+                  <h3 id="scene-input-heading">씬 전체</h3>
+                  {state.draft.family === 'v5' && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        data-testid="transparent-background"
+                        checked={!!state.draft.transparentBackground}
+                        onChange={(e) =>
+                          patch({
+                            transparentBackground: e.target.checked || undefined,
+                          })
+                        }
+                      />
+                      투명 배경
+                    </label>
+                  )}
+                </header>
                 <div className="connected-metadata-entry">
                   {quickPresetSelect('main')}
                   <button
@@ -1696,21 +1713,16 @@ export default function ConnectedWorkspace({
                   value={state.draft.prompt}
                   onChange={(e) => patch({ prompt: e.target.value })}
                 />
-                {state.draft.family === 'v5' && promptTab === 'prompt' && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      data-testid="transparent-background"
-                      checked={!!state.draft.transparentBackground}
-                      onChange={(e) =>
-                        patch({
-                          transparentBackground: e.target.checked || undefined,
-                        })
-                      }
-                    />
-                    투명 배경
-                  </label>
-                )}
+                <label className="connected-sr-only" htmlFor="live-negative">
+                  씬 전체 UC (부정 프롬프트)
+                </label>
+                <PromptField model={modelId(state.draft)}
+                  id="live-negative"
+                  rows={11}
+                  hidden={promptTab !== 'negative'}
+                  value={state.draft.negativePrompt}
+                  onChange={(e) => patch({ negativePrompt: e.target.value })}
+                />
                 {state.draft.family === 'v5' &&
                   state.draft.transparentBackground &&
                   (transparentBackgroundTags(state.draft.prompt).suppressed ||
@@ -1729,16 +1741,6 @@ export default function ConnectedWorkspace({
                       있습니다.
                     </small>
                   )}
-                <label className="connected-sr-only" htmlFor="live-negative">
-                  씬 전체 UC (부정 프롬프트)
-                </label>
-                <PromptField model={modelId(state.draft)}
-                  id="live-negative"
-                  rows={11}
-                  hidden={promptTab !== 'negative'}
-                  value={state.draft.negativePrompt}
-                  onChange={(e) => patch({ negativePrompt: e.target.value })}
-                />
               </section>
               <ConnectedCharacters
                 key={`${view.id ?? 'draft'}:${state.selectedSceneId}:${characterEpoch}`}
@@ -2385,6 +2387,7 @@ export default function ConnectedWorkspace({
               selected={availableSceneIds}
               repeats={repeats}
               intervalText={intervalText}
+              intervalValid={intervalValid}
               onIntervalChange={(value) => {
                 setIntervalText(value);
                 setQueuePlan(undefined);
@@ -2397,10 +2400,6 @@ export default function ConnectedWorkspace({
                 !interruption && !runtimeOptions.offline && intervalValid
               }
               running={!!queue?.running}
-              canResume={
-                queue?.projectId === view.id &&
-                !!queue?.items.some((item) => item.status === 'pending')
-              }
               onSelection={(ids) => {
                 setSceneIds(ids);
                 setQueuePlan(undefined);

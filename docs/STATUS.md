@@ -1,6 +1,16 @@
 # 현재 상태
 
-갱신일: 2026-12-11 (Asia/Seoul)
+갱신일: 2026-12-12 (Asia/Seoul)
+
+## 씬 전체와 예약할 씬의 조작 위치
+
+기준은 Windows 3.1.21 병합본 `b8173bc`다. [#218 투명 배경](https://github.com/HyunnJg/NAI-Window-Studio/issues/218)과 [#219 예약 설정](https://github.com/HyunnJg/NAI-Window-Studio/issues/219)을 위해 ConnectedWorkspace, ConnectedQueueControls, 작업실 스타일, Electron 생성 검사와 문서를 다룬다.
+
+V5 투명 배경을 씬 전체 제목 옆에 고정했다. 예약할 씬의 장수·간격과 요약 아래에 검토 버튼을 두고, 미전송 건을 이어갈 때만 계속 버튼을 별도 줄로 표시한다. [macOS 초안](https://github.com/HyunnJg/NAI-Window-Studio/pull/201)은 병합 없이 닫고 [호환성 과제](https://github.com/HyunnJg/NAI-Window-Studio/issues/190)는 계획에서 제외했다.
+
+Windows 타입 검사·프로덕션 빌드와 단위 593건 통과, 심볼릭 링크 관련 2건 건너뜀. Electron에서 좌측 240px·우측 220px, 1440×900의 검토 버튼 전체 노출, UC 전환과 태그 경고, V3·V4.5 미표시, 3씬 × 2장 검토, 중단 후 5건 재검토, 오류 복구, 조합·와일드카드·샘플링을 확인했다. 병렬 실행 중 오프라인 검사에서 창 너비 복원 대기 1회 초과 후 같은 빌드로 단독 2회 통과했다. 실계정 요청과 로컬 설치 검사는 하지 않았다. 기존 [native 고지 파일 미확인](licenses/APP_LICENSE_STATUS.md)은 남는다.
+
+다음은 이 변경의 PR 리뷰와 [#220 프리셋 편집·적용 통합](https://github.com/HyunnJg/NAI-Window-Studio/issues/220)이다.
 
 ## Windows 3.1.21
 
