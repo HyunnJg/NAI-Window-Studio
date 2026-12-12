@@ -23,9 +23,21 @@ module.exports = async ({ contents, evaluate, click, fill, until }) => {
     await fill(`[data-character-negative="${id}"]`, id === ids[1] ? 'hat, ' : 'hat');
   }
   await click('[data-testid=open-wildcards]');
+  await click('[data-testid=piece-emotions] summary');
+  await click('[data-testid=piece-emotions] input[value=sad]');
+  await click('[data-testid=piece-emotions] button');
+  await click('[data-testid=piece-emotions] input[value=happy]');
+  assert.equal(await evaluate("document.querySelector('[data-testid=piece-emotions] button').disabled"), true);
+  await click('[data-testid=piece-reset]');
+  assert.equal(await evaluate("document.querySelector('[data-testid=piece-emotions] button').disabled"), false);
+  await click('[data-testid=piece-emotions] input[value=sad]');
+  await capture('emotions');
+  await click('[data-testid=piece-emotions] button');
+  assert.equal(await evaluate("document.querySelector('[data-testid=piece-multi]').checked"), true);
+  assert.equal(await evaluate(`document.querySelector('[aria-label="조각 내용"]').value`), 'happy, smile\nsad, tears');
+  assert.equal(await evaluate("document.querySelectorAll('[data-piece-insert]').length"), 0);
+  await click('[data-testid=piece-emotions] summary');
   await fill('[aria-label="조각 이름"]', '인물.표정');
-  await fill('[aria-label="조각 내용"]', 'smile\ntears');
-  await click('.workspace-pieces input[type=checkbox]');
   await click('[data-testid=save-scene-piece]');
   const insert = '[data-piece-insert="인물.표정"]';
   const label = () => evaluate(`document.querySelector('${insert}').textContent`);
@@ -66,8 +78,8 @@ module.exports = async ({ contents, evaluate, click, fill, until }) => {
   await click('[data-testid=prepare-wildcard-shots]');
   await until(() => evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length === 2"));
   const rows = await evaluate("Array.from(document.querySelectorAll('[data-testid=queue-confirm] li'), el => el.textContent)");
-  assert.match(rows[0], /후보 1 · smile · 시드 7/);
-  assert.match(rows[1], /후보 2 · tears · 시드 7/);
+  assert.match(rows[0], /후보 1 · happy, smile · 시드 7/);
+  assert.match(rows[1], /후보 2 · sad, tears · 시드 7/);
   await click('[data-testid=queue-confirm] > button:last-of-type');
   await until(() => evaluate("!document.querySelector('[data-testid=queue-confirm]')"));
 };

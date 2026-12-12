@@ -16,6 +16,31 @@ const {
   createConnectedWorkspaceState,
 } = require('../renderer/generation/connectedDraft');
 const { bindBasicGeneration } = require('../main/nai/workspaceBinding');
+test('quick presets keep only IDs, group favorites before five distinct recent applications and ignore unavailable entries', () => {
+  const { changeShortcuts, groupPresets, readShortcuts } = require('../renderer/generation/presetShortcuts');
+  const entries = Array.from({ length: 9 }, (_, i) => ({
+    name: 'private name', prompt: 'private prompt', id: '11111111-1111-1111-1111-11111111111' + i,
+    deleted: i === 7, kind: i === 8 ? 'character' : 'main',
+  }));
+  const ids = entries.map(p => p.id);
+  const empty = { favorites: [], recent: [] };
+  assert.deepEqual(readShortcuts('bad'), empty);
+  assert.deepEqual(readShortcuts('{"favorites": ["text"], "recent": {}}'), empty);
+  let state = empty;
+  for (const i of [0, 1, 2, 3, 4, 5, 2]) state = changeShortcuts(state, ids[i], 'apply', entries);
+  assert.deepEqual(state.recent, [2, 5, 4, 3, 1].map(i => ids[i]));
+  for (const i of [0, 0, 2, 6, 7, 8]) state = changeShortcuts(state, ids[i], 'star', entries);
+  assert.ok(!state.favorites.includes(ids[0]));
+  const serialized = JSON.stringify(state);
+  assert.doesNotMatch(serialized, /private/);
+  const restored = readShortcuts(serialized);
+  assert.deepEqual(restored, state);
+  const groups = groupPresets(entries, 'main', restored);
+  assert.deepEqual(groups.map(g => g.entries.map(p => ids.indexOf(p.id))), [[2, 6], [5, 4, 3, 1], [0]]);
+  assert.deepEqual(groupPresets(entries, 'character', restored).flatMap(g => g.entries), [entries[8]]);
+  assert.deepEqual(entries.map(p => p.id), ids);
+});
+
 const main = (name = '가상의 메인') => ({
   kind: 'main',
   name,

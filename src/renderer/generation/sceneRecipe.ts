@@ -31,8 +31,6 @@ export const blankRecipe = (): SceneRecipe => ({
   situations: [{ name: '', setting: '', emotion: '' }],
 });
 
-export { emotionCuts } from '../../workspaceEmotionCuts';
-
 export function recipeHasPlaceholder(rows: SceneRecipe['situations']) {
   const [row] = rows;
   return (

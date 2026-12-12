@@ -1,5 +1,6 @@
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import WildcardImporter from './WildcardImporter';
+import EmotionPicker from './EmotionPicker';
 import { scenePieceUses } from '../../wildcardImport';
 import { characterLimit } from '../../workspaceCatalog';
 import type { WorkspaceDraft } from '../preview/workspaceDraft';
@@ -46,6 +47,13 @@ export default function PromptPiecePanel({
   const empty = { key: '', text: '', multi: false };
   const [editor, setEditor] = useState<PromptPiece>(empty);
   const [editing, setEditing] = useState('');
+  const [emotions, setEmotions] = useState<string[]>([]);
+  const original = editing ? pieces.find((p) => p.key === editing) : empty;
+  const changed =
+    !original ||
+    original.key !== editor.key ||
+    original.text !== editor.text ||
+    original.multi !== editor.multi;
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState('');
@@ -87,6 +95,13 @@ export default function PromptPiecePanel({
   const uses = deleting ? scenePieceUses(editing, draft) : [];
   const recipes = deleting ? recipeUses(`<${editing}>`) : [];
   const lines = editor.multi ? multiPieceLines(editor.text) : undefined;
+  const openPiece = (piece: PromptPiece = empty) => {
+    setEditing(piece.key);
+    setEditor(piece);
+    setDeleting(false);
+    setNotice('');
+    setError('');
+  };
   const savePiece = () => {
     if (lines && !lines.candidates.length) return;
     const piece = lines
@@ -215,19 +230,46 @@ export default function PromptPiecePanel({
       {!importing && (
         <fieldset disabled={disabled}>
           <legend>조각 편집</legend>
+          <EmotionPicker
+            testId="piece-emotions"
+            label="새 와일드카드로 복사 · 한 줄에 한 후보"
+            selected={emotions}
+            onSelect={setEmotions}
+            action="복사"
+            blockedReason={
+              changed
+                ? '편집 중인 조각을 먼저 저장하거나 변경을 되돌려 주세요.'
+                : undefined
+            }
+            onAdd={(cuts) => {
+              const base = '기본.감정';
+              const names = new Set(pieces.map((piece) => piece.key));
+              let key = base;
+              for (let n = 2; names.has(key); n += 1) {
+                key = `${base}${n}`;
+              }
+              setEditing('');
+              setDeleting(false);
+              setEditor({
+                key,
+                multi: true,
+                text: cuts.map((cut) => cut.emotion).join('\n'),
+              });
+              setEmotions([]);
+              setNotice(
+                '감정을 복사했습니다. 내용을 확인한 뒤 이 씬에 저장하세요.',
+              );
+              setError('');
+            }}
+          />
           <label>
             편집할 조각
             <select
               data-testid="piece-editor-key"
               value={editing}
-              onChange={(e) => {
-                const piece = pieces.find((p) => p.key === e.target.value);
-                setEditing(piece?.key ?? '');
-                setDeleting(false);
-                setNotice('');
-                setEditor(piece ?? empty);
-                setError('');
-              }}
+              onChange={(e) =>
+                openPiece(pieces.find((p) => p.key === e.target.value))
+              }
             >
               <option value="">새 조각</option>
               {pieces.map((p) => (
@@ -258,6 +300,7 @@ export default function PromptPiecePanel({
           <label>
             <input
               type="checkbox"
+              data-testid="piece-multi"
               checked={editor.multi}
               onChange={(e) =>
                 setEditor({ ...editor, multi: e.target.checked })
@@ -269,14 +312,25 @@ export default function PromptPiecePanel({
           {lines && lines.ignored > 0 && (
             <small>빈 줄 {lines.ignored}개 제외</small>
           )}
-          <button
-            data-testid="save-scene-piece"
-            type="button"
-            disabled={!editor.key.trim() || !editor.text.trim()}
-            onClick={savePiece}
-          >
-            이 씬에 저장
-          </button>
+          <div className="piece-edit-actions">
+            <button
+              data-testid="save-scene-piece"
+              type="button"
+              disabled={!editor.key.trim() || !editor.text.trim()}
+              onClick={savePiece}
+            >
+              이 씬에 저장
+            </button>
+            {changed && (
+              <button
+                data-testid="piece-reset"
+                type="button"
+                onClick={() => openPiece(original)}
+              >
+                편집 되돌리기
+              </button>
+            )}
+          </div>
           {editing && (
             <button type="button" onClick={() => setDeleting(true)}>
               조각 삭제

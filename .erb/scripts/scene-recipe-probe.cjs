@@ -24,13 +24,13 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click('[data-testid=open-wildcards]');
   assert.equal(await evaluate("!!document.querySelector('.workspace-pieces input[type=file]')"), false);
   await fill('[aria-label="조각 이름"]', 'art.coat');
-  await click('.workspace-pieces input[type=checkbox]');
+  await click('[data-testid=piece-multi]');
   await fill('[aria-label="조각 내용"]', 'red coat\n \nblue coat\n');
   assert.match(await evaluate("document.querySelector('.workspace-pieces').textContent"), /빈 줄 2개 제외/);
   await click('[data-testid=save-scene-piece]');
   await select('[data-testid=piece-editor-key]', '');
   await fill('[aria-label="조각 이름"]', 'art.weather');
-  await click('.workspace-pieces input[type=checkbox]');
+  await click('[data-testid=piece-multi]');
   await fill('[aria-label="조각 내용"]', '{rain|snow}\n \n');
   await click('[data-testid=save-scene-piece]');
   await until(() => evaluate("document.querySelector('[data-testid=piece-editor-key]').value === 'art.weather'"));

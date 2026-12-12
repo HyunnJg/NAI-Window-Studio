@@ -390,9 +390,10 @@ app.on('web-contents-created', (_event, contents) => {
       throw Error('Generation UI wait: ' + String(test));
     };
     const click = async (selector) => {
-      await evaluate(
-        `document.querySelector(${JSON.stringify(selector)}).click()`,
+      const found = await evaluate(
+        `(() => { const el = document.querySelector(${JSON.stringify(selector)}); el?.click(); return !!el; })()`,
       );
+      assert.ok(found, `Missing click target: ${selector}`);
       await pause();
       if (selector === '[data-testid=project-list]')
         await until(() => evaluate("!!document.querySelector('[data-testid=project-dialog][open] [data-testid=project-dialog-close]:enabled')"));
@@ -1864,7 +1865,15 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(requests, 0, 'offline library never sends a generation request');
       } else if (phase === 'reopen') {
         const library = await evaluate('window.electron.promptLibrary.read()');
-        if (process.env.SDSTUDIO_LIBRARY_REOPEN === '1') { assert.equal(library.ok, true); assert.equal(library.value.entries.length, 3); checks.push('new PID reopens the persisted prompt library without a generation request'); }
+        if (process.env.SDSTUDIO_LIBRARY_REOPEN === '1') {
+          assert.equal(library.ok, true);
+          assert.equal(library.value.entries.length, 3);
+          await until(() => evaluate("!!document.querySelector('select[aria-label=\"메인 프리셋 바로 적용\"] optgroup')"));
+          assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('select[aria-label="메인 프리셋 바로 적용"] optgroup'),
+            group => [group.label, ...Array.from(group.children, option => option.textContent)])`),
+          [['즐겨찾기', 'Synthetic library main'], ['최근 적용', 'Synthetic garden background']]);
+          checks.push('new PID reopens three saved presets with favorites and recent applications, without a generation request');
+        }
         const list = await evaluate('window.electron.projects.list()');
         assert.equal(list.ok, true);
         const img2img = process.env.SDSTUDIO_IMG2IMG_SMOKE === '1';

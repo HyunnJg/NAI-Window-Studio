@@ -68,6 +68,68 @@ async function fixture(t, overrides = {}, props = {}) {
     },
   };
 }
+test('a built-in emotion becomes a new unsaved preset and appends only to the chosen card', async (t) => {
+  const base = createConnectedWorkspaceState().draft;
+  const draft = {
+    ...base, prompt: 'garden', negativePrompt: 'fog',
+    characters: ['a', 'b'].map(id => ({
+      id, enabled: true, prompt: 'coat', negativePrompt: 'hat', cell: { row: 2, column: 2 },
+    })),
+  };
+  const f = await fixture(t, {}, { draft, kind: 'character', characterId: 'b' });
+  const byId = id => f.renderer.root.findByProps({ 'data-testid': id });
+  const copy = () => act(() => f.renderer.root.findByProps({ 'data-copy-emotion': 'sad' }).props.onClick());
+  act(() => byId('library-name').props.onChange({ target: { value: 'unfinished' } }));
+  copy();
+  act(() => byId('library-keep-editing').props.onClick());
+  assert.equal(byId('library-name').props.value, 'unfinished');
+  copy();
+  act(() => byId('library-discard-edit').props.onClick());
+  assert.equal(byId('library-name').props.value, '슬픔');
+  assert.equal(byId('library-prompt').props.value, 'sad, tears');
+  assert.equal(byId('library-negative').props.value, '');
+  assert.equal(byId('library-character-target').props.value, 'b');
+  assert.equal(byId('library-save').props.disabled, false);
+  assert.equal(f.saves, 0);
+  assert.equal(f.applied.length, 0);
+  act(() => byId('library-apply').props.onClick());
+  const [result] = f.applied;
+  assert.equal(result.prompt, 'garden');
+  assert.deepEqual(result.characters[0], draft.characters[0]);
+  assert.equal(result.characters[1].prompt, 'coat\nsad, tears');
+  assert.equal(result.characters[1].negativePrompt, 'hat');
+  assert.equal(f.saves, 0);
+});
+
+test('a main emotion copy has no source id and never updates a saved preset or auto tags', async (t) => {
+  const draft = { ...createConnectedWorkspaceState().draft, prompt: 'lake', negativePrompt: 'rain', qualityTags: 'standard', ucPreset: 'light' };
+  const entry = { id: '11111111-1111-1111-1111-111111111111', kind: 'main', name: '기쁨',
+    prompt: 'own', negativePrompt: 'own uc', qualityTags: 'light', ucPreset: 'heavy', deleted: false };
+  const saved = [];
+  const f = await fixture(t, {
+    read: async () => ({ ok: true, value: { revision: '1'.repeat(64), entries: [entry] } }),
+    save: async (_rev, data, id) => {
+      saved.push({ data, id });
+      return { ok: true, value: { revision: '2'.repeat(64), entries: [entry, { ...data, id: '22222222-2222-2222-2222-222222222222', deleted: false }] } };
+    },
+  }, { draft, initialId: entry.id });
+  const byId = id => f.renderer.root.findByProps({ 'data-testid': id });
+  const copy = () => act(() => f.renderer.root.findByProps({ 'data-copy-emotion': 'happy' }).props.onClick());
+  assert.equal(byId('library-prompt').props.value, 'own');
+  copy();
+  act(() => byId('library-apply').props.onClick());
+  assert.deepEqual(f.applied[0], { ...draft, prompt: 'lake\nhappy, smile' });
+  act(() => byId('library-prompt').props.onChange({ target: { value: 'custom' } }));
+  await act(async () => { byId('library-save').props.onClick(); await tick(); });
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].id, undefined);
+  assert.equal(saved[0].data.prompt, 'custom');
+  assert.equal(entry.prompt, 'own');
+  copy();
+  assert.equal(byId('library-prompt').props.value, 'happy, smile');
+  assert.equal(saved.length, 1);
+});
+
 test('saving a library preset never applies it or generates; application remains an explicit separate action', async (t) => {
   const f = await fixture(t);
   act(() =>

@@ -18,7 +18,16 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   assert.ok(await evaluate(`['library-name','library-prompt','library-negative','library-mode','library-save','library-apply']
     .every(id => document.querySelector('[data-testid=' + id + ']')?.checkVisibility())`));
   assert.equal(await evaluate("document.querySelector('.library-options').open"), false);
+  await click('[data-testid=preset-emotions] summary');
+  await click('[data-copy-emotion=happy]');
+  assert.equal(await evaluate("document.querySelector('[data-testid=library-prompt]').value"), 'happy, smile');
+  assert.equal(await evaluate("document.querySelector('[data-testid=library-mode]').value"), 'append');
+  assert.equal((await evaluate('window.electron.promptLibrary.read()')).value.entries.length, initialEntries);
+  await capture('emotions');
+  await click('[data-testid=preset-emotions] summary');
   await click('[data-testid=library-new]');
+  await click('[data-testid=library-discard-edit]');
+  assert.equal(await evaluate("document.querySelector('[data-testid=library-mode]').value"), 'replace');
   await fill('[data-testid=library-name]', 'Synthetic library main');
   await fill('[data-testid=library-prompt]', 'synthetic reusable garden');
   await fill('[data-testid=library-negative]', 'synthetic blur');
@@ -34,6 +43,18 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   assert.ok((await evaluate("document.querySelector('[data-testid=prompt-library] .library-list').textContent")).includes('Synthetic library main'));
   assert.equal(await evaluate("!!document.querySelector('.connected-input .preset-chip')"),false);
   await capture('main');
+  // Offline replay can add another preset with the same name.
+  const mainId = await evaluate(`document.querySelector('[data-library-entry][aria-pressed=true]').dataset.libraryEntry`);
+  const star = `[data-library-entry="${mainId}"] + .library-star`;
+  const mainGroup = () => evaluate(`document.querySelector('select[aria-label="메인 프리셋 바로 적용"] option[value="${mainId}"]').parentElement.label`);
+  await click(star);
+  assert.equal(await mainGroup(), '즐겨찾기');
+  assert.ok(await evaluate(`(() => {
+    const current = document.querySelector('[data-library-entry="${mainId}"]');
+    const favorite = document.querySelector('${star}');
+    return getComputedStyle(current).boxShadow.includes('inset')
+      && !getComputedStyle(favorite).boxShadow.includes('inset');
+  })()`));
   const applyPoint = await evaluate(`(() => {
     const r = document.querySelector('[data-testid=library-apply]').getBoundingClientRect();
     return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
@@ -101,14 +122,16 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   await until(() => evaluate("!document.querySelector('[data-testid=prompt-library]')"));
   checks.push('native close and cancelled tab changes preserve the dirty editor; confirmed tab changes and dialog close discard without saving');
   const savedBeforeQuickApply = (await evaluate('window.electron.promptLibrary.read()')).value;
-  const savedMain = savedBeforeQuickApply.entries.find(p => p.name === 'Synthetic library main');
   const promptBeforeQuickApply = await evaluate("document.querySelector('#live-prompt').value");
-  await select('select[aria-label="메인 프리셋 바로 적용"]', savedMain.id);
+  assert.equal(await mainGroup(), '즐겨찾기');
+  await select('select[aria-label="메인 프리셋 바로 적용"]', mainId);
   await until(() => evaluate("document.querySelector('#live-prompt').value === 'synthetic reusable garden'"));
   assert.deepEqual((await evaluate('window.electron.promptLibrary.read()')).value, savedBeforeQuickApply);
   await click('[data-testid=undo-scene-preset]');
   assert.equal(await evaluate("document.querySelector('#live-prompt').value"), promptBeforeQuickApply);
   await click('[data-testid=open-prompt-library]'); await click('[data-testid=manage-tab-presets]'); await waitReady();
+  await click(star);
+  assert.equal(await mainGroup(), '최근 적용');
   await click('[data-testid=library-kind-character]');
   await click('[data-testid=library-new]');
   await fill('[data-testid=library-name]', 'Synthetic library character');
@@ -160,6 +183,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   assert.equal(await evaluate("!!document.querySelector('[data-testid=applied-main-preset]')"),false);
   await click('[data-testid=open-prompt-library]'); await click('[data-testid=manage-tab-presets]'); await waitReady();
   assert.equal((await evaluate('window.electron.promptLibrary.read()')).value.entries.length, initialEntries + 3);
+  await click(star);
   await close();
   assert.deepEqual((await evaluate('window.electron.projects.list()')).value.map(p => [p.id, p.revision]), beforeProjects);
   checks.push('390px manager fits; project switching retains saved presets and never writes project snapshots');

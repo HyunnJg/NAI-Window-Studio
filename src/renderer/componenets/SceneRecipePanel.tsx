@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { PROJECT_LIMITS } from '../../workspaceProject';
+import EmotionPicker from './EmotionPicker';
 import RecipeAssistant from './RecipeAssistant';
 import RecipeScopePicker from './RecipeScopePicker';
 import RecipeSourceSummary from './RecipeSourceSummary';
@@ -18,7 +19,6 @@ import { changeRecipeShelf, readRecipeShelf, readRecipes, writeRecipes } from '.
 import {
   blankRecipe,
   appendSuggestedCuts,
-  emotionCuts,
   recipeHasPlaceholder,
   buildRecipeScenes,
   matchRecipeScenes,
@@ -436,73 +436,38 @@ export default function SceneRecipePanel({
               </select>
             </label>
           ))}
-        <details data-testid="emotion-cuts">
-          <summary>기본 감정 10종</summary>
-          <fieldset>
-            <legend>
-              {useActor
-                ? '캐릭터 카드에 추가할 감정'
-                : '메인 프롬프트에 추가할 감정'}
-            </legend>
-            <label>
-              <input
-                type="checkbox"
-                checked={emotions.length === emotionCuts.length}
-                onChange={(e) =>
-                  setEmotions(
-                    e.target.checked ? emotionCuts.map((cut) => cut.name) : [],
-                  )
-                }
-              />
-              전체 선택
-            </label>
-            {emotionCuts.map(({ name, emotion }) => (
-              <label key={name}>
-                <input
-                  type="checkbox"
-                  checked={emotions.includes(name)}
-                  onChange={(e) =>
-                    setEmotions(
-                      e.target.checked
-                        ? [...emotions, name]
-                        : emotions.filter((item) => item !== name),
-                    )
-                  }
-                />
-                {name} · {emotion}
-              </label>
-            ))}
-            <button
-              type="button"
-              disabled={!emotions.length}
-              onClick={() => {
-                try {
-                  const cuts = emotionCuts
-                    .filter((cut) => emotions.includes(cut.name))
-                    .map(({ name, emotion }) =>
-                      useActor
-                        ? { name, emotion, setting: '' }
-                        : { name, emotion: '', setting: emotion },
-                    );
-                  const next = appendSuggestedCuts(recipe, cuts, useActor);
-                  setApplied({
-                    before: recipe,
-                    after: next,
-                    beforeRepeats: repeatsText,
-                    afterRepeats: repeatsText,
-                  });
-                  setRecipe(next);
-                  setEmotions([]);
-                  setError('');
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-            >
-              선택한 감정 {emotions.length}개 추가
-            </button>
-          </fieldset>
-        </details>
+        <EmotionPicker
+          testId="emotion-cuts"
+          label={
+            useActor
+              ? '캐릭터 카드에 추가할 감정'
+              : '메인 프롬프트에 추가할 감정'
+          }
+          selected={emotions}
+          onSelect={setEmotions}
+          action="추가"
+          onAdd={(selected) => {
+            try {
+              const cuts = selected.map(({ name, emotion }) =>
+                useActor
+                  ? { name, emotion, setting: '' }
+                  : { name, emotion: '', setting: emotion },
+              );
+              const next = appendSuggestedCuts(recipe, cuts, useActor);
+              setApplied({
+                before: recipe,
+                after: next,
+                beforeRepeats: repeatsText,
+                afterRepeats: repeatsText,
+              });
+              setRecipe(next);
+              setEmotions([]);
+              setError('');
+            } catch (e) {
+              setError((e as Error).message);
+            }
+          }}
+        />
         {hasCuts &&
           !recipe.characterIds.length &&
           (actors.length > 1 || !!recipe.cutActorId) && (
