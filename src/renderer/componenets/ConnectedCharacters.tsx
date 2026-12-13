@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import type { ReactNode } from 'react';
 /* eslint react/require-default-props: off, jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useState } from 'react';
@@ -49,7 +50,7 @@ function CharacterPromptFields({
       <PromptField
         model={model}
         id={promptId}
-        aria-label={`${scope} 프롬프트`}
+        aria-label={tx('{0} 프롬프트', scope)}
         rows={3}
         value={character.prompt}
         hidden={tab !== 'prompt'}
@@ -59,7 +60,7 @@ function CharacterPromptFields({
       <PromptField
         model={model}
         id={negativeId}
-        aria-label={`${scope} UC (부정 프롬프트)`}
+        aria-label={tx('{0} UC (부정 프롬프트)', scope)}
         rows={3}
         value={character.negativePrompt}
         hidden={tab !== 'negative'}
@@ -98,43 +99,28 @@ export default function ConnectedCharacters({
   return (
     <section
       className="connected-characters"
-      aria-label="캐릭터 프롬프트"
+      aria-label={tx('캐릭터 프롬프트')}
       data-testid="live-characters"
     >
-      <h3>
-        캐릭터 프롬프트{' '}
-        <small className={active > limit ? 'connected-character-overflow' : ''}>
-          생성 {active}/{limit}
-          {waiting > 0 && ` · 작성 대기 ${waiting}`}
+      <h3>{tx('캐릭터 프롬프트')}{' '}
+        <small className={active > limit ? 'connected-character-overflow' : ''}>{tx('생성 {0}/{1}', active, limit)}{waiting > 0 && tx(' · 작성 대기 {0}', waiting)}
         </small>
       </h3>
       {onPreset && (
-        <button type="button" onClick={() => onPreset()}>
-          캐릭터 프리셋 {presetCount}
-        </button>
+        <button type="button" onClick={() => onPreset()}>{tx('캐릭터 프리셋 {0}', presetCount)}</button>
       )}
       {active > limit && (
         <p
           role="alert"
           className="connected-character-overflow"
           data-testid="character-limit-warning"
-        >
-          생성 대상이 {limit}명을 넘었습니다. 일부 캐릭터를 꺼 주세요. 입력은
-          보관됩니다.
-        </p>
+        >{tx('생성 대상이 {0}명을 넘었습니다. 일부 캐릭터를 꺼 주세요. 입력은 보관됩니다.', limit)}</p>
       )}
-      <p>
-        씬 전체에는 인원수·배경·화풍을, 각 캐릭터 카드에는 그 인물의 특징을
-        적으세요. 배치는 위에서 아래로 적힌 순서를 참고합니다. 빈 카드는
-        보관하고 생성에는 사용하지 않습니다.
-      </p>
+      <p>{tx('씬 전체에는 인원수·배경·화풍을, 각 캐릭터 카드에는 그 인물의 특징을 적으세요. 배치는 위에서 아래로 적힌 순서를 참고합니다. 빈 카드는 보관하고 생성에는 사용하지 않습니다.')}</p>
 
       {!supported && (
         <div role="status">
-          <p>
-            현재 모델은 캐릭터 입력을 사용할 수 없습니다. 모델을 바꾸거나 조건을
-            꺼 주세요. 입력은 보존됩니다.
-          </p>
+          <p>{tx('현재 모델은 캐릭터 입력을 사용할 수 없습니다. 모델을 바꾸거나 조건을 꺼 주세요. 입력은 보존됩니다.')}</p>
           {characters.some((c) => c.enabled) && (
             <button
               type="button"
@@ -144,30 +130,23 @@ export default function ConnectedCharacters({
                   characters: characters.map((c) => ({ ...c, enabled: false })),
                 })
               }
-            >
-              캐릭터 조건 끄기
-            </button>
+            >{tx('캐릭터 조건 끄기')}</button>
           )}
         </div>
       )}
       {supported && active > 0 && draft.placement === 'manual' && (
         <div role="status">
-          <p>
-            수동 위치 초안이 남아 있습니다. 이번 생성은 자동 배치로
-            전환해주세요.
-          </p>
+          <p>{tx('수동 위치 초안이 남아 있습니다. 이번 생성은 자동 배치로 전환해주세요.')}</p>
           <button
             type="button"
             onClick={() => onChange({ placement: 'auto' })}
             data-testid="live-auto-placement"
-          >
-            자동 배치로 전환
-          </button>
+          >{tx('자동 배치로 전환')}</button>
         </div>
       )}
       <fieldset disabled={!supported}>
         {characters.map((c, index) => {
-          const scope = [`캐릭터 ${index + 1}`, presetLabels[c.id]]
+          const scope = [tx('캐릭터 {0}', index + 1), presetLabels[c.id]]
             .filter(Boolean)
             .join(' · ');
           return (
@@ -195,7 +174,7 @@ export default function ConnectedCharacters({
                 <div className="connected-character-actions">
                   <button
                     type="button"
-                    aria-label={`캐릭터 ${index + 1} 위로`}
+                    aria-label={tx('캐릭터 {0} 위로', index + 1)}
                     disabled={index === 0}
                     data-character-up={c.id}
                     onClick={() =>
@@ -212,7 +191,7 @@ export default function ConnectedCharacters({
                   </button>
                   <button
                     type="button"
-                    aria-label={`캐릭터 ${index + 1} 아래로`}
+                    aria-label={tx('캐릭터 {0} 아래로', index + 1)}
                     disabled={index === characters.length - 1}
                     data-character-down={c.id}
                     onClick={() =>
@@ -225,7 +204,7 @@ export default function ConnectedCharacters({
                   </button>
                   <button
                     type="button"
-                    aria-label={`캐릭터 ${index + 1} 삭제`}
+                    aria-label={tx('캐릭터 {0} 삭제', index + 1)}
                     data-character-delete={c.id}
                     onClick={() => {
                       setRemoved({ character: structuredClone(c), index });
@@ -235,9 +214,7 @@ export default function ConnectedCharacters({
                         ),
                       });
                     }}
-                  >
-                    삭제
-                  </button>
+                  >{tx('삭제')}</button>
                 </div>
               </header>
               {quickPreset?.(c.id)}
@@ -247,7 +224,7 @@ export default function ConnectedCharacters({
                   data-character-preset={c.id}
                   onClick={() => onPreset(c.id)}
                 >
-                  {presetLabels[c.id] ? '프리셋 변경' : '프리셋 선택'}
+                  {presetLabels[c.id] ? tx('프리셋 변경') : tx('프리셋 선택')}
                 </button>
               )}
               <CharacterPromptFields
@@ -260,16 +237,12 @@ export default function ConnectedCharacters({
                 <span
                   className="connected-character-muted"
                   data-character-waiting={c.id}
-                >
-                  작성 대기 · 캐릭터 프롬프트를 입력하면 생성에 포함합니다.
-                  {c.negativePrompt.trim() &&
-                    ' 부정 입력도 보관만 하고 아직 전송하지 않습니다.'}
+                >{tx('작성 대기 · 캐릭터 프롬프트를 입력하면 생성에 포함합니다.')}{c.negativePrompt.trim() &&
+                    tx(' 부정 입력도 보관만 하고 아직 전송하지 않습니다.')}
                 </span>
               )}
               {!c.enabled && (
-                <span className="connected-character-muted">
-                  비활성 · 입력은 보관하고 생성에는 사용하지 않습니다.
-                </span>
+                <span className="connected-character-muted">{tx('비활성 · 입력은 보관하고 생성에는 사용하지 않습니다.')}</span>
               )}
             </article>
           );
@@ -294,9 +267,7 @@ export default function ConnectedCharacters({
               ],
             })
           }
-        >
-          + 캐릭터 추가
-        </button>
+        >{tx('+ 캐릭터 추가')}</button>
         {removed && (
           <button
             type="button"
@@ -312,9 +283,7 @@ export default function ConnectedCharacters({
               onChange({ characters: next });
               setRemoved(undefined);
             }}
-          >
-            마지막 캐릭터 삭제 취소
-          </button>
+          >{tx('마지막 캐릭터 삭제 취소')}</button>
         )}
       </fieldset>
     </section>

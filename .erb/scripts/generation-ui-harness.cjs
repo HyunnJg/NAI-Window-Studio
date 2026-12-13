@@ -46,8 +46,13 @@ const verifySettings = ['theme', 'theme-reopen'].includes(phase)
 if (phase === 'theme') {
   const handle = ipcMain.handle.bind(ipcMain);
   let rejectOnce = true;
+  let rejectLanguage = true;
   ipcMain.handle = (channel, listener) => channel !== 'set-config' ? handle(channel, listener) :
     handle(channel, (event, config) => {
+      if (rejectLanguage && config.workspaceLanguage === 'en') {
+        rejectLanguage = false;
+        throw Error('synthetic language save failure');
+      }
       if (rejectOnce && config.workspaceTheme === 'neutral') {
         rejectOnce = false;
         throw Error('synthetic config write failure');
@@ -390,6 +395,8 @@ app.on('web-contents-created', (_event, contents) => {
     finish(1, 'Unexpected renderer exit'),
   );
   contents.once('did-finish-load', async () => {
+    // Keep theme/media changes and paint frames active in the isolated test window.
+    if (phase.startsWith('theme')) contents.setBackgroundThrottling(false);
     const evaluate = (code) => contents.executeJavaScript(code);
     const pause = () => new Promise((r) => setTimeout(r, 30));
     const until = async (test) => {
@@ -408,9 +415,12 @@ app.on('web-contents-created', (_event, contents) => {
       if (selector === '[data-testid=project-list]')
         await until(() => evaluate("!!document.querySelector('[data-testid=project-dialog][open] [data-testid=project-dialog-close]:enabled')"));
     };
+    const languages = require('./language-probe.cjs')({contents, evaluate, click, until});
     const openThemes = async () => {
       await click('[data-testid=open-api-settings]');
+      await until(() => evaluate("!!document.querySelector('[data-testid=toggle-workspace-theme]:enabled')"));
       await click('[data-testid=toggle-workspace-theme]');
+      await until(() => evaluate("!!document.querySelector('[data-theme-option]:enabled')"));
     };
     const chooseTheme = async theme => {
       await openThemes();
@@ -716,6 +726,12 @@ app.on('web-contents-created', (_event, contents) => {
           setBusy: value => { simulateBusy = value; }});
       } else if (phase === 'theme' || phase === 'theme-reopen') {
         const light = () => evaluate("document.querySelector('.connected-workspace').classList.contains('pw-light')");
+        if (phase === 'theme-reopen') {
+          assert.equal(await evaluate('document.documentElement.lang'), 'ja');
+          assert.equal(await evaluate("document.querySelector('[data-testid=open-api-settings]').textContent"), '設定');
+          await languages.change('ko');
+          checks.push('Japanese survives restart and switches back without resetting theme');
+        }
         await verifySettings({ phase, evaluate, click, until, contents, checks });
         const saved = await evaluate("window.electron.ipcRenderer.invoke('get-config')");
         if (phase === 'theme') {
@@ -735,6 +751,8 @@ app.on('web-contents-created', (_event, contents) => {
           await until(() => evaluate("!!document.querySelector('[data-workspace-theme=neutral]')"));
           await click('[aria-label="환경설정 닫기"]');
           checks.push('legacy light preference loads and system theme follows live OS changes');
+          await languages.narrow();
+          checks.push('English and Japanese preferences and header fit a narrow window');
         } else {
           assert.equal(saved.workspaceTheme, 'neutral');
           await until(() => evaluate("!!document.querySelector('[data-workspace-theme=neutral]')"));
@@ -778,6 +796,7 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(selected[0], theme);
         assert.match(selected[1], /linear-gradient/);
         await click('[aria-label="환경설정 닫기"]');
+        await until(() => evaluate("!document.querySelector('[data-testid=nai-auth-dialog]')"));
         const appearance = await evaluate(`(() => {
           const prompt = document.querySelector('#live-prompt');
           prompt.focus({focusVisible:true});
@@ -1208,13 +1227,26 @@ app.on('web-contents-created', (_event, contents) => {
         checks.push(
           'selected3 scenes x2 prepare sends0; confirmation shows6 requests, fixed settings and six resolved random seeds',
         );
+        const sceneInputs = () => evaluate(`['live-scene','live-prompt','live-negative','live-repeats','live-interval']
+          .map(id => document.getElementById(id).value)`);
+        const baseline = await sceneInputs();
+        for (const lang of ['en', 'ja', 'ko']) {
+          await languages.change(lang);
+          assert.deepEqual(await sceneInputs(), baseline);
+          assert.deepEqual((await evaluate('window.electron.generation.queueStatus()')).value.queue.items, reserved.items);
+          assert.match(await evaluate("document.querySelector('[data-testid=queue-confirm] h3').innerText"),
+            {en:/6 requests/,ja:/リクエスト6回/,ko:/총 6회/}[lang]);
+          assert.equal(requests, 0);
+        }
+        checks.push('same 6 queue entries, seeds, prompt and UC in English, Japanese and Korean');
 
         await click('[data-testid=send-live-queue]');
         await until(() => evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('다음 생성')"));
         assert.equal(await evaluate(`!!document.querySelector('${resume}')`), false);
         await click('[data-testid=open-api-settings]');
+        await until(() => evaluate("!!document.querySelector('[data-testid=settings-updates]:enabled')"));
         await click('[data-testid=settings-updates]');
-        assert.ok(await evaluate("!!document.querySelector('[data-testid=check-update]')"));
+        await until(() => evaluate("!!document.querySelector('[data-testid=check-update]')"));
         await click('[aria-label="환경설정 닫기"]');
         // Inspect an earlier result while the remaining requests are running.
         assert.equal(await evaluate("document.querySelector('.workspace-results-tray').open"), true);
@@ -1318,21 +1350,30 @@ app.on('web-contents-created', (_event, contents) => {
         await click('#gallery-only-picked');
         assert.equal(await key(controls, 'ArrowLeft'), false);
         await expectCanvas(pair[0], true);
-        const destination = path.join(path.dirname(profile), 'canvas-picks.zip');
+        const destination = path.join(path.dirname(profile), 'canvas-picks');
         const { dialog } = require('electron');
         const originalDialog = dialog.showSaveDialog;
         try {
-          dialog.showSaveDialog = async () => ({ canceled: false, filePath: destination });
-          await click('[data-testid=gallery-zip]');
-          await until(() => evaluate("document.querySelector('[data-testid=zip-picked]')?.checked"));
-          await click('[data-testid=zip-save]');
-          await until(() => fs.existsSync(destination));
-          const zip = await JSZip.loadAsync(fs.readFileSync(destination));
-          assert.equal(Object.keys(zip.files).length, 2);
-          for (const image of pair) {
-            const entry = Object.values(zip.files).find(file => file.name.endsWith(image.id + '.png'));
-            assert.deepEqual(await entry.async('nodebuffer'), queuePNG(saved.images.indexOf(image) + 1));
+          let originalNames;
+          for (const lang of ['en', 'ja', 'ko']) {
+            await languages.change(lang);
+            const target = destination + '.' + lang + '.zip';
+            dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
+            await click('[data-testid=gallery-zip]');
+            await until(() => evaluate("document.querySelector('[data-testid=zip-picked]')?.checked"));
+            await click('[data-testid=zip-save]');
+            await until(() => fs.existsSync(target));
+            const zip = await JSZip.loadAsync(fs.readFileSync(target));
+            const names = Object.keys(zip.files).sort();
+            originalNames ??= names;
+            assert.equal(names.length, 2);
+            assert.deepEqual(names, originalNames);
+            for (const image of pair) {
+              const entry = Object.values(zip.files).find(file => file.name.endsWith(image.id + '.png'));
+              assert.deepEqual(await entry.async('nodebuffer'), queuePNG(saved.images.indexOf(image) + 1));
+            }
           }
+          checks.push('same picks, ZIP filenames and PNG bytes in all three languages');
         } finally {
           dialog.showSaveDialog = originalDialog;
         }

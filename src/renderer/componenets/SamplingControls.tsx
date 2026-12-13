@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import type { WorkspaceDraft } from '../preview/workspaceDraft';
 import {
   DEFAULT_SAMPLING,
@@ -36,9 +37,9 @@ export default function SamplingControls({
       className="connected-extra-settings"
       data-testid="sampling-settings"
     >
-      <summary>고급 생성 설정</summary>
+      <summary>{tx('고급 생성 설정')}</summary>
       <div className="connected-settings-fields">
-        <label htmlFor="live-sampler">샘플러</label>
+        <label htmlFor="live-sampler">{tx('샘플러')}</label>
         <select
           id="live-sampler"
           disabled={limits.fixedSampler}
@@ -55,7 +56,7 @@ export default function SamplingControls({
               </option>
             ))}
         </select>
-        <label htmlFor="live-noise-schedule">노이즈 스케줄</label>
+        <label htmlFor="live-noise-schedule">{tx('노이즈 스케줄')}</label>
         <select
           id="live-noise-schedule"
           disabled={limits.fixedSchedule}
@@ -88,17 +89,13 @@ export default function SamplingControls({
           onChange={(e) => update({ cfgRescale: e.target.valueAsNumber })}
         />
         {showSaved ? (
-          <small data-testid="sampling-override">
-            현재 모델로 생성 · {samplingLabel(current)}
-            <br />
-            씬에 저장된 선택 · {samplingLabel(saved)}
-          </small>
+          <small data-testid="sampling-override">{tx('현재 모델로 생성 · {0}', samplingLabel(current))}<br />{tx('씬에 저장된 선택 · {0}', samplingLabel(saved))}</small>
         ) : (
           limits.fixedSchedule && (
             <small>
               {limits.fixedSampler
-                ? 'Medium에서는 Euler Ancestral · Karras · CFG Rescale 0으로 생성합니다.'
-                : 'V5의 노이즈 스케줄은 Karras로 고정됩니다.'}
+                ? tx('Medium에서는 Euler Ancestral · Karras · CFG Rescale 0으로 생성합니다.')
+                : tx('V5의 노이즈 스케줄은 Karras로 고정됩니다.')}
             </small>
           )
         )}

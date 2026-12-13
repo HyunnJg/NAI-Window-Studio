@@ -61,7 +61,13 @@ internal static class StudioUpdate
                     }
                     catch
                     {
-                        MessageBox.Show("설치를 마치지 못했습니다. 정식판을 다시 설치하세요.\nhttps://github.com/HyunnJg/NAI-Window-Studio/releases/latest", "NAI Window Studio");
+                        // The app may be unavailable. Keep recovery instructions independent of its profile.
+                        MessageBox.Show(
+                            "설치를 마치지 못했습니다. 정식판을 다시 설치하세요.\n" +
+                            "The update failed. Please reinstall the latest stable release.\n" +
+                            "更新に失敗しました。最新の安定版を再インストールしてください。\n\n" +
+                            "https://github.com/HyunnJg/NAI-Window-Studio/releases/latest",
+                            "NAI Window Studio");
                     }
                 }
             }

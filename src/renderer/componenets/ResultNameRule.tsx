@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useMemo, useSyncExternalStore } from 'react';
 import { nameRules, validNameRule, resultFilenames, type ResultNameSource, type NameRule } from '../../resultNaming';
 
@@ -47,8 +48,7 @@ export function ResultNameRule({
   disabled?: boolean;
 }) {
   return (
-    <label>
-      파일명 규칙{' '}
+    <label>{tx('파일명 규칙')}{' '}
       <select
         disabled={disabled}
         value={rule}

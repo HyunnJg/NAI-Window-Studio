@@ -1,11 +1,12 @@
+import { tx } from './interfaceLanguage';
 import type { NaiErrorCode } from './naiAuth';
 
 export type DirectorTool =
   'bg-removal' | 'lineart' | 'sketch' | 'colorize' | 'emotion' | 'declutter';
 
 export const editToolNames = {
-  'bg-removal': '배경 제거', lineart: '선화', sketch: '스케치', colorize: '채색',
-  emotion: '표정 변경', declutter: '글자·잡물 제거', 'pixel-snap': '픽셀 스냅',
+  get 'bg-removal'() { return tx('배경 제거'); }, get lineart() { return tx('선화'); }, get sketch() { return tx('스케치'); }, get colorize() { return tx('채색'); },
+  get emotion() { return tx('표정 변경'); }, get declutter() { return tx('글자·잡물 제거'); }, get 'pixel-snap'() { return tx('픽셀 스냅'); },
 } as const;
 export type EditTool = keyof typeof editToolNames;
 

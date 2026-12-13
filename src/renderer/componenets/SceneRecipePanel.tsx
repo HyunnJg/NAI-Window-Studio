@@ -2,6 +2,7 @@
 import { createPortal } from 'react-dom';
 import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
+import { interfaceLanguage, tx } from '../../interfaceLanguage';
 import { PROJECT_LIMITS } from '../../workspaceProject';
 import EmotionPicker from './EmotionPicker';
 import RecipeCutActions from './RecipeCutActions';
@@ -39,9 +40,9 @@ function withSceneIds(scenes: WorkspaceScene[]) {
 }
 
 function referenceLabel(choice: RecipeReferenceChoice | undefined) {
-  if (!choice) return '찾을 수 없는 참조';
+  if (!choice) return tx('찾을 수 없는 참조');
   const { sceneLabel, cardNumber, card } = choice;
-  return `${sceneLabel} · 참조 ${cardNumber} · ${REFERENCE_ROLES[card.role]} · 강도 ${card.strength}`;
+  return tx('{0} · 참조 {1} · {2} · 강도 {3}', sceneLabel, cardNumber, REFERENCE_ROLES[card.role], card.strength);
 }
 
 export interface RecipeBrowserControls {
@@ -143,7 +144,7 @@ export default function SceneRecipePanel({
   }));
   useImperativeHandle(usageReader, () => (token: string) => {
     const uses = (r: SceneRecipe) => r.situations.some(row => row.setting.includes(token) || row.emotion.includes(token));
-    return [...(uses(recipe) ? ['편집 중인 조합'] : []), ...saved.filter(uses).map(r => r.name)];
+    return [...(uses(recipe) ? [tx('편집 중인 조합')] : []), ...saved.filter(uses).map(r => r.name)];
   }, [recipe, saved]);
   useImperativeHandle(draftReceiver, () => (next: SceneRecipe) => {
     setApplied({
@@ -203,6 +204,7 @@ export default function SceneRecipePanel({
   const start = sourcePrompt ? cutParagraphStart(sourcePrompt) : undefined;
   const jobs = recipeJobs(recipe, scope);
   const count = jobs.length;
+  const language = interfaceLanguage();
   const preview = useMemo<
     { scenes?: WorkspaceScene[]; added?: number; error?: string } | undefined
   >(() => {
@@ -212,7 +214,8 @@ export default function SceneRecipePanel({
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [count, recipe, base, presets, sources, scope]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tx reads the current language indirectly.
+  }, [count, recipe, base, presets, sources, scope, language]);
   const remaining = PROJECT_LIMITS.scenes - sources.length;
   const exceedsCapacity =
     preview?.added !== undefined && preview.added > remaining;
@@ -230,7 +233,7 @@ export default function SceneRecipePanel({
   const save = () => {
     try {
       if (!validRecipe(recipe)) {
-        setError('조합 입력과 컷의 I2I 강도(0~1)를 확인하세요.');
+        setError(tx('조합 입력과 컷의 I2I 강도(0~1)를 확인하세요.'));
         return;
       }
       const items = readRecipes().filter((r) => r.name !== recipe.name);
@@ -241,13 +244,11 @@ export default function SceneRecipePanel({
       setDeleteName('');
       setError('');
     } catch {
-      setError('조합을 저장할 수 없습니다.');
+      setError(tx('조합을 저장할 수 없습니다.'));
     }
   };
   const recipeSelector = (
-    <label>
-      저장한 조합
-      <select
+    <label>{tx('저장한 조합')}<select
         value={saved.includes(recipe) ? storageName : ''}
         onChange={(e) => {
           const r = saved.find((s) => s.name === e.target.value);
@@ -255,9 +256,9 @@ export default function SceneRecipePanel({
         }}
       >
         <option value="" disabled>
-          {recipe.name ? `편집 중 · ${recipe.name}` : '현재 조합'}
+          {recipe.name ? tx('편집 중 · {0}', recipe.name) : tx('현재 조합')}
         </option>
-        <option value=" ">새 조합</option>
+        <option value=" ">{tx('새 조합')}</option>
         {saved.map((r) => (
           <option key={r.name}>{r.name}</option>
         ))}
@@ -277,20 +278,20 @@ export default function SceneRecipePanel({
       }}
     >
       {applied.beforeStorageName !== undefined
-        ? '이전 조합으로 되돌리기'
-        : '방금 추가한 컷 되돌리기'}
+        ? tx('이전 조합으로 되돌리기')
+        : tx('방금 추가한 컷 되돌리기')}
     </button>
   );
   const selectedRows = new Set(jobs.map(job => job.index));
   const includedCuts = recipe.situations.filter((_, index) => selectedRows.has(index));
   const cutNames = includedCuts
     .slice(0, 3)
-    .map((row) => row.name || '이름 없는 컷');
+    .map((row) => row.name || tx('이름 없는 컷'));
   const editor = manage && (
     <section
       className="workspace-saved-presets"
       data-testid="scene-recipe-editor"
-      aria-label="조합 편집"
+      aria-label={tx('조합 편집')}
     >
       <fieldset disabled={disabled}>
         {recipeSelector}
@@ -299,16 +300,12 @@ export default function SceneRecipePanel({
             type="button"
             data-testid="delete-recipe"
             onClick={() => setDeleteName(storageName)}
-          >
-            저장한 조합 삭제
-          </button>
+          >{tx('저장한 조합 삭제')}</button>
         )}
         {deleteName && (
-          <div role="group" aria-label="조합 삭제 확인">
-            <p>‘{deleteName}’을 영구 삭제할까요?</p>
-            <button type="button" onClick={() => setDeleteName('')}>
-              취소
-            </button>
+          <div role="group" aria-label={tx('조합 삭제 확인')}>
+            <p>{tx('‘{0}’을 영구 삭제할까요?', deleteName)}</p>
+            <button type="button" onClick={() => setDeleteName('')}>{tx('취소')}</button>
             <button
               type="button"
               onClick={() => {
@@ -321,29 +318,23 @@ export default function SceneRecipePanel({
                   setDeleteName('');
                   setError('');
                 } catch {
-                  setError('조합을 삭제할 수 없습니다.');
+                  setError(tx('조합을 삭제할 수 없습니다.'));
                 }
               }}
-            >
-              삭제 확인
-            </button>
+            >{tx('삭제 확인')}</button>
           </div>
         )}
-        <label>
-          조합 이름
-          <input
+        <label>{tx('조합 이름')}<input
             maxLength={120}
             value={recipe.name}
             onChange={(e) => edit({ name: e.target.value })}
           />
         </label>
-        <label>
-          공통 화풍
-          <select
+        <label>{tx('공통 화풍')}<select
             value={recipe.styleId}
             onChange={(e) => edit({ styleId: e.target.value })}
           >
-            <option value="">현재 씬의 메인 입력</option>
+            <option value="">{tx('현재 씬의 메인 입력')}</option>
             {visible
               .filter((p) => p.kind === 'main')
               .map((p) => (
@@ -354,7 +345,7 @@ export default function SceneRecipePanel({
           </select>
         </label>
         <fieldset>
-          <legend>교대로 사용할 캐릭터</legend>
+          <legend>{tx('교대로 사용할 캐릭터')}</legend>
           {visible
             .filter((p) => p.kind === 'character')
             .map((p) => (
@@ -388,17 +379,13 @@ export default function SceneRecipePanel({
             ))}
         </fieldset>
         {recipe.characterIds.length > 0 && references.size > 0 && (
-          <p>
-            인물별 카드는 첫 참조를 대신합니다. 두 번째부터는 중복 없이 이어
-            씁니다.
-          </p>
+          <p>{tx('인물별 카드는 첫 참조를 대신합니다. 두 번째부터는 중복 없이 이어 씁니다.')}</p>
         )}
         {(references.size > 0 ||
           Object.keys(recipe.referenceByCharacter ?? {}).length > 0) &&
           recipe.characterIds.map((id) => (
             <label key={id}>
-              {visible.find((p) => p.id === id)?.name} 첫 참조
-              <select
+              {visible.find((p) => p.id === id)?.name}{tx(' 첫 참조')}<select
                 value={recipe.referenceByCharacter?.[id] ?? ''}
                 onChange={(e) =>
                   edit({
@@ -409,8 +396,8 @@ export default function SceneRecipePanel({
                   })
                 }
               >
-                <option value="">현재 씬과 같게</option>
-                <option value="none">모든 참조 끄기</option>
+                <option value="">{tx('현재 씬과 같게')}</option>
+                <option value="none">{tx('모든 참조 끄기')}</option>
                 {recipe.referenceByCharacter?.[id] &&
                   recipe.referenceByCharacter[id] !== 'none' &&
                   !references.has(recipe.referenceByCharacter[id]) && (
@@ -433,19 +420,16 @@ export default function SceneRecipePanel({
           ))}
         {!recipe.characterIds.length &&
           (actors.length > 1 || !!recipe.cutActorId) && (
-            <label>
-              컷을 적용할 현재 씬의 카드
-              <select
+            <label>{tx('컷을 적용할 현재 씬의 카드')}<select
                 data-testid="recipe-actor-target"
                 value={recipe.cutActorId ?? ''}
                 onChange={(e) => edit({ cutActorId: e.target.value })}
               >
                 <option value="">
-                  {actors.length === 1 ? '활성 카드 사용' : '카드 선택'}
+                  {actors.length === 1 ? tx('활성 카드 사용') : tx('카드 선택')}
                 </option>
                 {actors.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    캐릭터 {base.draft.characters.indexOf(c) + 1} ·{' '}
+                  <option key={c.id} value={c.id}>{tx('캐릭터 {0} ·', base.draft.characters.indexOf(c) + 1)}{' '}
                     {c.prompt.split('\n')[0].slice(0, 70)}
                   </option>
                 ))}
@@ -456,8 +440,8 @@ export default function SceneRecipePanel({
           testId="emotion-cuts"
           label={
             useActor
-              ? '캐릭터 카드에 추가할 감정'
-              : '메인 프롬프트에 추가할 감정'
+              ? tx('캐릭터 카드에 추가할 감정')
+              : tx('메인 프롬프트에 추가할 감정')
           }
           selected={emotions}
           onSelect={setEmotions}
@@ -494,10 +478,10 @@ export default function SceneRecipePanel({
           // eslint-disable-next-line react/no-array-index-key
           <fieldset key={i}>
             {row.assetCharacterId && (
-              <small>게임 자산 인물 ID · {row.assetCharacterId}</small>
+              <small>{tx('게임 자산 인물 ID · {0}', row.assetCharacterId)}</small>
             )}
             <legend>
-              {row.cutMode ? '캐릭터 컷' : '상황'} {i + 1}
+              {row.cutMode ? tx('캐릭터 컷') : tx('상황')} {i + 1}
             </legend>
             <button
               type="button"
@@ -512,25 +496,23 @@ export default function SceneRecipePanel({
                 })
               }
             >
-              {row.cutMode ? '컷 제거' : '상황 제거'}
+              {row.cutMode ? tx('컷 제거') : tx('상황 제거')}
             </button>
             <label>
               <input
                 type="checkbox"
                 checked={row.included !== false}
                 onChange={(e) => editRow(i, { included: e.target.checked })}
-              />
-              이번 예약에 포함
-            </label>
+              />{tx('이번 예약에 포함')}</label>
             {(['name', 'setting', 'emotion'] as const)
               .filter((key) => !row.cutMode || key !== 'emotion')
               .map((key) => (
                 <label key={key}>
                   {
                     {
-                      name: '이름',
-                      setting: '메인 입력에 추가',
-                      emotion: '표정·감정',
+                      name: tx('이름'),
+                      setting: tx('메인 입력에 추가'),
+                      emotion: tx('표정·감정'),
                     }[key]
                   }
                   <input
@@ -542,9 +524,7 @@ export default function SceneRecipePanel({
               ))}
             {row.cutMode && (
               <>
-                <label>
-                  캐릭터 프롬프트 적용 방식
-                  <select
+                <label>{tx('캐릭터 프롬프트 적용 방식')}<select
                     value={row.cutMode}
                     onChange={(e) =>
                       editRow(i, {
@@ -552,20 +532,18 @@ export default function SceneRecipePanel({
                       })
                     }
                   >
-                    <option value="append">외형·복장 뒤에 문단 추가</option>
-                    <option value="replace">마지막 문단만 교체</option>
+                    <option value="append">{tx('외형·복장 뒤에 문단 추가')}</option>
+                    <option value="replace">{tx('마지막 문단만 교체')}</option>
                   </select>
                 </label>
                 {row.cutMode === 'replace' && (
-                  <small>빈 줄로 구분한 마지막 문단을 교체합니다.</small>
+                  <small>{tx('빈 줄로 구분한 마지막 문단을 교체합니다.')}</small>
                 )}
-                <label>
-                  컷 문단
-                  <textarea
+                <label>{tx('컷 문단')}<textarea
                     rows={4}
                     maxLength={4096}
                     value={row.emotion}
-                    placeholder="표정, 손동작, 구도, 배경, 소품"
+                    placeholder={tx('표정, 손동작, 구도, 배경, 소품')}
                     onChange={(e) => editRow(i, { emotion: e.target.value })}
                   />
                 </label>
@@ -580,18 +558,14 @@ export default function SceneRecipePanel({
                     }
                     data-testid="capture-cut"
                     disabled={sourcePrompt.slice(start).trimEnd().length > 4096}
-                  >
-                    카드의 마지막 문단 가져오기
-                  </button>
+                  >{tx('카드의 마지막 문단 가져오기')}</button>
                 )}
                 {(base.draft.img2img || row.img2imgStrength) && (
-                  <label>
-                    이 컷의 I2I 강도 (0~1)
-                    <input
+                  <label>{tx('이 컷의 I2I 강도 (0~1)')}<input
                       type="text"
                       inputMode="decimal"
                       maxLength={16}
-                      placeholder={`씬 설정 사용 (${base.draft.img2img?.strength ?? '원본 없음'})`}
+                      placeholder={tx('씬 설정 사용 ({0})', base.draft.img2img?.strength ?? tx('원본 없음'))}
                       value={row.img2imgStrength ?? ''}
                       aria-invalid={
                         !validCutStrength(row.img2imgStrength ?? '')
@@ -605,9 +579,7 @@ export default function SceneRecipePanel({
               </>
             )}
             {recipe.characterIds.length > 1 && (
-              <label>
-                대상
-                <select
+              <label>{tx('대상')}<select
                   value={row.characterId ?? ''}
                   onChange={(e) =>
                     edit({
@@ -623,7 +595,7 @@ export default function SceneRecipePanel({
                     })
                   }
                 >
-                  <option value="">선택한 캐릭터 모두</option>
+                  <option value="">{tx('선택한 캐릭터 모두')}</option>
                   {recipe.characterIds.map((id) => (
                     <option key={id} value={id}>
                       {visible.find((p) => p.id === id)?.name}
@@ -645,25 +617,19 @@ export default function SceneRecipePanel({
               ],
             })
           }
-        >
-          상황 추가
-        </button>
+        >{tx('상황 추가')}</button>
         <button
           type="button"
           disabled={recipe.situations.length >= 60}
           data-testid="add-recipe-cut"
           onClick={addCut}
-        >
-          캐릭터 컷 추가
-        </button>
+        >{tx('캐릭터 컷 추가')}</button>
         <button
           data-testid="save-recipe"
           type="button"
           disabled={!recipe.name.trim()}
           onClick={save}
-        >
-          조합 저장
-        </button>
+        >{tx('조합 저장')}</button>
         {undo}
         {error && <p role="alert">{error}</p>}
       </fieldset>
@@ -674,46 +640,38 @@ export default function SceneRecipePanel({
       ref={panel}
       className="workspace-saved-presets"
       data-testid="scene-recipe"
-      aria-label="조합으로 예약"
+      aria-label={tx('조합으로 예약')}
     >
-      <h3>조합으로 예약</h3>
+      <h3>{tx('조합으로 예약')}</h3>
       <fieldset disabled={disabled}>
         {recipeSelector}
         {isStored && <RecipeScopePicker recipe={recipe} presets={visible} scope={scope}
           onChange={setScope} />}
         <RecipeSourceSummary label={baseLabel} draft={base.draft} />
-        <p>
-          포함한 컷 {includedCuts.length}개
-          {!recipeHasPlaceholder(recipe.situations) &&
+        <p>{tx('포함한 컷 {0}개', includedCuts.length)}{!recipeHasPlaceholder(recipe.situations) &&
             cutNames.length > 0 &&
-            ` · ${cutNames.join(', ')}${includedCuts.length > cutNames.length ? ' 외' : ''}`}
+            ` · ${cutNames.join(', ')}${includedCuts.length > cutNames.length ? tx(' 외') : ''}`}
         </p>
-        <button type="button" data-testid="manage-recipe" onClick={onManage}>
-          조합 편집
-        </button>
+        <button type="button" data-testid="manage-recipe" onClick={onManage}>{tx('조합 편집')}</button>
         {undo}
-        <label htmlFor="recipe-repeats">
-          씬마다 생성할 장수
-          <input id="recipe-repeats" type="number" min="1" max="60"
+        <label htmlFor="recipe-repeats">{tx('씬마다 생성할 장수')}<input id="recipe-repeats" type="number" min="1" max="60"
             value={repeatsText} onChange={(event) => onRepeats(event.target.value)} />
         </label>
         <p>
-          {validRepeats ? `${count}씬 × ${repeats}회 · ${count * repeats}장` : '씬마다 1~60 사이의 정수를 입력하세요.'}
+          {validRepeats ? tx('{0}씬 × {1}회 · {2}장', count, repeats, count * repeats) : tx('씬마다 1~60 사이의 정수를 입력하세요.')}
           {validRepeats && !missingReference &&
             refCount > 0 &&
-            ` · 참조 추가분 ${REFERENCE_ANLAS * refCount * repeats} Anlas`}
+            tx(' · 참조 추가분 {0} Anlas', REFERENCE_ANLAS * refCount * repeats)}
           {missingReference &&
-            ' · 찾을 수 없는 참조가 있습니다. 사용할 이미지를 다시 선택하세요.'}
+            tx(' · 찾을 수 없는 참조가 있습니다. 사용할 이미지를 다시 선택하세요.')}
           {validRepeats && count * repeats > 60 &&
-            ' · 한 번에 60장까지 예약할 수 있습니다. 감정·인물 또는 반복 횟수를 줄이세요.'}
+            tx(' · 한 번에 60장까지 예약할 수 있습니다. 감정·인물 또는 반복 횟수를 줄이세요.')}
         </p>
         {preview?.added !== undefined && (
-          <p data-testid="recipe-scene-counts">
-            새 씬 {preview.added}개 · 기존 씬 {count - preview.added}개 재사용
-            {exceedsCapacity
-              ? ` · 남은 씬 자리는 ${remaining}개입니다. 조합을 줄이거나 씬을 정리하세요.`
+          <p data-testid="recipe-scene-counts">{tx('새 씬 {0}개 · 기존 씬 {1}개 재사용', preview.added, count - preview.added)}{exceedsCapacity
+              ? tx(' · 남은 씬 자리는 {0}개입니다. 조합을 줄이거나 씬을 정리하세요.', remaining)
               : preview.added > 0 &&
-                ' · 예약 검토를 열면 새 씬을 저장합니다. 전송을 취소해도 씬은 남습니다.'}
+                tx(' · 예약 검토를 열면 새 씬을 저장합니다. 전송을 취소해도 씬은 남습니다.')}
           </p>
         )}
         {preview?.error && <p role="alert">{preview.error}</p>}
@@ -740,10 +698,9 @@ export default function SceneRecipePanel({
             }
           }}
         >
-          {(scope?.characterId || scope?.cutIndex !== undefined) && '선택 범위 · '}
-          {validRepeats && `${count * repeats}장 `}예약 검토
-        </button>
-        {offline && <p id="offline-recipe-hint">예약하려면 설정 → API 관리에서 온라인 모드로 전환하세요.</p>}
+          {(scope?.characterId || scope?.cutIndex !== undefined) && tx('선택 범위 · ')}
+          {validRepeats ? tx('{0}장 예약 검토', count * repeats) : tx('예약 검토')}</button>
+        {offline && <p id="offline-recipe-hint">{tx('예약하려면 설정 → API 관리에서 온라인 모드로 전환하세요.')}</p>}
         {!manage && error && <p role="alert">{error}</p>}
       </fieldset>
       {manage && createPortal(editor, manage)}

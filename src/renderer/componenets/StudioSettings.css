@@ -25,7 +25,46 @@
   display: flex;
   flex-direction: column;
 }
-.studio-settings header { padding: 16px 20px 12px; }
+.studio-settings header { padding: 16px 20px 12px; flex-wrap: wrap; gap: 8px; }
+.studio-settings .settings-language {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-left: auto;
+  gap: 6px;
+  font-size: 14px;
+}
+.studio-settings .settings-language select {
+  background: transparent;
+  color: inherit;
+  padding: 5px;
+  border: 1px solid var(--settings-edge);
+  border-radius: 5px;
+}
+@media (max-width: 515px) {
+  .studio-settings .settings-language {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+}
+.studio-settings .settings-language small { flex-basis: 100%; }
+@media (max-width: 450px) {
+  .studio-settings.nai-auth nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio-settings .settings-version {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px;
+  }
+  .studio-settings .settings-version [data-testid='environment-info'] {
+    font-size: 13px;
+    word-break: keep-all;
+  }
+}
+.studio-settings .settings-body { overflow-wrap: anywhere; }
 .studio-settings h3 { font-weight: 650; }
 .studio-settings nav {
   display: flex;

@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -104,9 +105,9 @@ export function ModelFields({
   const models = vibeModels(choice.provider);
   const tiers = serviceTiers(choice.provider, choice.model);
   const tierLabels: Record<string, string> = {
-    flex: 'Flex · 저비용, 대기 가능',
-    fast: 'Fast · 빠른 처리, 추가 요금',
-    priority: 'Priority · 우선 처리, 추가 요금',
+    flex: tx('Flex · 저비용, 대기 가능'),
+    fast: tx('Fast · 빠른 처리, 추가 요금'),
+    priority: tx('Priority · 우선 처리, 추가 요금'),
   };
   let example = '{"max_completion_tokens":4096}';
   if (googleProvider(choice.provider))
@@ -115,9 +116,7 @@ export function ModelFields({
   const manual = custom || !models.includes(choice.model);
   return (
     <div className="vibe-model-fields">
-      <label>
-        공급자
-        <select
+      <label>{tx('공급자')}<select
           value={choice.provider}
           onChange={(e) => {
             if (isProvider(e.target.value)) {
@@ -133,9 +132,7 @@ export function ModelFields({
           ))}
         </select>
       </label>
-      <label>
-        호출 모델
-        <select
+      <label>{tx('호출 모델')}<select
           value={manual ? '' : choice.model}
           onChange={(e) => {
             setCustom(!e.target.value);
@@ -145,13 +142,11 @@ export function ModelFields({
           {models.map((id) => (
             <option key={id}>{id}</option>
           ))}
-          <option value="">모델 ID 직접 입력</option>
+          <option value="">{tx('모델 ID 직접 입력')}</option>
         </select>
       </label>
       {manual && (
-        <label>
-          모델 ID
-          <input
+        <label>{tx('모델 ID')}<input
             value={choice.model}
             maxLength={128}
             onChange={(e) => choice.changeModel(e.target.value)}
@@ -159,16 +154,14 @@ export function ModelFields({
         </label>
       )}
       {tiers.length > 0 && (
-        <label>
-          처리 등급
-          <select
-            aria-label="처리 등급"
+        <label>{tx('처리 등급')}<select
+            aria-label={tx('처리 등급')}
             value={choice.options.tier}
             onChange={(e) =>
               choice.changeOptions(e.target.value, choice.options.extraBody)
             }
           >
-            <option value="">공급자 기본값</option>
+            <option value="">{tx('공급자 기본값')}</option>
             {tiers.map((t) => (
               <option key={t} value={t}>
                 {tierLabels[t]}
@@ -176,16 +169,14 @@ export function ModelFields({
             ))}
           </select>
           {choice.options.tier && (
-            <small>이 공급자와 모델의 다음 요청에도 적용됩니다.</small>
+            <small>{tx('이 공급자와 모델의 다음 요청에도 적용됩니다.')}</small>
           )}
         </label>
       )}
       <details className="vibe-extra-body">
-        <summary>고급 설정 · 추가 요청값 (JSON)</summary>
-        <label>
-          요청 본문 옵션
-          <textarea
-            aria-label="추가 요청값 JSON"
+        <summary>{tx('고급 설정 · 추가 요청값 (JSON)')}</summary>
+        <label>{tx('요청 본문 옵션')}<textarea
+            aria-label={tx('추가 요청값 JSON')}
             rows={3}
             maxLength={8192}
             spellCheck={false}
@@ -198,8 +189,8 @@ export function ModelFields({
         </label>
         <small>
           {googleProvider(choice.provider)
-            ? 'generationConfig 안에 입력'
-            : '사용할 수 있는 필드'}{' '}
+            ? tx('generationConfig 안에 입력')
+            : tx('사용할 수 있는 필드')}{' '}
           · {extraFields(choice.provider).join(', ')}
         </small>
         {choice.optionError && <p role="alert">{choice.optionError}</p>}
@@ -211,12 +202,7 @@ export function ModelFields({
 export function PaidKeyNotice() {
   return (
     <p id="gemini-billing-notice">
-      <strong>
-        결제가 활성화된 Google Cloud 프로젝트의 Gemini API 키 사용을 권장합니다.
-      </strong>{' '}
-      무료 이용 시 요청문과 응답이 Google 서비스 개선에 쓰이고 사람이 검토할 수
-      있습니다.
-    </p>
+      <strong>{tx('결제가 활성화된 Google Cloud 프로젝트의 Gemini API 키 사용을 권장합니다.')}</strong>{' '}{tx('무료 이용 시 요청문과 응답이 Google 서비스 개선에 쓰이고 사람이 검토할 수 있습니다.')}</p>
   );
 }
 
@@ -232,9 +218,7 @@ function ModelResponseCheck({
     <>
       <p data-testid="provider-connection-result">{history.label}</p>
       {pending ? (
-        <button type="button" data-testid="cancel-vibe" onClick={cancel}>
-          요청 취소
-        </button>
+        <button type="button" data-testid="cancel-vibe" onClick={cancel}>{tx('요청 취소')}</button>
       ) : (
         <button
           type="button"
@@ -253,16 +237,14 @@ function ModelResponseCheck({
             if (reply && (reply.ok || reply.attempted))
               history.record(reply.ok, model);
           }}
-        >
-          모델 응답 확인 (API 1회)
-        </button>
+        >{tx('모델 응답 확인 (API 1회)')}</button>
       )}
       {(pending || result) && (
         <p role="status">
-          {pending && '응답 대기 중…'}
+          {pending && tx('응답 대기 중…')}
           {result &&
             (result.ok
-              ? `${result.responseModel ?? model} · HTTP ${result.httpStatus} 응답 확인${result.servedTier ? ` · ${result.servedTier}` : ''}`
+              ? tx('{0} · HTTP {1} 응답 확인{2}', result.responseModel ?? model, result.httpStatus, result.servedTier ? ` · ${result.servedTier}` : '')
               : result.message)}
         </p>
       )}
@@ -287,7 +269,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
       else
         setMessage(
           provider === 'vertexAccount' && result.code === 'INVALID_INPUT'
-            ? '서비스 계정의 프로젝트 ID, 이메일, RSA 개인 키를 확인하세요.'
+            ? tx('서비스 계정의 프로젝트 ID, 이메일, RSA 개인 키를 확인하세요.')
             : authErrorMessage(result.code),
         );
     },
@@ -303,7 +285,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
           if (result.ok) setRemember(result.status.storage === 'encrypted');
         }
       } catch {
-        if (alive) setMessage('키 상태를 읽지 못했습니다.');
+        if (alive) setMessage(tx('키 상태를 읽지 못했습니다.'));
       } finally {
         if (alive) setBusy(false);
       }
@@ -319,33 +301,30 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
     try {
       await action();
     } catch {
-      setMessage('요청을 처리하지 못했습니다.');
+      setMessage(tx('요청을 처리하지 못했습니다.'));
     } finally {
       setBusy(false);
     }
   };
   return (
     <fieldset disabled={busy} data-testid="provider-key-settings">
-      <legend>{providerLabels[provider]} 연결</legend>
+      <legend>{tx('{0} 연결', providerLabels[provider])}</legend>
       {provider === 'gemini' && <PaidKeyNotice />}
       {provider === 'openrouter' && (
-        <p>
-          프롬프트를 학습에 사용하는 공급자를 제외하려면 OpenRouter 계정의
-          Privacy 설정에서 무료 모델과 유료 모델의 학습 허용을 각각 꺼 주세요.
-        </p>
+        <p>{tx('프롬프트를 학습에 사용하는 공급자를 제외하려면 OpenRouter 계정의 Privacy 설정에서 무료 모델과 유료 모델의 학습 허용을 각각 꺼 주세요.')}</p>
       )}
       {provider === 'vertex' && (
-        <small>Vertex AI Express 모드에서 발급한 API 키를 입력하세요.</small>
+        <small>{tx('Vertex AI Express 모드에서 발급한 API 키를 입력하세요.')}</small>
       )}
       <p data-testid="provider-key-status">
-        {status?.configured && <span aria-label="등록된 키">•••••••• · </span>}
+        {status?.configured && <span aria-label={tx('등록된 키')}>•••••••• · </span>}
         {status
           ? {
-              none: '등록된 키 없음',
-              encrypted: '기기에 암호화해 키 보관 중',
-              session: '이번 실행에만 키 보관 중',
+              none: tx('등록된 키 없음'),
+              encrypted: tx('기기에 암호화해 키 보관 중'),
+              session: tx('이번 실행에만 키 보관 중'),
             }[status.storage]
-          : '보관 상태 미확인'}
+          : tx('보관 상태 미확인')}
       </p>
       {status?.configured && (
         <button
@@ -357,7 +336,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
             setMessage('');
           }}
         >
-          {replacing ? '교체 취소' : '키 교체'}
+          {replacing ? tx('교체 취소') : tx('키 교체')}
         </button>
       )}
       {(replacing || (status ? !status.configured : !busy && !!message)) && (
@@ -365,9 +344,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
           {provider === 'vertexAccount' ? (
             <VertexAccountFields form={account} />
           ) : (
-            <label>
-              API 키
-              <input
+            <label>{tx('API 키')}<input
                 type="password"
                 ref={key}
                 maxLength={4096}
@@ -381,9 +358,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
               disabled={!status?.secureStorageAvailable}
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
-            />
-            이 기기에 암호화해 보관
-          </label>
+            />{tx('이 기기에 암호화해 보관')}</label>
           <button
             type="button"
             data-testid="provider-save"
@@ -402,13 +377,11 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
                   setReplacing(false);
                   if (key.current) key.current.value = '';
                   account.current?.reset();
-                  setMessage('키를 보관했습니다.');
+                  setMessage(tx('키를 보관했습니다.'));
                 }
               })
             }
-          >
-            키 보관
-          </button>
+          >{tx('키 보관')}</button>
         </>
       )}
       {status?.configured && (
@@ -418,7 +391,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
             data-testid="provider-delete"
             onClick={() => setConfirm(!confirm)}
           >
-            {confirm ? '취소' : '키 삭제'}
+            {confirm ? tx('취소') : tx('키 삭제')}
           </button>
           {confirm && (
             <button
@@ -436,9 +409,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
                   setConfirm(false);
                 })
               }
-            >
-              삭제 확인
-            </button>
+            >{tx('삭제 확인')}</button>
           )}
           {!replacing && (
             <ModelResponseCheck
@@ -448,7 +419,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
           )}
         </>
       )}
-      <p role="status">{busy ? '처리 중…' : message}</p>
+      <p role="status">{busy ? tx('처리 중…') : message}</p>
     </fieldset>
   );
 }
@@ -460,7 +431,7 @@ export default function VibeProviderSettings({
   const choice = useVibeModel();
   return (
     <details className="vibe-api-settings">
-      <summary>바이브 에디터 API · 모델</summary>
+      <summary>{tx('바이브 에디터 API · 모델')}</summary>
       <fieldset disabled={disabled}>
         <ModelFields choice={choice} />
         <KeyControls key={choice.provider} choice={choice} />

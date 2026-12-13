@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import type { ModelId } from '../../workspaceCatalog';
 
 export type PromptTab = 'prompt' | 'negative';
@@ -25,24 +26,21 @@ export default function PromptScopeTabs({
     <div
       className="connected-prompt-tabs"
       role="group"
-      aria-label={`${scope} 입력 선택`}
+      aria-label={tx('{0} 입력 선택', scope)}
     >
       <button
         type="button"
         aria-controls={promptId}
         aria-pressed={active === 'prompt'}
         onClick={() => onChange('prompt')}
-      >
-        프롬프트
-      </button>
+      >{tx('프롬프트')}</button>
       <button
         type="button"
         aria-controls={negativeId}
         aria-pressed={active === 'negative'}
         onClick={() => onChange('negative')}
-      >
-        UC (부정){hasNegative && ' · 입력됨'}
-        {model === 'nai-diffusion-5-full-medium' && ' · 저장만'}
+      >{tx('UC (부정)')}{hasNegative && tx(' · 입력됨')}
+        {model === 'nai-diffusion-5-full-medium' && tx(' · 저장만')}
       </button>
     </div>
   );

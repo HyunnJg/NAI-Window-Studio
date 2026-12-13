@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { draftSize, modelId, MODELS } from '../../workspaceCatalog';
 import { samplingLabel } from '../../workspaceSampling';
 import { resultLabel, type ProjectImage } from '../../workspaceProject';
@@ -20,25 +21,24 @@ export default function ResultGenerationInfo({
       className="result-generation-info"
       data-testid="result-generation-info"
     >
-      <summary>생성 정보 보기</summary>
+      <summary>{tx('생성 정보 보기')}</summary>
       <div>
         <p data-testid="generated-seed">
           {result.origin === 'edited' &&
             `${resultLabel(result)} · ${editSourceLabel}`}
           {result.origin === 'v3-pick' &&
-            `V3 선별 · ${result.sourceScene} · ${result.filename}`}
+            tx('V3 선별 · {0} · {1}', result.sourceScene, result.filename)}
           {!result.origin &&
-            `${MODELS[modelId(result.draft)]} · 시드 ${result.seed}`}
-          {draft && draft.inpaintMask && ' · 부분 수정'}
+            tx('{0} · 시드 {1}', MODELS[modelId(result.draft)], result.seed)}
+          {draft && draft.inpaintMask && tx(' · 부분 수정')}
           {draft &&
             draft.family === 'v5' &&
             draft.transparentBackground &&
-            ' · 투명 배경 요청'}
+            tx(' · 투명 배경 요청')}
         </p>
         {!result.origin && size && (
           <>
-            <p>
-              {size.width}×{size.height} · {result.draft.steps}스텝 · 가이던스{' '}
+            <p>{tx('{0}×{1} · {2}스텝 · 가이던스', size.width, size.height, result.draft.steps)}{' '}
               {result.draft.guidance}
             </p>
             <p>
@@ -46,10 +46,10 @@ export default function ResultGenerationInfo({
                 cfgRescale: result.draft.sampling?.cfgRescale ?? 0 })}
             </p>
             <dl>
-              <dt>생성에 쓴 기본 프롬프트</dt>
-              <dd>{result.draft.prompt || '(빈 값)'}</dd>
-              <dt>부정 프롬프트</dt>
-              <dd>{result.draft.negativePrompt || '(빈 값)'}</dd>
+              <dt>{tx('생성에 쓴 기본 프롬프트')}</dt>
+              <dd>{result.draft.prompt || tx('(빈 값)')}</dd>
+              <dt>{tx('부정 프롬프트')}</dt>
+              <dd>{result.draft.negativePrompt || tx('(빈 값)')}</dd>
             </dl>
           </>
         )}
@@ -58,9 +58,7 @@ export default function ResultGenerationInfo({
           disabled={locked}
           data-testid="result-use-metadata"
           onClick={onImport}
-        >
-          이미지에서 설정 가져오기
-        </button>
+        >{tx('이미지에서 설정 가져오기')}</button>
       </div>
     </details>
   );

@@ -1,3 +1,4 @@
+import { tx } from './interfaceLanguage';
 export const wrongGeminiKeyMessage =
   'NovelAI 토큰 또는 다른 공급자의 키입니다. 선택한 공급자의 API 키를 입력하세요.';
 
@@ -16,7 +17,7 @@ export type Provider = (typeof PROVIDERS)[number];
 export const providerLabels: Record<Provider, string> = {
   gemini: 'Google Gemini',
   vertex: 'Vertex AI (Express)',
-  vertexAccount: 'Vertex AI (서비스 계정)',
+  get vertexAccount() { return tx('Vertex AI (서비스 계정)'); },
   openrouter: 'OpenRouter',
   openai: 'OpenAI',
   anthropic: 'Anthropic',

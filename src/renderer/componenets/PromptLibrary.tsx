@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import type { MutableRefObject } from 'react';
+import { interfaceLanguage, tx } from '../../interfaceLanguage';
 import EmotionPicker from './EmotionPicker';
 import { readRecipeShelf, recipesUsingPreset } from '../generation/savedRecipes';
 import type { PresetUse } from '../generation/presetPresentation';
@@ -51,17 +52,13 @@ interface Props {
   onGuard: (blocked: boolean) => void;
 }
 const messages = {
-  LIBRARY_INPUT: '이름과 입력·적용 항목을 확인해 주세요.',
-  LIBRARY_LIMIT:
-    '보관 한도(휴지통 포함 200개·전체 2MiB)와 텍스트 길이를 확인하세요. 공간이 필요하면 휴지통에서 불필요한 항목을 영구 삭제하세요.',
-  LIBRARY_CONFLICT:
-    '라이브러리가 변경됐습니다. 편집 내용을 확인한 뒤 새로고침하세요.',
-  LIBRARY_CORRUPT:
-    '라이브러리 파일을 읽지 못했습니다. 원본을 보존하고 덮어쓰지 않았습니다.',
-  LIBRARY_VERSION: '이 앱보다 새로운 라이브러리입니다. 원본을 유지합니다.',
-  LIBRARY_IO:
-    '읽기·저장 결과를 확인하지 못했습니다. 새로고침 후 목록을 확인하세요.',
-  LIBRARY_UNTRUSTED: '이 화면에서 라이브러리를 사용할 수 없습니다.',
+  get LIBRARY_INPUT() { return tx('이름과 입력·적용 항목을 확인해 주세요.'); },
+  get LIBRARY_LIMIT() { return tx('보관 한도(휴지통 포함 200개·전체 2MiB)와 텍스트 길이를 확인하세요. 공간이 필요하면 휴지통에서 불필요한 항목을 영구 삭제하세요.'); },
+  get LIBRARY_CONFLICT() { return tx('라이브러리가 변경됐습니다. 편집 내용을 확인한 뒤 새로고침하세요.'); },
+  get LIBRARY_CORRUPT() { return tx('라이브러리 파일을 읽지 못했습니다. 원본을 보존하고 덮어쓰지 않았습니다.'); },
+  get LIBRARY_VERSION() { return tx('이 앱보다 새로운 라이브러리입니다. 원본을 유지합니다.'); },
+  get LIBRARY_IO() { return tx('읽기·저장 결과를 확인하지 못했습니다. 새로고침 후 목록을 확인하세요.'); },
+  get LIBRARY_UNTRUSTED() { return tx('이 화면에서 라이브러리를 사용할 수 없습니다.'); },
 };
 export default function PromptLibrary({
   leaveRef,
@@ -117,13 +114,15 @@ export default function PromptLibrary({
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const selected = snapshot?.entries.find((p) => p.id === editorId);
+  const language = interfaceLanguage();
   const usage = useMemo(() => {
     if (!editorId) return '';
     try {
       return recipesUsingPreset(readRecipeShelf(), editorId)
-        .map(item => item.name + (item.deleted ? ' (휴지통)' : ' (사용 중)')).join(', ');
-    } catch { return '사용 관계를 읽을 수 없습니다.'; }
-  }, [editorId]);
+        .map(item => item.name + (item.deleted ? tx(' (휴지통)') : tx(' (사용 중)'))).join(', ');
+    } catch { return tx('사용 관계를 읽을 수 없습니다.'); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tx reads the current language indirectly.
+  }, [editorId, language]);
   const blocked = locked || working || !!confirm;
   useEffect(() => {
     guard.current(working || dirty);
@@ -292,20 +291,20 @@ export default function PromptLibrary({
     }
   };
   const appliedFields = [
-    options.prompt && '프롬프트',
+    options.prompt && tx('프롬프트'),
     options.negative && 'UC',
-    editor.kind === 'main' && options.presets && '자동 추가',
+    editor.kind === 'main' && options.presets && tx('자동 추가'),
   ].filter(Boolean).join(' · ');
-  let applicationHint = '입력 내용과 적용 대상을 확인하세요.';
+  let applicationHint = tx('입력 내용과 적용 대상을 확인하세요.');
   if (!appliedFields) {
-    applicationHint = '세부 설정에서 적용할 항목을 선택하세요.';
+    applicationHint = tx('세부 설정에서 적용할 항목을 선택하세요.');
   } else if (
     editor.kind === 'character' && !options.characterId &&
     draft.characters.length >= PROJECT_LIMITS.characters
   ) {
-    applicationHint = `캐릭터 카드는 최대 ${PROJECT_LIMITS.characters}개입니다. 기존 캐릭터를 선택해 적용하세요.`;
+    applicationHint = tx('캐릭터 카드는 최대 {0}개입니다. 기존 캐릭터를 선택해 적용하세요.', PROJECT_LIMITS.characters);
   } else if (editor.kind === 'main' && draft.family !== 'v5' && options.presets) {
-    applicationHint = '이 모델은 자동 추가를 지원하지 않습니다. 세부 설정에서 품질·UC 적용을 해제하세요.';
+    applicationHint = tx('이 모델은 자동 추가를 지원하지 않습니다. 세부 설정에서 품질·UC 적용을 해제하세요.');
   }
   const patch = (value: Partial<PresetContent>) => {
     guard.current(JSON.stringify({ ...editor, ...value }) !== baseline);
@@ -337,27 +336,23 @@ export default function PromptLibrary({
       },
     );
   };
-  let saveState = '새 프리셋';
-  if (editorId) saveState = '✓ 저장됨';
-  if (selected?.deleted) saveState = '휴지통';
-  if (dirty) saveState = '● 편집 중';
-  if (working) saveState = '처리 중';
+  let saveState = tx('새 프리셋');
+  if (editorId) saveState = tx('✓ 저장됨');
+  if (selected?.deleted) saveState = tx('휴지통');
+  if (dirty) saveState = tx('● 편집 중');
+  if (working) saveState = tx('처리 중');
   const emptyListMessage = trash
-    ? '휴지통이 비어 있습니다.'
-    : '저장된 프리셋이 없습니다.';
+    ? tx('휴지통이 비어 있습니다.')
+    : tx('저장된 프리셋이 없습니다.');
   return (
-    <section aria-label="프롬프트 프리셋" data-testid="prompt-library">
+    <section aria-label={tx('프롬프트 프리셋')} data-testid="prompt-library">
       {confirm && (
-        <section role="alert" className="library-confirm">
-          저장하지 않은 프리셋 편집을 버릴까요? 현재 씬에 적용한 내용은 유지됩니다.
-          <button
+        <section role="alert" className="library-confirm">{tx('저장하지 않은 프리셋 편집을 버릴까요? 현재 씬에 적용한 내용은 유지됩니다.')}<button
             type="button"
             ref={keepEditing}
             data-testid="library-keep-editing"
             onClick={() => setConfirm(undefined)}
-          >
-            계속 편집
-          </button>
+          >{tx('계속 편집')}</button>
           <button
             type="button"
             data-testid="library-discard-edit"
@@ -366,9 +361,7 @@ export default function PromptLibrary({
               setConfirm(undefined);
               action();
             }}
-          >
-            버리고 계속
-          </button>
+          >{tx('버리고 계속')}</button>
         </section>
       )}
       {message && (
@@ -379,8 +372,8 @@ export default function PromptLibrary({
       <div className="library-columns">
         <aside>
           <fieldset disabled={blocked}>
-            <legend>저장된 프리셋</legend>
-            <div className="library-kinds" role="group" aria-label="프리셋 종류">
+            <legend>{tx('저장된 프리셋')}</legend>
+            <div className="library-kinds" role="group" aria-label={tx('프리셋 종류')}>
               {(['main', 'character'] as const).map((item) => (
                 <button
                   key={item}
@@ -391,17 +384,17 @@ export default function PromptLibrary({
                     if (item !== filter) browse(item, trash);
                   }}
                 >
-                  {item === 'main' ? '메인' : '캐릭터'}{' '}
+                  {item === 'main' ? tx('메인') : tx('캐릭터')}{' '}
                   <span>{snapshot?.entries.filter(p => p.kind === item && p.deleted === trash).length ?? 0}</span>
                 </button>
               ))}
             </div>
             <label>
-              <span className="connected-sr-only">프리셋 검색</span>
+              <span className="connected-sr-only">{tx('프리셋 검색')}</span>
               <input
                 type="search"
-                aria-label="프리셋 검색"
-                placeholder="이름으로 검색"
+                aria-label={tx('프리셋 검색')}
+                placeholder={tx('이름으로 검색')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -417,16 +410,14 @@ export default function PromptLibrary({
                   );
                 })
               }
-            >
-              현재 입력으로 새 프리셋
-            </button>
+            >{tx('현재 입력으로 새 프리셋')}</button>
             {!trash && (
               <EmotionPicker
                 testId="preset-emotions"
                 label={
                   filter === 'main'
-                    ? '새 메인 프리셋으로 복사'
-                    : '새 캐릭터 프리셋으로 복사'
+                    ? tx('새 메인 프리셋으로 복사')
+                    : tx('새 캐릭터 프리셋으로 복사')
                 }
                 onCopy={({ name, emotion }) =>
                   leave(() =>
@@ -454,9 +445,7 @@ export default function PromptLibrary({
                   checked={trash}
                   data-testid="library-trash"
                   onChange={(e) => browse(filter, e.target.checked)}
-                />
-                휴지통
-              </label>
+                />{tx('휴지통')}</label>
               <button
                 type="button"
                 onClick={() =>
@@ -467,9 +456,7 @@ export default function PromptLibrary({
                     );
                   })
                 }
-              >
-                새로고침
-              </button>
+              >{tx('새로고침')}</button>
             </div>
           </fieldset>
           <ul className="library-list">
@@ -488,12 +475,12 @@ export default function PromptLibrary({
                   <button
                     type="button"
                     className="library-star"
-                    aria-label={`${p.name} 즐겨찾기`}
+                    aria-label={tx('{0} 즐겨찾기', p.name)}
                     aria-pressed={favorites.includes(p.id)}
                     title={
                       favorites.includes(p.id)
-                        ? '즐겨찾기 해제'
-                        : '바로 적용 목록 맨 위에 고정'
+                        ? tx('즐겨찾기 해제')
+                        : tx('바로 적용 목록 맨 위에 고정')
                     }
                     disabled={blocked}
                     onClick={() => onFavorite(p.id)}
@@ -505,35 +492,32 @@ export default function PromptLibrary({
             ))}
           </ul>
           {snapshot && !visibleEntries.length && (
-            <p>{query.trim() ? '검색 결과가 없습니다.' : emptyListMessage}</p>
+            <p>{query.trim() ? tx('검색 결과가 없습니다.') : emptyListMessage}</p>
           )}
         </aside>
         {(!trash || selected?.deleted) && (
           <section className="library-editor">
             <div className="library-editor-heading">
-              <h3>{trash ? selected?.name : editor.kind === 'main' ? '메인 프리셋' : '캐릭터 프리셋'}</h3>
+              <h3>{trash ? selected?.name : editor.kind === 'main' ? tx('메인 프리셋') : tx('캐릭터 프리셋')}</h3>
               <span className="library-state" data-testid="library-save-state" role="status">
                 {saveState}
               </span>
             </div>
-            {usage && <p>사용하는 조합 · {usage}</p>}
+            {usage && <p>{tx('사용하는 조합 · {0}', usage)}</p>}
             {selected?.deleted && (
               <fieldset disabled={blocked}>
-                <legend>휴지통 항목</legend>
+                <legend>{tx('휴지통 항목')}</legend>
                 <button
                   type="button"
                   data-testid="library-restore"
                   onClick={() => deleted(false)}
-                >
-                  복원
-                </button>
+                >{tx('복원')}</button>
                 <label>
                   <input
                     type="checkbox"
                     checked={purgeConfirmed}
                     onChange={(e) => setPurgeConfirmed(e.target.checked)}
-                  />
-                  이 항목을 영구 삭제합니다.{usage && ' 연결된 조합은 촬영·백업 전에 프리셋을 다시 지정해야 합니다.'}
+                  />{tx('이 항목을 영구 삭제합니다.')}{usage && tx(' 연결된 조합은 촬영·백업 전에 프리셋을 다시 지정해야 합니다.')}
                 </label>
                 <button
                   type="button"
@@ -548,26 +532,20 @@ export default function PromptLibrary({
                           ),
                       );
                   }}
-                >
-                  영구 삭제
-                </button>
+                >{tx('영구 삭제')}</button>
               </fieldset>
             )}
             {!trash && (
-              <fieldset className="library-form" disabled={blocked} aria-label="프리셋 편집과 적용">
-                <label>
-                  이름
-                  <input
+              <fieldset className="library-form" disabled={blocked} aria-label={tx('프리셋 편집과 적용')}>
+                <label>{tx('이름')}<input
                     data-testid="library-name"
-                    placeholder="저장할 때 사용할 이름"
+                    placeholder={tx('저장할 때 사용할 이름')}
                     maxLength={120}
                     value={editor.name}
                     onChange={(e) => patch({ name: e.target.value })}
                   />
                 </label>
-                <label>
-                  프롬프트
-                  <textarea
+                <label>{tx('프롬프트')}<textarea
                     data-testid="library-prompt"
                     rows={5}
                     maxLength={LIBRARY_LIMITS.text}
@@ -575,9 +553,7 @@ export default function PromptLibrary({
                     onChange={(e) => patch({ prompt: e.target.value })}
                   />
                 </label>
-                <label>
-                  UC (부정 프롬프트)
-                  <textarea
+                <label>{tx('UC (부정 프롬프트)')}<textarea
                     data-testid="library-negative"
                     rows={3}
                     maxLength={LIBRARY_LIMITS.text}
@@ -586,11 +562,9 @@ export default function PromptLibrary({
                   />
                 </label>
                 <div className="library-apply-target">
-                  {editor.kind === 'main' && <strong>현재 씬 · 메인 입력</strong>}
+                  {editor.kind === 'main' && <strong>{tx('현재 씬 · 메인 입력')}</strong>}
                   {editor.kind === 'character' && (
-                    <label>
-                      적용할 캐릭터
-                      <select
+                    <label>{tx('적용할 캐릭터')}<select
                         value={options.characterId ?? ''}
                         data-testid="library-character-target"
                         onChange={(e) =>
@@ -600,19 +574,16 @@ export default function PromptLibrary({
                           }))
                         }
                       >
-                        <option value="">새 캐릭터로 추가</option>
+                        <option value="">{tx('새 캐릭터로 추가')}</option>
                         {draft.characters.map((c, i) => (
-                          <option key={c.id} value={c.id}>
-                            캐릭터 {i + 1} ·{' '}
-                            {c.prompt.slice(0, 24) || '작성 대기'}
+                          <option key={c.id} value={c.id}>{tx('캐릭터 {0} ·', i + 1)}{' '}
+                            {c.prompt.slice(0, 24) || tx('작성 대기')}
                           </option>
                         ))}
                       </select>
                     </label>
                   )}
-                  <label>
-                    적용 방식
-                    <select
+                  <label>{tx('적용 방식')}<select
                       data-testid="library-mode"
                       value={options.mode}
                       onChange={(e) =>
@@ -623,13 +594,13 @@ export default function PromptLibrary({
                         }))
                       }
                     >
-                      <option value="replace">교체</option>
-                      <option value="append">덧붙이기 · 줄바꿈으로 연결</option>
+                      <option value="replace">{tx('교체')}</option>
+                      <option value="append">{tx('덧붙이기 · 줄바꿈으로 연결')}</option>
                     </select>
                   </label>
                 </div>
                 <details className="library-options">
-                  <summary>세부 설정 · {appliedFields || '적용 항목 없음'}</summary>
+                  <summary>{tx('세부 설정 · ')}{appliedFields || tx('적용 항목 없음')}</summary>
                   <div className="library-fields">
                     <label>
                       <input
@@ -638,9 +609,7 @@ export default function PromptLibrary({
                         onChange={(e) =>
                           setOptions((p) => ({ ...p, prompt: e.target.checked }))
                         }
-                      />
-                      프롬프트 적용
-                    </label>
+                      />{tx('프롬프트 적용')}</label>
                     <label>
                       <input
                         type="checkbox"
@@ -648,9 +617,7 @@ export default function PromptLibrary({
                         onChange={(e) =>
                           setOptions((p) => ({ ...p, negative: e.target.checked }))
                         }
-                      />
-                      UC 적용
-                    </label>
+                      />{tx('UC 적용')}</label>
                     {editor.kind === 'main' && (
                       <label>
                         <input
@@ -660,16 +627,12 @@ export default function PromptLibrary({
                           onChange={(e) =>
                             setOptions((p) => ({ ...p, presets: e.target.checked }))
                           }
-                        />
-                        품질·UC 자동 추가 설정 적용
-                      </label>
+                        />{tx('품질·UC 자동 추가 설정 적용')}</label>
                     )}
                   </div>
                   {editor.kind === 'main' && (
                     <div className="library-preset-settings">
-                      <label>
-                        품질 자동 추가
-                        <select
+                      <label>{tx('품질 자동 추가')}<select
                           value={editor.qualityTags}
                           onChange={(e) =>
                             patch({
@@ -678,14 +641,12 @@ export default function PromptLibrary({
                             })
                           }
                         >
-                          <option value="none">없음</option>
+                          <option value="none">{tx('없음')}</option>
                           <option value="light">Light</option>
                           <option value="standard">Standard</option>
                         </select>
                       </label>
-                      <label>
-                        UC 자동 추가
-                        <select
+                      <label>{tx('UC 자동 추가')}<select
                           value={editor.ucPreset}
                           onChange={(e) =>
                             patch({
@@ -706,17 +667,16 @@ export default function PromptLibrary({
                     </div>
                   )}
                   {editor.kind === 'main' && (
-                    <p>
-                      현재 씬의 자동 추가 · 품질 {draft.qualityTags ?? 'none'} / UC {draft.ucPreset ?? 'none'}
-                      {!options.presets && ' · 적용할 때 현재 설정을 유지합니다.'}
+                    <p>{tx('현재 씬의 자동 추가 · 품질 ')}{draft.qualityTags ?? 'none'} / UC {draft.ucPreset ?? 'none'}
+                      {!options.presets && tx(' · 적용할 때 현재 설정을 유지합니다.')}
                     </p>
                   )}
                 </details>
                 {previewInput && (
                   <details className="library-preview">
-                    <summary>적용 결과 미리보기</summary>
-                    <pre>{previewInput.prompt || '프롬프트 없음'}</pre>
-                    <pre>UC · {previewInput.negativePrompt || '없음'}</pre>
+                    <summary>{tx('적용 결과 미리보기')}</summary>
+                    <pre>{previewInput.prompt || tx('프롬프트 없음')}</pre>
+                    <pre>UC · {previewInput.negativePrompt || tx('없음')}</pre>
                   </details>
                 )}
                 {!preview && (dirty || hasName) && (
@@ -724,9 +684,7 @@ export default function PromptLibrary({
                 )}
                 {dirty && (
                   <p>
-                    {!hasName && '저장하려면 이름을 입력하세요. '}
-                    편집본을 적용해도 저장된 프리셋은 바뀌지 않습니다.
-                  </p>
+                    {!hasName && tx('저장하려면 이름을 입력하세요. ')}{tx('편집본을 적용해도 저장된 프리셋은 바뀌지 않습니다.')}</p>
                 )}
                 <div className="library-editor-actions">
                   {editorId && (
@@ -735,18 +693,14 @@ export default function PromptLibrary({
                       className="library-delete"
                       data-testid="library-delete"
                       onClick={() => leave(() => deleted(true))}
-                    >
-                      휴지통으로
-                    </button>
+                    >{tx('휴지통으로')}</button>
                   )}
                   <button
                     type="button"
                     disabled={!snapshot || !hasName || !dirty}
                     data-testid="library-save"
                     onClick={save}
-                  >
-                    프리셋 저장
-                  </button>
+                  >{tx('프리셋 저장')}</button>
                   <button
                     type="button"
                     className="library-apply"
@@ -754,13 +708,11 @@ export default function PromptLibrary({
                     disabled={!preview}
                     onClick={apply}
                   >
-                    {dirty ? '편집본을 현재 씬에 적용' : '현재 씬에 적용'}
+                    {dirty ? tx('편집본을 현재 씬에 적용') : tx('현재 씬에 적용')}
                   </button>
                 </div>
                 {undo && (
-                  <button type="button" className="library-undo" data-testid="library-undo" onClick={undo.run}>
-                    ‘{undo.name}’ 적용 되돌리기
-                  </button>
+                  <button type="button" className="library-undo" data-testid="library-undo" onClick={undo.run}>{tx('‘{0}’ 적용 되돌리기', undo.name)}</button>
                 )}
               </fieldset>
             )}

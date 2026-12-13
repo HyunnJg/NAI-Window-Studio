@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 /* eslint import/prefer-default-export: off, max-classes-per-file: off, no-await-in-loop: off -- Approved queue jobs are bound serially within the memory limit. */
 import { setTimeout as wait } from 'node:timers/promises';
 import { randomUUID, randomInt, createHash } from 'crypto';
@@ -127,10 +128,10 @@ export class WorkspaceGeneration {
         const name =
           content.scenes.find((scene) => scene.id === input.sceneId)?.name ??
           input.sceneId;
-        this.interruption = `‘${content.name} / ${name}’ (시드 ${input.seed}) 요청의 응답을 확인하지 못했습니다.`;
+        this.interruption = tx('‘{0} / {1}’ (시드 {2}) 요청의 응답을 확인하지 못했습니다.', content.name, name, input.seed);
       }
     } catch {
-      this.interruption = '이전 생성 복구 기록을 읽을 수 없습니다.';
+      this.interruption = tx('이전 생성 복구 기록을 읽을 수 없습니다.');
     }
   }
 

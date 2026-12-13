@@ -1,3 +1,4 @@
+import { tx } from './interfaceLanguage';
 import { emotionCuts } from './workspaceEmotionCuts';
 import { PROJECT_LIMITS } from './workspaceProject';
 import type { ProjectImage } from './workspaceProject';
@@ -10,7 +11,7 @@ export interface GameAssetRow {
 }
 
 const fields = ['imageId', 'characterId', 'expressionId', 'variant'];
-const emotionByName = new Map(emotionCuts.map((cut) => [cut.name, cut]));
+const emotionByName = new Map<string, (typeof emotionCuts)[number]>(emotionCuts.map((cut) => [cut.name, cut]));
 
 export function validExpectedEmotions(value: unknown): value is string[] {
   return (
@@ -74,12 +75,12 @@ export function validateGameAssetRows(
     rows.length > PROJECT_LIMITS.results ||
     rows.length !== imageIds.length
   ) {
-    return '내보낼 이미지마다 파일 이름을 하나씩 지정해 주세요.';
+    return tx('내보낼 이미지마다 파일 이름을 하나씩 지정해 주세요.');
   }
   const remaining = new Set(imageIds);
   const filenames = new Set<string>();
   for (const [index, row] of rows.entries()) {
-    const label = `${index + 1}번째 이미지`;
+    const label = tx('{0}번째 이미지', index + 1);
     if (
       !row ||
       typeof row !== 'object' ||
@@ -90,14 +91,14 @@ export function validateGameAssetRows(
       !row.imageId.trim() ||
       !remaining.delete(row.imageId)
     ) {
-      return `${label}가 선택한 결과와 일치하지 않습니다. 선택을 다시 확인해 주세요.`;
+      return tx('{0}가 선택한 결과와 일치하지 않습니다. 선택을 다시 확인해 주세요.', label);
     }
     for (const [name, id] of [
-      ['캐릭터', row.characterId],
-      ['표정', row.expressionId],
+      [tx('캐릭터'), row.characterId],
+      [tx('표정'), row.expressionId],
     ]) {
       if (!validAssetId(id)) {
-        return `${label}의 ${name} ID를 확인해 주세요. 한글·영문·숫자·밑줄·붙임표로 1~32자를 입력하고 Windows 예약어는 피하세요.`;
+        return tx('{0}의 {1} ID를 확인해 주세요. 한글·영문·숫자·밑줄·붙임표로 1~32자를 입력하고 Windows 예약어는 피하세요.', label, name);
       }
     }
     if (
@@ -105,14 +106,14 @@ export function validateGameAssetRows(
       row.variant < 1 ||
       row.variant > 999
     ) {
-      return `${label}의 변형 번호를 1~999 사이의 정수로 입력해 주세요.`;
+      return tx('{0}의 변형 번호를 1~999 사이의 정수로 입력해 주세요.', label);
     }
     const filename = gameAssetFilename(row);
     if (new TextEncoder().encode(filename).length > 255)
-      return `${label}의 파일 이름을 줄여 주세요.`;
+      return tx('{0}의 파일 이름을 줄여 주세요.', label);
     const key = filename.toLowerCase();
     if (filenames.has(key))
-      return `${label}의 파일 이름이 중복됩니다. ID나 변형 번호를 바꿔 주세요.`;
+      return tx('{0}의 파일 이름이 중복됩니다. ID나 변형 번호를 바꿔 주세요.', label);
     filenames.add(key);
   }
   return undefined;

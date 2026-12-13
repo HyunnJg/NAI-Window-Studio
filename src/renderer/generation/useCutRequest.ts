@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CutRequest, CutResult } from '../../recipeAssistant';
 
@@ -30,7 +31,7 @@ export default function useCutRequest() {
       }
     } catch {
       if (current.current === id) {
-        const failure = { ok: false as const, message: '응답을 받지 못했습니다.' };
+        const failure = { ok: false as const, message: tx('응답을 받지 못했습니다.') };
         setResult(failure);
         return failure;
       }
@@ -50,12 +51,12 @@ export default function useCutRequest() {
       if (!stopped || current.current !== id) return;
       current.current = undefined;
       setPending(false);
-      setResult({ ok: false, message: '요청을 취소했습니다.' });
+      setResult({ ok: false, message: tx('요청을 취소했습니다.') });
     } catch {
       if (current.current === id)
         setResult({
           ok: false,
-          message: '취소를 확인하지 못했습니다. 다시 시도하세요.',
+          message: tx('취소를 확인하지 못했습니다. 다시 시도하세요.'),
         });
     }
   };

@@ -1,3 +1,4 @@
+import { tx, interfaceLanguage } from '../../interfaceLanguage';
 import { useEffect, useState } from 'react';
 import type { ProjectListing } from '../../workspaceProject';
 import {
@@ -9,8 +10,8 @@ import {
 function projectDetails(project: ProjectListing) {
   return [
     project.modifiedAt !== undefined &&
-      new Date(project.modifiedAt).toLocaleString('ko-KR'),
-    project.resultCount !== undefined && `결과 ${project.resultCount}장`,
+      new Date(project.modifiedAt).toLocaleString(interfaceLanguage()),
+    project.resultCount !== undefined && tx('결과 {0}장', project.resultCount),
     project.id.slice(0, 8),
   ]
     .filter(Boolean)
@@ -18,7 +19,7 @@ function projectDetails(project: ProjectListing) {
 }
 
 export function projectLabel(project: ProjectListing) {
-  return project.name ?? `프로젝트 ${project.id.slice(0, 8)}`;
+  return project.name ?? tx('프로젝트 {0}', project.id.slice(0, 8));
 }
 
 export default function ProjectSelection({
@@ -70,26 +71,24 @@ export default function ProjectSelection({
   const confirm = pending && (
     <section
       className="project-delete-check"
-      aria-label={showTrash ? '프로젝트 영구 삭제 확인' : '프로젝트 이동 확인'}
+      aria-label={showTrash ? tx('프로젝트 영구 삭제 확인') : tx('프로젝트 이동 확인')}
     >
       <strong>
         {showTrash
-          ? `${pending.targets.length}개 프로젝트의 이미지·입력·이력을 영구 삭제합니다. 복원할 수 없습니다.`
-          : `프로젝트 ${pending.targets.length}개를 휴지통으로 옮길까요?`}
+          ? tx('{0}개 프로젝트의 이미지·입력·이력을 영구 삭제합니다. 복원할 수 없습니다.', pending.targets.length)
+          : tx('프로젝트 {0}개를 휴지통으로 옮길까요?', pending.targets.length)}
       </strong>
       {!pending.single && (
         <ul>
           {pending.targets.map((p) => (
             <li key={p.id}>
               {projectLabel(p)} · {p.id.slice(0, 8)}
-              {state.id === p.id && ' · 현재 프로젝트'}
+              {state.id === p.id && tx(' · 현재 프로젝트')}
             </li>
           ))}
         </ul>
       )}
-      <button type="button" onClick={() => setConfirmation(undefined)}>
-        취소
-      </button>
+      <button type="button" onClick={() => setConfirmation(undefined)}>{tx('취소')}</button>
       <button
         type="button"
         disabled={locked}
@@ -98,9 +97,8 @@ export default function ProjectSelection({
           showTrash ? 'project-purge-confirm' : 'project-move-confirm'
         }
         onClick={() => apply(pending.targets)}
-      >
-        {pending.targets.length}개{' '}
-        {showTrash ? '영구 삭제 확인' : '휴지통으로 이동'}
+      >{tx('{0}개', pending.targets.length)}{' '}
+        {showTrash ? tx('영구 삭제 확인') : tx('휴지통으로 이동')}
       </button>
     </section>
   );
@@ -110,7 +108,7 @@ export default function ProjectSelection({
       <div
         className="project-batch"
         role="group"
-        aria-label="프로젝트 일괄 작업"
+        aria-label={tx('프로젝트 일괄 작업')}
       >
         {pending && !pending.single
           ? confirm
@@ -126,14 +124,12 @@ export default function ProjectSelection({
                   }}
                 >
                   {all
-                    ? '선택 해제'
+                    ? tx('선택 해제')
                     : filtered
-                      ? '검색 결과 전체 선택'
-                      : '전체 선택'}
+                      ? tx('검색 결과 전체 선택')
+                      : tx('전체 선택')}
                 </button>
-                <span>
-                  {chosen.length} / {projects.length}개 선택
-                </span>
+                <span>{tx('{0} / {1}개 선택', chosen.length, projects.length)}</span>
                 {showTrash && (
                   <button
                     type="button"
@@ -142,9 +138,7 @@ export default function ProjectSelection({
                       disabled || !chosen.length || chosen.some((p) => p.deleting)
                     }
                     onClick={() => apply(chosen, true)}
-                  >
-                    {chosen.length}개 복원
-                  </button>
+                  >{tx('{0}개 복원', chosen.length)}</button>
                 )}
                 <button
                   type="button"
@@ -155,9 +149,8 @@ export default function ProjectSelection({
                   }
                   disabled={disabled || !chosen.length}
                   onClick={() => ask(chosen)}
-                >
-                  {chosen.length}개{' '}
-                  {showTrash ? '영구 삭제…' : '휴지통으로 이동…'}
+                >{tx('{0}개', chosen.length)}{' '}
+                  {showTrash ? tx('영구 삭제…') : tx('휴지통으로 이동…')}
                 </button>
                 {showTrash && !filtered && (
                   <button
@@ -166,9 +159,7 @@ export default function ProjectSelection({
                     data-testid="project-empty-trash"
                     disabled={disabled}
                     onClick={() => ask(projects)}
-                  >
-                    휴지통 비우기 ({projects.length}개)…
-                  </button>
+                  >{tx('휴지통 비우기 ({0}개)…', projects.length)}</button>
                 )}
               </>
             )}
@@ -182,7 +173,7 @@ export default function ProjectSelection({
           const choice = (
             <input
               type="checkbox"
-              aria-label={`${projectLabel(p)} · ${p.id.slice(0, 8)} 선택`}
+              aria-label={tx('{0} · {1} 선택', projectLabel(p), p.id.slice(0, 8))}
               data-project-choice={p.id}
               checked={selected.has(p.id)}
               disabled={disabled}
@@ -201,7 +192,7 @@ export default function ProjectSelection({
                   <label>
                     {choice}
                     {projectLabel(p)} · {projectDetails(p)}{' '}
-                    {p.deleting && '· 삭제 진행 중'}
+                    {p.deleting && tx('· 삭제 진행 중')}
                   </label>
                   <div className="project-row-actions">
                     {!p.deleting && (
@@ -210,9 +201,7 @@ export default function ProjectSelection({
                         data-project-restore={p.id}
                         disabled={disabled}
                         onClick={() => controller.changeTrashedProjects([p.id], 'restore')}
-                      >
-                        복원
-                      </button>
+                      >{tx('복원')}</button>
                     )}
                     <button
                       type="button"
@@ -220,7 +209,7 @@ export default function ProjectSelection({
                       disabled={disabled}
                       onClick={() => ask([p], p.id)}
                     >
-                      {p.deleting ? '삭제 마치기' : '영구 삭제…'}
+                      {p.deleting ? tx('삭제 마치기') : tx('영구 삭제…')}
                     </button>
                   </div>
                 </>
@@ -236,7 +225,7 @@ export default function ProjectSelection({
                   >
                     <strong>{projectLabel(p)}</strong>
                     <small>
-                      {p.id === state.id && '현재 프로젝트 · '}
+                      {p.id === state.id && tx('현재 프로젝트 · ')}
                       {projectDetails(p)}
                     </small>
                   </button>
@@ -248,23 +237,21 @@ export default function ProjectSelection({
                       disabled={disabled}
                       onClick={() => controller.inspect(p.id)}
                     >
-                      {state.target === p.id ? '이력 접기' : '이력 확인'}
+                      {state.target === p.id ? tx('이력 접기') : tx('이력 확인')}
                     </button>
                     <button
                       type="button"
                       data-project-trash={p.id}
                       disabled={disabled}
                       onClick={() => ask([p], p.id)}
-                    >
-                      삭제
-                    </button>
+                    >{tx('삭제')}</button>
                   </div>
                   {state.target === p.id && (
-                    <section aria-label="복구 이력">
-                      <h3>선택한 프로젝트 이력</h3>
-                      <p>선택한 저장본을 새 프로젝트로 복구합니다.</p>
+                    <section aria-label={tx('복구 이력')}>
+                      <h3>{tx('선택한 프로젝트 이력')}</h3>
+                      <p>{tx('선택한 저장본을 새 프로젝트로 복구합니다.')}</p>
                       {state.history.length === 0 ? (
-                        <p>보관된 이전 이력이 없습니다.</p>
+                        <p>{tx('보관된 이전 이력이 없습니다.')}</p>
                       ) : (
                         state.history.map((hash) => (
                           <button
@@ -275,9 +262,7 @@ export default function ProjectSelection({
                               controller.recover(p.id, hash);
                             }}
                             disabled={disabled}
-                          >
-                            {hash.slice(0, 12)} 복사 복구
-                          </button>
+                          >{tx('{0} 복사 복구', hash.slice(0, 12))}</button>
                         ))
                       )}
                     </section>

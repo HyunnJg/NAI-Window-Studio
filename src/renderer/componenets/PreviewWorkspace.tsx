@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { PRODUCT_NAME } from '../../appIdentity';
 import {
   Dispatch,
@@ -174,15 +175,14 @@ export default function PreviewWorkspace({
         <div className="pw-brand">
           <span className="pw-brand-mark" aria-hidden="true" />
           <strong>{PRODUCT_NAME}</strong>
-          <span className="pw-brand-sub">작업실</span>
+          <span className="pw-brand-sub">{tx('작업실')}</span>
         </div>
-        <nav aria-label="작업 화면">
-          <span className="pw-current">새 입력 초안</span>
+        <nav aria-label={tx('작업 화면')}>
+          <span className="pw-current">{tx('새 입력 초안')}</span>
           {settingsButton}
         </nav>
         <span className="pw-offline">
-          <span aria-hidden="true">●</span> 오프라인 예제
-        </span>
+          <span aria-hidden="true">●</span>{tx(' 오프라인 예제')}</span>
       </header>
       <WorkspaceProjectControls
         controller={project}
@@ -232,12 +232,10 @@ export default function PreviewWorkspace({
             <div>
               <strong>
                 {busy
-                  ? '예제를 준비하고 있습니다'
-                  : '초안을 자유롭게 편집하세요'}
+                  ? tx('예제를 준비하고 있습니다')
+                  : tx('초안을 자유롭게 편집하세요')}
               </strong>
-              <span>
-                실제 생성 없음 · 입력은 저장 버튼으로 보관 · 예제 결과는 임시
-              </span>
+              <span>{tx('실제 생성 없음 · 입력은 저장 버튼으로 보관 · 예제 결과는 임시')}</span>
             </div>
           </div>
           <button
@@ -250,21 +248,19 @@ export default function PreviewWorkspace({
             onClick={generate}
           >
             <span aria-hidden="true">✦</span>{' '}
-            {busy ? '예제 준비 중' : '예제 만들기'}
+            {busy ? tx('예제 준비 중') : tx('예제 만들기')}
           </button>
         </footer>
       </fieldset>
       {error && (
         <div className="pw-error" role="alert" data-testid="preview-error">
-          <strong>예제를 만들지 못했습니다</strong>
+          <strong>{tx('예제를 만들지 못했습니다')}</strong>
           <p>{error}</p>
           <button
             type="button"
-            aria-label="오류 닫기"
+            aria-label={tx('오류 닫기')}
             onClick={() => setError('')}
-          >
-            닫기
-          </button>
+          >{tx('닫기')}</button>
         </div>
       )}
     </div>

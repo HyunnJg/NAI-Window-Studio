@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 /* eslint react/require-default-props: ["error", {"functions": "defaultArguments"}] */
 /* eslint no-void: off -- Local image loading effects handle fixed UI failures. */
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
@@ -117,28 +118,26 @@ function Thumbnail({
           className="gallery-mark"
           data-picked={!!marked}
           aria-label={marked ? {
-            pick: '선별됨', batch: '정리 대상', compare: '비교 대상', restore: '복원 대상',
+            pick: tx('선별됨'), batch: tx('정리 대상'), compare: tx('비교 대상'), restore: tx('복원 대상'),
           }[mode] : undefined}
         >
           {marked ? (mode === 'batch' ? '−' : mode === 'compare' ? '◆' : '✓') : ''}
         </span>
       )}
-      {kept && <span className="picker-kept">✓ 선별</span>}
+      {kept && <span className="picker-kept">{tx('✓ 선별')}</span>}
       <span className="connected-thumbnail-preview">
         {source && !failed ? (
           <img
             src={source}
-            alt={`결과 ${number} 미리보기`}
+            alt={tx('결과 {0} 미리보기', number)}
             onError={() => setFailed(true)}
           />
         ) : (
-          <span>{failed ? '미리보기를 읽지 못했습니다' : '원본 PNG'}</span>
+          <span>{failed ? tx('미리보기를 읽지 못했습니다') : tx('원본 PNG')}</span>
         )}
       </span>
       <span className="connected-thumbnail-caption">
-        <strong>
-          결과 {number}
-          {actionLabel && ` · ${actionLabel}`}
+        <strong>{tx('결과 {0}', number)}{actionLabel && ` · ${actionLabel}`}
         </strong>
         <span>
           {resultLabel(image)}
@@ -276,7 +275,7 @@ export default function ConnectedImageHistory({
         return undefined;
       })
       .catch(() => {
-        if (alive) setPickError('선별 목록을 읽지 못했습니다.');
+        if (alive) setPickError(tx('선별 목록을 읽지 못했습니다.'));
       });
     return () => {
       alive = false;
@@ -347,7 +346,7 @@ export default function ConnectedImageHistory({
       if (reply.ok) setPicks(new Set(reply.value));
       else setPickError(projectErrorMessage(reply.code));
     } catch {
-      if (writingScope.current === scope) setPickError('선별 목록을 저장하지 못했습니다.');
+      if (writingScope.current === scope) setPickError(tx('선별 목록을 저장하지 못했습니다.'));
     } finally {
       if (writingScope.current === scope) {
         writingScope.current = undefined;
@@ -388,11 +387,11 @@ export default function ConnectedImageHistory({
         : await projects.exportResults(projectId, saveIds);
       if (!reply.ok) {
         const errors = {
-          PROJECT_BUSY: '다른 저장이 끝나면 다시 시도해 주세요.',
-          PROJECT_NOT_FOUND: '프로젝트 또는 선택한 결과를 찾을 수 없습니다.',
-          PROJECT_INPUT: '앱 데이터 폴더 밖에 해당 확장자로 저장해 주세요.',
-          PROJECT_IO: '파일을 저장하지 못했습니다. 저장 위치를 확인해 주세요.',
-          PROJECT_CORRUPT: '선택한 원본 이미지를 읽을 수 없습니다.',
+          PROJECT_BUSY: tx('다른 저장이 끝나면 다시 시도해 주세요.'),
+          PROJECT_NOT_FOUND: tx('프로젝트 또는 선택한 결과를 찾을 수 없습니다.'),
+          PROJECT_INPUT: tx('앱 데이터 폴더 밖에 해당 확장자로 저장해 주세요.'),
+          PROJECT_IO: tx('파일을 저장하지 못했습니다. 저장 위치를 확인해 주세요.'),
+          PROJECT_CORRUPT: tx('선택한 원본 이미지를 읽을 수 없습니다.'),
         };
         setExportError(
           errors[reply.code as keyof typeof errors] ??
@@ -406,7 +405,7 @@ export default function ConnectedImageHistory({
         );
       }
     } catch {
-      setExportError('결과 파일을 저장하지 못했습니다.');
+      setExportError(tx('결과 파일을 저장하지 못했습니다.'));
     } finally {
       savePending.current = false;
       setSaving(false);
@@ -460,7 +459,7 @@ export default function ConnectedImageHistory({
             ref={reviewControls}
             tabIndex={0}
             role="group"
-            aria-label="큰 화면 컷 선별"
+            aria-label={tx('큰 화면 컷 선별')}
             onKeyDown={(e) => {
               if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
               if (e.code === 'KeyP' || e.key.toLowerCase() === 'p') {
@@ -477,21 +476,19 @@ export default function ConnectedImageHistory({
               disabled={position <= 0}
               aria-keyshortcuts="ArrowLeft"
               onClick={() => move(-1)}
-            >
-              이전 컷
-            </button>
+            >{tx('이전 컷')}</button>
             {position >= 0 ? (
               <span>
                 {position + 1} / {visible.length}
               </span>
-            ) : selecting && (scene || filterPicked) ? <span>필터 밖 컷</span> : null}
+            ) : selecting && (scene || filterPicked) ? <span>{tx('필터 밖 컷')}</span> : null}
             <button
               type="button"
               disabled={position + 1 >= visible.length}
               aria-keyshortcuts="ArrowRight"
               onClick={() => move(1)}
             >
-              {position < 0 ? '목록 첫 컷 보기' : '다음 컷'}
+              {position < 0 ? tx('목록 첫 컷 보기') : tx('다음 컷')}
             </button>
             <button
               type="button"
@@ -500,26 +497,24 @@ export default function ConnectedImageHistory({
               disabled={!canPick}
               onClick={toggleCurrent}
             >
-              {picks?.has(selected) ? '현재 컷 선별 해제' : '현재 컷 선별'}
+              {picks?.has(selected) ? tx('현재 컷 선별 해제') : tx('현재 컷 선별')}
             </button>
-            <small>← → 이동 · P 선별</small>
+            <small>{tx('← → 이동 · P 선별')}</small>
             {pickError && (
               <small role="alert">
                 {pickError}{' '}
-                <button type="button" onClick={() => setReload((n) => n + 1)}>
-                  선별 다시 읽기
-                </button>
+                <button type="button" onClick={() => setReload((n) => n + 1)}>{tx('선별 다시 읽기')}</button>
               </small>
             )}
           </div>,
           canvasHost,
         )}
-      <div className="gallery-export gallery-primary-actions" role="group" aria-label="결과 목록 작업">
+      <div className="gallery-export gallery-primary-actions" role="group" aria-label={tx('결과 목록 작업')}>
         {projects && showPickControls && (
           <>
             <button type="button" data-testid="image-picker-open"
               disabled={disabled || !picks || !visible.length || saving || writing}
-              onClick={e => setPicker({ scope, kind: 'pick', opener: e.currentTarget })}>이미지 선별기</button>
+              onClick={e => setPicker({ scope, kind: 'pick', opener: e.currentTarget })}>{tx('이미지 선별기')}</button>
             <button
               type="button"
               disabled={saving || writing || !picks}
@@ -529,16 +524,16 @@ export default function ConnectedImageHistory({
                 setExportError('');
               }}
             >
-              {selecting ? '선별 종료' : `목록에서 선별${count ? ` (${count})` : ''}`}
+              {selecting ? tx('선별 종료') : tx('목록에서 선별{0}', count ? ` (${count})` : '')}
             </button>
             <button
               type="button"
               data-testid="gallery-save"
-              title="현재 미리보기 한 장을 PNG로 저장"
+              title={tx('현재 미리보기 한 장을 PNG로 저장')}
               disabled={saving || writing || !pngIds.length}
               onClick={() => save(pngIds, rule === 'default' ? undefined : { format: 'named', rule })}
             >
-              {saving && !zipOpen && !assetDraft ? '저장 중…' : 'PNG 저장'}
+              {saving && !zipOpen && !assetDraft ? tx('저장 중…') : tx('PNG 저장')}
             </button>
             <button
               type="button"
@@ -547,21 +542,21 @@ export default function ConnectedImageHistory({
               disabled={saving || writing || !projectId || !images.length || (!picks && !pickError)}
               onClick={event => openZip(event.currentTarget)}
             >
-              {selecting && ids.length && !pickError ? `ZIP 저장 · 선별 ${ids.length}장` : 'ZIP 저장'}
+              {selecting && ids.length && !pickError ? tx('ZIP 저장 · 선별 {0}장', ids.length) : tx('ZIP 저장')}
             </button>
           </>
         )}
         {onBatch && images.length > 0 && (
           <button type="button" data-testid="open-result-batch" disabled={batchLocked || saving || writing || !visible.length}
             onClick={e => setPicker({ scope, kind: 'batch', opener: e.currentTarget })}>
-            {actionLabel ? '여러 컷 복원' : '여러 컷 정리'}
+            {actionLabel ? tx('여러 컷 복원') : tx('여러 컷 정리')}
           </button>
         )}
         {trashButton}
       </div>
       {projects && showPickControls && (
-        <div className="gallery-export" role="group" aria-label="선별 및 내보내기 옵션">
-          {pngIds.length > 0 && <details><summary>저장 파일명</summary>
+        <div className="gallery-export" role="group" aria-label={tx('선별 및 내보내기 옵션')}>
+          {pngIds.length > 0 && <details><summary>{tx('저장 파일명')}</summary>
             <ResultNameRule rule={rule} onChange={setRule} />
             {names && <ul>{pngIds.map(id => <li key={id}>{names.get(id)}</li>)}</ul>}
           </details>}
@@ -569,19 +564,19 @@ export default function ConnectedImageHistory({
             <>
               {sceneIds.length || scene ? (
                 <select
-                  aria-label="선별할 씬"
+                  aria-label={tx('선별할 씬')}
                   value={scene}
                   disabled={writing || saving}
                   onChange={(event) => setScene(event.target.value)}
                 >
-                  <option value="">전체 씬</option>
+                  <option value="">{tx('전체 씬')}</option>
                   {[...new Set([...sceneIds, ...(scene ? [scene] : [])])].map(
                     (id) => (
                       <option key={id} value={id}>
                         {scenes.find((item) => item.id === id)?.name ??
                           sourceNames.get(id) ??
-                          `이전 씬 (${id})`}
-                        {` · 생성 ${counts.get(id)?.total ?? 0}장 · 선별 ${counts.get(id)?.picked ?? 0}장`}
+                          tx('이전 씬 ({0})', id)}
+                        {tx(' · 생성 {0}장 · 선별 {1}장', counts.get(id)?.total ?? 0, counts.get(id)?.picked ?? 0)}
                       </option>
                     ),
                   )}
@@ -593,9 +588,7 @@ export default function ConnectedImageHistory({
                   type="checkbox"
                   checked={onlyPicked}
                   onChange={(event) => setOnlyPicked(event.target.checked)}
-                />
-                선별만 보기
-              </label>
+                />{tx('선별만 보기')}</label>
               <button
                 type="button"
                 disabled={
@@ -614,8 +607,8 @@ export default function ConnectedImageHistory({
                 }
               >
                 {ids.length > 0 && ids.length === scoped.length
-                  ? '모두 해제'
-                  : '모두 선별'}
+                  ? tx('모두 해제')
+                  : tx('모두 선별')}
               </button>
               <button
                 type="button"
@@ -630,8 +623,8 @@ export default function ConnectedImageHistory({
                 onClick={() => onPrepareMissing?.(missing)}
               >
                 {queueSceneIds.length
-                  ? `예약 대상 중 선별 없는 씬 ${missing.length}개 다시 담기`
-                  : '반복 생성에서 예약할 씬을 선택하세요'}
+                  ? tx('예약 대상 중 선별 없는 씬 {0}개 다시 담기', missing.length)
+                  : tx('반복 생성에서 예약할 씬을 선택하세요')}
               </button>
             </>
           )}
@@ -641,9 +634,7 @@ export default function ConnectedImageHistory({
               data-testid="gallery-convert-picks"
               disabled={!projectId || !ids.length || writing || saving || !!pickError}
               onClick={() => onConvertPicks(ids)}
-            >
-              선별 컷 내보내기… ({ids.length}장)
-            </button>
+            >{tx('선별 컷 내보내기… ({0}장)', ids.length)}</button>
           )}
           {selecting && (
             <button
@@ -658,16 +649,12 @@ export default function ConnectedImageHistory({
                 !!pickError
               }
               onClick={openAssets}
-            >
-              게임 자산 ZIP
-            </button>
+            >{tx('게임 자산 ZIP')}</button>
           )}
           {pickError && (
             <small role="alert">
               {pickError}{' '}
-              <button type="button" onClick={() => setReload((n) => n + 1)}>
-                선별 다시 읽기
-              </button>
+              <button type="button" onClick={() => setReload((n) => n + 1)}>{tx('선별 다시 읽기')}</button>
             </small>
           )}
           {exportError && !assetDraft && !zipOpen && (
@@ -740,12 +727,12 @@ export default function ConnectedImageHistory({
           onApply={onBatch} onRemove={onRemove}
         />
       )}
-      <div className="connected-history" aria-label="저장된 결과 목록">
+      <div className="connected-history" aria-label={tx('저장된 결과 목록')}>
         {!images.length && (
-          <p className="connected-history-empty">아직 이미지가 없습니다.</p>
+          <p className="connected-history-empty">{tx('아직 이미지가 없습니다.')}</p>
         )}
         {filterPicked && !ids.length && (
-          <p className="connected-history-empty">선별한 결과가 없습니다.</p>
+          <p className="connected-history-empty">{tx('선별한 결과가 없습니다.')}</p>
         )}
         {projectId &&
           visible.map((image) => {
@@ -777,7 +764,7 @@ export default function ConnectedImageHistory({
                     (selecting && (writing || !picks || !!pickError))
                   }
                 />
-                {onRemove && <QuickDelete name={'결과 ' + number}
+                {onRemove && <QuickDelete name={tx('결과 ') + number}
                   disabled={disabled || batchLocked || writing || saving}
                   onDelete={async () => setExportError((await onRemove([image.id])) ?? '')} />}
               </div>

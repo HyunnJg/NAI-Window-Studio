@@ -1,4 +1,4 @@
-export const emotionCuts = [
+export const emotionCuts = ([
   ['기쁨', 'happy', 'happy, smile'],
   ['슬픔', 'sad', 'sad, tears'],
   ['분노', 'angry', 'angry, furrowed brow, clenched teeth'],
@@ -9,4 +9,4 @@ export const emotionCuts = [
   ['기대', 'expectant', 'excited, sparkling eyes'],
   ['당황', 'embarrassed', 'embarrassed, flustered, blush'],
   ['질투', 'jealous', 'jealous, looking to the side, pout'],
-].map(([name, assetId, emotion]) => ({ name, assetId, emotion }));
+] as const).map(([name, assetId, emotion]) => ({ name, assetId, emotion }));

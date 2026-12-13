@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { queueItemLabel } from '../generation/generationPresentation';
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useState, useEffect } from 'react';
@@ -30,13 +31,13 @@ interface Props {
   onExclude: () => void;
 }
 const labels = {
-  pending: '미전송',
-  preparing: '준비 중',
-  running: '생성 중',
+  get pending() { return tx('미전송'); },
+  get preparing() { return tx('준비 중'); },
+  get running() { return tx('생성 중'); },
   done: '✓',
-  failed: '실패',
-  'result-pending': '결과 저장 필요',
-  skipped: '제외',
+  get failed() { return tx('실패'); },
+  get 'result-pending'() { return tx('결과 저장 필요'); },
+  get skipped() { return tx('제외'); },
 };
 export default function ConnectedQueueControls({
   scenes,
@@ -76,37 +77,35 @@ export default function ConnectedQueueControls({
   const count = Number(repeats);
   const validCount = Number.isInteger(count) && count > 0 && count <= 60;
   const total = validCount ? selected.length * count : 0;
-  let summary = '예약할 씬을 선택하세요.';
-  if (!intervalValid) summary = '요청 간격은 0~3600초 사이의 정수로 입력하세요.';
-  else if (!validCount) summary = '씬당 장수는 1~60 사이의 정수로 입력하세요.';
-  else if (total > 60) summary = `총 ${total}장 · 한 번에 60장까지 예약할 수 있습니다.`;
-  else if (total) summary = `${selected.length}개 씬 × ${count}장 · ${Number(intervalText)}초 간격`;
-  const pendingLabel = reviewing ? '확인 대기' : labels.pending;
-  let status = queue?.stopped ? '중지' : '준비';
-  if (running) status = '실행 중';
+  let summary = tx('예약할 씬을 선택하세요.');
+  if (!intervalValid) summary = tx('요청 간격은 0~3600초 사이의 정수로 입력하세요.');
+  else if (!validCount) summary = tx('씬당 장수는 1~60 사이의 정수로 입력하세요.');
+  else if (total > 60) summary = tx('총 {0}장 · 한 번에 60장까지 예약할 수 있습니다.', total);
+  else if (total) summary = tx('{0}개 씬 × {1}장 · {2}초 간격', selected.length, count, Number(intervalText));
+  const pendingLabel = reviewing ? tx('확인 대기') : labels.pending;
+  let status = queue?.stopped ? tx('중지') : tx('준비');
+  if (running) status = tx('실행 중');
   if (running && queue?.nextRequestAt) {
     const seconds = Math.max(
       0,
       Math.ceil((queue.nextRequestAt - Date.now()) / 1000),
     );
-    status = `다음 생성 ${seconds}초 후`;
+    status = tx('다음 생성 {0}초 후', seconds);
   }
   return (
     <section
       className="connected-queue"
-      aria-label="선택 씬·실제 대기열"
+      aria-label={tx('선택 씬·실제 대기열')}
       data-testid="connected-queue"
     >
       <div className="connected-queue-summary">
         <span data-testid="live-queue-progress" hidden={!queue && !running}>
           {completed} / {queue?.items.length ?? 0} · {status}
-          {aiStarted && ' · AI 요청'}
-          {unsent > 0 && ` · ${pendingLabel} ${unsent}건`}
+          {aiStarted && tx(' · AI 요청')}
+          {unsent > 0 && tx(' · {0} {1}건', pendingLabel, unsent)}
         </span>
         {running && (
-          <button type="button" data-testid="stop-live-queue" onClick={onStop}>
-            중지
-          </button>
+          <button type="button" data-testid="stop-live-queue" onClick={onStop}>{tx('중지')}</button>
         )}
         {queue?.items.some(
           (item) => item.status === 'pending' || item.status === 'failed',
@@ -116,21 +115,16 @@ export default function ConnectedQueueControls({
             data-testid="clear-live-queue"
             disabled={disabled}
             onClick={onClear}
-          >
-            남은 예약 비우기
-          </button>
+          >{tx('남은 예약 비우기')}</button>
         )}
       </div>
       {conflict && (
         <div
           role="group"
-          aria-label="충돌 씬의 미전송 예약 제외"
+          aria-label={tx('충돌 씬의 미전송 예약 제외')}
           data-testid="queue-conflict"
         >
-          <p>
-            “{conflict.name}”의 미전송 {conflict.count}건만 제외합니다. 이미
-            전송한 작업·저장 PNG·현재 입력은 유지됩니다.
-          </p>
+          <p>{tx('“{0}”의 미전송 {1}건만 제외합니다. 이미 전송한 작업·저장 PNG·현재 입력은 유지됩니다.', conflict.name, conflict.count)}</p>
           <label>
             <input
               type="checkbox"
@@ -138,26 +132,18 @@ export default function ConnectedQueueControls({
               checked={excludeConfirmed}
               disabled={disabled}
               onChange={(event) => setExcludeConfirmed(event.target.checked)}
-            />
-            해당 씬의 미전송 작업만 제외하겠습니다.
-          </label>
+            />{tx('해당 씬의 미전송 작업만 제외하겠습니다.')}</label>
           <button
             type="button"
             data-testid="exclude-conflict-scene"
             disabled={disabled || !excludeConfirmed}
             onClick={onExclude}
-          >
-            미전송 {conflict.count}건 제외 (전송 없음)
-          </button>
+          >{tx('미전송 {0}건 제외 (전송 없음)', conflict.count)}</button>
         </div>
       )}
       <div id="live-queue-details">
         <fieldset disabled={disabled}>
-          <legend>
-            예약할 씬
-            <span role="status" data-testid="queue-selection-count">
-              {scenes.length}개 중 {selected.length}개 선택
-            </span>
+          <legend>{tx('예약할 씬')}<span role="status" data-testid="queue-selection-count">{tx('{0}개 중 {1}개 선택', scenes.length, selected.length)}</span>
           </legend>
           <div className="connected-queue-selection-actions">
             <button
@@ -165,17 +151,13 @@ export default function ConnectedQueueControls({
               data-testid="select-all-queue-scenes"
               disabled={selected.length === scenes.length}
               onClick={() => onSelection(scenes.map((scene) => scene.id))}
-            >
-              전체 선택
-            </button>
+            >{tx('전체 선택')}</button>
             <button
               type="button"
               data-testid="clear-queue-selection"
               disabled={selected.length === 0}
               onClick={() => onSelection([])}
-            >
-              전체 해제
-            </button>
+            >{tx('전체 해제')}</button>
           </div>
           <div className="connected-queue-selection">
             {scenes.map((scene) => (
@@ -197,9 +179,7 @@ export default function ConnectedQueueControls({
             ))}
           </div>
           <div className="connected-queue-settings">
-            <label htmlFor="live-repeats">
-              씬당 장수
-              <input
+            <label htmlFor="live-repeats">{tx('씬당 장수')}<input
                 id="live-repeats"
                 type="number"
                 min="1"
@@ -209,9 +189,7 @@ export default function ConnectedQueueControls({
                 onChange={(event) => onRepeats(event.target.value)}
               />
             </label>
-            <label htmlFor="live-interval">
-              요청 간격 (초)
-              <input
+            <label htmlFor="live-interval">{tx('요청 간격 (초)')}<input
                 id="live-interval"
                 type="number"
                 min="0"
@@ -226,9 +204,9 @@ export default function ConnectedQueueControls({
           <div className="connected-queue-actions">
             <span role="status">{summary}</span>
             {intervalValid && Number(intervalText) <= 2 && (
-              <small>짧은 간격에서는 요청 제한에 걸릴 수 있습니다.</small>
+              <small>{tx('짧은 간격에서는 요청 제한에 걸릴 수 있습니다.')}</small>
             )}
-            {offline && <p id="offline-queue-hint">예약하려면 설정 → API 관리에서 온라인 모드로 전환하세요.</p>}
+            {offline && <p id="offline-queue-hint">{tx('예약하려면 설정 → API 관리에서 온라인 모드로 전환하세요.')}</p>}
             <button
               type="button"
               data-testid="prepare-live-queue"
@@ -236,7 +214,9 @@ export default function ConnectedQueueControls({
               disabled={!canPrepare || !total || total > 60}
               onClick={onPrepare}
             >
-              선택한 씬 {total > 0 && `${total}장 `}예약 검토
+              {total > 0
+                ? tx('선택한 씬 {0}장 예약 검토', total)
+                : tx('선택한 씬 예약 검토')}
             </button>
             {unsent > 0 && !reviewing && (
               <button
@@ -244,9 +224,7 @@ export default function ConnectedQueueControls({
                 data-testid="resume-live-queue"
                 disabled={!canPrepare}
                 onClick={onResume}
-              >
-                남은 작업 계속
-              </button>
+              >{tx('남은 작업 계속')}</button>
             )}
           </div>
         </fieldset>
@@ -261,16 +239,16 @@ export default function ConnectedQueueControls({
                       type="button"
                       className="queue-result-scene"
                       data-queue-image={imageId}
-                      aria-label={`${item.sceneName} · ${queueItemLabel(item)} · 시드 ${item.seed} 결과 보기`}
+                      aria-label={tx('{0} · {1} · 시드 {2} 결과 보기', item.sceneName, queueItemLabel(item), item.seed)}
                       onClick={() => onResult(imageId)}
                     >
                       {item.sceneName}
                     </button>
                   ) : item.sceneName}
-                  {' · '}{queueItemLabel(item)} · 시드 {item.seed} ·{' '}
+                  {' · '}{tx('{0} · 시드 {1} ·', queueItemLabel(item), item.seed)}{' '}
                   {item.status === 'pending' ? pendingLabel : labels[item.status]}
                   {item.error?.mayHaveReachedServer && (
-                    <span>서버 처리·사용량 소모 가능</span>
+                    <span>{tx('서버 처리·사용량 소모 가능')}</span>
                   )}
                 </li>
               );

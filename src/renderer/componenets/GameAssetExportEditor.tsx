@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useEffect, useRef, useState } from 'react';
 import {
   gameAssetFilename,
@@ -60,15 +61,15 @@ function AssetPreview({
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
   }, [id, existingURL, read]);
-  if (failed) return <small role="status">미리보기를 열 수 없습니다.</small>;
-  if (!url) return <small role="status">컷을 불러오는 중…</small>;
+  if (failed) return <small role="status">{tx('미리보기를 열 수 없습니다.')}</small>;
+  if (!url) return <small role="status">{tx('컷을 불러오는 중…')}</small>;
   return (
     <img
       className="game-asset-row-preview"
       data-testid="game-asset-preview-image"
       data-asset-id={id}
       src={url}
-      alt={`결과 ${number} 원본`}
+      alt={tx('결과 {0} 원본', number)}
       onError={() => setFailed(true)}
     />
   );
@@ -160,7 +161,7 @@ export default function GameAssetExportEditor({
     images.map((image) => image.id),
   );
   const problem = stale
-    ? '선별 목록이나 씬 범위가 바뀌었습니다. 닫고 내보낼 컷을 다시 확인해 주세요.'
+    ? tx('선별 목록이나 씬 범위가 바뀌었습니다. 닫고 내보낼 컷을 다시 확인해 주세요.')
     : validation;
   const caseMismatch = !problem && firstCharacterCaseMismatch(rows);
   const coverage =
@@ -192,40 +193,32 @@ export default function GameAssetExportEditor({
       }}
     >
       <header>
-        <h2 id="game-asset-title">게임 자산 ZIP</h2>
+        <h2 id="game-asset-title">{tx('게임 자산 ZIP')}</h2>
         <button
           type="button"
           data-testid="game-asset-close"
           disabled={busy}
           onClick={onClose}
-        >
-          닫기
-        </button>
+        >{tx('닫기')}</button>
       </header>
-      <p>
-        선별한 PNG {images.length}장, 자산 목록(JSON·CSV), 인물별 표정 수량표를
-        함께 저장합니다.
-      </p>
+      <p>{tx('선별한 PNG {0}장, 자산 목록(JSON·CSV), 인물별 표정 수량표를 함께 저장합니다.', images.length)}</p>
       <fieldset disabled={busy || stale}>
         {drafts.some((row) => row.expressionId) && (
-          <label className="game-asset-bulk">
-            추천 표정 ID
-            <select
+          <label className="game-asset-bulk">{tx('추천 표정 ID')}<select
               data-testid="game-asset-expression-language"
               value={language}
               onChange={(e) =>
                 setLanguage(e.target.value === 'en' ? 'en' : 'ko')
               }
             >
-              <option value="ko">한글 (기쁨)</option>
-              <option value="en">영문 (happy)</option>
+              <option value="ko">{tx('한글 (기쁨)')}</option>
+              <option value="en">{tx('영문 (happy)')}</option>
             </select>
           </label>
         )}
         {rows.length > 1 && (
           <div className="game-asset-bulk">
-            <label htmlFor="game-asset-character">
-              공통 인물 ID{' '}
+            <label htmlFor="game-asset-character">{tx('공통 인물 ID')}{' '}
               <input
                 id="game-asset-character"
                 data-testid="game-asset-bulk-character"
@@ -248,26 +241,16 @@ export default function GameAssetExportEditor({
                   ),
                 )
               }
-            >
-              빈 인물 ID 채우기
-            </button>
+            >{tx('빈 인물 ID 채우기')}</button>
           </div>
         )}
         {caseMismatch && (
-          <p role="status">
-            인물 ID ‘{caseMismatch[0]}’와 ‘{caseMismatch[1]}’는 대소문자가 달라
-            각각 집계됩니다. 같은 인물이면 표기를 맞춰 주세요.
-          </p>
+          <p role="status">{tx('인물 ID ‘{0}’와 ‘{1}’는 대소문자가 달라 각각 집계됩니다. 같은 인물이면 표기를 맞춰 주세요.', caseMismatch[0], caseMismatch[1])}</p>
         )}
         <details className="game-asset-coverage">
-          <summary>
-            목표 표정 점검{expected.length > 0 && ` (${expected.length}개)`}
+          <summary>{tx('목표 표정 점검')}{expected.length > 0 && tx(' ({0}개)', expected.length)}
           </summary>
-          <p>
-            이번 ZIP에 한 장 이상 담긴 인물마다 필요한 표정을 고르세요.
-            슬픔은 ‘슬픔’ 또는 ‘sad’로 집계합니다. ‘custom_sad’처럼 직접 지은
-            ID는 해당 감정으로 집계하지 않습니다.
-          </p>
+          <p>{tx('이번 ZIP에 한 장 이상 담긴 인물마다 필요한 표정을 고르세요. 슬픔은 ‘슬픔’ 또는 ‘sad’로 집계합니다. ‘custom_sad’처럼 직접 지은 ID는 해당 감정으로 집계하지 않습니다.')}</p>
           <div className="game-asset-bulk">
             {emotionCuts.map(({ name }) => (
               <label key={name}>
@@ -283,19 +266,19 @@ export default function GameAssetExportEditor({
                     );
                   }}
                 />{' '}
-                {name}
+                {tx(name)}
               </label>
             ))}
           </div>
           {!!expected.length && !problem && (
-            <ul aria-label="인물별 빠진 목표 표정">
+            <ul aria-label={tx('인물별 빠진 목표 표정')}>
               {coverage.map(
                 ({ character, missing }) => (
                   <li key={character}>
                     {character} ·{' '}
                     {missing.length
-                      ? `누락: ${missing.join(', ')}`
-                      : '모두 포함'}
+                      ? tx('누락: {0}', missing.map((name) => tx(name)).join(', '))
+                      : tx('모두 포함')}
                   </li>
                 ),
               )}
@@ -311,14 +294,14 @@ export default function GameAssetExportEditor({
           )}
         </details>
         <div className="game-asset-table">
-          <table aria-label="게임 자산 파일명 편집">
+          <table aria-label={tx('게임 자산 파일명 편집')}>
             <thead>
               <tr>
-                <th scope="col">선별 컷</th>
-                <th scope="col">인물 ID</th>
-                <th scope="col">표정 ID</th>
-                <th scope="col">번호</th>
-                <th scope="col">PNG 파일명</th>
+                <th scope="col">{tx('선별 컷')}</th>
+                <th scope="col">{tx('인물 ID')}</th>
+                <th scope="col">{tx('표정 ID')}</th>
+                <th scope="col">{tx('번호')}</th>
+                <th scope="col">{tx('PNG 파일명')}</th>
               </tr>
             </thead>
             <tbody>
@@ -333,20 +316,19 @@ export default function GameAssetExportEditor({
                   <tr key={row.imageId} data-asset-id={row.imageId}>
                     <th scope="row">
                       {name}
-                      <small>
-                        결과 {numbers[i]} ·{' '}
+                      <small>{tx('결과 {0} ·', numbers[i])}{' '}
                         {image.origin === 'v3-pick' ? image.filename : resultLabel(image)}
                       </small>
                       <button
                         type="button"
                         data-testid={`game-asset-preview-${i + 1}`}
                         aria-expanded={previewOpen}
-                        aria-label={`결과 ${numbers[i]} 미리보기`}
+                        aria-label={tx('결과 {0} 미리보기', numbers[i])}
                         onClick={() =>
                           setPreviewId(previewOpen ? '' : row.imageId)
                         }
                       >
-                        {previewOpen ? '미리보기 접기' : '미리보기'}
+                        {previewOpen ? tx('미리보기 접기') : tx('미리보기')}
                       </button>
                       {previewOpen && (
                         <AssetPreview
@@ -360,7 +342,7 @@ export default function GameAssetExportEditor({
                     </th>
                     <td>
                       <input
-                        aria-label={`결과 ${numbers[i]} 인물 ID`}
+                        aria-label={tx('결과 {0} 인물 ID', numbers[i])}
                         data-testid={`game-asset-character-${i + 1}`}
                         value={row.characterId}
                         onChange={(e) =>
@@ -370,7 +352,7 @@ export default function GameAssetExportEditor({
                     </td>
                     <td>
                       <input
-                        aria-label={`결과 ${numbers[i]} 표정 ID`}
+                        aria-label={tx('결과 {0} 표정 ID', numbers[i])}
                         data-testid={`game-asset-expression-${i + 1}`}
                         value={row.expressionId}
                         onChange={(e) => {
@@ -384,7 +366,7 @@ export default function GameAssetExportEditor({
                     </td>
                     <td>
                       <input
-                        aria-label={`결과 ${numbers[i]} 번호`}
+                        aria-label={tx('결과 {0} 번호', numbers[i])}
                         data-testid={`game-asset-variant-${i + 1}`}
                         type="number"
                         min={1}
@@ -418,7 +400,7 @@ export default function GameAssetExportEditor({
             if (!busy && !problem) onSave(rows, expected);
           }}
         >
-          {busy ? '저장 중…' : 'ZIP 저장'}
+          {busy ? tx('저장 중…') : tx('ZIP 저장')}
         </button>
       </footer>
     </dialog>

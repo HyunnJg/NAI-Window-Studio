@@ -1,3 +1,4 @@
+import { tx, interfaceLanguage } from '../../interfaceLanguage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DIRECTOR_EMOTIONS, DIRECTOR_PROMPT_LIMIT } from '../../directorTools';
 import { editToolNames as tools, type EditTool as Tool } from '../../directorTools';
@@ -26,51 +27,51 @@ const emotionLevels = [
   '더 약하게',
   '아주 약하게',
   '가장 약하게',
-];
+] as const;
 
 function transmissionNotice(tool: Tool, offline: boolean) {
-  if (tool === 'pixel-snap') return '기기에서 처리 · 0 Anlas';
-  if (offline) return '서버 변환은 온라인 모드에서 사용할 수 있습니다.';
+  if (tool === 'pixel-snap') return tx('기기에서 처리 · 0 Anlas');
+  if (offline) return tx('서버 변환은 온라인 모드에서 사용할 수 있습니다.');
   const measured =
     tool === 'bg-removal'
-      ? '512×512 (0.26 MP) 실측 20 Anlas · 832×1216 (1.01 MP) 실측 65 Anlas'
+      ? tx('512×512 (0.26 MP) 실측 20 Anlas · 832×1216 (1.01 MP) 실측 65 Anlas')
       : tool === 'lineart' || tool === 'colorize'
-      ? '512×512 (0.26 MP)와 960×1024 (0.98 MP)에서 각각 실측 0 Anlas'
-      : '512×512 실측 0 Anlas';
-  return `이미지를 NovelAI에 전송합니다. ${measured}. 이번 요청의 정확한 차감액은 전송 전에 알 수 없습니다.`;
+      ? tx('512×512 (0.26 MP)와 960×1024 (0.98 MP)에서 각각 실측 0 Anlas')
+      : tx('512×512 실측 0 Anlas');
+  return tx('이미지를 NovelAI에 전송합니다. {0}. 이번 요청의 정확한 차감액은 전송 전에 알 수 없습니다.', measured);
 }
 
 function failureMessage(code: string) {
   switch (code) {
     case 'TOKEN_MISSING':
-      return '설정 → API 관리에서 NovelAI 토큰을 등록해 주세요.';
+      return tx('설정 → API 관리에서 NovelAI 토큰을 등록해 주세요.');
     case 'OFFLINE':
-      return '서버 변환은 온라인 모드에서 사용할 수 있습니다.';
+      return tx('서버 변환은 온라인 모드에서 사용할 수 있습니다.');
     case 'BUSY':
-      return '다른 변환이 끝난 뒤 다시 시도해 주세요.';
+      return tx('다른 변환이 끝난 뒤 다시 시도해 주세요.');
     case 'INVALID_INPUT':
-      return '입력 PNG의 크기와 선택한 옵션을 확인해 주세요.';
+      return tx('입력 PNG의 크기와 선택한 옵션을 확인해 주세요.');
     case 'DIRECTOR_INVALID_REQUEST':
-      return 'NovelAI가 입력을 받지 않았습니다. 이미지 크기와 도구 옵션을 확인해 주세요.';
+      return tx('NovelAI가 입력을 받지 않았습니다. 이미지 크기와 도구 옵션을 확인해 주세요.');
     case 'CANCELLED':
-      return '응답 대기가 중단됐습니다. 이미 전송한 요청은 Anlas가 차감될 수 있습니다.';
+      return tx('응답 대기가 중단됐습니다. 이미 전송한 요청은 Anlas가 차감될 수 있습니다.');
     case 'DIRECTOR_ACCESS_DENIED':
-      return 'NovelAI가 접근을 거부했습니다. API 토큰과 계정 권한을 확인해 주세요.';
+      return tx('NovelAI가 접근을 거부했습니다. API 토큰과 계정 권한을 확인해 주세요.');
     case 'DIRECTOR_PAYMENT_REQUIRED':
-      return 'NovelAI가 결제를 요청했습니다. 계정의 Anlas 잔액을 확인해 주세요.';
+      return tx('NovelAI가 결제를 요청했습니다. 계정의 Anlas 잔액을 확인해 주세요.');
     case 'DIRECTOR_RATE_LIMITED':
-      return 'NovelAI의 호출 한도에 도달했습니다. 잠시 뒤 다시 시도해 주세요.';
+      return tx('NovelAI의 호출 한도에 도달했습니다. 잠시 뒤 다시 시도해 주세요.');
     case 'DIRECTOR_SERVICE_ERROR':
-      return 'NovelAI 서버에서 오류가 발생했습니다. 다시 보내기 전에 잔액을 확인해 주세요.';
+      return tx('NovelAI 서버에서 오류가 발생했습니다. 다시 보내기 전에 잔액을 확인해 주세요.');
     case 'TIMEOUT':
-      return '응답 시간이 초과됐습니다. 다시 보내기 전에 잔액을 확인해 주세요.';
+      return tx('응답 시간이 초과됐습니다. 다시 보내기 전에 잔액을 확인해 주세요.');
     case 'RESPONSE_TOO_LARGE':
     case 'INVALID_IMAGE_RESPONSE':
-      return '변환 결과를 읽을 수 없습니다. 다시 보내기 전에 잔액을 확인해 주세요.';
+      return tx('변환 결과를 읽을 수 없습니다. 다시 보내기 전에 잔액을 확인해 주세요.');
     case 'HTTP_ERROR':
-      return 'NovelAI가 요청을 처리하지 못했습니다. 토큰과 잔액을 확인해 주세요.';
+      return tx('NovelAI가 요청을 처리하지 못했습니다. 토큰과 잔액을 확인해 주세요.');
     default:
-      return '변환을 완료하지 못했습니다. 연결 상태를 확인해 주세요.';
+      return tx('변환을 완료하지 못했습니다. 연결 상태를 확인해 주세요.');
   }
 }
 
@@ -165,9 +166,9 @@ export default function DirectorTools({
       })));
       await onSave(edit.tool, edit.sourceId, cuts);
       setSaved(true);
-      setStatus('결과 목록에 편집본 ' + cuts.length + '장을 저장했습니다.');
+      setStatus(tx('결과 목록에 편집본 {0}장을 저장했습니다.', cuts.length));
     } catch (e) {
-      setError('편집본을 결과 목록에 저장하지 못했습니다. ' + (e instanceof Error ? e.message : ''));
+      setError(tx('편집본을 결과 목록에 저장하지 못했습니다. ') + (e instanceof Error ? e.message : ''));
     } finally {
       writing.current = false;
       setSaving(false);
@@ -197,7 +198,7 @@ export default function DirectorTools({
   const inputName =
     typeof File !== 'undefined' && input instanceof File
       ? input.name
-      : '작업실 이미지';
+      : tx('작업실 이미지');
   const tooWide =
     local &&
     preview &&
@@ -231,7 +232,7 @@ export default function DirectorTools({
         }
       } catch (e) {
         if (active)
-          setError(e instanceof Error ? e.message : '이미지를 열 수 없습니다.');
+          setError(e instanceof Error ? e.message : tx('이미지를 열 수 없습니다.'));
       }
     }
     load();
@@ -326,7 +327,7 @@ export default function DirectorTools({
       if (!request.controller.signal.aborted) {
         setError(
           local
-            ? '이 이미지의 픽셀 격자를 처리할 수 없습니다.'
+            ? tx('이 이미지의 픽셀 격자를 처리할 수 없습니다.')
             : failureMessage('NETWORK'),
         );
       }
@@ -346,8 +347,8 @@ export default function DirectorTools({
     setBusy(false);
     setStatus(
       request.dispatched
-        ? '응답 대기를 중단했습니다. 이미 전송한 요청은 Anlas가 차감될 수 있습니다.'
-        : '변환을 중단했습니다.',
+        ? tx('응답 대기를 중단했습니다. 이미 전송한 요청은 Anlas가 차감될 수 있습니다.')
+        : tx('변환을 중단했습니다.'),
     );
   }
 
@@ -372,19 +373,16 @@ export default function DirectorTools({
       }}
     >
       <header>
-        <h2 id="director-title">이미지 편집 · 배경 제거·선화·채색 등</h2>
-        <button type="button" disabled={busy} onClick={onClose}>
-          닫기
-        </button>
+        <h2 id="director-title">{tx('이미지 편집 · 배경 제거·선화·채색 등')}</h2>
+        <button type="button" disabled={busy} onClick={onClose}>{tx('닫기')}</button>
       </header>
-      {sceneName && <p>편집 결과를 저장할 씬 · {sceneName}</p>}
+      {sceneName && <p>{tx('편집 결과를 저장할 씬 · {0}', sceneName)}</p>}
       {result && onSave && !saved && !busy && (
-        <button type="button" onClick={() => persist(result)}>결과 목록에 다시 저장</button>
+        <button type="button" onClick={() => persist(result)}>{tx('결과 목록에 다시 저장')}</button>
       )}
       <div className="director-compare">
         <figure>
-          <figcaption>
-            입력 이미지{' '}
+          <figcaption>{tx('입력 이미지')}{' '}
             {preview && (
               <small>
                 {preview.width} × {preview.height}
@@ -397,11 +395,11 @@ export default function DirectorTools({
                 ref={image}
                 data-testid="director-input-image"
                 src={preview.url}
-                alt="변환할 이미지"
+                alt={tx('변환할 이미지')}
                 onLoad={() => setReady(true)}
                 onError={() => {
                   setReady(false);
-                  setError('입력 PNG를 열 수 없습니다.');
+                  setError(tx('입력 PNG를 열 수 없습니다.'));
                 }}
               />
             )}
@@ -411,14 +409,12 @@ export default function DirectorTools({
               type="button"
               disabled={busy}
               onClick={() => replaceInput()}
-            >
-              처음 이미지로 돌아가기
-            </button>
+            >{tx('처음 이미지로 돌아가기')}</button>
           )}
         </figure>
         <figure>
           <figcaption>
-            {result ? `${tools[result.tool]} 결과` : '변환 결과'}{' '}
+            {result ? tx('{0} 결과', tools[result.tool]) : tx('변환 결과')}{' '}
             <small>
               {outputURL && outputSize?.url === outputURL
                 ? outputSize.label
@@ -435,7 +431,7 @@ export default function DirectorTools({
                     : undefined
                 }
                 data-testid="director-output-image"
-                alt="선택한 변환 결과"
+                alt={tx('선택한 변환 결과')}
                 onLoad={(e) =>
                   setOutputSize({
                     url: outputURL,
@@ -444,14 +440,13 @@ export default function DirectorTools({
                 }
               />
             ) : (
-              <span>변환한 이미지가 여기에 표시됩니다.</span>
+              <span>{tx('변환한 이미지가 여기에 표시됩니다.')}</span>
             )}
           </div>
           {output && outputURL && result && outputFilename && (
             <div className="director-result-actions">
               {result.images.length > 1 && (
-                <label htmlFor="director-result-select">
-                  결과 선택{' '}
+                <label htmlFor="director-result-select">{tx('결과 선택')}{' '}
                   <select
                     id="director-result-select"
                     data-testid="director-result-select"
@@ -460,9 +455,7 @@ export default function DirectorTools({
                     onChange={(e) => setIndex(Number(e.target.value))}
                   >
                     {outputs.map((item, i) => (
-                      <option key={item.url} value={i}>
-                        결과 {i + 1}
-                      </option>
+                      <option key={item.url} value={i}>{tx('결과 {0}', i + 1)}</option>
                     ))}
                   </select>
                 </label>
@@ -471,9 +464,7 @@ export default function DirectorTools({
                 type="button"
                 disabled={busy}
                 onClick={() => replaceInput(output)}
-              >
-                이어서 변환
-              </button>
+              >{tx('이어서 변환')}</button>
               <button
                 type="button"
                 disabled={busy}
@@ -483,22 +474,18 @@ export default function DirectorTools({
                     new File([output], outputFilename, { type: 'image/png' }),
                   )
                 }
-              >
-                작업실에서 사용
-              </button>
+              >{tx('작업실에서 사용')}</button>
               <a
                 data-testid="director-export"
                 href={outputURL}
                 download={outputFilename}
-              >
-                PNG 저장
-              </a>
+              >{tx('PNG 저장')}</a>
             </div>
           )}
         </figure>
       </div>
       <fieldset disabled={busy} className="director-options">
-        <legend>변환 도구</legend>
+        <legend>{tx('변환 도구')}</legend>
         <div className="director-choices">
           {(Object.keys(tools) as Tool[]).map((key) => (
             <button
@@ -517,22 +504,19 @@ export default function DirectorTools({
         </div>
         {local ? (
           <div className="director-fields">
-            <label htmlFor="director-palette">
-              팔레트{' '}
+            <label htmlFor="director-palette">{tx('팔레트')}{' '}
               <select
                 id="director-palette"
                 value={palette}
                 onChange={(e) => setPalette(e.target.value as Palette)}
               >
-                <option value="off">원래 색상</option>
-                <option value="auto">자동</option>
-                <option value="custom">직접 지정</option>
+                <option value="off">{tx('원래 색상')}</option>
+                <option value="auto">{tx('자동')}</option>
+                <option value="custom">{tx('직접 지정')}</option>
               </select>
             </label>
             {palette === 'custom' && (
-              <label htmlFor="director-colors">
-                색상 목록 (#RRGGBB, 최대 64개)
-                <input
+              <label htmlFor="director-colors">{tx('색상 목록 (#RRGGBB, 최대 64개)')}<input
                   id="director-colors"
                   type="text"
                   maxLength={1024}
@@ -548,25 +532,20 @@ export default function DirectorTools({
                 type="checkbox"
                 checked={avoidOverRefining}
                 onChange={(e) => setAvoidOverRefining(e.target.checked)}
-              />{' '}
-              감지된 픽셀 크기 유지
-            </label>
+              />{' '}{tx('감지된 픽셀 크기 유지')}</label>
             <label htmlFor="director-upscale">
               <input
                 id="director-upscale"
                 type="checkbox"
                 checked={upscale}
                 onChange={(e) => setUpscale(e.target.checked)}
-              />{' '}
-              입력 크기에 맞춰 확대
-            </label>
+              />{' '}{tx('입력 크기에 맞춰 확대')}</label>
           </div>
         ) : (
           (tool === 'emotion' || tool === 'colorize') && (
             <div className="director-fields">
               {tool === 'emotion' && (
-                <label htmlFor="director-emotion">
-                  표정{' '}
+                <label htmlFor="director-emotion">{tx('표정')}{' '}
                   <select
                     id="director-emotion"
                     value={emotion}
@@ -581,7 +560,7 @@ export default function DirectorTools({
                 </label>
               )}
               <label htmlFor="director-defry">
-                {tool === 'emotion' ? '표정 강도' : '과채도·노이즈 완화'}{' '}
+                {tool === 'emotion' ? tx('표정 강도') : tx('과채도·노이즈 완화')}{' '}
                 <select
                   id="director-defry"
                   value={defry}
@@ -589,13 +568,12 @@ export default function DirectorTools({
                 >
                   {[0, 1, 2, 3, 4, 5].map((n) => (
                     <option key={n} value={n}>
-                      {tool === 'emotion' ? emotionLevels[n] : n}
+                      {tool === 'emotion' ? tx(emotionLevels[n]) : n}
                     </option>
                   ))}
                 </select>
               </label>
-              <label htmlFor="director-prompt">
-                추가 프롬프트 (선택){' '}
+              <label htmlFor="director-prompt">{tx('추가 프롬프트 (선택)')}{' '}
                 <input
                   id="director-prompt"
                   value={prompt}
@@ -612,21 +590,19 @@ export default function DirectorTools({
           <section
             className="director-review"
             data-testid="director-review"
-            aria-label="전송 전 확인"
+            aria-label={tx('전송 전 확인')}
           >
-            <h3 tabIndex={-1} ref={reviewHeading}>
-              전송 전 확인
-            </h3>
+            <h3 tabIndex={-1} ref={reviewHeading}>{tx('전송 전 확인')}</h3>
             <p>
               <strong>{tools[tool]}</strong> · {inputName} · {preview.width} ×{' '}
-              {preview.height}px · {(preview.width * preview.height / 1_000_000).toLocaleString('ko-KR', { maximumSignificantDigits: 4 })} MP
+              {preview.height}px · {(preview.width * preview.height / 1_000_000).toLocaleString(interfaceLanguage(), { maximumSignificantDigits: 4 })} MP
             </p>
             <p>{transmissionNotice(tool, offline)}</p>
           </section>
         ) : (
           <small>
             {busy && !local
-              ? '전송 후 대기를 중단해도 Anlas가 차감될 수 있습니다.'
+              ? tx('전송 후 대기를 중단해도 Anlas가 차감될 수 있습니다.')
               : transmissionNotice(tool, offline)}
           </small>
         )}
@@ -637,30 +613,24 @@ export default function DirectorTools({
               className="director-secondary"
               data-testid="director-review-back"
               onClick={() => setReview(undefined)}
-            >
-              돌아가기
-            </button>
+            >{tx('돌아가기')}</button>
             <button
               type="button"
               data-testid="director-confirm-send"
               onClick={() => transform(true)}
-            >
-              NovelAI에 전송
-            </button>
+            >{tx('NovelAI에 전송')}</button>
           </div>
         )}
         {busy && (
           <div className="director-actions">
-            <span role="status">{saving ? '결과 목록에 저장 중…' : '변환 중…'}</span>
+            <span role="status">{saving ? tx('결과 목록에 저장 중…') : tx('변환 중…')}</span>
             <button
               type="button"
               className="director-secondary"
               data-testid="director-cancel"
               disabled={saving}
               onClick={cancel}
-            >
-              변환 중단
-            </button>
+            >{tx('변환 중단')}</button>
           </div>
         )}
         {!reviewing && !busy && (
@@ -675,7 +645,7 @@ export default function DirectorTools({
             }
             onClick={() => transform()}
           >
-            {needsReview ? '전송 전 확인' : '변환'}
+            {needsReview ? tx('전송 전 확인') : tx('변환')}
           </button>
         )}
       </footer>
@@ -686,7 +656,7 @@ export default function DirectorTools({
       )}
       {(error || tooWide) && (
         <p role="alert">
-          {error || '픽셀 스냅은 긴 변 8192px 이하의 이미지를 지원합니다.'}
+          {error || tx('픽셀 스냅은 긴 변 8192px 이하의 이미지를 지원합니다.')}
         </p>
       )}
     </dialog>

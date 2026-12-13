@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { characterLimit } from '../../workspaceCatalog';
 import { validAssetId } from '../../gameAssetExport';
 import type { PromptPreset } from '../../promptLibrary';
@@ -53,7 +54,7 @@ export function appendSuggestedCuts(
     ? []
     : recipe.situations;
   if (!cuts.length || existing.length + cuts.length > 60)
-    throw Error('조합의 컷은 최대 60개입니다.');
+    throw Error(tx('조합의 컷은 최대 60개입니다.'));
   return {
     ...recipe,
     situations: [
@@ -228,21 +229,21 @@ export function buildRecipeScenes(
   sources: WorkspaceScene[] = [],
   scope?: RecipeScope,
 ): WorkspaceScene[] {
-  if (!validRecipe(recipe)) throw Error('조합 입력을 확인하세요.');
+  if (!validRecipe(recipe)) throw Error(tx('조합 입력을 확인하세요.'));
   const jobs = recipeJobs(recipe, scope);
   if (jobs.length > remaining)
-    throw Error('프로젝트의 남은 씬 수를 초과합니다.');
+    throw Error(tx('프로젝트의 남은 씬 수를 초과합니다.'));
   const preset = (id: string, kind: PromptPreset['kind']) => {
     const found = presets.find(
       (p) => !p.deleted && p.kind === kind && p.id === id,
     );
     if (!found)
-      throw Error('조합에 저장한 프리셋을 찾을 수 없습니다. 다시 선택하세요.');
+      throw Error(tx('조합에 저장한 프리셋을 찾을 수 없습니다. 다시 선택하세요.'));
     return found;
   };
   const style = recipe.styleId ? preset(recipe.styleId, 'main') : undefined;
   if (recipe.characterIds.length && !characterLimit(base.draft))
-    throw Error('캐릭터를 지원하는 모델을 선택하세요.');
+    throw Error(tx('캐릭터를 지원하는 모델을 선택하세요.'));
   const join = (...parts: string[]) => parts.filter((p) => p.trim()).join(', ');
   const choices = recipeReferenceChoices(sources);
   return jobs.map(({ characterId, row, index }) => {
@@ -255,7 +256,7 @@ export function buildRecipeScenes(
       const cards = recipeReferences(sceneReferences(draft), ref, choices);
       if (!cards)
         throw Error(
-          '조합에 선택한 참조를 이 프로젝트에서 찾을 수 없습니다. 다시 선택하세요.',
+          tx('조합에 선택한 참조를 이 프로젝트에서 찾을 수 없습니다. 다시 선택하세요.'),
         );
       setSceneReferences(draft, structuredClone(cards));
     }
@@ -284,13 +285,13 @@ export function buildRecipeScenes(
       );
       const actor = resolveCutActor(actors, character?.id ?? recipe.cutActorId);
       if (!characterLimit(draft) || !actor)
-        throw Error('컷을 적용할 활성 캐릭터 카드를 선택하세요.');
-      if (!row.emotion.trim()) throw Error('예약할 컷의 문단을 입력하세요.');
+        throw Error(tx('컷을 적용할 활성 캐릭터 카드를 선택하세요.'));
+      if (!row.emotion.trim()) throw Error(tx('예약할 컷의 문단을 입력하세요.'));
       if (row.cutMode === 'replace') {
         const start = cutParagraphStart(actor.prompt);
         if (start === undefined)
           throw Error(
-            '고정할 문단과 교체할 마지막 문단 사이에 빈 줄이 필요합니다. 문단 추가도 선택할 수 있습니다.',
+            tx('고정할 문단과 교체할 마지막 문단 사이에 빈 줄이 필요합니다. 문단 추가도 선택할 수 있습니다.'),
           );
         actor.prompt = actor.prompt.slice(0, start) + row.emotion.trim();
       } else {
@@ -300,7 +301,7 @@ export function buildRecipeScenes(
       if (row.img2imgStrength) {
         if (!draft.img2img)
           throw Error(
-            '컷의 I2I 강도를 적용하려면 현재 씬에 변형 원본을 추가하세요.',
+            tx('컷의 I2I 강도를 적용하려면 현재 씬에 변형 원본을 추가하세요.'),
           );
         draft.img2img.strength = Number(row.img2imgStrength);
       }
@@ -317,7 +318,7 @@ export function buildRecipeScenes(
       .filter(Boolean)
       .join(' · ');
     if (name.length > 120)
-      throw Error('조합 이름이 너무 깁니다. 묶음이나 상황 이름을 줄여주세요.');
+      throw Error(tx('조합 이름이 너무 깁니다. 묶음이나 상황 이름을 줄여주세요.'));
     const naming = { recipe: recipe.name || base.name, preset: character?.name || style?.name || base.naming?.preset || '',
       situation: row.name || String(index + 1), number: index + 1 };
     return { id: uuid(), name, draft, naming };

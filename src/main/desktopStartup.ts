@@ -1,3 +1,4 @@
+import { tx } from '../interfaceLanguage';
 import path from 'path';
 
 export function usesDevelopmentAssets(
@@ -35,8 +36,8 @@ export async function startDesktop(hooks: StartupHooks): Promise<void> {
     }
     try {
       hooks.showError(
-        'SDStudio 시작 실패',
-        `초기화에 실패했습니다.\n${error instanceof Error ? error.message : String(error)}`,
+        tx('SDStudio 시작 실패'),
+        tx('초기화에 실패했습니다.\n{0}', error instanceof Error ? error.message : String(error)),
       );
     } finally {
       hooks.quit();

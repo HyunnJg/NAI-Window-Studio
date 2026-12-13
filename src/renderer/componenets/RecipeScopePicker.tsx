@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import type { PromptPreset } from '../../promptLibrary';
 import type { RecipeScope, SceneRecipe } from '../generation/sceneRecipe';
 
@@ -18,13 +19,13 @@ export default function RecipeScopePicker({
     .map((row, index) => ({
       row,
       index,
-      label: `${index + 1}. ${row.name || '이름 없는 컷'}`,
+      label: `${index + 1}. ${row.name || tx('이름 없는 컷')}`,
     }))
     .filter(({ row }) => row.included !== false);
   if (recipe.characterIds.length <= 1 && cuts.length <= 1) return null;
   const actors = recipe.characterIds.map((id, index) => ({
     id,
-    label: `${index + 1}. ${presets.find((p) => p.id === id)?.name ?? '찾을 수 없는 인물'}`,
+    label: `${index + 1}. ${presets.find((p) => p.id === id)?.name ?? tx('찾을 수 없는 인물')}`,
   }));
   const available = cuts.filter(
     ({ row }) =>
@@ -40,11 +41,9 @@ export default function RecipeScopePicker({
 
   return (
     <details className="recipe-scope" data-testid="recipe-scope">
-      <summary>이번 예약 범위 · {label || '전체'}</summary>
+      <summary>{tx('이번 예약 범위 · ')}{label || tx('전체')}</summary>
       {actors.length > 1 && (
-        <label>
-          촬영할 인물
-          <select
+        <label>{tx('촬영할 인물')}<select
             value={scope?.characterId ?? ''}
             onChange={(event) =>
               onChange({
@@ -53,7 +52,7 @@ export default function RecipeScopePicker({
               })
             }
           >
-            <option value="">전체 인물</option>
+            <option value="">{tx('전체 인물')}</option>
             {actors.map((actor) => (
               <option
                 key={actor.id}
@@ -72,9 +71,7 @@ export default function RecipeScopePicker({
         </label>
       )}
       {cuts.length > 1 && (
-        <label>
-          촬영할 컷
-          <select
+        <label>{tx('촬영할 컷')}<select
             value={scope?.cutIndex ?? ''}
             onChange={(event) =>
               onChange({
@@ -86,7 +83,7 @@ export default function RecipeScopePicker({
               })
             }
           >
-            <option value="">전체 컷</option>
+            <option value="">{tx('전체 컷')}</option>
             {available.map((cut) => (
               <option key={cut.index} value={cut.index}>
                 {cut.label}
@@ -96,9 +93,7 @@ export default function RecipeScopePicker({
         </label>
       )}
       {label && (
-        <button type="button" onClick={() => onChange()}>
-          전체 범위로
-        </button>
+        <button type="button" onClick={() => onChange()}>{tx('전체 범위로')}</button>
       )}
     </details>
   );
