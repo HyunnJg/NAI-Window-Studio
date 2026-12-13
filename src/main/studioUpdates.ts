@@ -124,7 +124,7 @@ interface Options {
   offline: boolean;
   packaged: boolean;
   openExternal: (url: string) => Promise<void>;
-  request?: ReleaseRequest;
+  request: ReleaseRequest;
   now?: () => number;
 }
 
@@ -134,7 +134,7 @@ export function createUpdates({
   offline,
   packaged,
   openExternal,
-  request = fetch,
+  request,
   now = Date.now,
 }: Options): UpdateClient {
   const system = `${process.platform === 'win32' ? 'Windows' : os.type()} ${os.release()} ${process.arch}`;

@@ -12,7 +12,7 @@ Windows에서 TypeScript, 변경한 설정 모듈의 ESLint, 빌드, 단위 검�
 
 Windows 패키지를 같은 격리 프로필로 세 번 실행해 자동 확인을 켜기 전 0회, 켠 뒤의 첫 시작 1회, 직후 재실행 0회를 확인했다. 입력 중인 시험용 토큰은 탭을 바꿀 때 유지되고 창을 닫았다 열면 비워졌다. 긴 변경 내역의 이중 스크롤을 없애고 다운로드·전체 변경 내역 링크를 본문 앞으로 옮겼다. 390px 모의 화면에서 연결 상태 조회 중 첫 버튼이 비활성화되면 초점을 놓쳐, 설정을 열 때 제목으로 초점을 옮겼다. 다시 열기와 Esc 복귀를 3회 연속 확인했다.
 
-[PR #233](https://github.com/HyunnJg/NAI-Window-Studio/pull/233)의 `f1d314e`에서 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49059073357)이 통과했다. [리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/233#issuecomment-7665124130)에 따라 정식판 조회의 Electron 세션 경로, 알림의 접근성 이름, 조회 실패 안내와 설정 검사를 보완했다. 합성 초기 IPC 오류 후 재시도, 세션 요청, 두 알림 이름을 포함한 Electron 테마 검사와 업데이트 단위 검사 8개가 통과했다. 별도 프록시와 스크린 리더의 실사용은 확인하지 않았다. 정식판 번호는 배포 단계에서 변경한다.
+[PR #233](https://github.com/HyunnJg/NAI-Window-Studio/pull/233)의 `f1d314e`에서 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49059073357)이 통과했다. [리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/233#issuecomment-7665124130)에 따라 정식판 조회의 Electron 세션 경로, 알림의 접근성 이름, 조회 실패 안내와 설정 검사를 보완했다. 합성 초기 IPC 오류 후 재시도, 세션 요청, 두 알림 이름을 포함한 Electron 테마 검사와 업데이트 단위 검사 8개가 통과했다. 첫 보완본에서 오프라인 경로 목록 검사가 새 세션 호출을 감지했다. 전역 fetch 대체 경로를 없애고 오프라인·모의 모드 차단을 확인한 세션 경로를 검사 목록에 기록했다. 별도 프록시와 스크린 리더의 실사용은 확인하지 않았다. 정식판 번호는 배포 단계에서 변경한다.
 
 ## Windows 3.1.22
 
