@@ -380,4 +380,5 @@ export default function registerImageConversion(
       }
     },
   );
+  return () => busy;
 }

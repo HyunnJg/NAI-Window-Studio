@@ -14,6 +14,9 @@ import { FORK_APP_ID, PRODUCT_NAME } from '../appIdentity';
 import { storageDirectory } from './developmentProfile';
 import { usesDevelopmentAssets, resolvePreloadPath, startDesktop } from './desktopStartup';
 import { createRuntimeOptions } from '../runtimeOptions';
+import { WindowsUpdate } from './windowsUpdate';
+import downloadAsset from './updateAsset';
+import prepareInstaller from './windowsInstaller';
 import { registerStudioUpdates } from './studioUpdates';
 import { installOfflineRequestGuard } from './offlineNetwork';
 import { NaiTokenStore } from './nai/tokenStore';
@@ -148,6 +151,7 @@ const DEFAULT_APP_DIR = developmentProfile.appDirectory;
 let APP_DIR = DEFAULT_APP_DIR;
 
 let projectClose: ProjectCloseCoordinator | undefined;
+let installingUpdate = false;
 let workspaceGeneration: WorkspaceGeneration | undefined;
 let config: Config = {};
 
@@ -869,7 +873,7 @@ const createWindow = async () => {
   mainWindow.webContents.on('did-finish-load', () => { rendererGone = false; projectClose?.setRendererState(); });
 
   mainWindow.on('close', (e) => {
-    if (networkMode.restarting) return; // UI already awaited saveAll before relaunch.
+    if (networkMode.restarting || installingUpdate) return; // UI already awaited saveAll before relaunch.
     if (!projectClose?.request()) e.preventDefault();
   });
 
@@ -979,14 +983,6 @@ if (!gotTheLock) {
       );
       const trustedFrame = (event: Electron.IpcMainInvokeEvent) =>
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
-      registerStudioUpdates(ipcMain, trustedFrame, {
-        file: path.join(app.getPath('userData'), 'studio-updates.json'),
-        current: app.isPackaged ? app.getVersion() : appMetadata.version,
-        offline: runtimeOptions.offline,
-        packaged: app.isPackaged,
-        request: (url, options) => session.defaultSession.fetch(url, options),
-        openExternal: (url) => shell.openExternal(url),
-      });
       const supportsMcp = process.platform === 'win32' || process.platform === 'linux';
       if (supportsMcp) clearStudioMcpSession(app.getPath('userData'));
       const closeMcp = runtimeOptions.offline || !supportsMcp ? undefined : registerStudioMcp(ipcMain, app.getPath('userData'),
@@ -1027,12 +1023,43 @@ if (!gotTheLock) {
       registerGeneration(ipcMain, workspaceGeneration, (event) => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));
       app.on('will-quit', () => { closeMcp?.(); workspaceGeneration?.cancel(); });
       app.on('will-quit', () => projectService.close());
-      registerImageConversion(ipcMain, projectService, app.getPath('userData'), trustedFrame, async () => {
+      const converting = registerImageConversion(ipcMain, projectService, app.getPath('userData'), trustedFrame, async () => {
         if (!mainWindow) return undefined;
         const result = await dialog.showOpenDialog(mainWindow, {
           title: '변환 이미지 저장 폴더', properties: ['openDirectory', 'createDirectory'],
         });
         return result.canceled ? undefined : result.filePaths[0];
+      });
+      const current = app.isPackaged ? app.getVersion() : appMetadata.version;
+      const windows = app.isPackaged && process.platform === 'win32' && process.arch === 'x64'
+        ? new WindowsUpdate({
+            folder: path.join(app.getPath('userData'), 'updates-v1'), current, download: downloadAsset,
+            busy: () => {
+              const queue = workspaceGeneration?.queueStatus().queue;
+              return !mainWindow || mainWindow.isDestroyed() || networkMode.restarting ||
+                converting() || projectService.hasPending() || !!workspaceGeneration?.hasWork() ||
+                !!queue?.running || !!queue?.items.some(item => item.status === 'pending');
+            },
+            approve: async version => {
+              if (!mainWindow) return false;
+              const result = await dialog.showMessageBox(mainWindow, {
+                type: 'question', title: PRODUCT_NAME,
+                message: `${version} 버전을 설치하고 작업실을 다시 시작할까요?`,
+                detail: '현재 설치 위치와 사용자 범위를 유지합니다. 설치본은 앱의 배포 키로 확인하며 Windows 코드 서명은 없습니다.',
+                buttons: ['취소', '설치하고 다시 시작'], defaultId: 0, cancelId: 0,
+              });
+              return result.response === 1;
+            },
+            prepare: prepareInstaller,
+            quit: () => { installingUpdate = true; app.quit(); },
+          }) : undefined;
+      registerStudioUpdates(ipcMain, trustedFrame, {
+        file: path.join(app.getPath('userData'), 'studio-updates.json'),
+        current, windows,
+        offline: runtimeOptions.offline,
+        packaged: app.isPackaged,
+        request: (url, options) => session.defaultSession.fetch(url, options),
+        openExternal: (url) => shell.openExternal(url),
       });
       registerResultExport(ipcMain, projectService, app.getPath('userData'),
         event => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')),

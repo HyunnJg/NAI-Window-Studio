@@ -271,6 +271,7 @@
       "!node_modules/batch-cluster/types/chai-withintoleranceof/**/*"
     ],
     "beforePack": ".erb/scripts/collect-bundle-notices.cjs",
+    "afterPack": ".erb/scripts/build-update-helper.cjs",
     "afterSign": ".erb/scripts/notarize.js",
     "mac": {
       "type": "distribution",

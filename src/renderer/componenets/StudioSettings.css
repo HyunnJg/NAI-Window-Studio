@@ -88,6 +88,7 @@
   gap: 8px;
 }
 .settings-version [data-testid='environment-info'] { white-space: pre-line; user-select: text; }
+.settings-version progress { display: block; width: 100%; accent-color: var(--settings-accent); }
 .settings-notes {
   border-top: 1px solid var(--settings-edge);
   margin-top: 16px;

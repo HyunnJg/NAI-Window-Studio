@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PRODUCT_NAME } from '../../appIdentity';
-import type { StudioLink, UpdateStatus } from '../../studioUpdates';
+import {
+  restartFailureMessage,
+  type RestartFailure,
+} from '../network/restartPreparation';
+import UpdateDownload from './UpdateDownload';
+import type {
+  StudioLink,
+  UpdateStatus,
+  UpdateAction,
+} from '../../studioUpdates';
 import { runtimeOptions } from '../runtime';
 import './StudioSettings.css';
 
@@ -16,7 +25,11 @@ const errors = {
 };
 
 // The check can finish while the dialog is closed or a queue is running.
-export function useStudioUpdates() {
+export function useStudioUpdates(
+  prepareInstall: (
+    install: () => Promise<void>,
+  ) => Promise<RestartFailure | undefined>,
+) {
   const [status, setStatus] = useState<UpdateStatus>();
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -63,7 +76,52 @@ export function useStudioUpdates() {
       setBusy(false);
     }
   };
-  return { status, busy, failed, run, supported: !!client };
+  const [installMessage, setInstallMessage] = useState('');
+  useEffect(() => {
+    if (!client || busy || status?.transfer?.phase !== 'downloading')
+      return undefined;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await client.status();
+        if (active) setStatus(result);
+      } catch {
+        if (active) setFailed(true);
+      }
+    }, 400);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [busy, status, client]);
+
+  const transfer = async (action: UpdateAction) => {
+    if (!client || busy) return;
+    setBusy(true);
+    setFailed(false);
+    setInstallMessage('');
+    try {
+      if (action === 'install') {
+        const failure = await prepareInstall(async () =>
+          setStatus(await client.transfer(action)),
+        );
+        if (failure) setInstallMessage(restartFailureMessage(failure));
+      } else setStatus(await client.transfer(action));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return {
+    status,
+    busy,
+    failed,
+    run,
+    supported: !!client,
+    transfer,
+    installMessage,
+  };
 }
 
 type Updates = ReturnType<typeof useStudioUpdates>;
@@ -117,7 +175,7 @@ function ReleasePanel({ updates }: { updates: Updates }) {
             {PRODUCT_NAME} {status?.current}
           </h3>
           <div role="status" data-testid="update-status">
-            {busy && '확인 중…'}
+            {busy && '처리 중…'}
             {!busy && latest && (
               <>
                 {status.available ? '새 버전' : '최근 확인한 정식판'}{' '}
@@ -155,9 +213,15 @@ function ReleasePanel({ updates }: { updates: Updates }) {
         />
         앱 시작 시 하루 한 번 자동 확인
       </label>
-      <p className="settings-hint">
-        GitHub에서 정식판 정보만 확인합니다. 다운로드와 설치는 직접 진행하세요.
-      </p>
+      {status?.transfer ? (
+        <UpdateDownload status={status} busy={busy} run={updates.transfer} />
+      ) : (
+        <p className="settings-hint">
+          GitHub에서 정식판 정보만 확인합니다. 다운로드와 설치는 직접
+          진행하세요.
+        </p>
+      )}
+      {updates.installMessage && <p role="alert">{updates.installMessage}</p>}
       {offline && (
         <p role="status">
           오프라인 모드입니다. API 관리에서 온라인으로 전환한 뒤 확인하세요.
@@ -266,6 +330,7 @@ export default function StudioSettings({
 }) {
   const [tab, setTab] = useState<Tab>('api');
   const [networkBusy, setNetworkBusy] = useState(false);
+  const locked = networkBusy || (updates.busy && tab === 'updates');
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -288,7 +353,7 @@ export default function StudioSettings({
       data-testid="nai-auth-dialog"
       onCancel={(event) => {
         event.preventDefault();
-        if (!networkBusy) onClose();
+        if (!locked) onClose();
       }}
     >
       <header>
@@ -298,7 +363,7 @@ export default function StudioSettings({
         <button
           type="button"
           onClick={onClose}
-          disabled={networkBusy}
+          disabled={locked}
           aria-label="환경설정 닫기"
         >
           닫기
@@ -315,7 +380,7 @@ export default function StudioSettings({
                 ? '업데이트 · 새 버전 있음'
                 : undefined
             }
-            disabled={networkBusy}
+            disabled={locked}
             data-testid={
               id === 'theme' ? 'toggle-workspace-theme' : `settings-${id}`
             }

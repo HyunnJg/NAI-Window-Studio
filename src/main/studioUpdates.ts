@@ -1,6 +1,8 @@
 import fs from 'fs';
 import os from 'os';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
+import type { WindowsUpdate } from './windowsUpdate';
+import { isNewer, stable } from '../studioUpdates';
 import type {
   StableRelease,
   UpdateClient,
@@ -15,17 +17,8 @@ const links = {
   feedback: `${page}/issues/new`,
 };
 const day = 24 * 60 * 60 * 1000;
-const stable = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
+export { isNewer };
 const notesLimit = 12000;
-
-export function isNewer(current: string, latest: string) {
-  const [base, prerelease] = current.split('+')[0].split('-');
-  if (!stable.test(base) || !stable.test(latest)) return false;
-  const installed = base.split('.').map(Number);
-  const target = latest.split('.').map(Number);
-  const index = target.findIndex((n, i) => n !== installed[i]);
-  return index < 0 ? !!prerelease : target[index] > installed[index];
-}
 
 type ReleaseRequest = (
   url: string,
@@ -78,6 +71,7 @@ async function getRelease(request: ReleaseRequest) {
 }
 
 interface Preferences {
+  automaticDownload?: boolean;
   automatic: boolean;
   attemptedAt: number;
   latest?: StableRelease;
@@ -88,7 +82,7 @@ function readPreferences(file: string): Preferences {
   if (!fs.existsSync(file)) return empty;
   try {
     if (fs.statSync(file).size > 100000) return empty;
-    const { automatic, attemptedAt, latest } = JSON.parse(
+    const { automatic, attemptedAt, latest, automaticDownload } = JSON.parse(
       fs.readFileSync(file, 'utf8'),
     );
     if (
@@ -97,7 +91,11 @@ function readPreferences(file: string): Preferences {
       attemptedAt < 0
     )
       return empty;
-    const prefs: Preferences = { automatic, attemptedAt };
+    const prefs: Preferences = {
+      automatic,
+      attemptedAt,
+      automaticDownload: automaticDownload === true,
+    };
     if (
       typeof latest?.version === 'string' &&
       stable.test(latest.version) &&
@@ -119,6 +117,7 @@ function readPreferences(file: string): Preferences {
 }
 
 interface Options {
+  windows?: WindowsUpdate;
   file: string;
   current: string;
   offline: boolean;
@@ -129,6 +128,7 @@ interface Options {
 }
 
 export function createUpdates({
+  windows,
   file,
   current,
   offline,
@@ -143,6 +143,11 @@ export function createUpdates({
   const status = (error?: UpdateStatus['error']): UpdateStatus => ({
     current,
     system,
+    ...(windows &&
+      packaged && {
+        transfer: windows.status(),
+        automaticDownload: !!prefs.automaticDownload,
+      }),
     automatic: prefs.automatic,
     latest: prefs.latest,
     available: !!prefs.latest && isNewer(current, prefs.latest.version),
@@ -175,6 +180,14 @@ export function createUpdates({
         latest: { ...result, checkedAt: now() },
       };
       if (prefs.automatic && !save(prefs)) return status('storage');
+      if (
+        packaged &&
+        prefs.automatic &&
+        prefs.automaticDownload &&
+        windows &&
+        isNewer(current, result.version)
+      )
+        windows.download(result.version);
       return status();
     } catch (error) {
       return status(error instanceof SyntaxError ? 'invalid' : 'network');
@@ -187,6 +200,7 @@ export function createUpdates({
       if (trigger !== 'manual' && trigger !== 'startup')
         throw Error('Invalid trigger');
       if (pending) return pending;
+      if (windows?.status().phase === 'installing') return status();
       const elapsed = now() - prefs.attemptedAt;
       if (
         trigger === 'startup' &&
@@ -203,9 +217,38 @@ export function createUpdates({
     setAutomatic: async (enabled) => {
       if (typeof enabled !== 'boolean' || (offline && enabled))
         return status('offline');
-      return save({ ...prefs, automatic: enabled })
-        ? status()
-        : status('storage');
+      const saved = save({
+        ...prefs,
+        automatic: enabled,
+        automaticDownload: enabled && !!prefs.automaticDownload,
+      });
+      if (!enabled) await windows?.cancel();
+      return saved ? status() : status('storage');
+    },
+    transfer: async (action) => {
+      if (!windows || !packaged) throw Error('Unsupported update operation');
+      if (action === 'cancel') {
+        await windows.cancel();
+        return status();
+      }
+      if (action === 'disable' || action === 'enable') {
+        const enabled = action === 'enable';
+        if (enabled && (!prefs.automatic || offline))
+          return status(offline ? 'offline' : undefined);
+        const saved = save({ ...prefs, automaticDownload: enabled });
+        if (!enabled) await windows.cancel();
+        return saved ? status() : status('storage');
+      }
+      if (offline) return status('offline');
+      const version = prefs.latest?.version;
+      if (action === 'download') {
+        if (version && isNewer(current, version)) windows.download(version);
+      } else if (action === 'install') {
+        const staged = windows.status().version;
+        if (!pending && staged && (!version || staged === version))
+          await windows.install(staged);
+      } else throw Error('Invalid transfer operation');
+      return status();
     },
     open: async (target) => {
       if (
@@ -239,6 +282,8 @@ export function registerStudioUpdates(
         return client.check(value);
       case 'automatic':
         return client.setAutomatic(value);
+      case 'transfer':
+        return client.transfer(value);
       case 'open':
         return client.open(value);
       default:

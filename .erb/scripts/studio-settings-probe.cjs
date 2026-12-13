@@ -10,13 +10,25 @@ module.exports = function stubUpdates() {
   if (process.env.SDSTUDIO_GENERATION_PHASE === 'theme') {
     const handle = ipcMain.handle.bind(ipcMain);
     let rejectStatus = true;
+    let transfer = {phase:'idle'};
+    let count = 0;
+    let enabled = false;
     ipcMain.handle = (channel, listener) => channel !== 'studio-updates' ? handle(channel, listener) :
-      handle(channel, (event, action, value) => {
+      handle(channel, async (event, action, value) => {
         if (action === 'status' && rejectStatus) {
           rejectStatus = false;
           throw Error('synthetic status failure');
         }
-        return listener(event, action, value);
+        if (action === 'open') return listener(event, action, value);
+        if (action === 'transfer') {
+          if (value === 'enable') enabled = true;
+          if (value === 'download') transfer = ++count === 1
+            ? { phase:'downloading', version:'99.0.1', received:45, size:100 }
+            : { phase:'ready', version:'99.0.1' };
+          if (value === 'cancel') transfer = {phase:'idle',problem:'cancelled'};
+          return {...await listener(event,'status'), transfer, automaticDownload:enabled};
+        }
+        return {...await listener(event,action,value), transfer, automaticDownload:enabled};
       });
   }
   app.once('ready', () => {
@@ -77,6 +89,15 @@ module.exports = function stubUpdates() {
           notes.scrollHeight === notes.clientHeight && panel.scrollHeight > panel.clientHeight;
       })()`), 'long release notes have one scrollbar and leave both links visible');
       await screenshot('updates');
+      await click('#auto-download');
+      await wait("document.querySelector('#auto-download').checked");
+      await press('download-update');
+      await wait("document.querySelector('.settings-body progress')?.value===45");
+      await press('cancel-update');
+      await wait("document.querySelector('.settings-body').innerText.includes('다운로드를 취소했습니다')");
+      await press('download-update');
+      await wait("!!document.querySelector('[data-testid=install-update]:enabled')");
+      checks.push('Windows transfer controls show progress, cancel, retry and await approval');
       await click('[data-link=latest]');
       await click('[data-link=history]');
       await press('settings-feedback');

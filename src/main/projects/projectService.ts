@@ -246,6 +246,10 @@ export class ProjectService implements ProjectOperations {
     return this.call('readPNG', args);
   }
 
+  hasPending() {
+    return this.restarting || this.pending.size > 0;
+  }
+
   async restartStorage(): Promise<void> {
     if (this.closed || !this.stopped) throw new ProjectError('PROJECT_INPUT');
     if (this.restarting) throw new ProjectError('PROJECT_BUSY');
