@@ -2,11 +2,23 @@
 
 갱신일: 2026-12-13 (Asia/Seoul)
 
+## MCP 연결 점검 · #237
+
+[#241 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/241#issuecomment-7667546985) 보완 기준은 `33703db`다. API 관리와 MCP 설정의 잠금 연동 및 설치본 검사에 한정했다. 연결 상태 응답을 보류했을 때 기존 빌드에서 MCP 버튼 두 개가 모두 활성화되는 현상을 재현했다. 보완 후 TypeScript와 격리한 Windows Electron 검사에서 잠금·해제, 예약·중단·선별·연결 해제를 확인했다. 실계정 호출은 없었다.
+
+시작 커밋은 [#236](https://github.com/HyunnJg/NAI-Window-Studio/pull/236) 병합본 `6b5897f`다. 로컬 MCP 서버와 preload, API 관리 화면과 번역, 단위·설치 검사, 연결 안내를 다룬다. 진단을 위해 이번 연결의 마지막 외부 요청 시각과 남은 촬영 장수만 메모리에 유지한다.
+
+Windows에서 TypeScript, 단위 637개(링크 검사 2개 제외), 배포 빌드와 격리한 Windows 패키지 검사가 통과했다. 화면 알림은 Electron 창에 보내는 경로를 명시해 기존 전송 경계 검사로 검증했다. 세 언어의 자체 점검, 외부 요청 기록과 6장 한도, 예약·한 장 저장 후 중단·선별 조회·연결 해제를 확인했다. 외부 AI 클라이언트 설정과 실제 계정 호출은 검사하지 않았다. 기존 native 모듈 고지 원문 1건은 [조사 기록](LICENSE_REVIEW.md)에 남는다.
+
+다음 순서는 [도구별 스킬 설치와 예시 #238](https://github.com/HyunnJg/NAI-Window-Studio/issues/238), [오프라인 촬영 미리보기 #239](https://github.com/HyunnJg/NAI-Window-Studio/issues/239), [마스크 선택 보조 실험 #240](https://github.com/HyunnJg/NAI-Window-Studio/issues/240)이다.
+
 ## Windows 3.1.23
 
 시작 커밋은 [#235](https://github.com/HyunnJg/NAI-Window-Studio/pull/235) 병합본 `dc65a90`이다. 앱과 잠금 파일 버전, Windows 설치 검사 기준, 업데이트·언어 전환 검사, README와 배포 문서를 다룬다. 프로젝트 형식과 생성 요청은 변경하지 않는다.
 
-3.1.22 공개 설치본·대응 소스·체크섬의 SHA-256을 대조했다. Windows CI에서 3.1.22의 프로젝트와 조합, 선별 컷·참조·프리셋, 세 언어에서의 예약 보존을 확인한다. 이전 앱에 업데이트 메뉴가 없어 자동 확인부터 승인 설치까지의 검사는 후보 코드와 임시 서명 키, 같은 설치본의 로컬 스트림으로 실행한다. 새 사용자 설치와 덮어 설치를 통과한 설치본만 실제 배포 키로 명세에 서명한다. [공개 파일과 검증 기록](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.23)
+[Windows 3.1.23 정식판](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.23)을 공개했다. 후보 `4f47592`와 병합본의 파일 트리가 일치한다. [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49073265213)에서 3.1.22의 프로젝트·저장 조합·선별·참조·프리셋 복원과 세 언어에서 6장 예약 보존, 일회용 키를 이용한 승인 설치 및 재시작을 확인했다. 이미지 생성에는 모의 응답을 사용했다.
+
+공개 설치본·대응 소스·업데이트 명세·체크섬을 다시 내려받아 SHA-256을 대조했다. 격리한 Electron에서 최신판을 조회하고 후보 코드의 기준 버전을 3.1.22로 두어 공개 파일 자동 다운로드, 실제 배포 명세 검증, 설치 거절, 캐시 복구·정리를 확인했다. 3.1.22 설치 사용자는 직접 업그레이드해야 한다.
 
 ## 작업실 표시 언어 · #232
 

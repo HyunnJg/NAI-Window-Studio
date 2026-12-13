@@ -41,6 +41,18 @@ if (phase === 'recipe') {
   };
 }
 const profile = process.env.SDSTUDIO_USER_DATA_DIR;
+let holdNetworkStatus;
+if (phase === 'mcp') {
+  const handle = ipcMain.handle.bind(ipcMain);
+  let pending;
+  holdNetworkStatus = () => {
+    let release;
+    pending = new Promise(resolve => { release = resolve; });
+    return release;
+  };
+  ipcMain.handle = (channel, listener) => channel !== 'network-mode-status' ? handle(channel, listener)
+    : handle(channel, async (...args) => { await pending; return listener(...args); });
+}
 const verifySettings = ['theme', 'theme-reopen'].includes(phase)
   ? require('./studio-settings-probe.cjs')() : null;
 if (phase === 'theme') {
@@ -523,7 +535,7 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./release-flow-probe.cjs')({phase, profile, contents, evaluate, click, fill, until, requestCount: () => requests});
         checks.push(phase === 'release-flow' ? 'restored project: review six in English, Japanese and Korean with identical queue and picks, stop after one, select with arrow, inpaint and export WebP' : 'restarted with original results, selected cut and edit intact');
       } else if (phase === 'mcp') {
-        await require('./studio-mcp-probe.cjs')({evaluate, click, until, checks});
+        await require('./studio-mcp-probe.cjs')({evaluate, click, until, checks, holdNetworkStatus});
       } else if (phase === 'wildcard') {
         assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token', false)")).ok);
         await evaluate(`(() => {
