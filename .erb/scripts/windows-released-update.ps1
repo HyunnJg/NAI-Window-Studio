@@ -24,13 +24,13 @@ function Get-ReleaseInstaller([string]$version, [string]$sha256, [string]$produc
 }
 
 $migrationVersion = '3.1.12-rc.5'
-$baselineVersion = '3.1.22'
+$baselineVersion = '3.1.23'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $migration = Get-ReleaseInstaller $migrationVersion '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662'
 $bridge = Get-ReleaseInstaller '3.1.12-rc.6' '379360e773e2b4f69b1791b152b49a9d2db8cc8377e77dd65e849e76b93ec0ed'
-$baseline = Get-ReleaseInstaller $baselineVersion '4c75aeccb9c3e35e164cc5c80bf9325e5c8c101684999397d43216e5f7738e14' 'NAI-Window-Studio'
+$baseline = Get-ReleaseInstaller $baselineVersion 'bb74a3b7e9a35d006094bac56bdedbd55b7c25556ad1650ca1e5827915e60caf' 'NAI-Window-Studio'
 $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
@@ -69,7 +69,6 @@ if ($restarted.Count -ne 1 -or (Get-Item -LiteralPath $baselineExe).VersionInfo.
 Start-Sleep -Seconds 3
 if (!$restarted[0].CloseMainWindow() -or !$restarted[0].WaitForExit(30000)) { throw 'Updated window did not close' }
 Write-Output 'Verified the signed test update and restart in the existing per-user location.'
-& ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
 $after = Join-Path (Split-Path -Parent $before) ($build.win.executableName + '.exe')
 if (!(Test-Path -LiteralPath $after)) { throw 'Renamed executable missing from the existing installation directory' }
 if (!(Test-Path -LiteralPath (Join-Path (Split-Path -Parent $after) 'resources/StudioUpdate.exe'))) { throw 'Update helper missing from installed candidate' }
@@ -105,6 +104,8 @@ foreach ($phase in 'mask-assist','inpaint','release-flow','release-reopen') {
     node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) "generation-$phase"
     if ($LASTEXITCODE -ne 0) { throw "Installed $phase verification failed" }
 }
+Write-Output "Verified projects, saved recipes, preview and mask selection on the automatic upgrade from $baselineVersion to $candidateVersion before manual reinstallation."
+& ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
 foreach ($original in $originals) {
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
         throw "Legacy fixture changed during update: $($original.Path)"

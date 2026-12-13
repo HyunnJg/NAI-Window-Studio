@@ -88,7 +88,17 @@ async function prepareShot(evaluate, name) {
     repeats.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await wait('document.querySelector("[data-testid=scene-recipe]")?.textContent.includes("참조 추가분 5 Anlas")');
-  await click('[data-testid=prepare-recipe]');
+  const scenes = await evaluate("document.querySelector('#live-scene').length");
+  await click('[data-testid=preview-recipe]');
+  await wait('document.querySelector("[data-testid=shot-preview]")?.open');
+  assert.equal(await evaluate('document.querySelectorAll("[data-shot-index]").length'), 1);
+  const preview = await evaluate('document.querySelector("[data-testid=shot-preview]").innerText');
+  assert.match(preview, /참조 1장 · 추가 5 Anlas/);
+  assert.match(preview, /teal jacket/);
+  assert.match(preview, /watercolor/);
+  assert.equal(await evaluate("document.querySelector('#live-scene').length"), scenes);
+  console.log('Restored recipe preview verified both presets, one reference and unchanged scene count.');
+  await click('[data-testid=shot-review]');
   await wait('document.querySelectorAll("[data-testid=queue-confirm] li").length === 1');
   assert.match(await evaluate('document.querySelector("[data-testid=send-live-queue]").textContent'), /1회/);
 }
