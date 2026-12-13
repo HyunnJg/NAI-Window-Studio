@@ -36,7 +36,7 @@ function regular(file: string, limit: number) {
 export class WindowsUpdate {
   private state: UpdateTransfer = { phase: 'idle' };
 
-  private active?: AbortController;
+  private active?: { control: AbortController; task: Promise<void> };
 
   private setup: string;
 
@@ -58,18 +58,20 @@ export class WindowsUpdate {
       if (fs.existsSync(this.part) || !fs.existsSync(this.manifest)) {
         if (fs.existsSync(this.part) || fs.existsSync(this.pending))
           this.state = { phase: 'failed', problem: 'interrupted' };
-        this.clear();
+        this.clear(true);
         return;
       }
       const { version } = this.readCached();
+      const failed = fs.existsSync(this.pending);
+      if (failed) fs.rmSync(this.pending, { force: true });
       this.state = {
         phase: 'ready',
         version,
-        ...(fs.existsSync(this.pending) && { problem: 'install' as const }),
+        ...(failed && { problem: 'install' as const }),
       };
     } catch {
       try {
-        this.clear();
+        this.clear(true);
       } catch {
         this.state = { phase: 'failed', problem: 'storage' };
       }
@@ -81,15 +83,22 @@ export class WindowsUpdate {
       throw Error('Invalid update directory');
   }
 
-  private clear() {
+  private clear(startup = false) {
     this.assertDirectory();
-    [
-      this.part,
-      this.setup,
-      this.pending,
-      this.manifest,
-      path.join(this.options.folder, 'StudioUpdate.exe'),
-    ].forEach((file) => fs.rmSync(file, { force: true }));
+    [this.manifest, this.pending, this.part].forEach((file) =>
+      fs.rmSync(file, { force: true }),
+    );
+    // A previous helper may still be exiting. Retry leftover binaries on the next start.
+    [this.setup, path.join(this.options.folder, 'StudioUpdate.exe')].forEach(
+      (file) => {
+        try {
+          fs.rmSync(file, { force: true });
+        } catch (error) {
+          const { code } = error as { code?: string };
+          if (!startup || (code !== 'EBUSY' && code !== 'EPERM')) throw error;
+        }
+      },
+    );
   }
 
   private readCached(version?: string) {
@@ -111,21 +120,30 @@ export class WindowsUpdate {
   }
 
   cancel() {
-    this.active?.abort();
+    const { active } = this;
+    active?.control.abort();
+    return active?.task;
   }
 
-  async download(version: string) {
-    const { folder, current, download, key } = this.options;
+  download(version: string) {
+    const { current } = this.options;
     if (
       this.active ||
       this.state.phase === 'installing' ||
       !isNewer(current, version) ||
       (this.state.phase === 'ready' && !isNewer(this.state.version!, version))
     )
-      return;
+      return Promise.resolve();
     const control = new AbortController();
-    this.active = control;
-    const { signal } = control;
+    const task = this.receive(version, control.signal).finally(() => {
+      this.active = undefined;
+    });
+    this.active = { control, task };
+    return task;
+  }
+
+  private async receive(version: string, signal: AbortSignal) {
+    const { folder, current, download, key } = this.options;
     this.state = { phase: 'downloading', version, received: 0 };
     const base = `https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v${
       version
@@ -194,8 +212,6 @@ export class WindowsUpdate {
       } catch {
         this.state.problem = 'storage';
       }
-    } finally {
-      this.active = undefined;
     }
   }
 

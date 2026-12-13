@@ -4,6 +4,8 @@
 
 ## Windows 설치 업데이트
 
+[#234 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/234#issuecomment-7665794197) 보완 기준은 `c45d8a5`다. main의 다운로드 취소와 시작 시 캐시 처리, 설치 도우미의 파일 잠금 해제 순서, 회귀 검사와 문서를 수정했다. 실패 표시 반복·실행 파일 잠금 시 잘못된 오류·취소 응답에 남은 진행 상태를 각각 재현했다. 수정 후 업데이트·오프라인 검사 19개와 TypeScript·수정 모듈 ESLint·Windows 설치 도우미 컴파일이 통과했다. 전체 회귀와 덮어 설치 결과는 [PR #234](https://github.com/HyunnJg/NAI-Window-Studio/pull/234)에 기록한다.
+
 [#231](https://github.com/HyunnJg/NAI-Window-Studio/issues/231)은 [#233 병합본](https://github.com/HyunnJg/NAI-Window-Studio/pull/233) `0e5ab4f`에서 시작했다. 범위는 환경설정의 다운로드와 설치 승인, Windows 설치 인계, 서명 도구와 공개 키, 설치·복구 검사와 안내 문서다. 프로젝트 형식, 인증 저장소와 버전 번호는 유지한다.
 
 [사용과 배포 절차](WINDOWS_UPDATES.md). 계정 보호 키의 생성과 공개 키 대조를 확인했다. 실제 배포 서명은 하지 않았다. 별도 키로 기존 정식 설치 파일의 사본에 대한 서명을 만들고 앱에서 호환성과 다른 키의 거부를 확인했다. Electron에서 공개 체크섬을 내려받아 해시를 확인했다. 개발 앱의 합성 진행률·취소·재시도·승인 대기 및 테마 5단계와 단위 검사 628건 통과, Windows 링크 검사 2건 건너뜀. Windows에서 모의 설치 실패 후 부모 프로세스 종료와 복구 경로 진입을 확인했다.

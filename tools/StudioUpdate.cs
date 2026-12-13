@@ -52,6 +52,8 @@ internal static class StudioUpdate
                 }
                 finally
                 {
+                    // Let the reopened app remove the cached installer immediately.
+                    file.Dispose();
                     // If setup failed or UAC was cancelled, reopen the previous version.
                     try
                     {

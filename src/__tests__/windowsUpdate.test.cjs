@@ -116,7 +116,28 @@ test('cache survives restart, failed setup requires another approval, successful
   assert.deepEqual(calls.slice(2),[version,'install','quit']);
   const retry=new WindowsUpdate(options);
   assert.equal(retry.status().problem,'install');
+  assert.deepEqual(new WindowsUpdate(options).status(),{phase:'ready',version});
   assert.equal(calls.length,5);
+  new WindowsUpdate({...options,current:version});
+  assert.deepEqual(fs.readdirSync(folder),[]);
+});
+
+test('startup forgets the installer marker even when a retiring executable is locked',async t=>{
+  const {windows,options,folder}=fixture(t);
+  await windows.download(version);
+  await windows.install(version);
+  fs.writeFileSync(path.join(folder,'StudioUpdate.exe'),'fixture');
+  const remove=fs.rmSync;
+  const lock=t.mock.method(fs,'rmSync',(file,flags)=>{
+    if(path.dirname(file)===folder && file.endsWith('.exe')) {
+      throw Object.assign(Error('locked'),{code:file.endsWith('setup.exe')?'EBUSY':'EPERM'});
+    }
+    return remove(file,flags);
+  });
+  try {
+    assert.deepEqual(new WindowsUpdate({...options,current:version}).status(),{phase:'idle'});
+    assert.deepEqual(fs.readdirSync(folder).sort(),['StudioUpdate.exe','setup.exe']);
+  } finally { lock.mock.restore(); }
   new WindowsUpdate({...options,current:version});
   assert.deepEqual(fs.readdirSync(folder),[]);
 });
@@ -152,10 +173,15 @@ test('opt in separately, cancel during streaming, retry and disable without a st
   };
   await resumed.check('manual');
   assert.equal(windows.status().received,5);
-  await resumed.transfer('cancel');
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(windows.status().problem,'cancelled');
-  assert.deepEqual(fs.readdirSync(folder),[]);
+  for (const action of ['cancel','disable','opt-out']) {
+    if(action!=='cancel') {
+      await resumed.transfer('download');
+      assert.equal(windows.status().phase,'downloading');
+    }
+    const result=action==='opt-out'?await resumed.setAutomatic(false):await resumed.transfer(action);
+    assert.deepEqual(result.transfer,{phase:'idle',problem:'cancelled'});
+    assert.deepEqual(fs.readdirSync(folder),[]);
+  }
   options.download=original;
   await resumed.setAutomatic(false);
   assert.equal((await createUpdates(settings).status()).automaticDownload,false);

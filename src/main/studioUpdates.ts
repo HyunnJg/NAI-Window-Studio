@@ -217,29 +217,27 @@ export function createUpdates({
     setAutomatic: async (enabled) => {
       if (typeof enabled !== 'boolean' || (offline && enabled))
         return status('offline');
-      if (!enabled) windows?.cancel();
-      return save({
+      const saved = save({
         ...prefs,
         automatic: enabled,
         automaticDownload: enabled && !!prefs.automaticDownload,
-      })
-        ? status()
-        : status('storage');
+      });
+      if (!enabled) await windows?.cancel();
+      return saved ? status() : status('storage');
     },
     transfer: async (action) => {
       if (!windows || !packaged) throw Error('Unsupported update operation');
       if (action === 'cancel') {
-        windows.cancel();
+        await windows.cancel();
         return status();
       }
       if (action === 'disable' || action === 'enable') {
         const enabled = action === 'enable';
         if (enabled && (!prefs.automatic || offline))
           return status(offline ? 'offline' : undefined);
-        if (!enabled) windows.cancel();
-        return save({ ...prefs, automaticDownload: enabled })
-          ? status()
-          : status('storage');
+        const saved = save({ ...prefs, automaticDownload: enabled });
+        if (!enabled) await windows.cancel();
+        return saved ? status() : status('storage');
       }
       if (offline) return status('offline');
       const version = prefs.latest?.version;
