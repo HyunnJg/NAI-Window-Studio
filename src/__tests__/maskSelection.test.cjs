@@ -63,6 +63,25 @@ test('color and alpha edges stop growth, with no wrapping between rows', () => {
   assert.equal(result[60], 1);
 });
 
+test('another inclusion extends a broad, flat area beyond the local radius', () => {
+  const width = 100;
+  const marks = new Uint8Array(width * width);
+  const pic = {
+    width,
+    height: width,
+    marks,
+    rgba: new Uint8ClampedArray(4 * marks.length),
+  };
+  const row = 50 * width;
+  marks[row + 20] = 1;
+  marks[row + 90] = 2;
+  assert.equal(selectMask(pic)[row + 60], 0);
+  marks[row + 60] = 1;
+  const extended = selectMask(pic);
+  assert.ok(extended.slice(row + 10, row + 71).every((pixel) => pixel === 1));
+  assert.equal(extended[row + 90], 0);
+});
+
 test('a seam bounds the sleeve, while connected cloth benefits from another exclusion', () => {
   for (const joined of [false, true]) {
     const chart = sleeve(512, 768, joined);

@@ -1,5 +1,5 @@
 import { tx } from '../../interfaceLanguage';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import MaskAssistant from './MaskAssistant';
 
@@ -30,6 +30,9 @@ export default function WorkspaceMaskEditor({
   const photo = useRef<HTMLImageElement>(null);
   const [assist, setAssist] = useState<MaskImages>();
   const assisting = images === assist;
+  const brushButton = useRef<HTMLButtonElement>(null);
+  const assistButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<'brush' | 'assist'>();
   const history = useRef<ImageData[]>([]);
   const stroke = useRef<{ id: number; x: number; y: number }>();
   const [url, setURL] = useState('');
@@ -43,10 +46,22 @@ export default function WorkspaceMaskEditor({
   const [prompt, setPrompt] = useState(images.result?.prompt ?? '');
   const { width, height } = images;
 
+  function finishAssist(target: 'brush' | 'assist') {
+    returnFocus.current = target;
+    setAssist(undefined);
+  }
+  useLayoutEffect(() => {
+    if (assisting || !returnFocus.current) return;
+    const button = returnFocus.current === 'brush' ? brushButton : assistButton;
+    returnFocus.current = undefined;
+    button.current?.focus({ preventScroll: true });
+  }, [assisting]);
+
   useEffect(() => {
     const modal = dialog.current;
     modal?.showModal();
     setReady(false);
+    setPrompt(images.result?.prompt ?? '');
     setAssist(undefined);
     setMessage('');
     history.current = [];
@@ -136,6 +151,7 @@ export default function WorkspaceMaskEditor({
   }
   function undo() {
     const last = history.current.pop();
+    if (last) setMessage('');
     if (last) canvas.current!.getContext('2d')!.putImageData(last, 0, 0);
     setUndoCount(history.current.length);
   }
@@ -146,7 +162,7 @@ export default function WorkspaceMaskEditor({
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(mask, 0, 0, width, height);
     ctx.restore();
-    setAssist(undefined);
+    finishAssist('brush');
     setEraser(false);
     setMessage(
       tx('초안을 추가했습니다. 브러시와 지우개로 다듬거나 되돌릴 수 있습니다.'),
@@ -230,7 +246,7 @@ export default function WorkspaceMaskEditor({
       aria-label={tx('인페인팅 마스크 편집')}
       onCancel={(e) => {
         e.preventDefault();
-        if (assisting) setAssist(undefined);
+        if (assisting) finishAssist('assist');
         else if (!saving) onClose();
       }}
     >
@@ -254,13 +270,14 @@ export default function WorkspaceMaskEditor({
           <MaskAssistant
             source={photo.current}
             stage={stage.current}
-            onCancel={() => setAssist(undefined)}
+            onCancel={() => finishAssist('assist')}
             onAdd={addSelection}
           />
         ) : (
           <div className="mask-tools">
             <button
               type="button"
+              ref={brushButton}
               aria-pressed={!eraser}
               onClick={() => setEraser(false)}
             >
@@ -297,6 +314,7 @@ export default function WorkspaceMaskEditor({
             </button>
             <button
               type="button"
+              ref={assistButton}
               data-testid="start-mask-assist"
               disabled={!url || loadedURL !== url}
               onClick={() => {

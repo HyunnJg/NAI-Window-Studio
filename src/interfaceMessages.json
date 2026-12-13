@@ -14,7 +14,7 @@
   "손처럼 남길 부분에 제외 획을 그리세요.": ["Draw an Exclude stroke over an area to keep, such as a hand.","手など、残す部分に「除く」の線を引いてください。"],
   "초안을 만들지 못했습니다. 다시 표시하거나 브러시를 사용하세요.": ["Could not create a draft. Mark the area again or use the brush.","下書きを作れませんでした。線を引き直すか、ブラシを使ってください。"],
   "이 기기에서 초안을 만드는 중…": ["Creating a draft on this device…","この端末で下書きを作成中…"],
-  "하늘색이 추가될 영역입니다. 번진 곳에는 제외 획을 더 그리세요.": ["Light blue shows what will be added. Mark any spill with Exclude.","水色の部分が追加されます。はみ出した部分には「除く」の線を引いてください。"],
+  "하늘색 영역이 추가됩니다. 빠진 곳에는 포함 획을, 번진 곳에는 제외 획을 더 그리세요.": ["Light blue shows what will be added. Use Include on missed areas and Exclude on spills.","水色の部分が追加されます。足りない部分には「含める」、はみ出した部分には「除く」で線を追加してください。"],
   "제외 획": ["Exclude","除く"],
   "포함 획": ["Include","含める"],
   "획 되돌리기": ["Undo stroke","線を元に戻す"],

@@ -109,7 +109,9 @@ export default function MaskAssistant({
         grid.putImageData(image, 0, 0);
         setResult(grid.canvas);
         setMessage(
-          tx('하늘색이 추가될 영역입니다. 번진 곳에는 제외 획을 더 그리세요.'),
+          tx(
+            '하늘색 영역이 추가됩니다. 빠진 곳에는 포함 획을, 번진 곳에는 제외 획을 더 그리세요.',
+          ),
         );
       };
       worker.postMessage({ width, height, marks, rgba }, [

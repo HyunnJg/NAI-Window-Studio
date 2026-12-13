@@ -100,6 +100,19 @@ module.exports = async ({
     evaluate(
       "!!document.querySelector('[data-testid=apply-mask-assist]:enabled')",
     );
+  const press = async (key, code, windowsVirtualKeyCode, modifiers = 0) => {
+    for (const type of ['rawKeyDown', 'keyUp']) {
+      await contents.debugger.sendCommand('Input.dispatchKeyEvent', {
+        type,
+        key,
+        code,
+        windowsVirtualKeyCode,
+        modifiers,
+      });
+    }
+  };
+  const returnedToStart = () =>
+    evaluate("document.activeElement?.dataset.testid === 'start-mask-assist'");
   const memory = () =>
     app.getAppMetrics().find((p) => p.pid === contents.getOSProcessId()).memory
       .workingSetSize;
@@ -174,6 +187,19 @@ module.exports = async ({
   assert.ok(assisted.coveragePct.background < 0.5);
   assert.equal(assisted.coveragePct.torso, 0);
   assert.equal(await alpha(40, 125), 255);
+  // Undo immediately, with no intervening focus change or click.
+  await press('z', 'KeyZ', 90, 2);
+  assert.equal(await alpha(136, 320), 0, 'Ctrl+Z should undo the added mask');
+  assert.ok(
+    await evaluate(
+      "document.activeElement.matches('.mask-tools button[aria-pressed=true]')",
+    ),
+  );
+  assert.equal(await alpha(40, 125), 255);
+  await action('start-mask-assist');
+  await mark();
+  await until(active);
+  await action('apply-mask-assist');
   await tool('지우개');
   await draw(136, 320);
   assert.equal(await alpha(136, 320), 0);
@@ -189,6 +215,12 @@ module.exports = async ({
   assert.equal(await active(), false);
   await action('cancel-mask-assist');
   assert.equal(await alpha(136, 320), 0);
+  assert.ok(await returnedToStart(), 'Cancel should return focus to selection');
+  await action('start-mask-assist');
+  await draw(147, 230);
+  await press('Escape', 'Escape', 27);
+  await until(returnedToStart);
+  assert.equal(await alpha(40, 125), 255);
   await action('start-mask-assist');
   await evaluate(`(() => {
     window.realWorker = window.Worker;
