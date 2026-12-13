@@ -1,4 +1,3 @@
-import { tx } from '../../interfaceLanguage';
 /* eslint react/require-default-props: off, jsx-a11y/label-has-associated-control: ["error", {"assert":"either"}], no-void: off */
 import {
   useCallback,
@@ -9,6 +8,7 @@ import {
   useState,
 } from 'react';
 import type { MutableRefObject } from 'react';
+import { interfaceLanguage, tx } from '../../interfaceLanguage';
 import EmotionPicker from './EmotionPicker';
 import { readRecipeShelf, recipesUsingPreset } from '../generation/savedRecipes';
 import type { PresetUse } from '../generation/presetPresentation';
@@ -114,13 +114,15 @@ export default function PromptLibrary({
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const selected = snapshot?.entries.find((p) => p.id === editorId);
+  const language = interfaceLanguage();
   const usage = useMemo(() => {
     if (!editorId) return '';
     try {
       return recipesUsingPreset(readRecipeShelf(), editorId)
         .map(item => item.name + (item.deleted ? tx(' (휴지통)') : tx(' (사용 중)'))).join(', ');
     } catch { return tx('사용 관계를 읽을 수 없습니다.'); }
-  }, [editorId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tx reads the current language indirectly.
+  }, [editorId, language]);
   const blocked = locked || working || !!confirm;
   useEffect(() => {
     guard.current(working || dirty);

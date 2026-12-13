@@ -71,7 +71,10 @@ export function inspectWeights(text: string, model: ModelId) {
         !Number.isFinite(Number(token))
       ) {
         notes.push(
-          at + 1 + tx('번째 문자 · 수치 가중치의 숫자와 소수점을 확인하세요.'),
+          tx(
+            '{0}번째 문자 · 수치 가중치의 숫자와 소수점을 확인하세요.',
+            at + 1,
+          ),
         );
         continue;
       }
@@ -97,9 +100,10 @@ export function inspectWeights(text: string, model: ModelId) {
         // Keep the unsupported syntax visible without claiming it multiplies the tag.
         numeric = 1;
         notes.push(
-          at +
-            1 +
-            tx('번째 문자 · 선택한 모델이 이 수치 가중치를 지원하지 않습니다.'),
+          tx(
+            '{0}번째 문자 · 선택한 모델이 이 수치 가중치를 지원하지 않습니다.',
+            at + 1,
+          ),
         );
       }
     } else {
@@ -109,7 +113,7 @@ export function inspectWeights(text: string, model: ModelId) {
       else {
         delimiter.unmatched = true;
         notes.push(
-          at + 1 + tx('번째 문자 · 여닫는 괄호의 종류와 위치를 확인하세요.'),
+          tx('{0}번째 문자 · 여닫는 괄호의 종류와 위치를 확인하세요.', at + 1),
         );
       }
     }

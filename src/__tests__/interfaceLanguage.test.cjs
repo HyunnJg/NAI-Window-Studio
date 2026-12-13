@@ -57,6 +57,67 @@ test('cost, validation, export labels and accessibility messages follow language
   for (const sample of samples) assert.match(sample[0], /5 Anlas/);
 });
 
+test('weight warnings identify the character position in the current language', () => {
+  const samples = [
+    ['1..5::tag::', 'nai-diffusion-5-full', 1],
+    ['a, 1.5::tag::', 'nai-diffusion-3', 4],
+    ['{tag]', 'nai-diffusion-5-full', 5],
+  ];
+  for (const [input, model, pos] of samples) {
+    for (const [lang, prefix] of [['ko', pos + '번째 문자'], ['en', 'Character ' + pos], ['ja', pos + '文字目']]) {
+      setInterfaceLanguage(lang);
+      const [note] = inspectWeights(input, model).notes;
+      assert.ok(note?.startsWith(prefix + ' · '), note);
+    }
+  }
+});
+
+test('image checks use the active language even after loading Director Tools', async () => {
+  const prepare = require('../renderer/generation/directorInput').default;
+  for (const [lang, format, size] of [['en', /Choose PNG/, /32 MiB and 16 megapixels/],
+    ['ja', /PNG、JPEG/, /1600万画素/], ['ko', /WebP 이미지를/, /16메가픽셀/]]) {
+    setInterfaceLanguage(lang);
+    await assert.rejects(prepare(new Blob(['invalid'])), format);
+    await assert.rejects(prepare({ size: 32 * 1024 * 1024 + 1 }), size);
+  }
+});
+
+test('switching language refreshes existing connection checks and wildcard warnings', t => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const { useConnectionHistory, forgetConnection } = require('../renderer/auth/connectionHistory');
+  const Importer = require('../renderer/componenets/WildcardImporter').default;
+  const pieces = [];
+  let check, renderer;
+  function Panel() {
+    check = useConnectionHistory('gemini');
+    return React.createElement(Importer, { pieces, sceneLabel: 'A' });
+  }
+  act(() => { renderer = create(React.createElement(Panel)); });
+  t.after(() => {
+    act(() => renderer.unmount());
+    forgetConnection('gemini');
+  });
+  assert.equal(check.label, '이번 실행의 연결 확인 전');
+  act(() => check.record(true, 'model $& {0}'));
+  const json = JSON.stringify({ name: 'set', pieces: [{ name: 'face', prompt: ['{smile'] }] });
+  act(() => renderer.root.findByType('textarea').props.onChange({target:{value:json}}));
+  act(() => renderer.root.findByProps({'data-testid':'wildcard-preview'}).props.onClick());
+  for (const [lang, status, warning] of [['en', 'Succeeded', /Check braces/],
+    ['ja', '成功', /波括弧/], ['ko', '성공', /중괄호/]]) {
+    setInterfaceLanguage(lang);
+    act(() => renderer.update(React.createElement(Panel)));
+    assert.ok(check.label.endsWith('model $& {0} · ' + status), check.label);
+    assert.match(renderer.root.findByProps({role:'status'}).children.join(''), warning);
+    assert.equal(renderer.root.findByType('textarea').props.value, json);
+  }
+  setInterfaceLanguage('en');
+  act(() => check.record(false));
+  assert.equal(check.label, 'Last connection check this session · Failed');
+  act(() => forgetConnection('gemini'));
+  assert.equal(check.label, 'No connection check this session');
+});
+
 test('rebuilding a queue, wildcard sweep and asset filenames never translates saved data', () => {
   function snapshot(lang) {
     setInterfaceLanguage(lang);

@@ -1,5 +1,5 @@
-import { tx } from '../../interfaceLanguage';
 import { useMemo, useRef, useState } from 'react';
+import { interfaceLanguage, tx } from '../../interfaceLanguage';
 import type { PromptPiece } from '../../workspacePromptPieces';
 import {
   planWildcardImport,
@@ -31,6 +31,7 @@ export default function WildcardImporter({
     () => preview?.pieces.filter((p) => selected.has(p.key)) ?? [],
     [preview, selected],
   );
+  const language = interfaceLanguage();
   const plan = useMemo<{
     pieces?: PromptPiece[];
     warning?: string;
@@ -41,7 +42,8 @@ export default function WildcardImporter({
     } catch (err) {
       return { error: (err as Error).message };
     }
-  }, [pieces, chosen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tx reads the current language indirectly.
+  }, [pieces, chosen, language]);
   function inspect(text: string) {
     setPreview(undefined);
     setError('');

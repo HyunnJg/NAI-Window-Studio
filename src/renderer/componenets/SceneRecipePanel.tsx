@@ -1,8 +1,8 @@
-import { tx } from '../../interfaceLanguage';
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { createPortal } from 'react-dom';
 import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
+import { interfaceLanguage, tx } from '../../interfaceLanguage';
 import { PROJECT_LIMITS } from '../../workspaceProject';
 import EmotionPicker from './EmotionPicker';
 import RecipeCutActions from './RecipeCutActions';
@@ -204,6 +204,7 @@ export default function SceneRecipePanel({
   const start = sourcePrompt ? cutParagraphStart(sourcePrompt) : undefined;
   const jobs = recipeJobs(recipe, scope);
   const count = jobs.length;
+  const language = interfaceLanguage();
   const preview = useMemo<
     { scenes?: WorkspaceScene[]; added?: number; error?: string } | undefined
   >(() => {
@@ -213,7 +214,8 @@ export default function SceneRecipePanel({
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [count, recipe, base, presets, sources, scope]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tx reads the current language indirectly.
+  }, [count, recipe, base, presets, sources, scope, language]);
   const remaining = PROJECT_LIMITS.scenes - sources.length;
   const exceedsCapacity =
     preview?.added !== undefined && preview.added > remaining;
