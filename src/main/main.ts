@@ -984,6 +984,7 @@ if (!gotTheLock) {
         current: app.isPackaged ? app.getVersion() : appMetadata.version,
         offline: runtimeOptions.offline,
         packaged: app.isPackaged,
+        request: (url, options) => session.defaultSession.fetch(url, options),
         openExternal: (url) => shell.openExternal(url),
       });
       const supportsMcp = process.platform === 'win32' || process.platform === 'linux';

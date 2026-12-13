@@ -205,10 +205,11 @@ export function App() {
   const updates = useStudioUpdates();
   const settingsButton = (
     <button type="button" data-testid="open-api-settings" aria-haspopup="dialog"
+      aria-label={updates.status?.available ? '설정 · 새 버전 있음' : '설정'}
       title={updates.status?.available ? '새 버전이 있습니다. 설정 → 업데이트에서 확인하세요.' : '환경설정'}
       onClick={() => setSettingsOpen(true)}>
       설정
-      {updates.status?.available && <span className="studio-update-dot" aria-label="새 버전 있음" />}
+      {updates.status?.available && <span className="studio-update-dot" aria-hidden="true" />}
     </button>
   );
   const themePicker = <WorkspaceThemePicker theme={theme} busy={themeBusy} choose={chooseTheme} />;

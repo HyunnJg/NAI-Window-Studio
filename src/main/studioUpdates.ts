@@ -27,7 +27,12 @@ export function isNewer(current: string, latest: string) {
   return index < 0 ? !!prerelease : target[index] > installed[index];
 }
 
-async function getRelease(request: typeof fetch) {
+type ReleaseRequest = (
+  url: string,
+  options: NonNullable<Parameters<typeof fetch>[1]>,
+) => Promise<Response>;
+
+async function getRelease(request: ReleaseRequest) {
   const response = await request(
     `https://api.github.com/repos/${repository}/releases/latest`,
     {
@@ -119,7 +124,7 @@ interface Options {
   offline: boolean;
   packaged: boolean;
   openExternal: (url: string) => Promise<void>;
-  request?: typeof fetch;
+  request?: ReleaseRequest;
   now?: () => number;
 }
 

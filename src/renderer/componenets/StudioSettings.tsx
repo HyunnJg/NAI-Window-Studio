@@ -25,6 +25,10 @@ export function useStudioUpdates() {
     let active = true;
     async function init() {
       try {
+        if (!client) {
+          setFailed(true);
+          return;
+        }
         const value = await client.status();
         if (!active) return;
         setStatus(value);
@@ -44,6 +48,7 @@ export function useStudioUpdates() {
     };
   }, [client]);
   const run = async (enabled?: boolean) => {
+    if (!client || busy) return;
     setBusy(true);
     setFailed(false);
     try {
@@ -58,7 +63,7 @@ export function useStudioUpdates() {
       setBusy(false);
     }
   };
-  return { status, busy, failed, run };
+  return { status, busy, failed, run, supported: !!client };
 }
 
 type Updates = ReturnType<typeof useStudioUpdates>;
@@ -83,7 +88,7 @@ function ExternalButton({
   return (
     <button
       type="button"
-      disabled={offline}
+      disabled={offline || !window.electron?.updates}
       data-link={target}
       onClick={async () => {
         try {
@@ -125,6 +130,7 @@ function ReleasePanel({ updates }: { updates: Updates }) {
             )}
             {!busy &&
               !latest &&
+              !failed &&
               !status?.error &&
               '아직 새 버전을 확인하지 않았습니다.'}
           </div>
@@ -132,7 +138,7 @@ function ReleasePanel({ updates }: { updates: Updates }) {
         <button
           type="button"
           data-testid="check-update"
-          disabled={offline || busy}
+          disabled={offline || busy || !updates.supported}
           onClick={() => run()}
         >
           지금 확인
@@ -158,9 +164,13 @@ function ReleasePanel({ updates }: { updates: Updates }) {
         </p>
       )}
       {failed && (
-        <p role="alert">업데이트 정보를 읽지 못했습니다. 다시 시도해 주세요.</p>
+        <p role="alert">
+          {updates.supported
+            ? '업데이트 정보를 읽지 못했습니다. 다시 시도해 주세요.'
+            : '이 환경에서는 업데이트를 확인할 수 없습니다.'}
+        </p>
       )}
-      {status?.error && <p role="alert">{errors[status.error]}</p>}
+      {!failed && status?.error && <p role="alert">{errors[status.error]}</p>}
       <div className="nai-actions">
         <ExternalButton target="latest" failed={setLinkFailed}>
           정식판 다운로드 페이지
@@ -300,6 +310,11 @@ export default function StudioSettings({
             type="button"
             key={id}
             aria-pressed={tab === id}
+            aria-label={
+              id === 'updates' && updates.status?.available
+                ? '업데이트 · 새 버전 있음'
+                : undefined
+            }
             disabled={networkBusy}
             data-testid={
               id === 'theme' ? 'toggle-workspace-theme' : `settings-${id}`
@@ -311,7 +326,7 @@ export default function StudioSettings({
           >
             {tabs[id]}
             {id === 'updates' && updates.status?.available && (
-              <span className="studio-update-dot" aria-label="새 버전 있음" />
+              <span className="studio-update-dot" aria-hidden="true" />
             )}
           </button>
         ))}

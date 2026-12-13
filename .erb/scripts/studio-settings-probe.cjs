@@ -1,24 +1,38 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { shell } = require('electron');
+const { app, session, shell, ipcMain } = require('electron');
 
 module.exports = function stubUpdates() {
   let requests = 0;
   const links = [];
   const github = 'https://github.com/HyunnJg/NAI-Window-Studio';
   shell.openExternal = async url => { links.push(url); };
-  global.fetch = async (url, options) => {
-    requests++;
-    assert.equal(url, 'https://api.github.com/repos/HyunnJg/NAI-Window-Studio/releases/latest');
-    assert.equal(options.credentials, 'omit');
-    assert.equal(options.redirect, 'error');
-    if (requests === 1) throw Error('synthetic network failure');
-    return Response.json({
-      tag_name: 'v99.0.1', prerelease: false, draft: false,
-      body: '작업실 변경 내역\n'.repeat(45) + '### 작업실에서 달라진 점\n\n**설정**에서 테마와 연결 정보를 관리할 수 있습니다.\n\n<img src="invalid">',
-      html_url: 'https://invalid.invalid/',
-    });
-  };
+  if (process.env.SDSTUDIO_GENERATION_PHASE === 'theme') {
+    const handle = ipcMain.handle.bind(ipcMain);
+    let rejectStatus = true;
+    ipcMain.handle = (channel, listener) => channel !== 'studio-updates' ? handle(channel, listener) :
+      handle(channel, (event, action, value) => {
+        if (action === 'status' && rejectStatus) {
+          rejectStatus = false;
+          throw Error('synthetic status failure');
+        }
+        return listener(event, action, value);
+      });
+  }
+  app.once('ready', () => {
+    session.defaultSession.fetch = async (url, options) => {
+      requests++;
+      assert.equal(url, 'https://api.github.com/repos/HyunnJg/NAI-Window-Studio/releases/latest');
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.redirect, 'error');
+      if (requests === 1) throw Error('synthetic network failure');
+      return Response.json({
+        tag_name: 'v99.0.1', prerelease: false, draft: false,
+        body: '작업실 변경 내역\n'.repeat(45) + '### 작업실에서 달라진 점\n\n**설정**에서 테마와 연결 정보를 관리할 수 있습니다.\n\n<img src="invalid">',
+        html_url: 'https://invalid.invalid/',
+      });
+    };
+  });
   return async function verify({ phase, evaluate, click, until, contents, checks }) {
     const screenshot = async name => {
       if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
@@ -41,6 +55,8 @@ module.exports = function stubUpdates() {
     } else {
       await wait("!!document.querySelector('[data-testid=check-update]:enabled')");
       assert.equal(await evaluate("document.querySelector('[data-testid=auto-update-check]').checked"), false);
+      assert.ok(await evaluate("document.querySelector('.settings-body').innerText.includes('업데이트 정보를 읽지 못했습니다')"));
+      assert.equal(await evaluate("document.querySelector('[data-testid=update-status]').textContent.trim()"), '');
       await press('check-update');
       await wait("document.querySelector('.settings-body').innerText.includes('연결하지 못했습니다')");
       await press('auto-update-check');
@@ -50,6 +66,9 @@ module.exports = function stubUpdates() {
       assert.equal(requests, 2);
       assert.equal(await evaluate("!!document.querySelector('.settings-notes img')"), false);
       assert.equal(await evaluate("!!document.querySelector('.pw-header .studio-update-dot')"), true);
+      for (const [id, label] of [['open-api-settings','설정'], ['settings-updates','업데이트']]) {
+        assert.equal(await evaluate(`document.querySelector('[data-testid=${id}]').getAttribute('aria-label')`), label + ' · 새 버전 있음');
+      }
       assert.ok(await evaluate(`(() => {
         const panel = document.querySelector('.settings-body');
         const notes = panel.querySelector('.settings-notes p');
