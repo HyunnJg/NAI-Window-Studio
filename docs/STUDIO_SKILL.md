@@ -51,4 +51,4 @@ ZIP의 `plugins/nai-window-studio/skills/nai-window-studio` 폴더를 통째로 
 
 ## 확인 범위
 
-Windows에서 Codex CLI 0.177.1, Claude Code 2.1.346, Antigravity CLI 1.5.30을 각각 빈 프로필로 열어 로컬 등록과 스킬 파일 설치를 확인했습니다. Antigravity에서 기본 아이콘이 보일 수 있습니다. 3.1.23의 예약 검토는 동봉된 MCP 도구로 별도 검사했습니다. 각 클라이언트의 실제 모델이 자연어 요청을 해석하는 과정이나 유료 촬영은 검사하지 않았습니다.
+Windows에서 Codex CLI 0.177.1, Claude Code 2.1.346, Antigravity CLI 1.5.30을 각각 빈 프로필로 열어 로컬 등록과 스킬 파일 설치를 확인했습니다. Antigravity에서 기본 아이콘이 보일 수 있습니다. 설치본 검사는 동봉된 MCP 도구를 사용해 한국어·영어·일본어별로 6장 예약 검토 화면까지 확인하며 촬영은 시작하지 않습니다. 각 클라이언트의 실제 모델이 자연어 요청을 해석하는 과정이나 유료 촬영은 검사하지 않았습니다.

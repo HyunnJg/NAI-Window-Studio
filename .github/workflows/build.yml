@@ -136,6 +136,21 @@ jobs:
         run: |
           npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
-      - name: Upgrade 3.1.22 and verify automatic download, consent, languages, projects, recipes and image workflows
+      - name: Load the updater sources from the published v3.1.23 commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: 4f47592e558ef9fe449fd8c06e8d82205b841731
+          path: release/build/update-baseline
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /release/app/package.json
+            /src/studioUpdates.ts
+            /src/main/studioUpdates.ts
+            /src/main/windowsUpdate.ts
+            /src/main/windowsInstaller.ts
+            /src/main/signedUpdate.ts
+            /src/main/updatePublicKey.json
+      - name: Upgrade 3.1.23 and verify automatic download, consent, project recovery, shot preview and mask selection
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1

@@ -4,15 +4,17 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const prepareInstaller = require('../../src/main/windowsInstaller').default;
-const { createUpdates } = require('../../src/main/studioUpdates');
-const { WindowsUpdate } = require('../../src/main/windowsUpdate');
 
 async function testUpgrade() {
   assert.equal(process.env.GITHUB_ACTIONS, 'true');
   assert.equal(process.env.RUNNER_OS, 'Windows');
   const [exe,setup] = process.argv.slice(2);
   const current = process.env.SDSTUDIO_TEST_RELEASE_VERSION;
+  const baseline = path.resolve(__dirname, '../../release/build/update-baseline');
+  assert.equal(require(path.join(baseline, 'release/app/package.json')).version, current);
+  const prepareInstaller = require(path.join(baseline, 'src/main/windowsInstaller')).default;
+  const { createUpdates } = require(path.join(baseline, 'src/main/studioUpdates'));
+  const { WindowsUpdate } = require(path.join(baseline, 'src/main/windowsUpdate'));
   const { version } = require('../../package.json');
   const { privateKey,publicKey } = crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'});
   const size = fs.statSync(setup).size;
@@ -23,9 +25,9 @@ async function testUpgrade() {
   const payload = ['NAI-Window-Studio/win-x64/v1', version, name, size, sha256].join('|');
   const signature = crypto.sign('sha256',Buffer.from(payload),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64');
   const folder = path.join(process.env.RUNNER_TEMP,'verified setup');
-  const resources = path.join(process.env.RUNNER_TEMP,'resources');
-  fs.mkdirSync(resources,{recursive:true});
-  require('./build-update-helper.cjs')({electronPlatformName:'win32',appOutDir:process.env.RUNNER_TEMP});
+  const resources = path.join(path.dirname(exe), 'resources');
+  assert.ok(fs.statSync(path.join(resources, 'StudioUpdate.exe')).isFile());
+  console.log('Using the ' + current + ' updater sources and installed StudioUpdate.exe for ' + version);
   let quit = false;
   let approved = false;
   const update = new WindowsUpdate({
