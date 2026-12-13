@@ -22,32 +22,16 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     await until(() => evaluate("!!document.querySelector('[data-testid=mcp-check-result]') && !document.querySelector('[data-testid=mcp-check]').disabled"));
     return evaluate("document.querySelector('[data-testid=mcp-check-result]').textContent");
   };
-  assert.match(await inspect(), /작업실 응답 정상/);
-  for (const [lang, result, hint] of [
-    ['en', 'Workspace responded', 'No client requests'],
-    ['ja', '作業室が応答しました', '外部リクエストはまだありません'],
-    ['ko', '작업실 응답 정상', '아직 외부 요청이 없습니다'],
-  ]) {
-    await evaluate(`(() => {
-      const select = document.getElementById('workspace-language');
-      select.value = '${lang}';
-      select.dispatchEvent(new Event('change', {bubbles:true}));
-    })()`);
-    await until(() => evaluate(`document.documentElement.lang === '${lang}' &&
-      !!document.querySelector('#workspace-language:enabled')`));
-    const info = await evaluate(`['mcp-check-result','mcp-activity','mcp-allowance']
-      .map(id=>document.querySelector('[data-testid='+id+']').textContent)`);
-    assert.ok(info[0].includes(result) && info[1].includes(hint) && info[2].includes('6'), lang);
+  const reviewLanguage = process.env.SDSTUDIO_SKILL_LANGUAGE;
+  if (reviewLanguage) {
+    assert.ok(['ko', 'en', 'ja'].includes(reviewLanguage));
+    await click('[data-testid=nai-auth-dialog] header button');
+    // A new profile uses Korean before persisting a language preference.
+    if (await evaluate('document.documentElement.lang') !== reviewLanguage)
+      await require('./language-probe.cjs')({ evaluate, click, until }).change(reviewLanguage);
+  } else {
+    await checkConnectionSettings({ inspect, evaluate, click, until });
   }
-  // Exercise both copy outcomes without altering the user's Windows clipboard.
-  await evaluate("void Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{writeText:async text=>{window.__mcpCopy=text;}}})");
-  await click('[data-testid=mcp-copy]');
-  assert.ok(await evaluate("window.__mcpCopy === document.querySelector('[aria-label=\"MCP 설정 JSON\"]').value"));
-  await evaluate("navigator.clipboard.writeText=async()=>{throw Error('Unavailable')};true");
-  await click('[data-testid=mcp-copy]');
-  await until(() => evaluate("document.querySelector('[data-testid=nai-auth-dialog]').textContent.includes('Ctrl+C')"));
-  await evaluate("delete navigator.clipboard; delete window.__mcpCopy");
-  await click('[data-testid=nai-auth-dialog] header button');
   const helper = spawn(config.command, config.args, { env: { ...process.env, ...config.env }, windowsHide: true });
   const lines = createInterface({ input: helper.stdout });
   let sequence = 0;
@@ -60,7 +44,9 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     assert.ok(msg.result);
     return msg.result;
   }
+  const calls = [];
   async function call(name, args = {}, expectError = false) {
+    calls.push(name);
     const result = await rpc('tools/call', { name, arguments: args });
     const text = result.content[0].text;
     assert.equal(result.isError, expectError, text);
@@ -75,15 +61,31 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     const { projectId, revision } = workspace;
     const sceneIds = workspace.scenes.map(scene => scene.id);
     assert.deepEqual(workspace.scenes.map(scene => scene.name), ['기쁨', '슬픔', '당황']);
-    await call('prepare_shots', { projectId, revision: 'stale', sceneIds, repeats: 2 }, true);
+    if (!reviewLanguage)
+      await call('prepare_shots', { projectId, revision: 'stale', sceneIds, repeats: 2 }, true);
     const plan = await call('prepare_shots', { projectId, revision, sceneIds, repeats: 2 });
     const args = { projectId, queueId: plan.queueId };
     assert.equal(plan.total, 6);
     assert.deepEqual(plan.items.map(i => i.sceneName), ['기쁨', '슬픔', '당황', '기쁨', '슬픔', '당황']);
     await until(() => evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length === 6"));
-    assert.equal(await evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('AI 요청')"), false);
+    const progress = () => evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent");
+    assert.doesNotMatch(await progress(), /AI 요청|AI request|AIリクエスト/);
+    if (reviewLanguage) {
+      assert.equal(await evaluate('document.documentElement.lang'), reviewLanguage);
+      assert.equal(plan.remainingShots, 6);
+      assert.deepEqual(plan.items.map(i => i.repeat), [1, 1, 1, 2, 2, 2]);
+      const rows = await evaluate("[...document.querySelectorAll('[data-testid=queue-confirm] li')].map(li => li.textContent)");
+      rows.forEach((row, i) => assert.ok(row.includes(plan.items[i].sceneName), row));
+      assert.deepEqual(calls, ['workspace_status', 'prepare_shots']);
+      checks.push(reviewLanguage + ' review only: ' + calls.join(' -> ') + ', ' +
+        plan.items.map(i => i.sceneName).join(', ') + ', start_shots: 0');
+      // Only dismiss the fixture after observing the untouched review and allowance.
+      await click('[data-testid=queue-confirm] > [data-testid=send-live-queue] ~ button:last-of-type');
+      await until(() => evaluate("!document.querySelector('[data-testid=queue-confirm]')"));
+      return;
+    }
     await call('start_shots', args);
-    await until(() => evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('AI 요청')"));
+    await until(async () => (await progress()).includes('AI 요청'));
     await call('start_shots', args, true);
     await until(async () => (await call('workspace_status')).queue?.items.some(i => i.status === 'done'));
     await call('stop_shots', args);
@@ -127,3 +129,32 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     }
   } finally { lines.close(); helper.stdin.end(); helper.kill(); }
 };
+
+async function checkConnectionSettings({ inspect, evaluate, click, until }) {
+  assert.match(await inspect(), /작업실 응답 정상/);
+  for (const [lang, result, hint] of [
+    ['en', 'Workspace responded', 'No client requests'],
+    ['ja', '作業室が応答しました', '外部リクエストはまだありません'],
+    ['ko', '작업실 응답 정상', '아직 외부 요청이 없습니다'],
+  ]) {
+    await evaluate(`(() => {
+      const select = document.getElementById('workspace-language');
+      select.value = '${lang}';
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+    })()`);
+    await until(() => evaluate(`document.documentElement.lang === '${lang}' &&
+      !!document.querySelector('#workspace-language:enabled')`));
+    const info = await evaluate(`['mcp-check-result','mcp-activity','mcp-allowance']
+      .map(id=>document.querySelector('[data-testid='+id+']').textContent)`);
+    assert.ok(info[0].includes(result) && info[1].includes(hint) && info[2].includes('6'), lang);
+  }
+  // Exercise both copy outcomes without altering the user's Windows clipboard.
+  await evaluate("void Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{writeText:async text=>{window.__mcpCopy=text;}}})");
+  await click('[data-testid=mcp-copy]');
+  assert.ok(await evaluate("window.__mcpCopy === document.querySelector('[aria-label=\"MCP 설정 JSON\"]').value"));
+  await evaluate("navigator.clipboard.writeText=async()=>{throw Error('Unavailable')};true");
+  await click('[data-testid=mcp-copy]');
+  await until(() => evaluate("document.querySelector('[data-testid=nai-auth-dialog]').textContent.includes('Ctrl+C')"));
+  await evaluate("delete navigator.clipboard; delete window.__mcpCopy");
+  await click('[data-testid=nai-auth-dialog] header button');
+}

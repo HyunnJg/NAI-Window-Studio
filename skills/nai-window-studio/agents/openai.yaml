@@ -1,0 +1,4 @@
+interface:
+  display_name: "NAI Window Studio"
+  short_description: "Review expression queues and find missing shots"
+  default_prompt: "$nai-window-studio 현재 프로젝트에서 기쁨·슬픔·당황을 두 장씩 예약 검토하고 촬영은 시작하지 마세요."
