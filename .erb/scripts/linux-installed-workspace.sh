@@ -45,3 +45,4 @@ if kill -0 "$app_pid" 2>/dev/null; then
   exit 1
 fi
 npm run smoke:package -- "$1" generation-mcp
+npm run smoke:package -- "$1" generation-mask-assist
