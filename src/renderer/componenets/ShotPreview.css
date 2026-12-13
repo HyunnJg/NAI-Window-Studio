@@ -1,0 +1,74 @@
+.connected-workspace .shot-preview-open {
+  flex: none;
+  width: auto;
+  padding: 4px 9px;
+  min-height: 28px;
+  font-size: 12px;
+  color: var(--pw-accent);
+  white-space: normal;
+}
+.shot-heading, .shot-preview header, .shot-preview footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shot-heading { margin-bottom: 6px; }
+.connected-workspace .shot-heading h3 { margin: 0; }
+.shot-preview {
+  width: min(920px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  padding: clamp(12px, 2vw, 22px);
+  background: var(--pw-panel);
+  color: var(--pw-text);
+  border: 1px solid var(--pw-line);
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.shot-preview[open] { display: flex; flex-direction: column; gap: 12px; }
+.shot-preview::backdrop { background: #0b142399; }
+.shot-preview h2, .shot-preview h3, .shot-preview p { margin: 0; }
+.shot-preview h2 { font-size: 19px; }
+.shot-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.shot-preview h3 { font-size: 16px; }
+.shot-stats, .shot-columns { display: grid; gap: 10px; }
+.shot-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.shot-stats > div { background: var(--pw-input); padding: 10px 12px; border-radius: 8px; }
+.shot-stats, .shot-preview small, .shot-preview footer, .shot-preview > p {
+  color: var(--pw-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.shot-stats strong { display: block; color: var(--pw-text); font-size: 14px; }
+.shot-preview [role=alert] { color: var(--pw-text); font-weight: 600; }
+.shot-columns {
+  grid-template-columns: minmax(150px, 31%) minmax(0, 1fr);
+  height: min(48vh, 470px);
+  min-height: 165px;
+}
+.shot-columns nav, .shot-columns section { overflow: auto; padding: 4px; }
+.shot-columns nav button { display: grid; gap: 3px; width: 100%; text-align: start; margin-bottom: 6px; }
+.shot-columns nav button[aria-pressed=true] {
+  border-color: var(--pw-accent);
+  box-shadow: inset 3px 0 var(--pw-accent);
+  color: var(--pw-accent);
+}
+.shot-columns section { padding: 6px 14px; }
+.shot-columns p { margin: 4px 0; line-height: 1.55; white-space: pre-wrap; user-select: text; }
+.shot-field, .shot-origins { margin-top: 12px; border-top: 1px solid var(--pw-line); padding-top: 12px; }
+.shot-field strong, .shot-field summary { font-size: 12px; color: var(--pw-accent); }
+.shot-field summary { cursor: pointer; }
+.shot-origins > div { margin-top: 10px; }
+.shot-preview footer span { flex: 1 1 200px; }
+.shot-preview footer button { border-color: var(--pw-accent); font-weight: 600; }
+@media (max-width: 650px) {
+  .shot-stats, .shot-columns { grid-template-columns: minmax(0, 1fr); }
+  .shot-stats { gap: 3px; }
+  .shot-stats > div { padding: 4px 8px; }
+  .shot-columns { height: auto; min-height: 270px; grid-template-rows: 98px minmax(160px, 38vh); }
+  .shot-columns section { padding: 4px; }
+}

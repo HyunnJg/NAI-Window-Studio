@@ -2,6 +2,17 @@ import { tx } from './interfaceLanguage';
 /* eslint no-bitwise: off, no-restricted-syntax: off -- Seed mixing uses 32-bit arithmetic; input scans are bounded. */
 import type { WorkspaceDraft } from './renderer/preview/workspaceDraft';
 
+// Translate built-in field labels only. A named wildcard is user data.
+export function fieldLabel(field: string) {
+  if (field === '기본 프롬프트' || field === '부정 프롬프트') return tx(field);
+  const match = /^캐릭터 (\d+) (기본|부정)$/.exec(field);
+  if (!match) return field;
+  return tx(match[2] === '기본' ? '캐릭터 {0} 기본' : '캐릭터 {0} 부정', match[1]);
+}
+
+export const unexpanded = (text: string) =>
+  text.includes('|') || /<[^>]*\.[^>]*>/.test(text);
+
 export interface PromptPiece {
   key: string;
   text: string;
@@ -154,6 +165,9 @@ export interface CandidateIndex {
 
 interface ChoiceControl {
   candidate?: CandidateIndex;
+  // Optional provenance for a local preview. Never match expanded tags by text.
+  resolved?: (field: string, path: string[], value: string) => void;
+  missing?: (field: string, key: string) => void;
   visit?: (choice: WildcardChoice, field: string) => void;
 }
 
@@ -217,7 +231,12 @@ export function expandDraft(
         if (!key.includes('.')) output += match[0];
         else {
           const piece = dictionary.get(key);
-          if (!piece || path.includes(key)) return invalid();
+          if (!piece) {
+            control?.missing?.(field, key);
+            return invalid();
+          }
+          if (path.includes(key)) return invalid();
+          const from = output.length;
           if (piece.multi) {
             let options = lineChoices.get(key);
             if (!options) {
@@ -227,6 +246,7 @@ export function expandDraft(
             }
             output += choice(options, [...path, key], key, key);
           } else output += expand(piece.text, [...path, key], depth + 1, field);
+          control?.resolved?.(field, [...path, key], output.slice(from));
         }
       } else if (match[0] === '||') {
         const end = text.indexOf('||', tokens.lastIndex);

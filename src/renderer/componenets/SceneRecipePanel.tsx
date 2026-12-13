@@ -1,4 +1,5 @@
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
+import type { OpenShotPreview } from '../generation/shotPreview';
 import { createPortal } from 'react-dom';
 import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
@@ -68,6 +69,7 @@ export default function SceneRecipePanel({
   sources,
   disabled,
   canPrepare,
+  onPreview,
   onCreate,
 }: {
   browserControls?: Ref<RecipeBrowserControls>;
@@ -88,6 +90,7 @@ export default function SceneRecipePanel({
   onSettings: () => void;
   onReveal: () => void;
   disabled: boolean;
+  onPreview: OpenShotPreview;
   onCreate: (scenes: WorkspaceScene[], count?: number) => void;
 }) {
   const repeats = Number(repeatsText);
@@ -447,6 +450,7 @@ export default function SceneRecipePanel({
           onSelect={setEmotions}
           renderActions={(selected) => (
             <RecipeCutActions
+              onPreview={onPreview}
               key={JSON.stringify([loaded, base.id])}
               emotions={selected}
               recipe={recipe}
@@ -635,6 +639,16 @@ export default function SceneRecipePanel({
       </fieldset>
     </section>
   );
+  const reviewRecipe = () => {
+    try {
+      if (!preview?.scenes || exceedsCapacity) return;
+      onCreate(withSceneIds(preview.scenes));
+      setError('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const validPreview = preview?.scenes && !missingReference && validRepeats && count * repeats <= 60;
   return (
     <section
       ref={panel}
@@ -642,7 +656,13 @@ export default function SceneRecipePanel({
       data-testid="scene-recipe"
       aria-label={tx('조합으로 예약')}
     >
-      <h3>{tx('조합으로 예약')}</h3>
+      <div className="shot-heading">
+        <h3>{tx('조합으로 예약')}</h3>
+        <button type="button" className="shot-preview-open" data-testid="preview-recipe"
+          disabled={disabled || !validPreview}
+          onClick={() => preview?.scenes && onPreview({ recipe: preview.scenes }, repeats, reviewRecipe)}
+        >{tx('미리보기')}</button>
+      </div>
       <fieldset disabled={disabled}>
         {recipeSelector}
         {isStored && <RecipeScopePicker recipe={recipe} presets={visible} scope={scope}
@@ -679,24 +699,8 @@ export default function SceneRecipePanel({
           aria-describedby={offline ? 'offline-recipe-hint' : undefined}
           data-testid="prepare-recipe"
           type="button"
-          disabled={
-            !canPrepare ||
-            !preview?.scenes ||
-            exceedsCapacity ||
-            missingReference ||
-            !count ||
-            !validRepeats ||
-            count * repeats > 60
-          }
-          onClick={() => {
-            try {
-              if (!preview?.scenes || exceedsCapacity) return;
-              onCreate(withSceneIds(preview.scenes));
-              setError('');
-            } catch (e) {
-              setError((e as Error).message);
-            }
-          }}
+          disabled={!canPrepare || !validPreview || exceedsCapacity}
+          onClick={reviewRecipe}
         >
           {(scope?.characterId || scope?.cutIndex !== undefined) && tx('선택 범위 · ')}
           {validRepeats ? tx('{0}장 예약 검토', count * repeats) : tx('예약 검토')}</button>

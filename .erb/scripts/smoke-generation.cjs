@@ -13,6 +13,7 @@ fs.mkdirSync(original);
 const reports = [];
 const scenario = process.argv[2];
 const specialPhases = new Map([
+  ['shot-preview', ['shot-preview']],
   ['sampling', ['sampling', 'sampling-reopen']],
   ['wildcard', ['wildcard']],
   ['card-batch', ['card-batch']],
@@ -57,7 +58,7 @@ try {
           XDG_CONFIG_HOME: original,
           SDSTUDIO_SMOKE_APP_DATA: original,
           SDSTUDIO_USER_DATA_DIR: path.join(root, 'profile'),
-          SDSTUDIO_OFFLINE: phase === 'offline' ? '1' : '0',
+          SDSTUDIO_OFFLINE: ['offline','shot-preview'].includes(phase) ? '1' : '0',
           SDSTUDIO_MOCK_BACKEND: '0',
           SDSTUDIO_GENERATION_PHASE: phase,
           SDSTUDIO_TRASH_SMOKE: process.argv[2] === 'trash' ? '1' : '0',

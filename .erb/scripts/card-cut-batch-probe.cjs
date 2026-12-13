@@ -116,6 +116,12 @@ module.exports = async ({
   );
   win.setContentSize(...size);
   await until(() => evaluate('innerWidth === ' + size[0]));
+  const original = await project();
+  await click('[data-testid=preview-cut-batch]');
+  assert.equal(await evaluate("document.querySelectorAll('[data-shot-index]').length"),50);
+  assert.match(await evaluate("document.querySelector('.shot-stats').textContent"),/250 Anlas/);
+  await click('[data-testid=close-shot-preview]');
+  assert.deepEqual(await project(),original);
   await click('[data-testid=review-cut-batch]');
   await review(50);
   await capture('review');

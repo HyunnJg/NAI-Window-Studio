@@ -1,19 +1,15 @@
 import { tx } from '../../interfaceLanguage';
 import { useMemo, useState } from 'react';
 import type { WildcardSweep } from '../../workspaceGeneration';
-import { shotChoices } from '../../workspacePromptPieces';
+import { fieldLabel, shotChoices } from '../../workspacePromptPieces';
 import type { WorkspaceDraft } from '../preview/workspaceDraft';
 import { randomWorkspaceSeed } from '../preview/workspaceDraft';
 
-// Translate built-in field labels only. A named wildcard is user data.
-function fieldLabel(field: string) {
-  if (field === '기본 프롬프트' || field === '부정 프롬프트') return tx(field);
-  const match = /^캐릭터 (\d+) (기본|부정)$/.exec(field);
-  if (!match) return field;
-  return tx(match[2] === '기본' ? '캐릭터 {0} 기본' : '캐릭터 {0} 부정', match[1]);
-}
+import type { OpenShotPreview } from '../generation/shotPreview';
 
 export default function WildcardShots({
+  sceneId,
+  onPreview,
   draft,
   disabled,
   canPrepare,
@@ -21,6 +17,8 @@ export default function WildcardShots({
   onPrepare,
   onChange,
 }: {
+  sceneId: string;
+  onPreview: OpenShotPreview;
   draft: WorkspaceDraft;
   disabled: boolean;
   canPrepare: boolean;
@@ -42,12 +40,24 @@ export default function WildcardShots({
     }
   }, [draft, comparisonSeed]);
   const selected = choices?.find((c) => c.key === key) ?? choices?.[0];
+  const sweep = selected && { key: selected.key, seed: comparisonSeed };
+  const review = () => {
+    if (sweep && selected) onPrepare(sweep, selected.candidates.length);
+  };
   return (
     <section
       className="connected-sidebar-panel wildcard-shots"
       aria-label={tx('와일드카드 촬영')}
     >
-      <h3>{tx('와일드카드 촬영')}</h3>
+      <div className="shot-heading">
+        <h3>{tx('와일드카드 촬영')}</h3>
+        {selected && sweep && (
+          <button type="button" className="shot-preview-open" data-testid="preview-wildcard"
+            disabled={disabled || !validSeed || selected.candidates.length > 60}
+            onClick={() => onPreview({ ids: [sceneId], sweep }, selected.candidates.length, review)}
+          >{tx('미리보기')}</button>
+        )}
+      </div>
       <fieldset disabled={disabled}>
         <button type="button" data-testid="open-wildcards" onClick={onManage}>{tx('와일드카드 관리')}</button>
         {!selected ? (
@@ -107,12 +117,7 @@ export default function WildcardShots({
               disabled={
                 !canPrepare || !validSeed || selected.candidates.length > 60
               }
-              onClick={() =>
-                onPrepare(
-                  { key: selected.key, seed: comparisonSeed },
-                  selected.candidates.length,
-                )
-              }
+              onClick={review}
             >{tx('후보별 {0}장 예약 검토', selected.candidates.length)}</button>
           </>
         )}

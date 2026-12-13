@@ -42,6 +42,7 @@ import type {
 } from '../../workspaceGeneration';
 import {
   PROJECT_LIMITS,
+  MIN_GENERATION_BYTES,
   ProjectError,
   isProjectCapacityCode,
 } from '../../workspaceProject';
@@ -67,6 +68,8 @@ import type { SceneRecipe } from '../generation/sceneRecipe';
 import type { WildcardSweep } from '../../workspaceGeneration';
 import WildcardShots from './WildcardShots';
 import ConnectedQueueControls from './ConnectedQueueControls';
+import ShotPreview from './ShotPreview';
+import { previewShots, type OpenShotPreview } from '../generation/shotPreview';
 import ConnectedCharacters from './ConnectedCharacters';
 import ConnectedImageHistory from './ConnectedImageHistory';
 import PNGMetadataImport from './PNGMetadataImport';
@@ -435,7 +438,20 @@ export default function ConnectedWorkspace({
     }
   }, [singlePlan, pending]);
   const busy = !!phase || pending || active;
+  const [shotPreview, setShotPreview] = useState<{
+    plan: ReturnType<typeof previewShots>;
+    review: () => void;
+  }>();
   const locked = busy || projectLocked;
+  const openShotPreview: OpenShotPreview = (selection, count, review) => {
+    if (locked || operation.current) return;
+    try {
+      const plan = previewShots(recipeSources, selection, count, view);
+      setShotPreview({ plan, review });
+    } catch (error) {
+      setMessage((error as Error).message);
+    }
+  };
   const atSceneLimit = state.scenes.length >= PROJECT_LIMITS.scenes;
   const sceneCreationDisabled = locked || atSceneLimit || !!singlePlan || !!queuePlan;
   function addScene(kind: 'blank' | 'copy') {
@@ -988,7 +1004,7 @@ export default function ConnectedWorkspace({
     if (!current.id || args.projectId !== current.id) throw Error(tx('열린 프로젝트를 다시 확인하세요.'));
     if (name === 'prepare_shots') {
       const { sceneIds: ids, repeats: count } = args;
-      if (args.revision !== current.revision || locked || operation.current || queuePlan || singlePlan ||
+      if (args.revision !== current.revision || locked || shotPreview || operation.current || queuePlan || singlePlan ||
           interruption || runtimeOptions.offline || !intervalValid || libraryBlocking || converterBusy ||
           (queue?.items.some(item => item.status === 'pending') && !queue.stopped))
         throw Error(tx('현재 작업 또는 예약을 확인하고 다시 요청하세요.'));
@@ -1395,12 +1411,13 @@ export default function ConnectedWorkspace({
         if (!Array.from(event.dataTransfer.types).includes('Files')) return;
         event.preventDefault();
         event.stopPropagation();
-        event.dataTransfer.dropEffect = locked ? 'none' : 'copy';
+        event.dataTransfer.dropEffect = locked || shotPreview ? 'none' : 'copy';
       }}
       onDrop={(event) => {
         if (!event.dataTransfer.files.length) return;
         event.preventDefault();
         event.stopPropagation();
+        if (shotPreview) return;
         if (!locked && event.dataTransfer.files.length === 1)
           receiveImage(event.dataTransfer.files[0]);
         else if (!locked) setMessage(tx('이미지 한 장을 선택해 주세요.'));
@@ -2138,7 +2155,7 @@ export default function ConnectedWorkspace({
                   PROJECT_LIMITS.results - 10 && ` / ${PROJECT_LIMITS.results}`}
                 {view.remainingBytes <= 40 * 1024 * 1024 &&
                   tx(' · 보관 여유 {0} MiB (총 {1} MiB)', Math.floor(view.remainingBytes / (1024 * 1024)), (PROJECT_LIMITS.totalPNGBytes / (1024 * 1024)).toLocaleString(interfaceLanguage()))}
-                {view.remainingBytes < 32 * 1024 * 1024 && tx(' · 새 생성에 32 MiB 필요')}
+                {view.remainingBytes < MIN_GENERATION_BYTES && tx(' · 새 생성에 32 MiB 필요')}
               </span>
             </summary>
             {undoImageIds.length > 0 && (
@@ -2216,6 +2233,7 @@ export default function ConnectedWorkspace({
             data-testid="sidebar-scroll"
           >
             <SceneRecipePanel
+              onPreview={openShotPreview}
               browserControls={recipeBrowser}
               key={`${view.inputEpoch}:${view.restoredLibraryEpoch}`}
               manage={recipeHost}
@@ -2257,6 +2275,7 @@ export default function ConnectedWorkspace({
               }}
             />
             <ConnectedQueueControls
+              onPreview={openShotPreview}
               aiStarted={!!queue && queue.id === aiStartedQueueId && queue.projectId === view.id}
               reviewing={!!queuePlan && queuePlan.queueId === queue?.id}
               offline={runtimeOptions.offline}
@@ -2306,6 +2325,8 @@ export default function ConnectedWorkspace({
               }}
             />
             <WildcardShots
+              sceneId={state.selectedSceneId}
+              onPreview={openShotPreview}
               key={state.selectedSceneId}
               draft={state.draft}
               disabled={locked}
@@ -2317,6 +2338,19 @@ export default function ConnectedWorkspace({
           </div>
         </aside>
       </main>
+      {shotPreview && (
+        <ShotPreview
+          plan={shotPreview.plan}
+          blocked={
+            runtimeOptions.offline ? tx('예약하려면 설정 → API 관리에서 온라인 모드로 전환하세요.')
+              : interruption ? tx('이전 요청의 처리 여부를 확인하고 중단 기록을 정리하세요.')
+                : !intervalValid ? tx('요청 간격은 0~3600초 사이의 정수로 입력하세요.')
+                  : locked ? tx('진행 중인 작업이 끝난 뒤 다시 시도하세요.') : ''
+          }
+          review={shotPreview.review}
+          onClose={() => setShotPreview(undefined)}
+        />
+      )}
       <input
         ref={fileInput}
         type="file"
