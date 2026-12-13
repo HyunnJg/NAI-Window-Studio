@@ -91,6 +91,10 @@ node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-card-
 if ($LASTEXITCODE -ne 0) { throw "Installed card batch verification failed" }
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-mcp
 if ($LASTEXITCODE -ne 0) { throw "Installed MCP verification failed" }
+foreach ($language in 'ko','en','ja') {
+    node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) "generation-skill-$language"
+    if ($LASTEXITCODE -ne 0) { throw "Installed skill review failed for $language" }
+}
 $backups = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'installed-workspace-backup') -Directory)
 if ($backups.Count -ne 1) { throw 'Expected one upgrade fixture backup' }
 $env:SDSTUDIO_FLOW_BACKUP = $backups[0].FullName

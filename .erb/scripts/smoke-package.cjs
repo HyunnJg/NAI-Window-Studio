@@ -19,6 +19,9 @@ const generationCases = new Map([
   ['generation-inpaint', { phase: 'inpaint', requests: 2, checks: 4 }],
   ['generation-release-flow', { phase: 'release-flow', requests: 2, checks: 3 }],
   ['generation-release-reopen', { phase: 'release-reopen', requests: 0, checks: 3 }],
+  ...['ko', 'en', 'ja'].map(language => [
+    'generation-skill-' + language, { phase: 'mcp', requests: 0, checks: 3, language },
+  ]),
   ['generation-mcp', { phase: 'mcp', requests: 1, checks: process.platform === 'linux' ? 4 : 3 }],
   ['generation-wildcard', { phase: 'wildcard', requests: 2, checks: 4 }],
   ['generation-card-batch', { phase: 'card-batch', requests: 4, checks: 4 }],
@@ -69,6 +72,7 @@ const childEnv = {
   SDSTUDIO_TRASH_SMOKE: generationTrashMode ? '1' : '0',
   SDSTUDIO_REFERENCE_SMOKE: generationReferenceMode ? '1' : '0',
   SDSTUDIO_CHARACTER_SMOKE: generationCharacterMode ? '1' : '0',
+  SDSTUDIO_SKILL_LANGUAGE: generationCase?.language ?? '',
   SDSTUDIO_GENERATION_PHASE: generationCase?.phase ?? 'create',
   SDSTUDIO_SMOKE_RESILIENCE: resilience,
 };

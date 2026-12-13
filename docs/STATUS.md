@@ -2,15 +2,25 @@
 
 갱신일: 2026-12-13 (Asia/Seoul)
 
+## 공통 스킬 설치와 다국어 예시 · #238
+
+시작 커밋은 [#241](https://github.com/HyunnJg/NAI-Window-Studio/pull/241) 병합본 `f4df27c`이다. 기존 스킬과 예시, 선택 설치 ZIP·패키지 스크립트·단위 검사, Windows 설치본 MCP 검증 및 README·설치 안내·상태·결정 기록을 다룬다.
+
+기존 [단일 파일](../skills/nai-window-studio/SKILL.md)을 유지하고 [설치 방법](STUDIO_SKILL.md)과 [한국어·영어·일본어 예시](../skills/nai-window-studio/references/examples.md)를 추가했다. Windows의 새 프로필 세 개에서 Codex CLI 0.177.1, Claude Code 2.1.346, Antigravity CLI 1.5.30으로 ZIP을 등록하고 활성 상태와 스킬·예시·표시 정보의 파일 해시를 확인했다. Claude Code의 로컬 등록은 `./`를 사용한다. Antigravity는 공통 형식에서 기본 아이콘을 표시할 수 있다.
+
+Windows 단위 검사 639개 통과, 심볼릭 링크 2개 제외. 스킬 형식, ZIP 재생성 일치와 내부 경로 검사를 통과했다. 3.1.23 설치 파일에서 분리한 앱을 언어별 새 프로필로 열고 작업실의 MCP 도구에 `workspace_status`와 `prepare_shots`를 한 번씩 요청했다. 기쁨 → 슬픔 → 당황 순서로 두 바퀴, 화면과 응답 모두 6장이고 허용량도 6장 그대로다. 검토 검사에서 `start_shots`와 생성 요청은 각각 0회다. 외부 모델의 자연어 해석과 유료 API는 시험하지 않았다. 앱 코드·설치본·정식 배포 파일은 그대로다.
+
+다음은 #238 검토 후 [오프라인 촬영 미리보기 #239](https://github.com/HyunnJg/NAI-Window-Studio/issues/239), [마스크 선택 보조 실험 #240](https://github.com/HyunnJg/NAI-Window-Studio/issues/240) 순이다.
+
 ## MCP 연결 점검 · #237
+
+[#241 최종 CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49077817000)이 통과해 병합했다.
 
 [#241 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/241#issuecomment-7667546985) 보완 기준은 `33703db`다. API 관리와 MCP 설정의 잠금 연동 및 설치본 검사에 한정했다. 연결 상태 응답을 보류했을 때 기존 빌드에서 MCP 버튼 두 개가 모두 활성화되는 현상을 재현했다. 보완 후 TypeScript와 격리한 Windows Electron 검사에서 잠금·해제, 예약·중단·선별·연결 해제를 확인했다. 실계정 호출은 없었다.
 
 시작 커밋은 [#236](https://github.com/HyunnJg/NAI-Window-Studio/pull/236) 병합본 `6b5897f`다. 로컬 MCP 서버와 preload, API 관리 화면과 번역, 단위·설치 검사, 연결 안내를 다룬다. 진단을 위해 이번 연결의 마지막 외부 요청 시각과 남은 촬영 장수만 메모리에 유지한다.
 
 Windows에서 TypeScript, 단위 637개(링크 검사 2개 제외), 배포 빌드와 격리한 Windows 패키지 검사가 통과했다. 화면 알림은 Electron 창에 보내는 경로를 명시해 기존 전송 경계 검사로 검증했다. 세 언어의 자체 점검, 외부 요청 기록과 6장 한도, 예약·한 장 저장 후 중단·선별 조회·연결 해제를 확인했다. 외부 AI 클라이언트 설정과 실제 계정 호출은 검사하지 않았다. 기존 native 모듈 고지 원문 1건은 [조사 기록](LICENSE_REVIEW.md)에 남는다.
-
-다음 순서는 [도구별 스킬 설치와 예시 #238](https://github.com/HyunnJg/NAI-Window-Studio/issues/238), [오프라인 촬영 미리보기 #239](https://github.com/HyunnJg/NAI-Window-Studio/issues/239), [마스크 선택 보조 실험 #240](https://github.com/HyunnJg/NAI-Window-Studio/issues/240)이다.
 
 ## Windows 3.1.23
 
