@@ -35,7 +35,10 @@ test('MCP only starts a reviewed queue once, within the session allowance, until
   const event = { sender };
   const window = { webContents: sender, isDestroyed: () => false };
   const forwarded = [];
-  sender.send = (channel, { id, name, args }) => {
+  const activity = [];
+  sender.send = (channel, payload) => {
+    if (channel === 'studio-mcp-activity') { activity.push(payload); return; }
+    const { id, name, args } = payload;
     assert.equal(channel, 'studio-mcp-command');
     forwarded.push(name);
     const reply = name === 'prepare_shots' ? { ...args, total: 3 } : { accepted: true };
@@ -59,6 +62,8 @@ test('MCP only starts a reviewed queue once, within the session allowance, until
   }
   await assert.rejects(request({ ...session, secret: 'invalid' }, 'workspace_status'));
   assert.deepEqual(forwarded, []);
+  assert.deepEqual(activity, []);
+  assert.equal((await settings(event)).lastRequestAt, undefined);
   for (const [index, id] of ['first', 'second', 'third'].entries()) {
     const args = { projectId: 'project-a', queueId: id };
     await request(session, 'prepare_shots', args);
@@ -69,6 +74,8 @@ test('MCP only starts a reviewed queue once, within the session allowance, until
     if (successes.length) assert.equal(successes[0].remainingShots, 3 * (1 - index));
   }
   assert.equal(forwarded.filter(name => name === 'start_shots').length, 2);
+  assert.equal(activity.at(-1).remainingShots, 0);
+  assert.equal((await settings(event)).lastRequestAt, activity.at(-1).lastRequestAt);
   sender.emit('did-start-navigation');
   assert.equal((await settings(event)).enabled, false);
   assert.ok(!fs.existsSync(descriptor));
@@ -87,5 +94,85 @@ test('MCP only starts a reviewed queue once, within the session allowance, until
   await settings(event, true);
   const reopened = JSON.parse(fs.readFileSync(descriptor, 'utf8'));
   assert.notEqual(reopened.secret, session.secret);
+  assert.equal((await settings(event)).lastRequestAt, undefined);
   assert.equal((await request(reopened, 'workspace_status')).remainingShots, 6);
+});
+
+test('local MCP checks read workspace status without marking client activity or consuming a reviewed plan', { timeout: 15000 }, async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-check-'));
+  const file = path.join(dir, 'studio-mcp-session.json');
+  const helper = path.join(dir, 'studio-mcp.cjs');
+  const handlers = new Map();
+  const sender = new EventEmitter();
+  const event = { sender };
+  const activity = [];
+  let response = { projectId: 'private-project', scenes: [{ name: 'private-scene' }] };
+  let pending;
+  sender.send = (channel, data) => {
+    if (channel === 'studio-mcp-activity') { activity.push(data); return; }
+    assert.equal(channel, 'studio-mcp-command');
+    const { id, name } = data;
+    if (pending) { pending(id); return; }
+    const reply = name === 'prepare_shots'
+      ? { projectId: 'private-project', queueId: 'ticket', total: 6 } : response;
+    handlers.get('studio-mcp-reply')(event, id, reply);
+  };
+  const close = registerStudioMcp({ handle: (key, value) => handlers.set(key, value) }, dir, helper,
+    () => ({ webContents: sender, isDestroyed: () => false }), e => e === event,
+    process.platform === 'darwin' ? () => path.join(dir, 'test.sock') : undefined);
+  t.after(() => { close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const settings = handlers.get('studio-mcp-settings');
+  const check = handlers.get('studio-mcp-check');
+  await assert.rejects(check({}));
+  assert.equal(await check(event), 'disabled');
+  assert.ok(!fs.existsSync(file));
+  await settings(event, true);
+  const original = fs.readFileSync(file, 'utf8');
+  const session = JSON.parse(original);
+  assert.equal(await check(event), 'helper');
+  fs.writeFileSync(helper, '// fixture');
+  fs.unlinkSync(file);
+  assert.equal(await check(event), 'session');
+  fs.writeFileSync(file, JSON.stringify({ ...session, pipe: 'different' }));
+  assert.equal(await check(event), 'session');
+  fs.writeFileSync(file, original);
+  assert.equal(await check(event), 'ready');
+  response = {};
+  assert.equal(await check(event), 'save');
+  response = { error: 'sensitive error' };
+  assert.equal(await check(event), 'unavailable');
+  assert.deepEqual(activity, []);
+  assert.equal((await settings(event)).remainingShots, 6);
+  assert.equal((await settings(event)).lastRequestAt, undefined);
+
+  response = { projectId: 'private-project' };
+  const { queueId, projectId } = await request(session, 'prepare_shots');
+  const before = await settings(event);
+  assert.ok(before.lastRequestAt > 0);
+  assert.deepEqual(activity, [{ lastRequestAt: before.lastRequestAt, remainingShots: 6 }]);
+  assert.equal(await check(event), 'ready');
+  assert.deepEqual(await settings(event), before);
+  assert.equal((await request(session, 'start_shots', { queueId, projectId })).remainingShots, 0);
+  assert.equal(await check(event), 'ready');
+  assert.equal(activity.length, 2);
+  assert.equal(activity[1].remainingShots, 0);
+
+  let probes = 0;
+  const simultaneous = new Promise(resolve => { pending = id => { probes++; resolve(id); }; });
+  const first = check(event);
+  const second = check(event);
+  handlers.get('studio-mcp-reply')(event, await simultaneous, { projectId });
+  assert.deepEqual(await Promise.all([first, second]), ['ready', 'ready']);
+  assert.equal(probes, 1);
+  assert.equal(activity.length, 2);
+
+  const received = new Promise(resolve => { pending = resolve; });
+  const checking = check(event);
+  const oldId = await received;
+  await settings(event, false);
+  await settings(event, true);
+  handlers.get('studio-mcp-reply')(event, oldId, { projectId });
+  assert.equal(await checking, 'disabled');
+  assert.equal((await settings(event)).remainingShots, 6);
+  assert.equal((await settings(event)).lastRequestAt, undefined);
 });

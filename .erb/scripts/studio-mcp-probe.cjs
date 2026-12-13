@@ -17,6 +17,28 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
   await click('[data-testid=mcp-toggle]');
   await until(() => evaluate("!!document.querySelector('[aria-label=\"MCP 설정 JSON\"]')"));
   const config = JSON.parse(await evaluate("document.querySelector('[aria-label=\"MCP 설정 JSON\"]').value")).mcpServers['nai-window-studio'];
+  const inspect = async () => {
+    await click('[data-testid=mcp-check]');
+    await until(() => evaluate("!!document.querySelector('[data-testid=mcp-check-result]') && !document.querySelector('[data-testid=mcp-check]').disabled"));
+    return evaluate("document.querySelector('[data-testid=mcp-check-result]').textContent");
+  };
+  assert.match(await inspect(), /작업실 응답 정상/);
+  for (const [lang, result, hint] of [
+    ['en', 'Workspace responded', 'No client requests'],
+    ['ja', '作業室が応答しました', '外部リクエストはまだありません'],
+    ['ko', '작업실 응답 정상', '아직 외부 요청이 없습니다'],
+  ]) {
+    await evaluate(`(() => {
+      const select = document.getElementById('workspace-language');
+      select.value = '${lang}';
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+    })()`);
+    await until(() => evaluate(`document.documentElement.lang === '${lang}' &&
+      !!document.querySelector('#workspace-language:enabled')`));
+    const info = await evaluate(`['mcp-check-result','mcp-activity','mcp-allowance']
+      .map(id=>document.querySelector('[data-testid='+id+']').textContent)`);
+    assert.ok(info[0].includes(result) && info[1].includes(hint) && info[2].includes('6'), lang);
+  }
   // Exercise both copy outcomes without altering the user's Windows clipboard.
   await evaluate("void Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{writeText:async text=>{window.__mcpCopy=text;}}})");
   await click('[data-testid=mcp-copy]');
@@ -81,11 +103,18 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     await click('[data-testid=open-api-settings]');
     await until(() => evaluate("!!document.querySelector('[data-testid=mcp-toggle]')"));
     await evaluate("document.querySelector('[data-testid=mcp-toggle]').closest('details').open=true");
+    const lastActivity = () => evaluate("document.querySelector('[data-testid=mcp-activity]').textContent");
+    const last = await lastActivity();
+    assert.match(last, /마지막 외부 요청/);
+    assert.match(await inspect(), /작업실 응답 정상/);
+    assert.equal(await lastActivity(), last);
+    assert.match(await evaluate("document.querySelector('[data-testid=mcp-allowance]').textContent"), /0장/);
     await click('[data-testid=mcp-toggle]');
     await until(() => evaluate("document.querySelector('[data-testid=mcp-toggle]').getAttribute('aria-pressed') === 'false'"));
+    assert.equal(await evaluate("!!document.querySelector('[data-testid=mcp-activity],[data-testid=mcp-check-result]')"), false);
     await call('workspace_status', {}, true);
     await click('[data-testid=nai-auth-dialog] header button');
-    checks.push('installed stdio helper prepares six reviewed requests, starts once, stops after one saved PNG, reads the UI pick and disconnects');
+    checks.push('local check in three languages keeps client activity and allowance separate; installed stdio helper prepares six reviewed requests, starts once, stops after one saved PNG, reads the UI pick and disconnects');
     if (linux) {
       await require('./installed-workspace-export-probe.cjs')({ evaluate, projectId, imageId });
       checks.push('encrypted credential, backup restoration, selected cut and decoded PNG/WebP exports verified');

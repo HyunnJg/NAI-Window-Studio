@@ -126,6 +126,9 @@ export default function NaiAuthSettings({
         <StudioMcpSettings />
       )}
       {offline && networkSettings}
+      {offline && window.electron?.studioMcp?.supported && (
+        <p>{tx('오프라인 모드에서는 AI 도구 연결(MCP)을 사용할 수 없습니다.')}</p>
+      )}
       {window.electron?.providerKeys && (
         <VibeProviderSettings disabled={offline || networkBusy} />
       )}

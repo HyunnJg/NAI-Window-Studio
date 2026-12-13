@@ -10,6 +10,7 @@ import type { GenerationClient } from '../workspaceGeneration';
 import type { ProjectClient } from '../workspaceProject';
 import type { LibraryClient } from '../promptLibrary';
 import type { UpdateClient } from '../studioUpdates';
+import type { StudioMcpActivity, StudioMcpCheck, StudioMcpSettings } from './studioMcp';
 import type { NetworkMode, NetworkModeResult } from '../networkMode';
 
 export type Channels =
@@ -76,8 +77,14 @@ const electronHandler = {
   updates,
   studioMcp: {
     supported: process.platform === 'win32' || process.platform === 'linux',
-    settings: (enabled?: boolean): Promise<{ enabled: boolean; config: string }> =>
+    settings: (enabled?: boolean): Promise<StudioMcpSettings> =>
       ipcRenderer.invoke('studio-mcp-settings', enabled),
+    check: (): Promise<StudioMcpCheck> => ipcRenderer.invoke('studio-mcp-check'),
+    onActivity: (handle: (activity: StudioMcpActivity) => void) => {
+      const listener = (_event: IpcRendererEvent, activity: StudioMcpActivity) => handle(activity);
+      ipcRenderer.on('studio-mcp-activity', listener);
+      return () => { ipcRenderer.removeListener('studio-mcp-activity', listener); };
+    },
     onCommand: (handle: (command: { name: string; session: string; args: Record<string, unknown> }) => Promise<unknown>) => {
       const listener = async (_event: IpcRendererEvent, command: Parameters<typeof handle>[0] & { id: string }) => {
         let reply;
