@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const prepareInstaller = require('../../src/main/windowsInstaller').default;
+const { createUpdates } = require('../../src/main/studioUpdates');
 const { WindowsUpdate } = require('../../src/main/windowsUpdate');
 
 async function testUpgrade() {
@@ -39,14 +40,35 @@ async function testUpgrade() {
     prepare:(file,hash)=>prepareInstaller(file,hash,exe,resources),
     quit:()=>{quit=true;},
   });
-  await update.download(version);
-  assert.equal(update.status().phase,'ready');
-  await update.install(version);
+  let lookups = 0;
+  const updates = createUpdates({
+    windows: update, file: path.join(process.env.RUNNER_TEMP, 'check-prefs.json'),
+    current, offline: false, packaged: true,
+    openExternal: async () => assert.fail('External navigation'),
+    request: async () => {
+      lookups++;
+      return Response.json({ tag_name: 'v' + version, draft: false, prerelease: false });
+    },
+  });
+  await updates.check('startup');
+  assert.equal(lookups, 0);
+  assert.ok((await updates.setAutomatic(true)).automatic);
+  assert.ok((await updates.transfer('enable')).automaticDownload);
+  assert.ok((await updates.check('startup')).available);
+  const deadline = Date.now() + 60000;
+  while (update.status().phase === 'downloading' && Date.now() < deadline)
+    await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(update.status().phase, 'ready', JSON.stringify(update.status()));
+  assert.equal(quit, false);
+  await updates.check('startup');
+  assert.equal(lookups, 1);
+  console.log('Verified opt-in automatic download, daily startup check and no automatic installation.');
+  await updates.transfer('install');
   assert.equal(quit,false);
   const staged = path.join(folder,'setup.exe');
   await assert.rejects(prepareInstaller(staged,'0'.repeat(64),exe,resources));
   approved = true;
-  await update.install(version);
+  await updates.transfer('install');
   assert.ok(quit, 'handoff did not complete: '+JSON.stringify(update.status()));
   console.log('Verified installation consent, rejected a wrong hash, and handed off the signed test candidate.');
 }

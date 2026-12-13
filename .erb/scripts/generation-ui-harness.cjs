@@ -521,7 +521,7 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./shoot-scope-probe.cjs')({phase,evaluate,click,fill,until,checks,requests:()=>requests});
       } else if (phase === 'release-flow' || phase === 'release-reopen') {
         await require('./release-flow-probe.cjs')({phase, profile, contents, evaluate, click, fill, until, requestCount: () => requests});
-        checks.push(phase === 'release-flow' ? 'restored project: review six, stop after one, select with arrow, inpaint and export WebP' : 'restarted with original results, selected cut and edit intact');
+        checks.push(phase === 'release-flow' ? 'restored project: review six in English, Japanese and Korean with identical queue and picks, stop after one, select with arrow, inpaint and export WebP' : 'restarted with original results, selected cut and edit intact');
       } else if (phase === 'mcp') {
         await require('./studio-mcp-probe.cjs')({evaluate, click, until, checks});
       } else if (phase === 'wildcard') {

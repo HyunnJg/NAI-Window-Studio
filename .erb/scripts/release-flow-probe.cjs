@@ -53,6 +53,18 @@ module.exports = async function verifyReleaseFlow({ phase, profile, contents, ev
     assert.equal(await evaluate("document.querySelector('[data-testid=prepare-live-queue]').textContent"), '선택한 씬 6장 예약 검토');
     await click('[data-testid=prepare-live-queue]');
     await until(() => evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length === 6"));
+    const languages = require('./language-probe.cjs')({ contents, evaluate, click: press, until });
+    const queue = () => value('window.electron.generation.queueStatus()').then(s => s.queue.items);
+    const items = await queue();
+    assert.equal(items.length, 6);
+    for (const lang of ['en', 'ja', 'ko']) {
+      await languages.change(lang);
+      await until(() => evaluate("!document.querySelector('[data-testid=nai-auth-dialog]')"));
+      assert.match(await evaluate("document.querySelector('[data-testid=queue-confirm] h3').innerText"),
+        { en: /6 requests/, ja: /リクエスト6回/, ko: /총 6회/ }[lang]);
+      assert.deepEqual(await queue(), items);
+      assert.deepEqual(await picks(id), originalPicks);
+    }
     assert.equal(requestCount(), 0);
     await click('[data-testid=send-live-queue]');
     await until(async () => (await open(id)).project.images.length === images.length + 1);

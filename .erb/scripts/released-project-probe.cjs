@@ -164,6 +164,23 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   assert.deepEqual(library.value, expected.library);
   assert.deepEqual(await evaluate(`window.electron.projects.resultPicks(${id}).then(r => r.value)`), expected.picks);
   assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2'))"), expected.recipes);
+  for (const [lang, title] of [['en', 'Preferences'], ['ja', '環境設定'], ['ko', '환경설정']]) {
+    await click('[data-testid=open-api-settings]');
+    await waitFor("!!document.querySelector('#workspace-language:enabled')");
+    await evaluate(`(() => {
+      const input = document.getElementById('workspace-language');
+      input.value = '${lang}';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await waitFor(`document.documentElement.lang === '${lang}' && document.querySelector('#settings-title')?.textContent === '${title}'`);
+    assert.equal((await evaluate("window.electron.ipcRenderer.invoke('get-config')")).workspaceLanguage, lang);
+    await click('[data-testid=nai-auth-dialog] header button');
+    await waitFor("!document.querySelector('[data-testid=nai-auth-dialog]')");
+    assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2'))"), expected.recipes);
+    assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'lighthouse, twilight');
+    assert.equal(await evaluate("document.querySelector('#live-seed').value"), '0');
+  }
+  console.log('Verified saved recipes, prompt and seed after switching to English, Japanese and Korean.');
   await backup.exportProject(evaluate, appPid, backupFolder);
   await waitFor("Array.from(document.querySelectorAll('[data-testid=scene-recipe] option')).some(o=>o.textContent==='저녁 촬영')");
   async function click(selector) {
