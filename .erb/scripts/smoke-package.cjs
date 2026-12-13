@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process');
 const WebSocket = require('ws');
 if (!process.argv[2])
   throw Error(
-    'Usage: npm run smoke:package -- /absolute/linux-unpacked [real|auth|projects|worker|crash|unresponsive|generation|generation-shot-preview|generation-empty|generation-queue|generation-errors|generation-characters|generation-reference|generation-img2img|generation-trash]',
+    'Usage: npm run smoke:package -- /absolute/linux-unpacked [real|auth|projects|worker|crash|unresponsive|generation|generation-shot-preview|generation-mask-assist|generation-empty|generation-queue|generation-errors|generation-characters|generation-reference|generation-img2img|generation-trash]',
   );
 const directory = fs.realpathSync(process.argv[2]);
 const resilience = ['worker', 'crash', 'unresponsive'].includes(process.argv[3])
@@ -22,6 +22,7 @@ const generationCases = new Map([
   ...['ko', 'en', 'ja'].map(language => [
     'generation-skill-' + language, { phase: 'mcp', requests: 0, checks: 3, language },
   ]),
+  ['generation-mask-assist', { phase: 'mask-assist', requests: 0, checks: 3 }],
   ['generation-shot-preview', { phase: 'shot-preview', requests: 0, checks: 3 }],
   ['generation-mcp', { phase: 'mcp', requests: 1, checks: process.platform === 'linux' ? 4 : 3 }],
   ['generation-wildcard', { phase: 'wildcard', requests: 2, checks: 4 }],
@@ -63,7 +64,7 @@ const childEnv = {
   ...(windowsGeneration ? { SDSTUDIO_SMOKE_APP_DATA: original } : {}),
   SDSTUDIO_USER_DATA_DIR: path.join(root, 'isolated'),
   SDSTUDIO_MOCK_BACKEND: mock,
-  SDSTUDIO_OFFLINE: authMode || (generationMode && generationCase.phase !== 'shot-preview') ? '0' : '1',
+  SDSTUDIO_OFFLINE: authMode || (generationMode && !['shot-preview','mask-assist'].includes(generationCase.phase)) ? '0' : '1',
   SDSTUDIO_SMOKE_REPORT: report,
   SDSTUDIO_SMOKE_WORKSPACE: mock,
   SDSTUDIO_SMOKE_SKIP_SINGLETON: '1',

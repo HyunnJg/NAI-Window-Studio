@@ -417,7 +417,7 @@ app.on('web-contents-created', (_event, contents) => {
   );
   contents.once('did-finish-load', async () => {
     // Keep theme/media changes and paint frames active in the isolated test window.
-    if (phase.startsWith('theme')) contents.setBackgroundThrottling(false);
+    if (phase.startsWith('theme') || phase === 'mask-assist') contents.setBackgroundThrottling(false);
     const evaluate = (code) => contents.executeJavaScript(code);
     const pause = () => new Promise((r) => setTimeout(r, 30));
     const until = async (test) => {
@@ -536,6 +536,8 @@ app.on('web-contents-created', (_event, contents) => {
           assert.equal(requests,0);
           checks.push('a new process reopens the same advanced sampling settings');
         }
+      } else if (phase === 'mask-assist') {
+        await require('./mask-assist-probe.cjs')({contents, evaluate, click, until, checks, requests: () => requests});
       } else if (phase === 'shot-preview') {
         await require('./shot-preview-probe.cjs')({contents,evaluate,click,fill,until,checks,expectedPNG,sideEffects:previewEffects,requests:()=>requests});
       } else if (phase === 'card-batch') {

@@ -1351,6 +1351,14 @@
 .mask-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .mask-tools button[aria-pressed=true] { outline:2px solid currentColor; }
 .mask-stage { position:relative; width:fit-content; max-width:100%; margin:auto; }
+.mask-assist .mask-tools .include-mark::before,
+.mask-assist .mask-tools .exclude-mark::before {
+  content:''; display:inline-block; width:10px; height:10px; border-radius:50%;
+  background:#15ed81; margin-right:6px; border:1px solid #153c34;
+}
+.mask-assist .mask-tools .exclude-mark::before { background:#ff375f; border-color:#5f1523; }
+.mask-assist p { margin:8px 0 0; }
+.mask-stage canvas.mask-guides { filter:none; opacity:1; }
 .mask-stage img { display:block; max-width:100%; max-height:55dvh; width:auto; height:auto; }
 .mask-stage canvas { position:absolute; inset:0; width:100%; height:100%; opacity:.72; filter:sepia(1) saturate(9) hue-rotate(255deg); touch-action:none; cursor:crosshair; }
 
