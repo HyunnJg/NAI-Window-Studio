@@ -15,7 +15,7 @@ module.exports = function stubUpdates() {
     if (requests === 1) throw Error('synthetic network failure');
     return Response.json({
       tag_name: 'v99.0.1', prerelease: false, draft: false,
-      body: '### 작업실에서 달라진 점\n\n**설정**에서 테마와 연결 정보를 관리할 수 있습니다.\n\n<img src="invalid">',
+      body: '작업실 변경 내역\n'.repeat(45) + '### 작업실에서 달라진 점\n\n**설정**에서 테마와 연결 정보를 관리할 수 있습니다.\n\n<img src="invalid">',
       html_url: 'https://invalid.invalid/',
     });
   };
@@ -50,6 +50,13 @@ module.exports = function stubUpdates() {
       assert.equal(requests, 2);
       assert.equal(await evaluate("!!document.querySelector('.settings-notes img')"), false);
       assert.equal(await evaluate("!!document.querySelector('.pw-header .studio-update-dot')"), true);
+      assert.ok(await evaluate(`(() => {
+        const panel = document.querySelector('.settings-body');
+        const notes = panel.querySelector('.settings-notes p');
+        const link = panel.querySelector('[data-link=latest]');
+        return link.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom &&
+          notes.scrollHeight === notes.clientHeight && panel.scrollHeight > panel.clientHeight;
+      })()`), 'long release notes have one scrollbar and leave both links visible');
       await screenshot('updates');
       await click('[data-link=latest]');
       await click('[data-link=history]');

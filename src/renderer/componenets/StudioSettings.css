@@ -56,6 +56,21 @@
   min-height: 0;
   flex: 1;
 }
+.settings-body .settings-api > details > summary {
+  padding: 8px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.settings-body .settings-api > details {
+  border-bottom: 1px solid var(--settings-edge);
+}
+.settings-body .settings-api > h3 { margin-top: 14px; }
+.settings-body .settings-api > .nai-network:last-child {
+  border: 0;
+  border-top: 1px solid var(--settings-edge);
+  padding-top: 14px;
+  margin-top: 16px;
+}
 .settings-body .settings-hint, .settings-notes small {
   font-size: 0.93em;
   color: color-mix(in srgb, currentColor 82%, transparent);
@@ -81,8 +96,6 @@
 .settings-notes p {
   white-space: pre-wrap;
   user-select: text;
-  max-height: min(26dvh, 16rem);
-  overflow: auto;
 }
 .workspace-theme-options {
   display: grid;

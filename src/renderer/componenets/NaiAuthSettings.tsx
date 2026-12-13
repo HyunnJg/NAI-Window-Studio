@@ -111,16 +111,20 @@ export default function NaiAuthSettings({
     );
   };
 
+  const networkSettings = (
+    <NetworkModeSettings
+      client={networkClient}
+      beforeRestart={beforeRestart}
+      onBusy={setNetworkBusy}
+    />
+  );
+
   return (
     <>
       {!offline && window.electron?.studioMcp?.supported && (
         <StudioMcpSettings />
       )}
-      <NetworkModeSettings
-        client={networkClient}
-        beforeRestart={beforeRestart}
-        onBusy={setNetworkBusy}
-      />
+      {offline && networkSettings}
       {window.electron?.providerKeys && (
         <VibeProviderSettings disabled={offline || networkBusy} />
       )}
@@ -288,6 +292,7 @@ export default function NaiAuthSettings({
           {error}
         </p>
       )}
+      {!offline && networkSettings}
     </>
   );
 }

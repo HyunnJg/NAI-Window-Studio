@@ -161,15 +161,6 @@ function ReleasePanel({ updates }: { updates: Updates }) {
         <p role="alert">업데이트 정보를 읽지 못했습니다. 다시 시도해 주세요.</p>
       )}
       {status?.error && <p role="alert">{errors[status.error]}</p>}
-      {latest && (
-        <section className="settings-notes">
-          <h3>변경 내역 · {latest.version}</h3>
-          <small>
-            마지막 확인 {new Date(latest.checkedAt).toLocaleString()}
-          </small>
-          <p>{notes || '이 버전의 변경 내역은 GitHub에서 확인하세요.'}</p>
-        </section>
-      )}
       <div className="nai-actions">
         <ExternalButton target="latest" failed={setLinkFailed}>
           정식판 다운로드 페이지
@@ -180,6 +171,15 @@ function ReleasePanel({ updates }: { updates: Updates }) {
       </div>
       {linkFailed && (
         <p role="alert">브라우저를 열지 못했습니다. 다시 시도해 주세요.</p>
+      )}
+      {latest && (
+        <section className="settings-notes">
+          <h3>변경 내역 · {latest.version}</h3>
+          <small>
+            마지막 확인 {new Date(latest.checkedAt).toLocaleString()}
+          </small>
+          <p>{notes || '이 버전의 변경 내역은 GitHub에서 확인하세요.'}</p>
+        </section>
       )}
     </>
   );
@@ -262,7 +262,8 @@ export default function StudioSettings({
     const previous = document.activeElement as HTMLElement | null;
     const modal = dialog.current;
     modal?.showModal();
-    modal?.querySelector<HTMLButtonElement>('nav button')?.focus();
+    // The initial connection check temporarily disables all navigation buttons.
+    modal?.querySelector('h2')?.focus();
     return () => {
       if (modal?.open) modal.close();
       previous?.focus();
@@ -281,7 +282,9 @@ export default function StudioSettings({
       }}
     >
       <header>
-        <h2 id="settings-title">환경설정</h2>
+        <h2 id="settings-title" tabIndex={-1}>
+          환경설정
+        </h2>
         <button
           type="button"
           onClick={onClose}
@@ -314,7 +317,7 @@ export default function StudioSettings({
         ))}
       </nav>
       <div className="settings-body" ref={body}>
-        <div hidden={tab !== 'api'}>
+        <div className="settings-api" hidden={tab !== 'api'}>
           {children(networkBusy, setNetworkBusy)}
         </div>
         {tab === 'theme' && themePicker}
