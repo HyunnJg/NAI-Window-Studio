@@ -107,6 +107,8 @@ test('main network and session inventory changes require an explicit offline rev
     'main.ts:net.createServer',
     'main.ts:registerDirectorTools:session.defaultSession.fetch',
     'main.ts:registerImageBalance:session.defaultSession.fetch',
+    // Fixed public release metadata only. The main handler blocks offline and mock profiles.
+    'main.ts:registerStudioUpdates:session.defaultSession.fetch',
     'nai/electronTransport.ts:net.request',
     'nai/electronTransport.ts:session:session',
     'nai/transport.ts:session:session',

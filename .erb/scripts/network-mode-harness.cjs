@@ -140,7 +140,7 @@ app.on('web-contents-created', (_event, contents) => {
         // Unsupported settings are kept until the dedicated confirmation path.
         const future = '{"version":99,"mode":"online"}';
         fs.writeFileSync(pref, future);
-        await click('[aria-label="토큰 설정 닫기"]');
+        await click('[aria-label="환경설정 닫기"]');
         await click('[data-testid=open-api-settings]');
         await until(
           `!!document.querySelector('[data-testid=network-mode-reset]')`,

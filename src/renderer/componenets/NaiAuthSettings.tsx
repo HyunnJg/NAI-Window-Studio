@@ -20,7 +20,8 @@ import type { NetworkModeClient } from '../../networkMode';
 import { forgetConnection } from '../auth/connectionHistory';
 
 interface Props {
-  onClose: () => void;
+  networkBusy: boolean;
+  setNetworkBusy: (busy: boolean) => void;
   offline: boolean;
   client: NaiAuthClient | undefined;
   networkClient: NetworkModeClient | undefined;
@@ -28,13 +29,13 @@ interface Props {
 }
 
 export default function NaiAuthSettings({
-  onClose,
+  networkBusy,
+  setNetworkBusy,
   offline,
   client,
   networkClient,
   beforeRestart,
 }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
   const pending = useRef(false);
@@ -46,7 +47,6 @@ export default function NaiAuthSettings({
   const [notice, setNotice] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [replacing, setReplacing] = useState(false);
-  const [networkBusy, setNetworkBusy] = useState(false);
   const enabled = !!client && !offline;
 
   const run = async (action: () => Promise<NaiAuthResult>, message = '') => {
@@ -77,17 +77,11 @@ export default function NaiAuthSettings({
 
   useEffect(() => {
     alive.current = true;
-    const previous = document.activeElement as HTMLElement | null;
     const control = input.current;
-    const modal = dialog.current;
-    modal?.showModal();
-    modal?.focus();
     if (enabled) run(() => client!.status());
     return () => {
       alive.current = false;
       if (control) control.value = '';
-      if (modal?.open) modal.close();
-      previous?.focus();
     };
     // The dialog is remounted for every opening; no secret is retained by App.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,35 +111,20 @@ export default function NaiAuthSettings({
     );
   };
 
+  const networkSettings = (
+    <NetworkModeSettings
+      client={networkClient}
+      beforeRestart={beforeRestart}
+      onBusy={setNetworkBusy}
+    />
+  );
+
   return (
-    <dialog
-      ref={dialog}
-      className="nai-auth"
-      tabIndex={-1}
-      aria-labelledby="nai-auth-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!networkBusy) onClose();
-      }}
-      data-testid="nai-auth-dialog"
-    >
-      <header>
-        <h2 id="nai-auth-title">API 토큰·연결 모드</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={networkBusy}
-          aria-label="토큰 설정 닫기"
-        >
-          닫기
-        </button>
-      </header>
-      {!offline && window.electron?.studioMcp?.supported && <StudioMcpSettings />}
-      <NetworkModeSettings
-        client={networkClient}
-        beforeRestart={beforeRestart}
-        onBusy={setNetworkBusy}
-      />
+    <>
+      {!offline && window.electron?.studioMcp?.supported && (
+        <StudioMcpSettings />
+      )}
+      {offline && networkSettings}
       {window.electron?.providerKeys && (
         <VibeProviderSettings disabled={offline || networkBusy} />
       )}
@@ -313,6 +292,7 @@ export default function NaiAuthSettings({
           {error}
         </p>
       )}
-    </dialog>
+      {!offline && networkSettings}
+    </>
   );
 }

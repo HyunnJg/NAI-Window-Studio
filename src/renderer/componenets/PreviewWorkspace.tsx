@@ -38,10 +38,9 @@ interface Props {
     sceneName: string,
   ) => number;
   darkMode: boolean;
-  themePicker: ReactNode;
+  settingsButton: ReactNode;
   state: WorkspaceState;
   setState: Dispatch<SetStateAction<WorkspaceState>>;
-  onOpenAuth: () => void;
   renderPreview: (
     request: PreviewRequest,
     scenario: PreviewScenario,
@@ -57,8 +56,7 @@ export default function PreviewWorkspace({
   queue,
   onResult,
   darkMode,
-  themePicker,
-  onOpenAuth,
+  settingsButton,
   renderPreview,
 }: Props) {
   const [busy, setBusy] = useState(false);
@@ -173,9 +171,6 @@ export default function PreviewWorkspace({
       data-testid="preview-workspace"
     >
       <header className="pw-header">
-        <button type="button" data-testid="open-api-settings" onClick={onOpenAuth}>
-          API 토큰
-        </button>
         <div className="pw-brand">
           <span className="pw-brand-mark" aria-hidden="true" />
           <strong>{PRODUCT_NAME}</strong>
@@ -183,8 +178,7 @@ export default function PreviewWorkspace({
         </div>
         <nav aria-label="작업 화면">
           <span className="pw-current">새 입력 초안</span>
-          {themePicker}
-
+          {settingsButton}
         </nav>
         <span className="pw-offline">
           <span aria-hidden="true">●</span> 오프라인 예제

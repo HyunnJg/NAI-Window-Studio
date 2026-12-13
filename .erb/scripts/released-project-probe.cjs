@@ -201,10 +201,15 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   await waitFor("!document.querySelector('[data-testid=queue-confirm]')");
   await require('./installed-webp-probe.cjs')(evaluate, appPid,
     path.join(process.env.RUNNER_TEMP, 'selected-webp'), expected.project, expected.picks);
+  const updateStatus = await evaluate('window.electron.updates.status()');
+  assert.equal(updateStatus.current, version);
+  assert.equal(updateStatus.automatic, false);
   for (const theme of ['blossom', 'sky', 'leaf']) {
+    await click('[data-testid=open-api-settings]');
     await click('[data-testid=toggle-workspace-theme]');
     await click(`[data-theme-option="${theme}"]`);
-    await waitFor(`!!document.querySelector('[data-workspace-theme="${theme}"] .pw-light') && !document.querySelector('.workspace-theme-picker[open]')`);
+    await waitFor(`!!document.querySelector('[data-workspace-theme="${theme}"] .pw-light')`);
+    await click('[aria-label="환경설정 닫기"]');
     const canvasColor = await evaluate("getComputedStyle(document.querySelector('.connected-canvas')).backgroundColor");
     const hasResult = await evaluate("!!document.querySelector('.connected-canvas .connected-image')");
     assert.equal(canvasColor, pastelColors[theme][hasResult ? 'mat' : 'empty']);

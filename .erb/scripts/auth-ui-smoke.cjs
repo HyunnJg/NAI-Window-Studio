@@ -172,7 +172,7 @@ module.exports = async function (contents, offline) {
   );
   checks.push('390px modal has no horizontal overflow');
   await fill('synthetic-unsaved');
-  await click('[aria-label="토큰 설정 닫기"]');
+  await click('[aria-label="환경설정 닫기"]');
   await until(`!document.querySelector('dialog[open]')`);
   await click('[data-testid=open-api-settings]');
   await until(`!!document.querySelector('dialog[open]')`);

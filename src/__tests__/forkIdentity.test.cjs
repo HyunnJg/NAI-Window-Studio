@@ -64,7 +64,9 @@ test('fork runtime and builder identity agree; default profile leaves upstream f
     FORK_EXECUTABLE,
   );
   assert.equal(build.publish.owner, 'HyunnJg');
-  assert.equal(build.publish.repo, 'SDStudio');
+  assert.equal(build.publish.repo, 'NAI-Window-Studio');
+  assert.equal(require('../../release/app/package.json').homepage,
+    `https://github.com/${build.publish.owner}/${build.publish.repo}`);
   assert.equal(build.publish.releaseType, 'draft');
   assert.equal(fs.existsSync(path.join(f.paths.userData, 'auth')), false);
 });

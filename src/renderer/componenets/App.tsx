@@ -8,6 +8,7 @@ import PreviewWorkspace from './PreviewWorkspace';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
 import { finishProjectClose } from '../projects/finishProjectClose';
 import { ProjectController } from '../projects/projectController';
+import StudioSettings, { useStudioUpdates } from './StudioSettings';
 import NaiAuthSettings from './NaiAuthSettings';
 import {
   createWorkspaceState,
@@ -28,7 +29,7 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [alert]);
   const preview = runtimeOptions.mockBackend;
-  const [authOpen, setAuthOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const freshWorkspace = preview ? createWorkspaceState : createEmptyWorkspace;
   const [workspace, setWorkspace] = useState(freshWorkspace);
   const nextPreviewResult = useRef(1);
@@ -201,6 +202,16 @@ export function App() {
       setThemeBusy(false);
     }
   };
+  const updates = useStudioUpdates();
+  const settingsButton = (
+    <button type="button" data-testid="open-api-settings" aria-haspopup="dialog"
+      aria-label={updates.status?.available ? '설정 · 새 버전 있음' : '설정'}
+      title={updates.status?.available ? '새 버전이 있습니다. 설정 → 업데이트에서 확인하세요.' : '환경설정'}
+      onClick={() => setSettingsOpen(true)}>
+      설정
+      {updates.status?.available && <span className="studio-update-dot" aria-hidden="true" />}
+    </button>
+  );
   const themePicker = <WorkspaceThemePicker theme={theme} busy={themeBusy} choose={chooseTheme} />;
   useEffect(() => {
     const preventNavigation = (event: DragEvent) => event.preventDefault();
@@ -223,8 +234,7 @@ export function App() {
       queue={workspaceQueue}
       onResult={recordPreviewResult}
       darkMode={darkMode}
-      themePicker={themePicker}
-      onOpenAuth={() => setAuthOpen(true)}
+      settingsButton={settingsButton}
       renderPreview={renderDraftPreview}
     />
   ) : (
@@ -237,8 +247,8 @@ export function App() {
       onBusyChange={(value) => {
         singlePreviewBusy.current = value;
       }}
-      onOpenAuth={() => setAuthOpen(true)}
-      themePicker={themePicker}
+      onOpenAuth={() => setSettingsOpen(true)}
+      settingsButton={settingsButton}
     />
   );
   return (
@@ -246,26 +256,31 @@ export function App() {
       <div ref={projectContentRoot} style={{ display: 'contents' }}>
         {content}
       </div>
-      {authOpen && (
-        <NaiAuthSettings
-          onClose={() => setAuthOpen(false)}
-          offline={runtimeOptions.offline}
-          client={window.electron?.naiAuth}
-          networkClient={window.electron?.networkMode}
-          beforeRestart={async () => {
-            if (projectClosingRef.current) return 'PROJECT_NOT_READY';
-            projectClosingRef.current = true;
-            setProjectClosing(true);
-            try {
-              return await prepareRestart(projectTasksBusy, () =>
-                project.prepareLeave(),
-              );
-            } finally {
-              projectClosingRef.current = false;
-              setProjectClosing(false);
-            }
-          }}
-        />
+      {settingsOpen && (
+        <StudioSettings onClose={() => setSettingsOpen(false)} themePicker={themePicker} updates={updates}>
+          {(networkBusy, setNetworkBusy) => (
+            <NaiAuthSettings
+              networkBusy={networkBusy}
+              setNetworkBusy={setNetworkBusy}
+              offline={runtimeOptions.offline}
+              client={window.electron?.naiAuth}
+              networkClient={window.electron?.networkMode}
+              beforeRestart={async () => {
+                if (projectClosingRef.current) return 'PROJECT_NOT_READY';
+                projectClosingRef.current = true;
+                setProjectClosing(true);
+                try {
+                  return await prepareRestart(projectTasksBusy, () =>
+                    project.prepareLeave(),
+                  );
+                } finally {
+                  projectClosingRef.current = false;
+                  setProjectClosing(false);
+                }
+              }}
+            />
+          )}
+        </StudioSettings>
       )}
       <WorkspaceProjectControls
         controller={project}

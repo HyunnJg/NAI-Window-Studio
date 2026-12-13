@@ -1,0 +1,115 @@
+.studio-update-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  vertical-align: 0.13em;
+  background: var(--pw-accent, #087b6c);
+  border-radius: 50%;
+}
+.studio-settings.nai-auth {
+  --settings-accent: var(--pw-accent, #086c5f);
+  --settings-edge: var(--field-edge, #8291a5);
+  width: min(620px, calc(100vw - 24px));
+  height: min(570px, calc(100dvh - 24px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  font-size: 14px;
+}
+.dark .studio-settings {
+  --settings-accent: var(--pw-accent, #8dd8cd);
+  color-scheme: dark;
+}
+.studio-settings[open] {
+  display: flex;
+  flex-direction: column;
+}
+.studio-settings header { padding: 16px 20px 12px; }
+.studio-settings h3 { font-weight: 650; }
+.studio-settings nav {
+  display: flex;
+  margin: 0 20px;
+  border-bottom: 1px solid var(--settings-edge);
+  flex-wrap: wrap;
+}
+.studio-settings nav button {
+  flex: 1 0 98px;
+  border: 0;
+  border-radius: 0;
+  padding: 8px;
+}
+.studio-settings nav button[aria-pressed='true'] {
+  color: var(--settings-accent);
+  font-weight: 700;
+  box-shadow: inset 0 -3px currentColor;
+}
+.studio-settings .studio-update-dot { background: var(--settings-accent); }
+.studio-settings input[type='checkbox'] { accent-color: var(--settings-accent); }
+.studio-settings button:hover:enabled {
+  background: color-mix(in srgb, var(--settings-accent) 9%, transparent);
+}
+.settings-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px;
+  min-height: 0;
+  flex: 1;
+}
+.settings-body .settings-api > details > summary {
+  padding: 8px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.settings-body .settings-api > details {
+  border-bottom: 1px solid var(--settings-edge);
+}
+.settings-body .settings-api > h3 { margin-top: 14px; }
+.settings-body .settings-api > .nai-network:last-child {
+  border: 0;
+  border-top: 1px solid var(--settings-edge);
+  padding-top: 14px;
+  margin-top: 16px;
+}
+.settings-body .settings-hint, .settings-notes small {
+  font-size: 0.93em;
+  color: color-mix(in srgb, currentColor 82%, transparent);
+}
+.settings-version {
+  margin: 8px 0 16px;
+  background: color-mix(in srgb, var(--settings-accent) 7%, transparent);
+  border: 1px solid var(--settings-edge);
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settings-version [data-testid='environment-info'] { white-space: pre-line; user-select: text; }
+.settings-notes {
+  border-top: 1px solid var(--settings-edge);
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.settings-notes p {
+  white-space: pre-wrap;
+  user-select: text;
+}
+.workspace-theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 8px;
+}
+.workspace-theme-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.workspace-theme-options button[aria-pressed='true'] {
+  box-shadow: inset 3px 0 var(--settings-accent);
+  background: color-mix(in srgb, var(--settings-accent) 8%, transparent);
+  font-weight: 650;
+}
+.workspace-theme-options button span:last-child { margin-left: auto; }

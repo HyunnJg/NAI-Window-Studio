@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Config } from '../../main/config';
 
 export type WorkspaceTheme = NonNullable<Config['workspaceTheme']>;
@@ -13,7 +13,9 @@ const themes = [
 ] as const;
 
 export function usesDarkColors(theme: WorkspaceTheme, systemDark: boolean) {
-  return theme === 'system' ? systemDark : theme === 'dark' || theme === 'neutral';
+  return theme === 'system'
+    ? systemDark
+    : theme === 'dark' || theme === 'neutral';
 }
 
 export function readWorkspaceTheme(
@@ -34,63 +36,35 @@ export default function WorkspaceThemePicker({
   busy: boolean;
   choose: (value: WorkspaceTheme) => Promise<boolean>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   return (
-    <>
-      <button
-        type="button"
-        data-testid="toggle-workspace-theme"
-        aria-haspopup="dialog"
-        disabled={busy}
-        onClick={() => {
-          setSaveFailed(false);
-          dialog.current?.showModal();
-        }}
-      >
-        테마
-      </button>
-      <dialog
-        ref={dialog}
-        className="workspace-theme-picker"
-        aria-labelledby="theme-picker-title"
-      >
-        <header>
-          <h2 id="theme-picker-title">테마 선택</h2>
+    <section className="workspace-theme-picker">
+      <h3>작업실 테마</h3>
+      <p className="settings-hint">
+        선택한 테마는 바로 적용되며 다음에 열 때도 유지됩니다.
+      </p>
+      <div className="workspace-theme-options">
+        {themes.map(([id, label]) => (
           <button
             type="button"
-            aria-label="테마 선택 닫기"
-            onClick={() => dialog.current?.close()}
+            key={id}
+            data-theme-option={id}
+            aria-pressed={theme === id}
+            disabled={busy}
+            onClick={async () => {
+              setSaveFailed(false);
+              if (!(await choose(id))) setSaveFailed(true);
+            }}
           >
-            닫기
+            <span className="workspace-theme-swatch" aria-hidden="true" />
+            <span>{label}</span>
+            <span aria-hidden="true">{theme === id ? '✓' : ''}</span>
           </button>
-        </header>
-        <div className="workspace-theme-options">
-          {themes.map(([id, label]) => (
-            <button
-              type="button"
-              key={id}
-              data-theme-option={id}
-              aria-pressed={theme === id}
-              disabled={busy}
-              onClick={async () => {
-                setSaveFailed(false);
-                if (await choose(id)) dialog.current?.close();
-                else setSaveFailed(true);
-              }}
-            >
-              <span className="workspace-theme-swatch" aria-hidden="true" />
-              <span>{label}</span>
-              <span aria-hidden="true">{theme === id ? '✓' : ''}</span>
-            </button>
-          ))}
-        </div>
-        {saveFailed && (
-          <p role="alert">
-            테마 설정을 저장하지 못했습니다. 다시 선택해 주세요.
-          </p>
-        )}
-      </dialog>
-    </>
+        ))}
+      </div>
+      {saveFailed && (
+        <p role="alert">테마 설정을 저장하지 못했습니다. 다시 선택해 주세요.</p>
+      )}
+    </section>
   );
 }
