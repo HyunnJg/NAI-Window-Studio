@@ -1,7 +1,7 @@
 import './App.css';
 import { runtimeOptions } from '../runtime';
 import { useEffect, useState, useSyncExternalStore, useRef } from 'react';
-import { prepareRestart } from '../network/restartPreparation';
+import { prepareRestart, type RestartFailure } from '../network/restartPreparation';
 import WorkspaceThemePicker, { readWorkspaceTheme, usesDarkColors, type WorkspaceTheme } from './WorkspaceThemePicker';
 import type { Config } from '../../main/config';
 import PreviewWorkspace from './PreviewWorkspace';
@@ -202,7 +202,20 @@ export function App() {
       setThemeBusy(false);
     }
   };
-  const updates = useStudioUpdates();
+  async function prepareSettingsRestart(install?: () => Promise<void>): Promise<RestartFailure | undefined> {
+    if (projectClosingRef.current || project.getSnapshot().operation) return 'PROJECT_NOT_READY';
+    projectClosingRef.current = true;
+    setProjectClosing(true);
+    try {
+      const failure = await prepareRestart(projectTasksBusy, () => project.prepareLeave());
+      if (!failure && install) await install();
+      return failure;
+    } finally {
+      projectClosingRef.current = false;
+      setProjectClosing(false);
+    }
+  }
+  const updates = useStudioUpdates(prepareSettingsRestart);
   const settingsButton = (
     <button type="button" data-testid="open-api-settings" aria-haspopup="dialog"
       aria-label={updates.status?.available ? '설정 · 새 버전 있음' : '설정'}
@@ -265,19 +278,7 @@ export function App() {
               offline={runtimeOptions.offline}
               client={window.electron?.naiAuth}
               networkClient={window.electron?.networkMode}
-              beforeRestart={async () => {
-                if (projectClosingRef.current) return 'PROJECT_NOT_READY';
-                projectClosingRef.current = true;
-                setProjectClosing(true);
-                try {
-                  return await prepareRestart(projectTasksBusy, () =>
-                    project.prepareLeave(),
-                  );
-                } finally {
-                  projectClosingRef.current = false;
-                  setProjectClosing(false);
-                }
-              }}
+              beforeRestart={() => prepareSettingsRestart()}
             />
           )}
         </StudioSettings>

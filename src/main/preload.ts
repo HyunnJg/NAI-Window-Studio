@@ -66,6 +66,7 @@ function providerAuth(
   return ipcRenderer.invoke(`${provider}-auth-${operation}`, ...args);
 }
 const updates: UpdateClient = {
+  transfer: (action) => ipcRenderer.invoke('studio-updates', 'transfer', action),
   status: () => ipcRenderer.invoke('studio-updates', 'status'),
   check: (trigger) => ipcRenderer.invoke('studio-updates', 'check', trigger),
   setAutomatic: (enabled) => ipcRenderer.invoke('studio-updates', 'automatic', enabled),

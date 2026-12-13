@@ -115,5 +115,8 @@ test('main network and session inventory changes require an explicit offline rev
     // Windows named pipe for an explicitly enabled session. The offline main skips registration.
     'studioMcp.ts:import:node:net',
     'studioMcp.ts:net.createServer',
+    // Consent-gated GitHub release assets in the same offline-guarded session.
+    'updateAsset.ts:net.request',
+    'updateAsset.ts:session:session',
   ]);
 });

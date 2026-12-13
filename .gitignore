@@ -43,6 +43,7 @@ dist
 !.env.example
 TOKEN.txt
 **/TOKEN.txt
+*.dpapi
 /config.local.json
 /.sdstudio-dev-profile/
 

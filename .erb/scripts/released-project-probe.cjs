@@ -101,6 +101,8 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
 
   const baselineEvidence = path.join(process.env.RUNNER_TEMP, 'released-workspace-copy.json');
   if (mode === 'copy-release') {
+    const saved = await evaluate("window.electron.naiAuth.setToken('synthetic-upgrade-fixture',true)");
+    assert.equal(saved.status?.storage, 'encrypted');
     const original = JSON.parse(fs.readFileSync(evidence, 'utf8'));
     const id = JSON.stringify(original.project.id);
     const opened = await evaluate(`window.electron.projects.open(${id})`);
@@ -123,6 +125,12 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
     fs.writeFileSync(baselineEvidence, JSON.stringify({ ...original, project, recipes }), { flag: 'wx' });
     console.log(version + ' created a workspace project with both original PNGs, the reference and the selected cut');
     return;
+  }
+  if (mode === 'open-release') {
+    const checked = await evaluate("window.electron.naiAuth.check()");
+    assert.equal(checked.status?.locallyReadable, true);
+    assert.ok((await evaluate("window.electron.naiAuth.clear()")).ok);
+    assert.equal((await evaluate("window.electron.updates.status()")).transfer.phase, 'idle');
   }
   const expected = JSON.parse(fs.readFileSync(baselineEvidence, 'utf8'));
   const backupFolder = path.join(process.env.RUNNER_TEMP, 'installed-workspace-backup');

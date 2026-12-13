@@ -54,9 +54,25 @@ if ((Install-PerUser $bridge) -ne $before) { throw 'Published rc.6 installation 
 $baselineExe = Install-PerUser $baseline 'NAI Window Studio.exe'
 if ((Split-Path -Parent $baselineExe) -ne (Split-Path -Parent $before)) { throw "Published $baselineVersion installation directory changed" }
 node .erb/scripts/installed-update-probe.cjs $baselineExe copy-release
+# Verify the unattended handoff on the actual previous release, then retain the wizard check.
+node -r ts-node/register/transpile-only .erb/scripts/approved-update-probe.cjs $baselineExe $candidate[0].FullName
+$deadline = [datetime]::UtcNow.AddMinutes(3)
+do {
+    Start-Sleep -Milliseconds 750
+    $restarted = @(Get-Process -Name 'NAI Window Studio' -ErrorAction SilentlyContinue | Where-Object {
+        $_.Path -eq $baselineExe -and $_.MainWindowHandle -ne [IntPtr]::Zero
+    })
+} until ($restarted.Count -or [datetime]::UtcNow -ge $deadline)
+if ($restarted.Count -ne 1 -or (Get-Item -LiteralPath $baselineExe).VersionInfo.ProductVersion -notin @($candidateVersion, ($candidateVersion + '.0'))) {
+    throw 'Automatic update did not restart the expected candidate in the original directory'
+}
+Start-Sleep -Seconds 3
+if (!$restarted[0].CloseMainWindow() -or !$restarted[0].WaitForExit(30000)) { throw 'Updated window did not close' }
+Write-Output 'Verified the signed test update and restart in the existing per-user location.'
 & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
 $after = Join-Path (Split-Path -Parent $before) ($build.win.executableName + '.exe')
 if (!(Test-Path -LiteralPath $after)) { throw 'Renamed executable missing from the existing installation directory' }
+if (!(Test-Path -LiteralPath (Join-Path (Split-Path -Parent $after) 'resources/StudioUpdate.exe'))) { throw 'Update helper missing from installed candidate' }
 $setupInfo = $candidate[0].VersionInfo
 $appInfo = (Get-Item -LiteralPath $after).VersionInfo
 $description = (Get-Content -Raw -LiteralPath 'release/app/package.json' | ConvertFrom-Json).description
