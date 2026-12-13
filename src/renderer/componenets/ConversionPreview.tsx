@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type ThumbnailQueue from '../generation/thumbnailQueue';
 
@@ -45,5 +46,5 @@ export default function ConversionPreview({ file, projectId, imageId, name, queu
     observer.observe(target);
     return () => { observer.disconnect(); clear(); };
   }, [file, projectId, imageId, queue]);
-  return <span ref={frame} className="ic-preview">{url && <img src={url} alt={name + ' 미리보기'} />}</span>;
+  return <span ref={frame} className="ic-preview">{url && <img src={url} alt={name + tx(' 미리보기')} />}</span>;
 }

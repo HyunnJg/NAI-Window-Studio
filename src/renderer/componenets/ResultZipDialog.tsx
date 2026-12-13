@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { NameRule } from '../../resultNaming';
 import { ResultNameRule } from './ResultNameRule';
@@ -44,10 +45,10 @@ export default function ResultZipDialog({
   options.push('all', 'scene');
   const ids = ranges[range];
   const labels = {
-    picked: filtered ? '필터 내 선별 컷' : '선별 컷',
-    filtered: '현재 필터 결과 전체',
-    all: '프로젝트 전체 결과',
-    scene: '편집 중인 씬',
+    picked: filtered ? tx('필터 내 선별 컷') : tx('선별 컷'),
+    filtered: tx('현재 필터 결과 전체'),
+    all: tx('프로젝트 전체 결과'),
+    scene: tx('편집 중인 씬'),
   };
   useLayoutEffect(() => {
     const modal = dialog.current;
@@ -66,18 +67,16 @@ export default function ResultZipDialog({
       }}
     >
       <header>
-        <h2 id="result-zip-title">ZIP 저장</h2>
+        <h2 id="result-zip-title">{tx('ZIP 저장')}</h2>
         <button
           type="button"
           data-testid="zip-close"
           disabled={busy}
           onClick={onClose}
-        >
-          닫기
-        </button>
+        >{tx('닫기')}</button>
       </header>
       <fieldset disabled={busy}>
-        <legend>저장 범위</legend>
+        <legend>{tx('저장 범위')}</legend>
         {options.map((key) => (
           <label key={key}>
             <input
@@ -92,18 +91,18 @@ export default function ResultZipDialog({
             <span>
               {labels[key]}
               {key === 'picked' && picksUnavailable && (
-                <small>선별 기록을 확인할 수 없습니다.</small>
+                <small>{tx('선별 기록을 확인할 수 없습니다.')}</small>
               )}
               {key === 'scene' && sceneLabel && ' · ' + sceneLabel}
             </span>
-            <strong>{ranges[key].length}장</strong>
+            <strong>{tx('{0}장', ranges[key].length)}</strong>
           </label>
         ))}
       </fieldset>
       <ResultNameRule rule={rule} onChange={setRule} disabled={busy} />
       {names && ids.length > 0 && (
         <details>
-          <summary>저장 파일명</summary>
+          <summary>{tx('저장 파일명')}</summary>
           <ul>
             {ids.map((id) => (
               <li key={id}>{names.get(id)}</li>
@@ -118,16 +117,14 @@ export default function ResultZipDialog({
           data-testid="zip-assets"
           disabled={busy || !ranges.picked.length}
           onClick={onAssets}
-        >
-          게임 자산 ZIP · {labels.picked} {ranges.picked.length}장
-        </button>
+        >{tx('게임 자산 ZIP · {0} {1}장', labels.picked, ranges.picked.length)}</button>
         <button
           type="button"
           data-testid="zip-save"
           disabled={busy || !ids.length}
           onClick={() => onSave(ids)}
         >
-          {busy ? '저장 중…' : `${ids.length}장 ZIP 저장`}
+          {busy ? tx('저장 중…') : tx('{0}장 ZIP 저장', ids.length)}
         </button>
       </footer>
     </dialog>

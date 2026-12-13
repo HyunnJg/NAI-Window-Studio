@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useState } from 'react';
 import type { WorkspaceDraft } from '../preview/workspaceDraft';
@@ -31,7 +32,7 @@ export default function ModelSizeControls({
   };
   return (
     <>
-      <label htmlFor="live-model">모델</label>
+      <label htmlFor="live-model">{tx('모델')}</label>
       <select
         id="live-model"
         value={current}
@@ -52,7 +53,7 @@ export default function ModelSizeControls({
           </option>
         ))}
       </select>
-      <label htmlFor="live-size">크기</label>
+      <label htmlFor="live-size">{tx('크기')}</label>
       <select
         id="live-size"
         value={custom ? 'custom' : sizeKey}
@@ -77,14 +78,12 @@ export default function ModelSizeControls({
               {s.width} × {s.height}
             </option>
           ))}
-        <option value="custom">직접 입력</option>
+        <option value="custom">{tx('직접 입력')}</option>
       </select>
       {custom && (
         <fieldset>
-          <legend>사용자 지정 크기</legend>
-          <label>
-            너비
-            <input
+          <legend>{tx('사용자 지정 크기')}</legend>
+          <label>{tx('너비')}<input
               type="number"
               min={64}
               step={64}
@@ -92,9 +91,7 @@ export default function ModelSizeControls({
               onChange={(e) => setW(e.target.value)}
             />
           </label>
-          <label>
-            높이
-            <input
+          <label>{tx('높이')}<input
               type="number"
               min={64}
               step={64}
@@ -106,9 +103,7 @@ export default function ModelSizeControls({
             type="button"
             disabled={!allowedSize(Number(w), Number(h))}
             onClick={() => setResolution(`${Number(w)}x${Number(h)}`)}
-          >
-            크기 적용
-          </button>
+          >{tx('크기 적용')}</button>
         </fieldset>
       )}
     </>

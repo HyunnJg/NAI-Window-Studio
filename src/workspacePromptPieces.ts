@@ -1,3 +1,4 @@
+import { tx } from './interfaceLanguage';
 /* eslint no-bitwise: off, no-restricted-syntax: off -- Seed mixing uses 32-bit arithmetic; input scans are bounded. */
 import type { WorkspaceDraft } from './renderer/preview/workspaceDraft';
 
@@ -47,7 +48,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 function pieceName(value: unknown, field: string) {
   if (value === undefined || value === null)
-    return importError(field, '이름(name)을 입력하세요.');
+    return importError(field, tx('이름(name)을 입력하세요.'));
   if (
     typeof value !== 'string' ||
     !value.trim() ||
@@ -55,13 +56,13 @@ function pieceName(value: unknown, field: string) {
   )
     return importError(
       field,
-      '이름은 1~80자이며 . < > | { }와 줄바꿈을 쓸 수 없습니다.',
+      tx('이름은 1~80자이며 . < > | { }와 줄바꿈을 쓸 수 없습니다.'),
     );
   return value;
 }
 export function inspectPieceImport(value: unknown) {
   if (!isRecord(value))
-    return importError('JSON', '조각 모음 객체가 필요합니다.');
+    return importError('JSON', tx('조각 모음 객체가 필요합니다.'));
   const libraries =
     'pieces' in value
       ? [[value.name ?? value.description, value] as const]
@@ -70,8 +71,8 @@ export function inspectPieceImport(value: unknown) {
   const seen = new Set<string>();
   let ignored = 0;
   for (const [rawGroup, lib] of libraries) {
-    const group = pieceName(rawGroup, '모음 이름');
-    if (!isRecord(lib)) return importError(group, '모음 객체가 필요합니다.');
+    const group = pieceName(rawGroup, tx('모음 이름'));
+    if (!isRecord(lib)) return importError(group, tx('모음 객체가 필요합니다.'));
     let rows: unknown[];
     if (Array.isArray(lib.pieces)) rows = lib.pieces;
     else if (isRecord(lib.pieces)) {
@@ -81,15 +82,15 @@ export function inspectPieceImport(value: unknown) {
         prompt,
         multi: modes[name],
       }));
-    } else return importError(group, 'pieces 목록이 필요합니다.');
+    } else return importError(group, tx('pieces 목록이 필요합니다.'));
     for (const [index, row] of rows.entries()) {
       const field = `${group}.pieces[${index}]`;
-      if (!isRecord(row)) return importError(field, '조각 객체가 필요합니다.');
+      if (!isRecord(row)) return importError(field, tx('조각 객체가 필요합니다.'));
       const key = `${group}.${pieceName(row.name, field + '.name')}`;
       if (seen.has(key))
         return importError(
           field + '.name',
-          `${key} 이름이 파일 안에서 중복됩니다.`,
+          tx('{0} 이름이 파일 안에서 중복됩니다.', key),
         );
       seen.add(key);
       const candidates = Array.isArray(row.prompt);
@@ -98,13 +99,13 @@ export function inspectPieceImport(value: unknown) {
         if (row.multi === false)
           return importError(
             key,
-            '후보 배열에는 multi: false를 쓸 수 없습니다.',
+            tx('후보 배열에는 multi: false를 쓸 수 없습니다.'),
           );
         for (const [i, candidate] of row.prompt.entries()) {
           if (typeof candidate !== 'string' || /[\r\n]/u.test(candidate))
             return importError(
-              `${key} 후보 ${i + 1}`,
-              '후보 하나를 한 줄의 문자열로 적으세요.',
+              tx('{0} 후보 {1}', key, i + 1),
+              tx('후보 하나를 한 줄의 문자열로 적으세요.'),
             );
         }
         text = row.prompt.join('\n');
@@ -112,17 +113,17 @@ export function inspectPieceImport(value: unknown) {
       else
         return importError(
           key + '.prompt',
-          '태그 문자열이나 후보 배열이 필요합니다.',
+          tx('태그 문자열이나 후보 배열이 필요합니다.'),
         );
       const multi = row.multi ?? candidates;
       if (typeof multi !== 'boolean')
-        return importError(key + '.multi', 'true 또는 false를 입력하세요.');
+        return importError(key + '.multi', tx('true 또는 false를 입력하세요.'));
       if (!text.trim())
-        return importError(key + '.prompt', '후보가 비어 있습니다.');
+        return importError(key + '.prompt', tx('후보가 비어 있습니다.'));
       if (text.includes('\0') || text.length > 65536)
         return importError(
           key + '.prompt',
-          '내용은 65,536자 이하이며 널 문자를 쓸 수 없습니다.',
+          tx('내용은 65,536자 이하이며 널 문자를 쓸 수 없습니다.'),
         );
       if (multi) {
         const lines = multiPieceLines(text);
@@ -131,12 +132,12 @@ export function inspectPieceImport(value: unknown) {
       }
       pieces.push({ key, text, multi });
       if (pieces.length > 256)
-        return importError(key, '한 번에 조각 256개까지 읽을 수 있습니다.');
+        return importError(key, tx('한 번에 조각 256개까지 읽을 수 있습니다.'));
     }
   }
-  if (!pieces.length) return importError('pieces', '가져올 조각이 없습니다.');
+  if (!pieces.length) return importError('pieces', tx('가져올 조각이 없습니다.'));
   if (!validPieces(pieces))
-    return importError('pieces', '이름과 내용을 합쳐 131,072자를 넘었습니다.');
+    return importError('pieces', tx('이름과 내용을 합쳐 131,072자를 넘었습니다.'));
   return { pieces, ignored };
 }
 
@@ -267,6 +268,7 @@ export function expandDraft(
     if (output.length > 65536) return invalid();
     return output;
   };
+  // Field names form the stable @field:offset sweep key, including for pending queues.
   const draft = {
     ...input,
     prompt: expand(input.prompt, [], 0, '기본 프롬프트'),

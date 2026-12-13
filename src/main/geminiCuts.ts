@@ -1,3 +1,4 @@
+import { tx } from '../interfaceLanguage';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import type {
   CutRequest,
@@ -239,23 +240,23 @@ export default function registerGeminiCuts(
     async (event, r: CutRequest, id?: string): Promise<CutResult> => {
       const allowed = () => trusted(event) && !offline();
       if (!allowed())
-        return { ok: false, message: '온라인 작업실에서 요청할 수 있습니다.' };
+        return { ok: false, message: tx('온라인 작업실에서 요청할 수 있습니다.') };
       if (!validRequest(r) || (id !== undefined && !validId(id)))
         return {
           ok: false,
-          message: '컷 요청문, 공통 작업 지침과 선택한 프리셋 이름을 확인하세요.',
+          message: tx('컷 요청문, 공통 작업 지침과 선택한 프리셋 이름을 확인하세요.'),
         };
       const provider = r.provider === undefined ? 'gemini' : r.provider;
       if (!isProvider(provider))
-        return { ok: false, message: '지원하는 공급자를 선택하세요.' };
+        return { ok: false, message: tx('지원하는 공급자를 선택하세요.') };
       const model = r.model === undefined ? defaultModels[provider] : r.model;
       if (!validModelId(model, provider))
-        return { ok: false, message: '모델 ID를 확인하세요.' };
+        return { ok: false, message: tx('모델 ID를 확인하세요.') };
       const tier = r.tier === undefined ? '' : r.tier;
       if (tier !== '' && !serviceTiers(provider, model).includes(tier))
         return {
           ok: false,
-          message: '선택한 모델이 지원하는 처리 등급을 확인하세요.',
+          message: tx('선택한 모델이 지원하는 처리 등급을 확인하세요.'),
         };
       let extra;
       try {
@@ -268,7 +269,7 @@ export default function registerGeminiCuts(
       }
       const label = providerLabels[provider];
       if (active)
-        return { ok: false, message: '이전 컷 요청을 처리 중입니다.' };
+        return { ok: false, message: tx('이전 컷 요청을 처리 중입니다.') };
       const controller = new AbortController();
       active = { id, sender: event.sender, controller };
       const signal = AbortSignal.any([
@@ -280,14 +281,14 @@ export default function registerGeminiCuts(
         attempted = true;
         return send(url, options);
       };
-      let message = `${label} API 키를 읽을 수 없습니다. 메뉴의 API 설정을 확인하세요.`;
+      let message = tx('{0} API 키를 읽을 수 없습니다. 메뉴의 API 설정을 확인하세요.', label);
       try {
         const key = await readKey(provider);
         signal.throwIfAborted();
         if (!allowed()) throw Error();
         if (wrongProviderKey(provider, key))
-          return { ok: false, message: wrongGeminiKeyMessage };
-        message = `${label} 연결에 실패했거나 시간이 초과됐습니다.`;
+          return { ok: false, message: tx(wrongGeminiKeyMessage) };
+        message = tx('{0} 연결에 실패했거나 시간이 초과됐습니다.', label);
         const input = JSON.stringify({
           ...(r.sharedInstruction?.trim() ? { sharedInstruction: r.sharedInstruction.trim() } : {}),
           instruction: r.instruction,
@@ -297,11 +298,11 @@ export default function registerGeminiCuts(
         let account;
         if (provider === 'vertexAccount') {
           message =
-            'Vertex 서비스 계정 인증에 실패했습니다. 개인 키와 계정 상태를 확인하세요.';
+            tx('Vertex 서비스 계정 인증에 실패했습니다. 개인 키와 계정 상태를 확인하세요.');
           account = await vertexAuthorization(key, sendRequest, signal);
           signal.throwIfAborted();
           if (!allowed()) throw Error();
-          message = 'Vertex 연결에 실패했거나 시간이 초과됐습니다.';
+          message = tx('Vertex 연결에 실패했거나 시간이 초과됐습니다.');
         }
         const spec = makeCutRequest(
           provider,
@@ -325,10 +326,10 @@ export default function registerGeminiCuts(
           return {
             ok: false,
             attempted: true,
-            message: `${label} 요청 실패 (HTTP ${response.status}). ${response.status === 400 || response.status === 404 ? '모델 ID, 처리 등급과 추가 요청값을 확인하세요.' : '키 권한과 사용 한도를 확인하세요.'}`,
+            message: tx('{0} 요청 실패 (HTTP {1}). {2}', label, response.status, response.status === 400 || response.status === 404 ? tx('모델 ID, 처리 등급과 추가 요청값을 확인하세요.') : tx('키 권한과 사용 한도를 확인하세요.')),
           };
         }
-        message = `${label} 응답을 받았으나 컷 형식을 읽지 못했습니다. 요청문을 확인하세요.`;
+        message = tx('{0} 응답을 받았으나 컷 형식을 읽지 못했습니다. 요청문을 확인하세요.', label);
         const reply = await readVibeJSON(response, 256 * 1024);
         signal.throwIfAborted();
         if (!allowed()) throw Error();
@@ -337,7 +338,7 @@ export default function registerGeminiCuts(
           return {
             ok: false,
             attempted: true,
-            message: `${label} 출력 한도에 도달했습니다. 컷 수를 줄여 나누어 요청하세요.`,
+            message: tx('{0} 출력 한도에 도달했습니다. 컷 수를 줄여 나누어 요청하세요.', label),
           };
         const reported = reply.modelVersion ?? reply.model;
         const serving = googleProvider(provider)
@@ -373,7 +374,7 @@ export default function registerGeminiCuts(
         return {
           ok: false,
           ...(attempted && !controller.signal.aborted ? { attempted: true as const } : {}),
-          message: controller.signal.aborted ? '요청을 취소했습니다.' : message,
+          message: controller.signal.aborted ? tx('요청을 취소했습니다.') : message,
         };
       } finally {
         if (active?.controller === controller) active = undefined;

@@ -1,3 +1,4 @@
+import { tx } from './interfaceLanguage';
 // Image bytes live in project assets, never in the draft/IPC plan.
 export const REFERENCE_LIMITS = {
   cards: 4,
@@ -69,10 +70,10 @@ export function setSceneReferences(
   else delete draft.additionalReferences;
 }
 export const REFERENCE_ROLES: Record<ReferenceRole, string> = {
-  character: '캐릭터',
-  style: '화풍',
-  'character-style': '캐릭터·화풍',
-  outfit: '의상',
+  get character() { return tx('캐릭터'); },
+  get style() { return tx('화풍'); },
+  get 'character-style'() { return tx('캐릭터·화풍'); },
+  get outfit() { return tx('의상'); },
 };
 export function referenceDescription(r: WorkspaceReference): string {
   if (r.role === 'outfit') return 'costume';
@@ -97,5 +98,5 @@ export function referenceSize(width: number, height: number) {
   );
   return { width: w, height: h };
 }
-export const REFERENCE_COUNT_NOTICE = `정밀 참조는 씬당 ${REFERENCE_LIMITS.cards}장까지 사용할 수 있습니다. 카드를 교체하거나 해제해 주세요.`;
-export const REFERENCE_COST_NOTICE = `참조 이미지는 생성할 때 NovelAI로 전송됩니다. 참조 1장당 생성마다 ${REFERENCE_ANLAS} Anlas가 추가됩니다. 변형 원본은 참조 장수에서 제외합니다. 총 차감액은 생성 설정에 따라 달라질 수 있습니다.`;
+export const REFERENCE_COUNT_NOTICE = () => tx('정밀 참조는 씬당 {0}장까지 사용할 수 있습니다. 카드를 교체하거나 해제해 주세요.', REFERENCE_LIMITS.cards);
+export const REFERENCE_COST_NOTICE = () => tx('참조 이미지는 생성할 때 NovelAI로 전송됩니다. 참조 1장당 생성마다 {0} Anlas가 추가됩니다. 변형 원본은 참조 장수에서 제외합니다. 총 차감액은 생성 설정에 따라 달라질 수 있습니다.', REFERENCE_ANLAS);

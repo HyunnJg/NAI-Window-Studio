@@ -1,3 +1,4 @@
+import { tx, interfaceLanguage } from '../../interfaceLanguage';
 import {
   ProjectError,
   remainingProjectBytes,
@@ -26,6 +27,7 @@ import {
 } from '../generation/savedRecipes';
 
 function restoredSceneName(source: string | undefined, cut: number, seed: number) {
+  // This suffix is part of the saved scene name and the restoration grammar.
   const label = `컷 ${cut} · 시드 ${seed}`;
   // Earlier versions could append the same caption format on every restoration.
   const name = source?.trim().replace(
@@ -48,40 +50,40 @@ function restoredSceneName(source: string | undefined, cut: number, seed: number
 export const projectErrorMessage = (code: ProjectErrorCode): string =>
   ({
     PROJECT_INPUT:
-      '프로젝트 입력 형식을 확인해 주세요. 현재 편집은 유지됩니다.',
+      tx('프로젝트 입력 형식을 확인해 주세요. 현재 편집은 유지됩니다.'),
     PROJECT_VERSION:
-      '더 새로운 형식입니다. 원본을 수정하지 않습니다. 이력에서 별도 복사본을 복구할 수 있습니다.',
+      tx('더 새로운 형식입니다. 원본을 수정하지 않습니다. 이력에서 별도 복사본을 복구할 수 있습니다.'),
     PROJECT_CORRUPT:
-      '프로젝트 형식 또는 일부 이미지 파일이 없거나 다릅니다. 최근 생성은 정상 저장됐을 수 있습니다. 원본을 보존하고 유효한 이력의 복사 복구를 확인해 주세요. 분실된 PNG는 이력만으로 복원할 수 없습니다.',
-    PROJECT_NOT_FOUND: '프로젝트를 찾지 못했습니다. 목록을 새로 확인해 주세요.',
+      tx('프로젝트 형식 또는 일부 이미지 파일이 없거나 다릅니다. 최근 생성은 정상 저장됐을 수 있습니다. 원본을 보존하고 유효한 이력의 복사 복구를 확인해 주세요. 분실된 PNG는 이력만으로 복원할 수 없습니다.'),
+    PROJECT_NOT_FOUND: tx('프로젝트를 찾지 못했습니다. 목록을 새로 확인해 주세요.'),
     PROJECT_CONFLICT:
-      '다른 저장이 반영됐을 수 있습니다. 현재 편집을 유지한 채 다시 열거나 입력만 새 프로젝트로 저장하세요.',
+      tx('다른 저장이 반영됐을 수 있습니다. 현재 편집을 유지한 채 다시 열거나 입력만 새 프로젝트로 저장하세요.'),
     PROJECT_BUSY:
-      '다른 저장 또는 이전 종료의 잠금이 남아 있습니다. 잠금을 지우지 않고 새 복사본으로 계속할 수 있습니다.',
+      tx('다른 저장 또는 이전 종료의 잠금이 남아 있습니다. 잠금을 지우지 않고 새 복사본으로 계속할 수 있습니다.'),
     PROJECT_SERVICE_STOPPED:
-      '저장 기능이 중지됐습니다. 입력은 유지됩니다. 저장 기능 다시 시작 후 목록을 확인하세요. 이전 저장은 자동 재시도하지 않습니다.',
+      tx('저장 기능이 중지됐습니다. 입력은 유지됩니다. 저장 기능 다시 시작 후 목록을 확인하세요. 이전 저장은 자동 재시도하지 않습니다.'),
     PROJECT_IO:
-      '저장 결과를 확정하지 못했습니다. 교체됐을 수도 있으니 다시 열어 확인하세요. 현재 편집은 유지됩니다.',
-    PROJECT_REFERENCE_COUNT: REFERENCE_COUNT_NOTICE,
+      tx('저장 결과를 확정하지 못했습니다. 교체됐을 수도 있으니 다시 열어 확인하세요. 현재 편집은 유지됩니다.'),
+    PROJECT_REFERENCE_COUNT: REFERENCE_COUNT_NOTICE(),
     PROJECT_IMAGE_TOO_LARGE:
-      '전송용 PNG가 5 MiB를 초과합니다. 다른 이미지를 선택하세요.',
+      tx('전송용 PNG가 5 MiB를 초과합니다. 다른 이미지를 선택하세요.'),
     PROJECT_LIMIT:
-      '보관 한도에 도달했습니다. 이력을 지우지 않고 새 복사본으로 계속하거나 입력만 새 프로젝트로 저장하세요.',
+      tx('보관 한도에 도달했습니다. 이력을 지우지 않고 새 복사본으로 계속하거나 입력만 새 프로젝트로 저장하세요.'),
     PROJECT_RESULT_LIMIT:
-      `휴지통을 포함해 결과는 ${PROJECT_LIMITS.results}장까지 보관할 수 있습니다. 요청한 장수를 담을 자리가 부족합니다.`,
+      tx('휴지통을 포함해 결과는 {0}장까지 보관할 수 있습니다. 요청한 장수를 담을 자리가 부족합니다.', PROJECT_LIMITS.results),
     PROJECT_GENERATION_SPACE:
-      `결과·참조 자산의 ${(PROJECT_LIMITS.totalPNGBytes / (1024 * 1024)).toLocaleString('ko-KR')} MiB 한도에서 다음 PNG에 필요한 여유 공간 32 MiB를 확보할 수 없습니다.`,
+      tx('결과·참조 자산의 {0} MiB 한도에서 다음 PNG에 필요한 여유 공간 32 MiB를 확보할 수 없습니다.', (PROJECT_LIMITS.totalPNGBytes / (1024 * 1024)).toLocaleString(interfaceLanguage())),
     PROJECT_HISTORY_LIMIT:
-      '이 프로젝트의 저장 이력 1,000개를 모두 사용했습니다. 입력만 새 프로젝트로 복사해 계속할 수 있습니다.',
-    PROJECT_UNTRUSTED: '현재 창에서는 프로젝트에 접근할 수 없습니다.',
+      tx('이 프로젝트의 저장 이력 1,000개를 모두 사용했습니다. 입력만 새 프로젝트로 복사해 계속할 수 있습니다.'),
+    PROJECT_UNTRUSTED: tx('현재 창에서는 프로젝트에 접근할 수 없습니다.'),
     PROJECT_BACKUP_PRESET_CONFLICT:
-      '백업의 프리셋과 이 작업실의 프리셋이 충돌합니다. 기존 프리셋을 보존하려면 별도 작업실에서 복원하세요.',
+      tx('백업의 프리셋과 이 작업실의 프리셋이 충돌합니다. 기존 프리셋을 보존하려면 별도 작업실에서 복원하세요.'),
     PROJECT_BACKUP_TRASH_CONFLICT:
-      '이 백업의 복원본이 프로젝트 휴지통에 있습니다. 프로젝트 열기에서 휴지통을 확인하거나 새 프로필에 백업을 복원하세요.',
+      tx('이 백업의 복원본이 프로젝트 휴지통에 있습니다. 프로젝트 열기에서 휴지통을 확인하거나 새 프로필에 백업을 복원하세요.'),
     PROJECT_DISK_FULL:
-      '저장 공간이 부족합니다. 백업은 다른 드라이브를 선택하거나, 복원은 작업실 프로필이 있는 드라이브의 공간을 확보한 뒤 다시 시도하세요.',
+      tx('저장 공간이 부족합니다. 백업은 다른 드라이브를 선택하거나, 복원은 작업실 프로필이 있는 드라이브의 공간을 확보한 뒤 다시 시도하세요.'),
     PROJECT_BACKUP_DEPENDENCY:
-      '선택한 촬영 조합에 필요한 프리셋이나 참조를 찾을 수 없습니다. 백업할 때는 다른 프로젝트의 조합을 제외하거나 조합의 연결을 확인하세요.',
+      tx('선택한 촬영 조합에 필요한 프리셋이나 참조를 찾을 수 없습니다. 백업할 때는 다른 프로젝트의 조합을 제외하거나 조합의 연결을 확인하세요.'),
   })[code];
 function unwrap<T>(reply: ProjectReply<T>): T {
   if (!reply.ok) throw new ProjectError(reply.code);
@@ -148,7 +150,7 @@ export class ProjectController {
       trashedImages: [],
       showTrash: false,
       operation: '',
-      message: '입력·씬은 명시적으로 저장합니다. 예제 SVG·대기열은 임시입니다.',
+      message: tx('입력·씬은 명시적으로 저장합니다. 예제 SVG·대기열은 임시입니다.'),
       panel: false,
       projects: [],
       history: [],
@@ -202,7 +204,7 @@ export class ProjectController {
   private async execute(label: string, action: () => Promise<void>) {
     if (this.state.operation || this.options.busy()) {
       this.update({
-        message: '예약·실행 중인 작업을 마치거나 비운 뒤 진행해 주세요.',
+        message: tx('예약·실행 중인 작업을 마치거나 비운 뒤 진행해 주세요.'),
       });
       return false;
     }
@@ -230,7 +232,7 @@ export class ProjectController {
   private executeBackup(label: string, action: () => Promise<void>) {
     return this.execute(label, async () => {
       const stop = this.client().onBackupProgress?.((completed, total) => {
-        this.update({ backupProgress: `${label} · 이미지 파일 ${completed}/${total}` });
+        this.update({ backupProgress: tx('{0} · 이미지 파일 {1}/{2}', label, completed, total) });
       });
       try {
         this.update({ backupProgress: label });
@@ -259,7 +261,7 @@ export class ProjectController {
       },
       baseline,
       message:
-        '입력·씬 저장됨 · 기존 PNG 기록 유지 · 대기열은 저장하지 않습니다.',
+        tx('입력·씬 저장됨 · 기존 PNG 기록 유지 · 대기열은 저장하지 않습니다.'),
       error: undefined,
     });
   }
@@ -278,16 +280,16 @@ export class ProjectController {
     if (this.dirty())
       this.update({
         message:
-          '생성 결과를 저장했습니다. 현재 편집과 저장된 입력이 달라 미저장 상태로 유지합니다.',
+          tx('생성 결과를 저장했습니다. 현재 편집과 저장된 입력이 달라 미저장 상태로 유지합니다.'),
       });
   }
 
   async restartStorage() {
-    return this.execute('저장 기능 다시 시작 중', async () => {
+    return this.execute(tx('저장 기능 다시 시작 중'), async () => {
       unwrap(await this.client().restartStorage());
       this.update({
         message:
-          '저장 기능을 다시 시작했습니다. 이전 저장의 완료 여부는 목록/열기로 확인하세요. 이전 요청은 다시 보내지 않았습니다. 저장이 중간에 끊겼다면 새 복사본으로 계속해야 할 수 있습니다.',
+          tx('저장 기능을 다시 시작했습니다. 이전 저장의 완료 여부는 목록/열기로 확인하세요. 이전 요청은 다시 보내지 않았습니다. 저장이 중간에 끊겼다면 새 복사본으로 계속해야 할 수 있습니다.'),
         error: undefined,
       });
     });
@@ -303,7 +305,7 @@ export class ProjectController {
   }
 
   async save() {
-    return this.execute('저장 중', () => this.saveInput());
+    return this.execute(tx('저장 중'), () => this.saveInput());
   }
 
   canBackup() {
@@ -324,7 +326,7 @@ export class ProjectController {
   }
 
   async chooseBackupRecipes() {
-    return this.execute('촬영 조합 읽는 중', async () => {
+    return this.execute(tx('촬영 조합 읽는 중'), async () => {
       try {
         this.update({
           backupDialog: { kind: 'export', recipes: readRecipes() },
@@ -334,14 +336,14 @@ export class ProjectController {
         this.update({
           backupDialog: { kind: 'export', recipes: [] },
           backupNotice:
-            '저장한 촬영 조합을 읽지 못했습니다. 계속하면 조합을 제외하고 프로젝트를 백업합니다.',
+            tx('저장한 촬영 조합을 읽지 못했습니다. 계속하면 조합을 제외하고 프로젝트를 백업합니다.'),
         });
       }
     });
   }
 
   async exportBackup(recipes: SceneRecipe[]) {
-    return this.executeBackup('프로젝트 백업 중', async () => {
+    return this.executeBackup(tx('프로젝트 백업 중'), async () => {
       const client = this.client();
       if (this.state.backupDialog?.kind !== 'export' || !client.backupWorkspace)
         throw new ProjectError('PROJECT_INPUT');
@@ -357,14 +359,14 @@ export class ProjectController {
           backupNotice: undefined,
           backupDialog: {
             kind: 'done',
-            message: `‘${folder}’ 폴더에 백업했습니다.`,
+            message: tx('‘{0}’ 폴더에 백업했습니다.', folder),
           },
         });
     });
   }
 
   async inspectBackup() {
-    return this.executeBackup('백업 확인 중', async () => {
+    return this.executeBackup(tx('백업 확인 중'), async () => {
       const client = this.client();
       if (!client.inspectBackup) throw new ProjectError('PROJECT_INPUT');
       const contents = unwrap(await client.inspectBackup());
@@ -379,8 +381,8 @@ export class ProjectController {
   async importBackup() {
     const backup = this.state.backupDialog;
     if (backup?.kind !== 'import') return;
-    await this.guard('백업에서 새 프로젝트 열기', async () => {
-      await this.executeBackup('프로젝트 복원 중', async () => {
+    await this.guard(tx('백업에서 새 프로젝트 열기'), async () => {
+      await this.executeBackup(tx('프로젝트 복원 중'), async () => {
         const client = this.client();
         if (this.state.backupDialog !== backup || !client.restoreBackup)
           throw new ProjectError('PROJECT_CONFLICT');
@@ -392,8 +394,8 @@ export class ProjectController {
           this.update({
             backupNotice:
               error instanceof ProjectError && error.code === 'PROJECT_CONFLICT'
-                ? '같은 이름에 내용이 다른 촬영 조합이 있습니다. 복원을 취소하고 기존 조합을 다른 이름으로 보관한 뒤 충돌하는 이름을 정리해 주세요.'
-                : '작업실에 저장된 촬영 조합을 읽지 못했습니다. 기존 조합을 확인한 뒤 다시 시도해 주세요.',
+                ? tx('같은 이름에 내용이 다른 촬영 조합이 있습니다. 복원을 취소하고 기존 조합을 다른 이름으로 보관한 뒤 충돌하는 이름을 정리해 주세요.')
+                : tx('작업실에 저장된 촬영 조합을 읽지 못했습니다. 기존 조합을 확인한 뒤 다시 시도해 주세요.'),
           });
           return;
         }
@@ -405,8 +407,8 @@ export class ProjectController {
           originalInput === this.fingerprint() && !this.options.busy();
         if (open) await this.replace(snapshot);
         const result = open
-          ? `‘${snapshot.project.name}’ 프로젝트를 열었습니다.`
-          : `현재 작업을 유지했습니다. ‘${snapshot.project.name}’ 복원본은 프로젝트 목록에서 열 수 있습니다.`;
+          ? tx('‘{0}’ 프로젝트를 열었습니다.', snapshot.project.name)
+          : tx('현재 작업을 유지했습니다. ‘{0}’ 복원본은 프로젝트 목록에서 열 수 있습니다.', snapshot.project.name);
         this.update({
           restoredLibraryEpoch: this.state.restoredLibraryEpoch + 1,
           backupDialog: complete
@@ -433,28 +435,28 @@ export class ProjectController {
       this.update({
         backupNotice:
           error instanceof ProjectError && error.code === 'PROJECT_CONFLICT'
-            ? '복원하는 동안 같은 이름의 다른 조합이 저장됐습니다.'
-            : '촬영 조합을 저장하지 못했습니다. 작업실 저장 공간을 확인해 주세요.',
+            ? tx('복원하는 동안 같은 이름의 다른 조합이 저장됐습니다.')
+            : tx('촬영 조합을 저장하지 못했습니다. 작업실 저장 공간을 확인해 주세요.'),
       });
       return false;
     }
   }
 
   async retryBackupRecipes() {
-    return this.execute('촬영 조합 다시 저장 중', async () => {
+    return this.execute(tx('촬영 조합 다시 저장 중'), async () => {
       const backup = this.state.backupDialog;
       if (backup?.kind !== 'retry') throw new ProjectError('PROJECT_INPUT');
       if (this.storeBackupRecipes(backup.recipes))
         this.update({
           restoredLibraryEpoch: this.state.restoredLibraryEpoch + 1,
           backupNotice: undefined,
-          backupDialog: { kind: 'done', message: '촬영 조합을 다시 저장했습니다.', restoredRecipes: backup.recipes.map(recipe => recipe.name) },
+          backupDialog: { kind: 'done', message: tx('촬영 조합을 다시 저장했습니다.'), restoredRecipes: backup.recipes.map(recipe => recipe.name) },
         });
     });
   }
 
   async addEditedCuts(sceneId: string, sourceId: string | undefined, tool: EditTool, cuts: EditedCut[]) {
-    return this.execute('편집본 저장 중', async () => {
+    return this.execute(tx('편집본 저장 중'), async () => {
       if (!this.state.id || this.dirty()) await this.saveInput();
       const snapshot = unwrap(await this.client().addEditedCuts(this.state.id!, this.state.revision!, sceneId, sourceId, tool, cuts));
       this.acceptGenerated(snapshot);
@@ -462,7 +464,7 @@ export class ProjectController {
   }
 
   async createSceneFromResult(imageId: string) {
-    return this.execute('컷 입력으로 씬 저장 중', async () => {
+    return this.execute(tx('컷 입력으로 씬 저장 중'), async () => {
       const { id, revision, imageRecords } = this.state;
       const index = imageRecords.findIndex((image) => image.id === imageId);
       const image = imageRecords[index];
@@ -496,13 +498,13 @@ export class ProjectController {
       this.options.apply({ ...saved, project: { ...saved.project, scenes } });
       this.bind(saved, JSON.stringify(content));
       this.update({
-        message: `새 씬을 저장했습니다. 시드 ${image.seed} 고정 · 와일드카드는 이 컷의 선택값 사용`,
+        message: tx('새 씬을 저장했습니다. 시드 {0} 고정 · 와일드카드는 이 컷의 선택값 사용', image.seed),
       });
     });
   }
 
   async copy(inputOnly = false) {
-    return this.execute('복사 중', async () => {
+    return this.execute(tx('복사 중'), async () => {
       const content = this.content();
       const baseline = JSON.stringify(content);
       const result =
@@ -517,14 +519,14 @@ export class ProjectController {
       this.update({
         panel: false,
         message: inputOnly
-          ? '입력·씬만 새 프로젝트에 저장했습니다. 이전 PNG는 복사하지 않았습니다.'
-          : '새 복사본에 저장했습니다. 원본·이력·잠금은 그대로입니다.',
+          ? tx('입력·씬만 새 프로젝트에 저장했습니다. 이전 PNG는 복사하지 않았습니다.')
+          : tx('새 복사본에 저장했습니다. 원본·이력·잠금은 그대로입니다.'),
       });
     });
   }
 
   async list(showTrash = false) {
-    return this.execute('목록 읽는 중', async () => {
+    return this.execute(tx('목록 읽는 중'), async () => {
       this.update({ panel: true, showTrash, batchNotice: undefined,
         projects: this.state.panel && this.state.showTrash === showTrash ? this.state.projects : [],
         target: '', history: [] });
@@ -550,11 +552,11 @@ export class ProjectController {
       this.update({ target: '', history: [] });
       return true;
     }
-    return this.execute('이력 읽는 중', async () => {
+    return this.execute(tx('이력 읽는 중'), async () => {
       this.update({
         target: id,
         history: unwrap(await this.client().history(id)),
-        message: '목록 정보만 확인했습니다. 열 때 PNG 무결성을 검사합니다.',
+        message: tx('목록 정보만 확인했습니다. 열 때 PNG 무결성을 검사합니다.'),
       });
     });
   }
@@ -584,7 +586,7 @@ export class ProjectController {
   ) {
     if (this.state.confirm || this.state.operation || this.options.busy()) {
       cancelled?.();
-      this.update({ message: '현재 작업 또는 확인을 마친 뒤 진행해 주세요.' });
+      this.update({ message: tx('현재 작업 또는 확인을 마친 뒤 진행해 주세요.') });
       return;
     }
     if (this.dirty()) {
@@ -617,12 +619,12 @@ export class ProjectController {
         selectedSceneId: initial.selectedSceneId,
         scenes: snapshotWorkspaceScenes(initial),
       }),
-      message: '새 입력입니다. 저장 버튼을 눌러 보관하세요.',
+      message: tx('새 입력입니다. 저장 버튼을 눌러 보관하세요.'),
     });
   }
 
   async newProject() {
-    return this.guard('새 입력 시작', async () => {
+    return this.guard(tx('새 입력 시작'), async () => {
       this.resetInput();
     });
   }
@@ -642,7 +644,7 @@ export class ProjectController {
     const move = async () => {
       await this.changeProjects(ordered, 'trash');
     };
-    if (includesCurrent) return this.guard('프로젝트 휴지통 이동', move);
+    if (includesCurrent) return this.guard(tx('프로젝트 휴지통 이동'), move);
     return move();
   }
 
@@ -652,8 +654,8 @@ export class ProjectController {
 
   private async changeProjects(ids: string[], action: 'trash' | 'restore' | 'purge') {
     const fromTrash = action !== 'trash';
-    const label = { trash: '휴지통 이동', restore: '복원', purge: '영구 삭제' }[action];
-    return this.execute(label + ' 중', async () => {
+    const label = { trash: tx('휴지통 이동'), restore: tx('복원'), purge: tx('영구 삭제') }[action];
+    return this.execute(label + tx(' 중'), async () => {
       if (!ids.length || this.state.showTrash !== fromTrash)
         throw new ProjectError('PROJECT_INPUT');
       const client = this.client();
@@ -663,7 +665,7 @@ export class ProjectController {
       let operationError: ProjectError | undefined;
       try {
         for (const id of ids) {
-          this.update({ operation: `${label} 중 · ${completed + 1} / ${ids.length}` });
+          this.update({ operation: tx('{0} 중 · {1} / {2}', label, completed + 1, ids.length) });
           if (action === 'trash') {
             const current = this.state.id === id;
             const entry = current ? { id, name: this.state.name } : listed.get(id) ?? { id };
@@ -692,7 +694,7 @@ export class ProjectController {
       } catch (error) {
         this.update({
           projects: [],
-          batchNotice: `${label} ${completed}개 성공 확인 · 목록을 새로 고쳐 나머지 상태를 확인하세요.`,
+          batchNotice: tx('{0} {1}개 성공 확인 · 목록을 새로 고쳐 나머지 상태를 확인하세요.', label, completed),
         });
         throw operationError ?? error;
       }
@@ -702,8 +704,8 @@ export class ProjectController {
         projects,
         batchNotice: ids.length === 1 && !left
           ? undefined
-          : `${label} · 처리 ${ids.length - left}개 · 남은 대상 ${left}개` +
-            (action === 'trash' && left < ids.length ? ' · 휴지통 탭에서 복원할 수 있습니다.' : ''),
+          : tx('{0} · 처리 {1}개 · 남은 대상 {2}개', label, ids.length - left, left) +
+            (action === 'trash' && left < ids.length ? tx(' · 휴지통 탭에서 복원할 수 있습니다.') : ''),
       });
       const last = this.state.lastTrashedProject;
       if (fromTrash && last && !projects.some((p) => p.id === last.id && !p.deleting))
@@ -714,7 +716,7 @@ export class ProjectController {
 
   async restoreProject(id: string, open = false) {
     const restore = async () => {
-      await this.execute('프로젝트 복원 중', async () => {
+      await this.execute(tx('프로젝트 복원 중'), async () => {
         unwrap(await this.client().restoreProject(id));
         if (this.state.lastTrashedProject?.id === id)
           this.update({ lastTrashedProject: undefined });
@@ -729,21 +731,21 @@ export class ProjectController {
           });
       });
     };
-    if (open) return this.guard('복원한 프로젝트 열기', restore);
+    if (open) return this.guard(tx('복원한 프로젝트 열기'), restore);
     return restore();
   }
 
   async open(id: string) {
-    return this.guard('다른 프로젝트 열기', async () => {
-      await this.execute('프로젝트 읽는 중', async () =>
+    return this.guard(tx('다른 프로젝트 열기'), async () => {
+      await this.execute(tx('프로젝트 읽는 중'), async () =>
         this.replace(unwrap(await this.client().open(id))),
       );
     });
   }
 
   async recover(id: string, revision: string) {
-    return this.guard('이력에서 새 복사본 복구', async () => {
-      await this.execute('복구 중', async () =>
+    return this.guard(tx('이력에서 새 복사본 복구'), async () => {
+      await this.execute(tx('복구 중'), async () =>
         this.replace(unwrap(await this.client().recover(id, revision))),
       );
     });
@@ -767,7 +769,7 @@ export class ProjectController {
   async prepareLeave(): Promise<boolean> {
     return new Promise((resolve) => {
       this.guard(
-        '앱 닫기 / 재시작',
+        tx('앱 닫기 / 재시작'),
         async () => {
           resolve(!this.options.busy() && !this.state.operation);
         },

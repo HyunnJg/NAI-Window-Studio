@@ -1,3 +1,4 @@
+import { tx } from './interfaceLanguage';
 import type { ProjectImage } from './workspaceProject';
 import { convertedFilename, filenamePrefix } from './imageConversion';
 
@@ -13,10 +14,10 @@ export interface NamingContext {
   number: number;
 }
 export const nameRules = {
-  default: '기본 파일명',
-  scene: '저장된 씬 이름 + 컷 번호',
-  recipe: '조합 + 상황 번호·이름 + 컷 번호',
-  preset: '프리셋 + 상황 번호·이름 + 컷 번호',
+  get default() { return tx('기본 파일명'); },
+  get scene() { return tx('저장된 씬 이름 + 컷 번호'); },
+  get recipe() { return tx('조합 + 상황 번호·이름 + 컷 번호'); },
+  get preset() { return tx('프리셋 + 상황 번호·이름 + 컷 번호'); },
 } as const;
 export type NameRule = keyof typeof nameRules;
 export function validNameRule(value: unknown): value is NameRule {

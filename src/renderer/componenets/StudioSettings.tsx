@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { tx, interfaceLanguage } from '../../interfaceLanguage';
 import { PRODUCT_NAME } from '../../appIdentity';
 import {
   restartFailureMessage,
@@ -14,14 +15,27 @@ import { runtimeOptions } from '../runtime';
 import './StudioSettings.css';
 
 const errors = {
-  network:
-    'GitHub에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
-  limit: 'GitHub에서 요청을 제한했습니다. 잠시 후 다시 확인해 주세요.',
-  invalid:
-    '정식판 정보를 확인하지 못했습니다. GitHub에서 변경 내역을 확인해 주세요.',
-  storage:
-    '업데이트 설정을 저장하지 못했습니다. 저장 공간과 권한을 확인해 주세요.',
-  offline: '오프라인 모드에서는 새 버전을 확인할 수 없습니다.',
+  get network() {
+    return tx(
+      'GitHub에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+    );
+  },
+  get limit() {
+    return tx('GitHub에서 요청을 제한했습니다. 잠시 후 다시 확인해 주세요.');
+  },
+  get invalid() {
+    return tx(
+      '정식판 정보를 확인하지 못했습니다. GitHub에서 변경 내역을 확인해 주세요.',
+    );
+  },
+  get storage() {
+    return tx(
+      '업데이트 설정을 저장하지 못했습니다. 저장 공간과 권한을 확인해 주세요.',
+    );
+  },
+  get offline() {
+    return tx('오프라인 모드에서는 새 버전을 확인할 수 없습니다.');
+  },
 };
 
 // The check can finish while the dialog is closed or a queue is running.
@@ -126,10 +140,18 @@ export function useStudioUpdates(
 
 type Updates = ReturnType<typeof useStudioUpdates>;
 const tabs = {
-  api: 'API 관리',
-  theme: '테마',
-  updates: '업데이트',
-  feedback: '의견 보내기',
+  get api() {
+    return tx('API 관리');
+  },
+  get theme() {
+    return tx('테마');
+  },
+  get updates() {
+    return tx('업데이트');
+  },
+  get feedback() {
+    return tx('의견 보내기');
+  },
 };
 type Tab = keyof typeof tabs;
 const { offline } = runtimeOptions;
@@ -175,22 +197,22 @@ function ReleasePanel({ updates }: { updates: Updates }) {
             {PRODUCT_NAME} {status?.current}
           </h3>
           <div role="status" data-testid="update-status">
-            {busy && '처리 중…'}
+            {busy && tx('처리 중…')}
             {!busy && latest && (
               <>
-                {status.available ? '새 버전' : '최근 확인한 정식판'}{' '}
+                {status.available ? tx('새 버전') : tx('최근 확인한 정식판')}{' '}
                 {latest.version}
                 {latest.version === status.current &&
                   !status.error &&
                   !offline &&
-                  ' · 사용 중'}
+                  tx(' · 사용 중')}
               </>
             )}
             {!busy &&
               !latest &&
               !failed &&
               !status?.error &&
-              '아직 새 버전을 확인하지 않았습니다.'}
+              tx('아직 새 버전을 확인하지 않았습니다.')}
           </div>
         </div>
         <button
@@ -199,7 +221,7 @@ function ReleasePanel({ updates }: { updates: Updates }) {
           disabled={offline || busy || !updates.supported}
           onClick={() => run()}
         >
-          지금 확인
+          {tx('지금 확인')}
         </button>
       </div>
       <label className="nai-choice" htmlFor="auto-update-check">
@@ -211,48 +233,56 @@ function ReleasePanel({ updates }: { updates: Updates }) {
           disabled={busy || !status || (offline && !status.automatic)}
           onChange={(e) => run(e.target.checked)}
         />
-        앱 시작 시 하루 한 번 자동 확인
+        {tx('앱 시작 시 하루 한 번 자동 확인')}
       </label>
       {status?.transfer ? (
         <UpdateDownload status={status} busy={busy} run={updates.transfer} />
       ) : (
         <p className="settings-hint">
-          GitHub에서 정식판 정보만 확인합니다. 다운로드와 설치는 직접
-          진행하세요.
+          {tx(
+            'GitHub에서 정식판 정보만 확인합니다. 다운로드와 설치는 직접 진행하세요.',
+          )}
         </p>
       )}
       {updates.installMessage && <p role="alert">{updates.installMessage}</p>}
       {offline && (
         <p role="status">
-          오프라인 모드입니다. API 관리에서 온라인으로 전환한 뒤 확인하세요.
+          {tx(
+            '오프라인 모드입니다. API 관리에서 온라인으로 전환한 뒤 확인하세요.',
+          )}
         </p>
       )}
       {failed && (
         <p role="alert">
           {updates.supported
-            ? '업데이트 정보를 읽지 못했습니다. 다시 시도해 주세요.'
-            : '이 환경에서는 업데이트를 확인할 수 없습니다.'}
+            ? tx('업데이트 정보를 읽지 못했습니다. 다시 시도해 주세요.')
+            : tx('이 환경에서는 업데이트를 확인할 수 없습니다.')}
         </p>
       )}
       {!failed && status?.error && <p role="alert">{errors[status.error]}</p>}
       <div className="nai-actions">
         <ExternalButton target="latest" failed={setLinkFailed}>
-          정식판 다운로드 페이지
+          {tx('정식판 다운로드 페이지')}
         </ExternalButton>
         <ExternalButton target="history" failed={setLinkFailed}>
-          전체 변경 내역
+          {tx('전체 변경 내역')}
         </ExternalButton>
       </div>
       {linkFailed && (
-        <p role="alert">브라우저를 열지 못했습니다. 다시 시도해 주세요.</p>
+        <p role="alert">
+          {tx('브라우저를 열지 못했습니다. 다시 시도해 주세요.')}
+        </p>
       )}
       {latest && (
         <section className="settings-notes">
-          <h3>변경 내역 · {latest.version}</h3>
+          <h3>{tx('변경 내역 · {0}', latest.version)}</h3>
           <small>
-            마지막 확인 {new Date(latest.checkedAt).toLocaleString()}
+            {tx(
+              '마지막 확인 {0}',
+              new Date(latest.checkedAt).toLocaleString(interfaceLanguage()),
+            )}
           </small>
-          <p>{notes || '이 버전의 변경 내역은 GitHub에서 확인하세요.'}</p>
+          <p>{notes || tx('이 버전의 변경 내역은 GitHub에서 확인하세요.')}</p>
         </section>
       )}
     </>
@@ -267,20 +297,22 @@ function FeedbackPanel({ status }: { status: UpdateStatus | undefined }) {
     : '';
   return (
     <>
-      <h3>불편한 점이나 제안이 있나요?</h3>
+      <h3>{tx('불편한 점이나 제안이 있나요?')}</h3>
       <p>
-        GitHub에서 새 이슈를 작성해 주세요. 어떤 작업을 하셨는지, 기대한 동작과
-        실제 결과가 어떻게 달랐는지 알려주시면 도움이 됩니다.
+        {tx(
+          'GitHub에서 새 이슈를 작성해 주세요. 어떤 작업을 하셨는지, 기대한 동작과 실제 결과가 어떻게 달랐는지 알려주시면 도움이 됩니다.',
+        )}
       </p>
       <p className="settings-hint">
-        등록한 글은 공개됩니다. API 키와 개인 자료는 제외해 주세요. 앱에서
-        자동으로 첨부하는 정보는 없습니다.
+        {tx(
+          '등록한 글은 공개됩니다. API 키와 개인 자료는 제외해 주세요. 앱에서 자동으로 첨부하는 정보는 없습니다.',
+        )}
       </p>
       <div className="settings-version">
         <div>
-          <h3>사용 환경</h3>
+          <h3>{tx('사용 환경')}</h3>
           <div data-testid="environment-info">
-            {info || '사용 환경을 읽지 못했습니다.'}
+            {info || tx('사용 환경을 읽지 못했습니다.')}
           </div>
         </div>
         <button
@@ -290,28 +322,34 @@ function FeedbackPanel({ status }: { status: UpdateStatus | undefined }) {
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(info);
-              setMessage('앱 버전과 운영체제 정보를 복사했습니다.');
+              setMessage(tx('앱 버전과 운영체제 정보를 복사했습니다.'));
             } catch {
               setMessage(
-                '복사하지 못했습니다. 위 내용을 선택해 Ctrl+C로 복사하세요.',
+                tx(
+                  '복사하지 못했습니다. 위 내용을 선택해 Ctrl+C로 복사하세요.',
+                ),
               );
             }
           }}
         >
-          정보 복사
+          {tx('정보 복사')}
         </button>
       </div>
       <div className="nai-actions">
         <ExternalButton target="feedback" failed={setFailed}>
-          GitHub에서 의견 작성
+          {tx('GitHub에서 의견 작성')}
         </ExternalButton>
       </div>
       {message && <p role="status">{message}</p>}
       {failed && (
-        <p role="alert">브라우저를 열지 못했습니다. 다시 시도해 주세요.</p>
+        <p role="alert">
+          {tx('브라우저를 열지 못했습니다. 다시 시도해 주세요.')}
+        </p>
       )}
       {offline && (
-        <p role="status">오프라인 모드에서는 GitHub를 열 수 없습니다.</p>
+        <p role="status">
+          {tx('오프라인 모드에서는 GitHub를 열 수 없습니다.')}
+        </p>
       )}
     </>
   );
@@ -320,11 +358,13 @@ function FeedbackPanel({ status }: { status: UpdateStatus | undefined }) {
 export default function StudioSettings({
   onClose,
   themePicker,
+  languagePicker,
   updates,
   children,
 }: {
   onClose: () => void;
   themePicker: ReactNode;
+  languagePicker: ReactNode;
   updates: Updates;
   children: (busy: boolean, setBusy: (busy: boolean) => void) => ReactNode;
 }) {
@@ -358,18 +398,19 @@ export default function StudioSettings({
     >
       <header>
         <h2 id="settings-title" tabIndex={-1}>
-          환경설정
+          {tx('환경설정')}
         </h2>
+        {languagePicker}
         <button
           type="button"
           onClick={onClose}
           disabled={locked}
-          aria-label="환경설정 닫기"
+          aria-label={tx('환경설정 닫기')}
         >
-          닫기
+          {tx('닫기')}
         </button>
       </header>
-      <nav aria-label="환경설정 항목">
+      <nav aria-label={tx('환경설정 항목')}>
         {(Object.keys(tabs) as Tab[]).map((id) => (
           <button
             type="button"
@@ -377,7 +418,7 @@ export default function StudioSettings({
             aria-pressed={tab === id}
             aria-label={
               id === 'updates' && updates.status?.available
-                ? '업데이트 · 새 버전 있음'
+                ? tx('업데이트 · 새 버전 있음')
                 : undefined
             }
             disabled={locked}

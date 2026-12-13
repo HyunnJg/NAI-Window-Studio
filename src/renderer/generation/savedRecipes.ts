@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { ProjectError } from '../../workspaceProject';
 import { validRecipe } from './sceneRecipe';
 import type { SceneRecipe } from './sceneRecipe';
@@ -26,7 +27,7 @@ export function readRecipeShelf(): RecipeShelf {
   if (items?.version === 3 && Array.isArray(items.active) && items.active.every(validRecipe) &&
       Array.isArray(items.trash) && items.trash.every(validRecipe))
     return { active: items.active, trash: items.trash };
-  throw Error('저장된 조합을 읽을 수 없습니다.');
+  throw Error(tx('저장된 조합을 읽을 수 없습니다.'));
 }
 
 export function readRecipes(): SceneRecipe[] {
@@ -48,20 +49,20 @@ export function changeRecipeShelf(
   action: ShelfAction,
 ) {
   if (JSON.stringify(before) !== JSON.stringify(readRecipeShelf()))
-    throw Error('저장 조합이 변경됐습니다. 목록을 새로 읽어 주세요.');
+    throw Error(tx('저장 조합이 변경됐습니다. 목록을 새로 읽어 주세요.'));
   const fromActive = action === 'trash' || action === 'delete-active';
   const source = fromActive ? before.active : before.trash;
   const selected = new Set(indices);
   const moved = source.filter((_, i) => selected.has(i));
   if (!moved.length || moved.length !== selected.size)
-    throw Error('선택한 조합을 확인하세요.');
+    throw Error(tx('선택한 조합을 확인하세요.'));
   const remaining = source.filter((_, i) => !selected.has(i));
   if (action === 'restore') {
     const names = new Set(before.active.map((item) => item.name));
     for (const item of moved) {
       if (names.has(item.name))
         throw Error(
-          `‘${item.name}’ 이름이 겹칩니다. 저장 목록에서 그 이름을 비우고 한 개씩 복원하세요.`,
+          tx('‘{0}’ 이름이 겹칩니다. 저장 목록에서 그 이름을 비우고 한 개씩 복원하세요.', item.name),
         );
       names.add(item.name);
     }

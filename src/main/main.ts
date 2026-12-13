@@ -1,3 +1,4 @@
+import { tx, setInterfaceLanguage } from '../interfaceLanguage';
 /* eslint global-require: off, no-console: off, promise/always-return: off */
 
 /**
@@ -160,12 +161,13 @@ ipcMain.handle('get-config', async (event) => {
 });
 
 ipcMain.handle('set-config', async (event, newConfig) => {
-  config = newConfig;
   await fs.writeFile(
     path.join(DEFAULT_APP_DIR, 'config.json'),
-    JSON.stringify(config),
+    JSON.stringify(newConfig),
     'utf-8',
   );
+  config = newConfig;
+  setInterfaceLanguage(config.workspaceLanguage);
 });
 
 ipcMain.handle('get-version', async (event) => {
@@ -794,13 +796,13 @@ const createWindow = async () => {
         if (altContext.type === 'image') {
           return [
             {
-              label: '해당 이미지를 다른 씬으로 복사',
+              label: tx('해당 이미지를 다른 씬으로 복사'),
               click: () => {
                 mainWindow!.webContents.send('copy-image', altContext);
               },
             },
             {
-              label: '해당 이미지를 복제',
+              label: tx('해당 이미지를 복제'),
               click: () => {
                 mainWindow!.webContents.send('duplicate-image', altContext);
               },
@@ -809,19 +811,19 @@ const createWindow = async () => {
         } else {
           return [
             {
-              label: '해당 씬을 맨위로 이동',
+              label: tx('해당 씬을 맨위로 이동'),
               click: () => {
                 mainWindow!.webContents.send('move-scene-front', altContext);
               },
             },
             {
-              label: '해당 씬을 맨뒤로 이동',
+              label: tx('해당 씬을 맨뒤로 이동'),
               click: () => {
                 mainWindow!.webContents.send('move-scene-back', altContext);
               },
             },
             {
-              label: '해당 씬을 복제',
+              label: tx('해당 씬을 복제'),
               click: () => {
                 mainWindow!.webContents.send('duplicate-scene', altContext);
               },
@@ -905,6 +907,7 @@ async function init() {
       await fs.readFile(path.join(DEFAULT_APP_DIR, 'config.json'), 'utf-8'),
     );
   } catch (e) {}
+  setInterfaceLanguage(config?.workspaceLanguage);
   const dbCsvContent = await fs.readFile(path.join(dataDir, 'db.csv'), 'utf-8');
   tagDBId = native.createDB('danbooru');
   native.loadDB(tagDBId, dbCsvContent);
@@ -1026,7 +1029,7 @@ if (!gotTheLock) {
       const converting = registerImageConversion(ipcMain, projectService, app.getPath('userData'), trustedFrame, async () => {
         if (!mainWindow) return undefined;
         const result = await dialog.showOpenDialog(mainWindow, {
-          title: '변환 이미지 저장 폴더', properties: ['openDirectory', 'createDirectory'],
+          title: tx('변환 이미지 저장 폴더'), properties: ['openDirectory', 'createDirectory'],
         });
         return result.canceled ? undefined : result.filePaths[0];
       });
@@ -1044,9 +1047,9 @@ if (!gotTheLock) {
               if (!mainWindow) return false;
               const result = await dialog.showMessageBox(mainWindow, {
                 type: 'question', title: PRODUCT_NAME,
-                message: `${version} 버전을 설치하고 작업실을 다시 시작할까요?`,
-                detail: '현재 설치 위치와 사용자 범위를 유지합니다. 설치본은 앱의 배포 키로 확인하며 Windows 코드 서명은 없습니다.',
-                buttons: ['취소', '설치하고 다시 시작'], defaultId: 0, cancelId: 0,
+                message: tx('{0} 버전을 설치하고 작업실을 다시 시작할까요?', version),
+                detail: tx('현재 설치 위치와 사용자 범위를 유지합니다. 설치본은 앱의 배포 키로 확인하며 Windows 코드 서명은 없습니다.'),
+                buttons: [tx('취소'), tx('설치하고 다시 시작')], defaultId: 0, cancelId: 0,
               });
               return result.response === 1;
             },
@@ -1081,7 +1084,7 @@ if (!gotTheLock) {
         async (restore) => {
           if (!mainWindow) return undefined;
           const selection = await dialog.showOpenDialog(mainWindow, {
-            title: restore ? '복원할 작업실 백업 폴더 선택' : '작업실 백업을 저장할 위치 선택',
+            title: restore ? tx('복원할 작업실 백업 폴더 선택') : tx('작업실 백업을 저장할 위치 선택'),
             properties: restore ? ['openDirectory'] : ['openDirectory', 'createDirectory'],
           });
           return selection.canceled ? undefined : selection.filePaths[0];
@@ -1094,10 +1097,10 @@ if (!gotTheLock) {
           if (!window || window.isDestroyed()) return false;
           const result = await dialog.showMessageBox(window, {
             type: 'warning',
-            title: state === 'gone' ? '화면이 중단됐습니다' : '화면이 응답하지 않습니다',
-            message: '저장하지 않은 입력·생성 결과를 확인할 수 없습니다. 저장하지 않고 닫으시겠습니까?',
-            detail: '메모리에만 남은 PNG는 사라질 수 있습니다. 저장된 프로젝트 파일은 삭제하지 않습니다. 진행 중이던 저장은 다음 실행에서 확인해야 하며, 남은 잠금이나 부분 기록을 자동 정리하지 않습니다.',
-            buttons: [state === 'gone' ? '취소' : '기다리기', '저장하지 않고 닫기'],
+            title: state === 'gone' ? tx('화면이 중단됐습니다') : tx('화면이 응답하지 않습니다'),
+            message: tx('저장하지 않은 입력·생성 결과를 확인할 수 없습니다. 저장하지 않고 닫으시겠습니까?'),
+            detail: tx('메모리에만 남은 PNG는 사라질 수 있습니다. 저장된 프로젝트 파일은 삭제하지 않습니다. 진행 중이던 저장은 다음 실행에서 확인해야 하며, 남은 잠금이나 부분 기록을 자동 정리하지 않습니다.'),
+            buttons: [state === 'gone' ? tx('취소') : tx('기다리기'), tx('저장하지 않고 닫기')],
             defaultId: 0, cancelId: 0, noLink: true,
           });
           return result.response === 1 && mainWindow === window && !window.isDestroyed();
@@ -1124,7 +1127,7 @@ if (!gotTheLock) {
         // dock icon is clicked and there are no other windows open.
         if (mainWindow === null) void createWindow().catch((error) => {
           log.error('Window activation failed', error);
-          dialog.showErrorBox(`${PRODUCT_NAME} 시작 실패`, String(error));
+          dialog.showErrorBox(tx('{0} 시작 실패', PRODUCT_NAME), String(error));
           app.exit(1);
         });
         // APP_DIR = app.getPath('userData');

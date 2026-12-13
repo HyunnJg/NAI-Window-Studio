@@ -20,6 +20,7 @@ export interface Config {
   refreshImage?: boolean;
   uuid?: string;
   whiteMode?: boolean;
+  workspaceLanguage?: import('../interfaceLanguage').InterfaceLanguage;
   workspaceTheme?: 'system' | 'dark' | 'light' | 'neutral' | 'blossom' | 'sky' | 'leaf';
   disableQuality?: boolean;
   useAnimalModel?: boolean;

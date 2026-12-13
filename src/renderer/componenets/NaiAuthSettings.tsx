@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { RestartFailure } from '../network/restartPreparation';
 import type {
@@ -68,7 +69,7 @@ export default function NaiAuthSettings({
       } else setError(authErrorMessage(result.code));
     } catch {
       if (alive.current)
-        setError('연결 설정을 처리하지 못했습니다. 다시 열어 주세요.');
+        setError(tx('연결 설정을 처리하지 못했습니다. 다시 열어 주세요.'));
     } finally {
       pending.current = false;
       if (alive.current) setBusy(false);
@@ -92,7 +93,7 @@ export default function NaiAuthSettings({
     if (prepared.trimmed && input.current) input.current.value = prepared.token;
     if (!prepared.valid) {
       setError(authErrorMessage('INVALID_INPUT'));
-      setNotice(prepared.trimmed ? '앞뒤 공백·줄바꿈을 제거했습니다.' : '');
+      setNotice(prepared.trimmed ? tx('앞뒤 공백·줄바꿈을 제거했습니다.') : '');
       return;
     }
     run(
@@ -106,8 +107,8 @@ export default function NaiAuthSettings({
         return result;
       },
       prepared.trimmed
-        ? '앞뒤 공백·줄바꿈을 제거하고 보관했습니다. 서버 인증은 확인하지 않았습니다.'
-        : '토큰을 보관했습니다. 서버 인증은 확인하지 않았습니다.',
+        ? tx('앞뒤 공백·줄바꿈을 제거하고 보관했습니다. 서버 인증은 확인하지 않았습니다.')
+        : tx('토큰을 보관했습니다. 서버 인증은 확인하지 않았습니다.'),
     );
   };
 
@@ -128,10 +129,10 @@ export default function NaiAuthSettings({
       {window.electron?.providerKeys && (
         <VibeProviderSettings disabled={offline || networkBusy} />
       )}
-      <h3>NovelAI 이미지 생성</h3>
+      <h3>{tx('NovelAI 이미지 생성')}</h3>
       <p role="status" data-testid="nai-auth-status">
         {status?.configured && (
-          <span aria-label="등록된 토큰">•••••••• · </span>
+          <span aria-label={tx('등록된 토큰')}>•••••••• · </span>
         )}
         {tokenStatusLabel(status)}
       </p>
@@ -147,7 +148,7 @@ export default function NaiAuthSettings({
             setNotice('');
           }}
         >
-          {replacing ? '교체 취소' : '토큰 교체'}
+          {replacing ? tx('교체 취소') : tx('토큰 교체')}
         </button>
       )}
       {client &&
@@ -157,16 +158,13 @@ export default function NaiAuthSettings({
         !busy &&
         !networkBusy && <ImageAnlasBalance client={client} checkConnection />}
       {offline && (
-        <p>오프라인 모드에서는 토큰을 확인하거나 변경할 수 없습니다.</p>
+        <p>{tx('오프라인 모드에서는 토큰을 확인하거나 변경할 수 없습니다.')}</p>
       )}
-      {!client && <p>토큰 보관은 데스크톱 앱에서 사용할 수 있습니다.</p>}
+      {!client && <p>{tx('토큰 보관은 데스크톱 앱에서 사용할 수 있습니다.')}</p>}
       {(replacing || (status ? !status.configured : !enabled || !!error)) && (
         <fieldset disabled={!enabled || busy || networkBusy}>
-          <legend>새 토큰 보관</legend>
-          <p>
-            계정 비밀번호가 아닙니다. NovelAI 사용자 설정의 Account에서 Get
-            Persistent API Token으로 발급한 값을 입력해 주세요.
-          </p>
+          <legend>{tx('새 토큰 보관')}</legend>
+          <p>{tx('계정 비밀번호가 아닙니다. NovelAI 사용자 설정의 Account에서 Get Persistent API Token으로 발급한 값을 입력해 주세요.')}</p>
           <label htmlFor="nai-token-input">
             Persistent API token
             <input
@@ -178,10 +176,7 @@ export default function NaiAuthSettings({
               aria-describedby="nai-token-help"
             />
           </label>
-          <p id="nai-token-help">
-            붙여넣은 값의 앞뒤 공백·줄바꿈은 제거하고 안내합니다. 보관한 토큰은
-            다시 표시하지 않습니다.
-          </p>
+          <p id="nai-token-help">{tx('붙여넣은 값의 앞뒤 공백·줄바꿈은 제거하고 안내합니다. 보관한 토큰은 다시 표시하지 않습니다.')}</p>
           <label className="nai-choice" htmlFor="nai-session">
             <input
               type="radio"
@@ -189,9 +184,7 @@ export default function NaiAuthSettings({
               name="nai-storage"
               checked={!remember}
               onChange={() => setRemember(false)}
-            />
-            이번 실행에만 보관
-          </label>
+            />{tx('이번 실행에만 보관')}</label>
           <label className="nai-choice" htmlFor="nai-persistent">
             <input
               type="radio"
@@ -200,18 +193,11 @@ export default function NaiAuthSettings({
               checked={remember}
               disabled={!status?.secureStorageAvailable}
               onChange={() => setRemember(true)}
-            />
-            이 기기의 보안 저장에 보관
-          </label>
+            />{tx('이 기기의 보안 저장에 보관')}</label>
           {enabled && status && !status.secureStorageAvailable && (
-            <p>
-              이 기기의 보안 저장을 사용할 수 없어 이번 실행에만 보관할 수
-              있습니다.
-            </p>
+            <p>{tx('이 기기의 보안 저장을 사용할 수 없어 이번 실행에만 보관할 수 있습니다.')}</p>
           )}
-          <button type="button" data-testid="nai-auth-save" onClick={save}>
-            토큰 보관
-          </button>
+          <button type="button" data-testid="nai-auth-save" onClick={save}>{tx('토큰 보관')}</button>
         </fieldset>
       )}
       <div className="nai-actions">
@@ -222,44 +208,33 @@ export default function NaiAuthSettings({
             run(() => client!.status());
           }}
           data-testid="nai-auth-refresh"
-        >
-          보관 상태 새로 확인
-        </button>
+        >{tx('보관 상태 새로 확인')}</button>
         <button
           type="button"
           disabled={!enabled || busy || networkBusy || !status?.configured}
           onClick={() => {
             run(
               () => client!.check(),
-              '이 기기에서 토큰을 읽을 수 있습니다. 서버 인증은 확인하지 않았습니다.',
+              tx('이 기기에서 토큰을 읽을 수 있습니다. 서버 인증은 확인하지 않았습니다.'),
             );
           }}
           data-testid="nai-auth-check"
-        >
-          기기에서 읽기 확인
-        </button>
+        >{tx('기기에서 읽기 확인')}</button>
         <button
           type="button"
           disabled={!enabled || busy || networkBusy || !status?.configured}
           onClick={() => setConfirmDelete(true)}
           data-testid="nai-auth-delete"
-        >
-          보관된 토큰 삭제
-        </button>
+        >{tx('보관된 토큰 삭제')}</button>
       </div>
       {confirmDelete && (
-        <div className="nai-confirm" role="group" aria-label="토큰 삭제 확인">
-          <p>
-            이 앱에 보관된 토큰을 삭제할까요? NovelAI에서 토큰을 폐기하는 동작은
-            아닙니다.
-          </p>
+        <div className="nai-confirm" role="group" aria-label={tx('토큰 삭제 확인')}>
+          <p>{tx('이 앱에 보관된 토큰을 삭제할까요? NovelAI에서 토큰을 폐기하는 동작은 아닙니다.')}</p>
           <button
             type="button"
             disabled={busy}
             onClick={() => setConfirmDelete(false)}
-          >
-            취소
-          </button>
+          >{tx('취소')}</button>
           <button
             type="button"
             disabled={!enabled || busy || networkBusy}
@@ -274,14 +249,12 @@ export default function NaiAuthSettings({
                   if (input.current) input.current.value = '';
                 }
                 return result;
-              }, '이 앱에 보관된 토큰을 삭제했습니다.');
+              }, tx('이 앱에 보관된 토큰을 삭제했습니다.'));
             }}
-          >
-            삭제 확인
-          </button>
+          >{tx('삭제 확인')}</button>
         </div>
       )}
-      {busy && <p aria-live="polite">처리 중…</p>}
+      {busy && <p aria-live="polite">{tx('처리 중…')}</p>}
       {notice && (
         <p aria-live="polite" data-testid="nai-auth-notice">
           {notice}

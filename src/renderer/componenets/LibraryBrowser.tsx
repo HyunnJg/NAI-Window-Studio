@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useEffect, useState } from 'react';
 import QuickDelete from './QuickDelete';
 import type {
@@ -58,7 +59,7 @@ export default function LibraryBrowser({
     (async () => {
       const reply = await client.read();
       if (!current) return;
-      if (!reply.ok) throw Error('프리셋 목록을 읽지 못했습니다.');
+      if (!reply.ok) throw Error(tx('프리셋 목록을 읽지 못했습니다.'));
       const recipes = readRecipeShelf();
       setShelf(recipes);
       setLibrary(reply.value);
@@ -113,8 +114,8 @@ export default function LibraryBrowser({
     const active = uses.filter(r => !r.deleted).map(r => r.name);
     const trashed = uses.filter(r => r.deleted).map(r => r.name);
     return [
-      active.length && ('촬영·조합 백업 전에 프리셋을 다시 지정해야 합니다. 사용 중인 조합: ' + active.join(', ')),
-      trashed.length && ('복원 후 프리셋을 다시 지정할 조합: ' + trashed.join(', ')),
+      active.length && (tx('촬영·조합 백업 전에 프리셋을 다시 지정해야 합니다. 사용 중인 조합: ') + active.join(', ')),
+      trashed.length && (tx('복원 후 프리셋을 다시 지정할 조합: ') + trashed.join(', ')),
     ].filter(Boolean).join(' ');
   }
   async function apply(action: ShelfAction, targets = chosen) {
@@ -145,19 +146,19 @@ export default function LibraryBrowser({
               );
         if (!reply.ok)
           throw Error(
-            '프리셋을 변경하지 못했습니다. 새 목록에서 대상을 확인하세요.',
+            tx('프리셋을 변경하지 못했습니다. 새 목록에서 대상을 확인하세요.'),
           );
         setLibrary(reply.value);
         onLibrary(reply.value);
       }
       resetSelection();
       setNotice(
-        `${targets.length}개 ${action === 'restore' ? '복원했습니다.' : action !== 'trash' ? '영구 삭제했습니다.' : '휴지통으로 옮겼습니다.'}`,
+        tx('{0}개 {1}', targets.length, action === 'restore' ? tx('복원했습니다.') : action !== 'trash' ? tx('영구 삭제했습니다.') : tx('휴지통으로 옮겼습니다.')),
       );
     } catch (error) {
       setNotice(
-        (recipeCount ? `조합 ${recipeCount}개 처리 완료. ` : '') +
-          (error instanceof Error ? error.message : '처리하지 못했습니다.'),
+        (recipeCount ? tx('조합 {0}개 처리 완료. ', recipeCount) : '') +
+          (error instanceof Error ? error.message : tx('처리하지 못했습니다.')),
       );
       setSelection(bulk ? ids : []);
       setConfirm(undefined);
@@ -169,15 +170,15 @@ export default function LibraryBrowser({
     }
   }
   return (
-    <section className="library-browser" aria-label="라이브러리 탐색">
+    <section className="library-browser" aria-label={tx('라이브러리 탐색')}>
       <fieldset
         className="library-browser-filters"
         disabled={busy || !!confirm}
       >
         <input
           type="search"
-          aria-label="라이브러리 이름 검색"
-          placeholder="이름 검색"
+          aria-label={tx('라이브러리 이름 검색')}
+          placeholder={tx('이름 검색')}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -185,15 +186,15 @@ export default function LibraryBrowser({
           }}
         />
         <select
-          aria-label="자료 종류"
+          aria-label={tx('자료 종류')}
           value={filter}
           onChange={(e) => {
             setFilter(e.target.value);
             resetSelection();
           }}
         >
-          {['전체', '화풍', '인물', '조합'].map((k) => (
-            <option key={k}>{k}</option>
+          {(['전체', '화풍', '인물', '조합'] as const).map((k) => (
+            <option key={k} value={k}>{tx(k)}</option>
           ))}
         </select>
         <button
@@ -204,9 +205,7 @@ export default function LibraryBrowser({
             setFocus('');
             resetSelection();
           }}
-        >
-          휴지통
-        </button>
+        >{tx('휴지통')}</button>
         <button
           type="button"
           aria-pressed={bulk}
@@ -214,9 +213,7 @@ export default function LibraryBrowser({
             setBulk(!bulk);
             resetSelection();
           }}
-        >
-          여러 항목 정리
-        </button>
+        >{tx('여러 항목 정리')}</button>
         <button
           type="button"
           onClick={() => {
@@ -225,20 +222,18 @@ export default function LibraryBrowser({
             setFocus('');
             setReload((n) => n + 1);
           }}
-        >
-          새로고침
-        </button>
+        >{tx('새로고침')}</button>
       </fieldset>
       {notice && <p role="status">{notice}</p>}
       <div className="library-browser-columns">
-        <section aria-label="자료 목록">
+        <section aria-label={tx('자료 목록')}>
           {ready && !visible.length && (
             <p>
               {query
-                ? '검색 결과가 없습니다.'
+                ? tx('검색 결과가 없습니다.')
                 : trash
-                  ? '휴지통이 비었습니다.'
-                  : '저장한 자료가 없습니다.'}
+                  ? tx('휴지통이 비었습니다.')
+                  : tx('저장한 자료가 없습니다.')}
             </p>
           )}
           {visible.map((row) => (
@@ -246,7 +241,7 @@ export default function LibraryBrowser({
               {bulk && (
                 <input
                   type="checkbox"
-                  aria-label={`${row.kind} ${row.name} 정리 대상`}
+                  aria-label={tx('{0} {1} 정리 대상', tx(row.kind), row.name)}
                   disabled={!ready || !!confirm}
                   checked={selection.includes(row.key)}
                   onChange={(e) =>
@@ -264,16 +259,16 @@ export default function LibraryBrowser({
                 disabled={!ready || !!confirm}
                 onClick={() => setFocus(row.key)}
               >
-                <small>{row.kind}</small> {row.name}
+                <small>{tx(row.kind)}</small> {row.name}
               </button>
               {!bulk && <QuickDelete key={trash + ':' + row.key + ':' + row.name}
-                name={row.kind + ' ' + row.name} disabled={!ready}
+                name={tx(row.kind) + ' ' + row.name} disabled={!ready}
                 warning={'preset' in row ? () => deletionImpact(row.key) : undefined}
                 onDelete={() => void apply(trash ? 'purge' : 'delete-active', [row])} />}
             </div>
           ))}
         </section>
-        <section aria-label="선택한 자료">
+        <section aria-label={tx('선택한 자료')}>
           {detail && !confirm && (
             <>
               <h3>{detail.name}</h3>
@@ -284,13 +279,11 @@ export default function LibraryBrowser({
                       type="button"
                       disabled={busy}
                       onClick={() => onOpenPreset(detail.preset)}
-                    >
-                      현재 씬에 적용…
-                    </button>
+                    >{tx('현재 씬에 적용…')}</button>
                   )}
-                  <h4>사용하는 조합</h4>
+                  <h4>{tx('사용하는 조합')}</h4>
                   {related(detail.key).length === 0 && (
-                    <p>사용하는 조합이 없습니다.</p>
+                    <p>{tx('사용하는 조합이 없습니다.')}</p>
                   )}
                   {related(detail.key).map((r) => (
                     <button
@@ -300,7 +293,7 @@ export default function LibraryBrowser({
                       onClick={() => reveal('recipe-' + r.index, r.deleted)}
                     >
                       {r.name}
-                      {r.deleted && ' · 휴지통'}
+                      {r.deleted && tx(' · 휴지통')}
                     </button>
                   ))}
                 </>
@@ -311,14 +304,12 @@ export default function LibraryBrowser({
                       type="button"
                       disabled={busy}
                       onClick={() => onOpenRecipe(shelf!.active, detail.index)}
-                    >
-                      조합 열기
-                    </button>
+                    >{tx('조합 열기')}</button>
                   )}
-                  <h4>사용하는 프리셋</h4>
+                  <h4>{tx('사용하는 프리셋')}</h4>
                   {![detail.recipe.styleId, ...detail.recipe.characterIds].some(
                     Boolean,
-                  ) && <p>현재 씬 입력을 사용합니다.</p>}
+                  ) && <p>{tx('현재 씬 입력을 사용합니다.')}</p>}
                   {[detail.recipe.styleId, ...detail.recipe.characterIds]
                     .filter(Boolean)
                     .map((id) => {
@@ -331,10 +322,10 @@ export default function LibraryBrowser({
                           onClick={() => reveal(id, p.deleted)}
                         >
                           {p.name}
-                          {p.deleted && ' · 휴지통'}
+                          {p.deleted && tx(' · 휴지통')}
                         </button>
                       ) : (
-                        <p key={id}>찾을 수 없는 프리셋 · {id.slice(0, 8)}</p>
+                        <p key={id}>{tx('찾을 수 없는 프리셋 · {0}', id.slice(0, 8))}</p>
                       );
                     })}
                 </>
@@ -349,37 +340,33 @@ export default function LibraryBrowser({
                 onClick={() =>
                   trash ? void apply('restore') : setConfirm('trash')
                 }
-              >
-                {chosen.length}개 {trash ? '복원' : '휴지통으로…'}
+              >{tx('{0}개 ', chosen.length)}{trash ? tx('복원') : tx('휴지통으로…')}
               </button>
               <button
                 type="button"
                 disabled={!ready || !chosen.length}
                 onClick={() => setConfirm(trash ? 'purge' : 'delete-active')}
-              >
-                {chosen.length}개 영구 삭제…
-              </button>
+              >{tx('{0}개 영구 삭제…', chosen.length)}</button>
             </div>
           )}
           {confirm && (
-            <section aria-label="자료 정리 확인">
-              <h3>
-                {chosen.length}개{' '}
-                {confirm === 'trash' ? '휴지통 이동' : '영구 삭제'}
+            <section aria-label={tx('자료 정리 확인')}>
+              <h3>{tx('{0}개', chosen.length)}{' '}
+                {confirm === 'trash' ? tx('휴지통 이동') : tx('영구 삭제')}
               </h3>
               {confirm !== 'trash' && (
-                <p>영구 삭제한 자료는 복원할 수 없습니다.</p>
+                <p>{tx('영구 삭제한 자료는 복원할 수 없습니다.')}</p>
               )}
               <ul>
                 {chosen.map((row) => (
                   <li key={row.key}>
-                    {row.kind} · {row.name}
+                    {tx(row.kind)} · {row.name}
                     {'preset' in row && confirm !== 'trash' && <p>{deletionImpact(row.key)}</p>}
                     {'preset' in row && confirm === 'trash' &&
                       related(row.key).length > 0 &&
-                      ` — 사용하는 조합: ${related(row.key)
+                      tx(' — 사용하는 조합: {0}', related(row.key)
                         .map((r) => r.name)
-                        .join(', ')}`}
+                        .join(', '))}
                   </li>
                 ))}
               </ul>
@@ -387,15 +374,13 @@ export default function LibraryBrowser({
                 type="button"
                 disabled={busy}
                 onClick={() => setConfirm(undefined)}
-              >
-                취소
-              </button>
+              >{tx('취소')}</button>
               <button
                 type="button"
                 disabled={!ready}
                 onClick={() => apply(confirm)}
               >
-                {confirm === 'trash' ? '이동 확인' : '영구 삭제 확인'}
+                {confirm === 'trash' ? tx('이동 확인') : tx('영구 삭제 확인')}
               </button>
             </section>
           )}

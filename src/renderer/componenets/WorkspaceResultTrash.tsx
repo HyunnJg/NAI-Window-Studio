@@ -1,3 +1,4 @@
+import { tx, interfaceLanguage } from '../../interfaceLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { ProjectImage, ResultTrashReport } from '../../workspaceProject';
 import type { GenerationClient } from '../../workspaceGeneration';
@@ -39,25 +40,21 @@ export default function WorkspaceResultTrash({
       ref={dialog}
       className="workspace-project-dialog"
       data-testid="result-trash-dialog"
-      aria-label="결과 휴지통"
+      aria-label={tx('결과 휴지통')}
       onCancel={(event) => {
         event.preventDefault();
         if (!locked) onClose();
       }}
     >
-      <h2>결과 휴지통</h2>
-      <small>휴지통의 결과도 프로젝트 보관 한도에 포함됩니다.</small>
-      {images.length === 0 && !report && <p>휴지통이 비었습니다.</p>}
+      <h2>{tx('결과 휴지통')}</h2>
+      <small>{tx('휴지통의 결과도 프로젝트 보관 한도에 포함됩니다.')}</small>
+      {images.length === 0 && !report && <p>{tx('휴지통이 비었습니다.')}</p>}
       {report && (
-        <p role="status" data-testid="result-trash-report">
-          결과 자리 {report.removedResults}개 확보 · PNG 파일{' '}
-          {report.deletedFiles}개 정리 ({report.deletedBytes.toLocaleString()}
-          바이트)
-          {report.removedResults > 0 &&
+        <p role="status" data-testid="result-trash-report">{tx('결과 자리 {0}개 확보 · PNG 파일', report.removedResults)}{' '}{tx('{0}개 정리 ({1}바이트)', report.deletedFiles, report.deletedBytes.toLocaleString(interfaceLanguage()))}{report.removedResults > 0 &&
             report.deletedBytes === 0 &&
             !report.cleanupIncomplete &&
-            ' · 이력 복구용 PNG 보존'}
-          {report.cleanupIncomplete && ' · 일부 파일 정리 보류'}
+            tx(' · 이력 복구용 PNG 보존')}
+          {report.cleanupIncomplete && tx(' · 일부 파일 정리 보류')}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -72,28 +69,23 @@ export default function WorkspaceResultTrash({
             onSelect={onRestore}
             onBatch={onBatchRestore}
             batchLocked={locked}
-            actionLabel="복원"
+            actionLabel={tx('복원')}
             disabled={locked}
           />
         </div>
       )}
       {revision &&
         (confirmation === revision ? (
-          <section aria-label="파일 정리 확인">
+          <section aria-label={tx('파일 정리 확인')}>
             <p>
               {images.length > 0 &&
-                `휴지통의 결과 ${images.length}장을 현재 프로젝트에서 비웁니다. `}
-              이력 복구에 필요한 PNG는 보존하고, 사용되지 않는 결과 파일만
-              지웁니다.
-            </p>
+                tx('휴지통의 결과 {0}장을 현재 프로젝트에서 비웁니다. ', images.length)}{tx('이력 복구에 필요한 PNG는 보존하고, 사용되지 않는 결과 파일만 지웁니다.')}</p>
             <button
               type="button"
               disabled={locked}
               data-testid="cancel-empty-result-trash"
               onClick={() => setConfirmation(undefined)}
-            >
-              취소
-            </button>
+            >{tx('취소')}</button>
             <button
               type="button"
               disabled={locked}
@@ -103,7 +95,7 @@ export default function WorkspaceResultTrash({
                 onEmpty(revision);
               }}
             >
-              {images.length ? '비우기 확인' : '파일 정리 확인'}
+              {images.length ? tx('비우기 확인') : tx('파일 정리 확인')}
             </button>
           </section>
         ) : (
@@ -113,7 +105,7 @@ export default function WorkspaceResultTrash({
             data-testid="empty-result-trash"
             onClick={() => setConfirmation(revision)}
           >
-            {images.length ? '휴지통 비우기' : '미사용 결과 파일 정리'}
+            {images.length ? tx('휴지통 비우기') : tx('미사용 결과 파일 정리')}
           </button>
         ))}
       <button
@@ -121,9 +113,7 @@ export default function WorkspaceResultTrash({
         disabled={locked}
         data-testid="result-trash-close"
         onClick={onClose}
-      >
-        닫기
-      </button>
+      >{tx('닫기')}</button>
     </dialog>
   );
 }

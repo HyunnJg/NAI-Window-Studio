@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useState } from 'react';
 import type { Config } from '../../main/config';
 
@@ -39,10 +40,8 @@ export default function WorkspaceThemePicker({
   const [saveFailed, setSaveFailed] = useState(false);
   return (
     <section className="workspace-theme-picker">
-      <h3>작업실 테마</h3>
-      <p className="settings-hint">
-        선택한 테마는 바로 적용되며 다음에 열 때도 유지됩니다.
-      </p>
+      <h3>{tx('작업실 테마')}</h3>
+      <p className="settings-hint">{tx('선택한 테마는 바로 적용되며 다음에 열 때도 유지됩니다.')}</p>
       <div className="workspace-theme-options">
         {themes.map(([id, label]) => (
           <button
@@ -57,13 +56,13 @@ export default function WorkspaceThemePicker({
             }}
           >
             <span className="workspace-theme-swatch" aria-hidden="true" />
-            <span>{label}</span>
+            <span>{tx(label)}</span>
             <span aria-hidden="true">{theme === id ? '✓' : ''}</span>
           </button>
         ))}
       </div>
       {saveFailed && (
-        <p role="alert">테마 설정을 저장하지 못했습니다. 다시 선택해 주세요.</p>
+        <p role="alert">{tx('테마 설정을 저장하지 못했습니다. 다시 선택해 주세요.')}</p>
       )}
     </section>
   );

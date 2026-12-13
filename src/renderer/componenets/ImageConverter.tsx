@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import React, { useEffect, useRef, useState } from 'react';
 import { convertedFilename, conversionDefaults, validConversion } from '../../imageConversion';
 import type {
@@ -103,7 +104,7 @@ export default function ImageConverter({
         .map(projectItem);
       return [...previous, ...added];
     });
-    setMessage(records.length ? '' : '선별한 결과가 없습니다.');
+    setMessage(records.length ? '' : tx('선별한 결과가 없습니다.'));
   }
   async function addPicks() {
     if (!projectId) return;
@@ -114,7 +115,7 @@ export default function ImageConverter({
       const picked = new Set(reply.value);
       addImages(images.filter((image) => picked.has(image.id)));
     } catch {
-      setMessage('선별 결과를 읽지 못했습니다.');
+      setMessage(tx('선별 결과를 읽지 못했습니다.'));
     } finally {
       setLoading(false);
     }
@@ -130,7 +131,7 @@ export default function ImageConverter({
         }
       } else setMessage(reply.message);
     } catch {
-      setMessage('저장 폴더를 열 수 없습니다.');
+      setMessage(tx('저장 폴더를 열 수 없습니다.'));
     } finally {
       setLoading(false);
     }
@@ -154,7 +155,7 @@ export default function ImageConverter({
           if (item.file && item.file.size > PNG_IMPORT_LIMITS.bytes) {
             result = {
               saved: false,
-              text: '입력은 장당 32 MiB까지 지원합니다.',
+              text: tx('입력은 장당 32 MiB까지 지원합니다.'),
             };
           } else {
             const source = item.file
@@ -173,20 +174,16 @@ export default function ImageConverter({
               : { saved: false, text: reply.message };
           }
         } catch {
-          result = { saved: false, text: '파일을 변환할 수 없습니다.' };
+          result = { saved: false, text: tx('파일을 변환할 수 없습니다.') };
         }
         if (result.saved) saved++;
         done++;
         setResults((previous) => ({ ...previous, [item.id]: result }));
       }
       setMessage(
-        '저장 ' +
-          saved +
-          '장 · 실패 ' +
-          (done - saved) +
-          '장' +
+        tx('저장 {0}장 · 실패 {1}장', saved, done - saved) +
           (done < items.length
-            ? ' · 중단으로 미처리 ' + (items.length - done) + '장'
+            ? tx(' · 중단으로 미처리 {0}장', items.length - done)
             : ''),
       );
     } finally {
@@ -216,13 +213,11 @@ export default function ImageConverter({
       }}
     >
       <header>
-        <h2 id="image-converter-title">형식 변환</h2>
-        <button type="button" disabled={busy} onClick={onClose}>
-          닫기
-        </button>
+        <h2 id="image-converter-title">{tx('형식 변환')}</h2>
+        <button type="button" disabled={busy} onClick={onClose}>{tx('닫기')}</button>
       </header>
       <fieldset disabled={busy || loading}>
-        <legend>변환할 이미지 ({items.length}장)</legend>
+        <legend>{tx('변환할 이미지 ({0}장)', items.length)}</legend>
         <div className="ic-actions">
           <input
             ref={input}
@@ -235,30 +230,22 @@ export default function ImageConverter({
               event.currentTarget.value = '';
             }}
           />
-          <button type="button" onClick={() => input.current?.click()}>
-            파일 추가
-          </button>
+          <button type="button" onClick={() => input.current?.click()}>{tx('파일 추가')}</button>
           <button
             type="button"
             disabled={!selected}
             onClick={() => addImages(images.filter((i) => i.id === selected))}
-          >
-            현재 결과 추가
-          </button>
-          <button type="button" disabled={!images.length} onClick={addPicks}>
-            선별 결과 추가
-          </button>
+          >{tx('현재 결과 추가')}</button>
+          <button type="button" disabled={!images.length} onClick={addPicks}>{tx('선별 결과 추가')}</button>
           <button
             type="button"
             disabled={!images.length}
             onClick={() => addImages(images)}
-          >
-            전체 결과 추가
-          </button>
+          >{tx('전체 결과 추가')}</button>
         </div>
         {items.some(item => item.imageId) && <ResultNameRule rule={rule} onChange={setRule} />}
         {items.length === 0 ? (
-          <p>PNG, JPG, WebP 파일을 이 창에 끌어다 놓을 수 있습니다.</p>
+          <p>{tx('PNG, JPG, WebP 파일을 이 창에 끌어다 놓을 수 있습니다.')}</p>
         ) : (
           <ul>
             {items.map((item) => (
@@ -266,36 +253,32 @@ export default function ImageConverter({
                 <ConversionPreview file={item.file} projectId={projectId} imageId={item.imageId} name={item.name} queue={previewQueue} />
                 <span>
                   {item.name}
-                  <small>예상 파일명 · {convertedFilename(exportName(item), options.format)}</small>
+                  <small>{tx('예상 파일명 · {0}', convertedFilename(exportName(item), options.format))}</small>
                   {results[item.id] && (
                     <small data-conversion-result>
-                      {results[item.id].saved ? '저장됨 · ' : '실패 · '}
+                      {results[item.id].saved ? tx('저장됨 · ') : tx('실패 · ')}
                       {results[item.id].text}
                     </small>
                   )}
                 </span>
                 <button
                   type="button"
-                  aria-label={item.name + ' 제외'}
+                  aria-label={item.name + tx(' 제외')}
                   onClick={() =>
                     setItems((previous) =>
                       previous.filter((i) => i.id !== item.id),
                     )
                   }
-                >
-                  제외
-                </button>
+                >{tx('제외')}</button>
               </li>
             ))}
           </ul>
         )}
       </fieldset>
       <fieldset disabled={busy}>
-        <legend>출력 설정</legend>
+        <legend>{tx('출력 설정')}</legend>
         <div className="ic-options">
-          <label>
-            형식
-            <select
+          <label>{tx('형식')}<select
               value={options.format}
               onChange={(e) => option('format', e.target.value as ImageFormat)}
             >
@@ -318,9 +301,7 @@ export default function ImageConverter({
           )}
           {options.format !== 'png' &&
             !(options.format === 'webp' && options.lossless) && (
-              <label>
-                품질 · {options.quality}
-                <input
+              <label>{tx('품질 · {0}', options.quality)}<input
                   type="range"
                   min="1"
                   max="100"
@@ -330,9 +311,7 @@ export default function ImageConverter({
               </label>
             )}
           {options.format === 'png' && (
-            <label>
-              압축 수준 · {options.compression}
-              <input
+            <label>{tx('압축 수준 · {0}', options.compression)}<input
                 type="range"
                 min="0"
                 max="9"
@@ -348,26 +327,23 @@ export default function ImageConverter({
               type="checkbox"
               checked={options.lossless}
               onChange={(e) => option('lossless', e.target.checked)}
-            />{' '}
-            무손실 압축
-          </label>
+            />{' '}{tx('무손실 압축')}</label>
         )}
         <p>
           {options.format === 'webp'
-            ? 'Method를 높이면 압축에 더 많은 시간을 씁니다.'
+            ? tx('Method를 높이면 압축에 더 많은 시간을 씁니다.')
             : options.format === 'jpg'
-              ? '투명한 영역은 흰색으로 저장됩니다.'
-              : 'PNG는 모든 압축 수준에서 무손실로 저장됩니다.'}
+              ? tx('투명한 영역은 흰색으로 저장됩니다.')
+              : tx('PNG는 모든 압축 수준에서 무손실로 저장됩니다.')}
         </p>
         <div className="ic-options">
           {(['width', 'height'] as const).map((key, index) => (
-            <label key={key}>
-              최대 {index ? '높이' : '너비'} (px)
+            <label key={key}>{tx('최대 ')}{index ? tx('높이') : tx('너비')} (px)
               <input
                 type="number"
                 min="1"
                 max="16384"
-                placeholder="원본"
+                placeholder={tx('원본')}
                 value={options[key] ?? ''}
                 onChange={(e) =>
                   option(
@@ -379,33 +355,23 @@ export default function ImageConverter({
             </label>
           ))}
         </div>
-        <p>
-          둘 다 비우면 원본 크기를 유지합니다. 한쪽만 입력해도 비율에 맞춰
-          확대하거나 축소합니다.
-        </p>
+        <p>{tx('둘 다 비우면 원본 크기를 유지합니다. 한쪽만 입력해도 비율에 맞춰 확대하거나 축소합니다.')}</p>
         <label>
           <input
             type="checkbox"
             checked={options.keepMetadata}
             onChange={(e) => option('keepMetadata', e.target.checked)}
-          />{' '}
-          파일 메타데이터 보존
-        </label>
-        <p>
-          켜면 프롬프트·시드와 EXIF·ICC·XMP를 보존합니다. 끄면 NovelAI가 투명도
-          채널에 넣은 생성 정보도 지웁니다.
-        </p>
+          />{' '}{tx('파일 메타데이터 보존')}</label>
+        <p>{tx('켜면 프롬프트·시드와 EXIF·ICC·XMP를 보존합니다. 끄면 NovelAI가 투명도 채널에 넣은 생성 정보도 지웁니다.')}</p>
       </fieldset>
       <div className="ic-destination">
-        <button type="button" disabled={busy || loading} onClick={chooseFolder}>
-          저장 폴더 선택
-        </button>
-        <span>{folder?.path ?? '폴더를 선택해 주세요.'}</span>
+        <button type="button" disabled={busy || loading} onClick={chooseFolder}>{tx('저장 폴더 선택')}</button>
+        <span>{folder?.path ?? tx('폴더를 선택해 주세요.')}</span>
       </div>
       <footer>
         <span role="status">
           {busy
-            ? '처리 중 ' + Object.keys(results).length + ' / ' + items.length
+            ? tx('처리 중 ') + Object.keys(results).length + ' / ' + items.length
             : message}
         </span>
         {busy ? (
@@ -417,7 +383,7 @@ export default function ImageConverter({
               setStopping(true);
             }}
           >
-            {stopping ? '현재 파일 완료 후 중단' : '중단'}
+            {stopping ? tx('현재 파일 완료 후 중단') : tx('중단')}
           </button>
         ) : (
           <button
@@ -427,9 +393,7 @@ export default function ImageConverter({
               loading || !folder || !items.length || !validConversion(options)
             }
             onClick={run}
-          >
-            {items.length}장 변환
-          </button>
+          >{tx('{0}장 변환', items.length)}</button>
         )}
       </footer>
     </dialog>

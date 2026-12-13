@@ -1,3 +1,4 @@
+import { tx, interfaceLanguage } from '../../interfaceLanguage';
 import { PRODUCT_NAME } from '../../appIdentity';
 import { flushSync } from 'react-dom';
 import {
@@ -146,9 +147,9 @@ const acknowledgedReferenceCounts = new Set<number>();
 function referenceSummary(ref: NonNullable<GenerationPlan['reference']>) {
   const cards = [ref, ...ref.additional].map(
     (r) =>
-      `${REFERENCE_ROLES[r.role]} 강도 ${r.strength}${r.preferSameOutfit ? ', 같은 의상 우선' : ''}`,
+      tx('{0} 강도 {1}{2}', REFERENCE_ROLES[r.role], r.strength, r.preferSameOutfit ? tx(', 같은 의상 우선') : ''),
   );
-  return `참조 ${ref.count}장 (${cards.join(' / ')})`;
+  return tx('참조 {0}장 ({1})', ref.count, cards.join(' / '));
 }
 
 export default function ConnectedWorkspace({
@@ -263,7 +264,7 @@ export default function ConnectedWorkspace({
   const selected = result?.id ?? '';
   const editParent = result?.origin === 'edited' && result.sourceId;
   const parentIndex = editParent ? images.findIndex(image => image.id === editParent) : -1;
-  const editSourceLabel = parentIndex >= 0 ? `원본 결과 ${parentIndex + 1}` : editParent ? `원본 ${editParent.slice(0, 8)}` : '외부 이미지';
+  const editSourceLabel = parentIndex >= 0 ? tx('원본 결과 {0}', parentIndex + 1) : editParent ? tx('원본 {0}', editParent.slice(0, 8)) : tx('외부 이미지');
   useEffect(() => {
     if (pinned && !pinnedImage) setPinned(undefined);
   }, [pinned, pinnedImage]);
@@ -335,12 +336,13 @@ export default function ConnectedWorkspace({
   const [imageChoice, setImageChoice] = useState<File>();
   const [presets, setPresets] = useState<PromptPreset[]>([]);
   const { shortcuts, change: changeShortcut } = usePresetShortcuts(presets);
+  const language = interfaceLanguage();
   const quickGroups = useMemo(
     () => ({
       main: groupPresets(presets, 'main', shortcuts),
       character: groupPresets(presets, 'character', shortcuts),
     }),
-    [presets, shortcuts],
+    [presets, shortcuts, language],
   );
   const recipeUses = useRef<(token: string) => string[]>(null);
   const copyRecipe = useRef<(draft: SceneRecipe) => void>(null);
@@ -390,7 +392,7 @@ export default function ConnectedWorkspace({
       })
       .catch(() => {
         if (alive && view.restoredLibraryEpoch)
-          setMessage('복원한 프리셋 목록을 읽지 못했습니다. 프리셋 관리 창에서 목록을 다시 열어 주세요.');
+          setMessage(tx('복원한 프리셋 목록을 읽지 못했습니다. 프리셋 관리 창에서 목록을 다시 열어 주세요.'));
       });
     return () => {
       alive = false;
@@ -513,7 +515,7 @@ export default function ConnectedWorkspace({
       } catch {
         if (alive && epoch === generationEpoch.current)
           setMessage(
-            '생성 상태를 확인하지 못했습니다. 요청을 다시 보내지 말고 앱 상태를 확인하세요.',
+            tx('생성 상태를 확인하지 못했습니다. 요청을 다시 보내지 말고 앱 상태를 확인하세요.'),
           );
       } finally {
         refreshing = false;
@@ -734,7 +736,7 @@ export default function ConnectedWorkspace({
     setPinned(undefined);
     setMobilePane('result');
     setPending(false);
-    setMessage('완료');
+    setMessage(tx('완료'));
   };
   const prepare = async (edit?: ResultInpaint, sceneId = state.selectedSceneId) => {
     if (operation.current) return false;
@@ -820,7 +822,7 @@ export default function ConnectedWorkspace({
       ) {
         setPending(false);
         setMessage(
-          `‘${result.snapshot.project.name}’ 프로젝트에 복구한 결과를 저장했습니다.`,
+          tx('‘{0}’ 프로젝트에 복구한 결과를 저장했습니다.', result.snapshot.project.name),
         );
       } else {
         accept(result, asNewProject);
@@ -866,7 +868,7 @@ export default function ConnectedWorkspace({
     setStorageStopped(outcome.storageStopped);
     if (error) {
       showGenerationFailure(error);
-    } else setMessage(value.queue?.stopped ? '중지됨' : '완료');
+    } else setMessage(value.queue?.stopped ? tx('중지됨') : tx('완료'));
   };
   const editRepeats = (value: string) => {
     setRepeats(value);
@@ -971,8 +973,8 @@ export default function ConnectedWorkspace({
     const current = project.getSnapshot();
     if (name === 'workspace_status') {
       const picks = current.id ? await projects.resultPicks(current.id) : undefined;
-      if (picks && !picks.ok) throw Error('선별 목록을 읽지 못했습니다.');
-      if (current.id !== project.getSnapshot().id) throw Error('프로젝트가 변경되었습니다.');
+      if (picks && !picks.ok) throw Error(tx('선별 목록을 읽지 못했습니다.'));
+      if (current.id !== project.getSnapshot().id) throw Error(tx('프로젝트가 변경되었습니다.'));
       const picked = new Set(picks?.ok ? picks.value : []);
       const visibleQueue = queue?.projectId === current.id ? queue : undefined;
       return {
@@ -983,34 +985,34 @@ export default function ConnectedWorkspace({
           items: visibleQueue.items.map(({ sceneId, status, imageId }) => ({ sceneId, status, imageId })) },
       };
     }
-    if (!current.id || args.projectId !== current.id) throw Error('열린 프로젝트를 다시 확인하세요.');
+    if (!current.id || args.projectId !== current.id) throw Error(tx('열린 프로젝트를 다시 확인하세요.'));
     if (name === 'prepare_shots') {
       const { sceneIds: ids, repeats: count } = args;
       if (args.revision !== current.revision || locked || operation.current || queuePlan || singlePlan ||
           interruption || runtimeOptions.offline || !intervalValid || libraryBlocking || converterBusy ||
           (queue?.items.some(item => item.status === 'pending') && !queue.stopped))
-        throw Error('현재 작업 또는 예약을 확인하고 다시 요청하세요.');
+        throw Error(tx('현재 작업 또는 예약을 확인하고 다시 요청하세요.'));
       if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
           !ids.every(id => state.scenes.some(scene => scene.id === id)) ||
           typeof count !== 'number' || !Number.isInteger(count) || count < 1 || ids.length * count > 6)
-        throw Error('기존 씬과 반복 수를 확인하세요. 한 번에 최대 6장입니다.');
+        throw Error(tx('기존 씬과 반복 수를 확인하세요. 한 번에 최대 6장입니다.'));
       const prepared = await prepareQueue(false, ids, undefined, count);
-      if (!prepared) throw Error('예약을 준비하지 못했습니다. 작업실 안내를 확인하세요.');
+      if (!prepared) throw Error(tx('예약을 준비하지 못했습니다. 작업실 안내를 확인하세요.'));
       mcpQueue.current = { session, id: prepared.queueId };
       return { projectId: current.id, queueId: prepared.queueId, total: prepared.total, intervalSeconds: prepared.intervalSeconds,
         items: prepared.items.map(({ sceneName, repeat }) => ({ sceneName, repeat })) };
     }
     if (!mcpQueue.current || mcpQueue.current.session !== session || args.queueId !== mcpQueue.current.id ||
-        queue?.id !== args.queueId) throw Error('이 연결에서 준비한 예약을 확인하세요.');
+        queue?.id !== args.queueId) throw Error(tx('이 연결에서 준비한 예약을 확인하세요.'));
     if (name === 'start_shots' && queuePlan?.queueId === args.queueId && !operation.current) {
       void runQueue(true);
       return { accepted: true, queueId: args.queueId };
     }
     if (name === 'stop_shots' && (queuePlan || phase === 'queue-run' || queue?.running)) {
-      if (!(await cancel())) throw Error('중단 요청 결과를 작업실에서 확인하세요.');
+      if (!(await cancel())) throw Error(tx('중단 요청 결과를 작업실에서 확인하세요.'));
       return { stopRequested: true, queueId: args.queueId };
     }
-    throw Error('현재 예약 상태에서 실행할 수 없습니다.');
+    throw Error(tx('현재 예약 상태에서 실행할 수 없습니다.'));
   };
   const latestMcpCommand = useRef(mcpCommand);
   latestMcpCommand.current = mcpCommand;
@@ -1031,7 +1033,7 @@ export default function ConnectedWorkspace({
           count: excludedCount,
           name:
             sceneNames.current.find((scene) => scene.id === conflictSceneId)
-              ?.name ?? '예약 씬',
+              ?.name ?? tx('예약 씬'),
         }
       : undefined;
   const excludeConflict = async () => {
@@ -1077,7 +1079,7 @@ export default function ConnectedWorkspace({
   const receiveImage = (file: File) => {
     if (locked || operation.current) return;
     if (file.size === 0 || file.size > REFERENCE_LIMITS.sourceBytes) {
-      setMessage('32 MiB 이하의 이미지 한 장을 선택해 주세요.');
+      setMessage(tx('32 MiB 이하의 이미지 한 장을 선택해 주세요.'));
       return;
     }
     setMessage('');
@@ -1088,12 +1090,12 @@ export default function ConnectedWorkspace({
     if (!img || !result || !preview || preview.id !== result.id) return;
     const { naturalWidth: width, naturalHeight: height } = img;
     if (!allowedSize(width, height)) {
-      setMessage('이 컷은 V3 인페인팅을 지원하는 크기가 아닙니다. 가로·세로가 64의 배수이고 전체 3,145,728픽셀 이하여야 합니다.');
+      setMessage(tx('이 컷은 V3 인페인팅을 지원하는 크기가 아닙니다. 가로·세로가 64의 배수이고 전체 3,145,728픽셀 이하여야 합니다.'));
       return;
     }
     const scene = state.scenes.find(s => s.id === result.sceneId);
     if (!scene) {
-      setMessage('이 컷의 원본 씬을 찾을 수 없습니다.');
+      setMessage(tx('이 컷의 원본 씬을 찾을 수 없습니다.'));
       return;
     }
     const sceneDraft = scene.id === state.selectedSceneId ? state.draft : scene.draft;
@@ -1133,7 +1135,7 @@ export default function ConnectedWorkspace({
     }
   };
   const setResultDeleted = async (imageIds: string[], deleted: boolean | 'remove') => {
-    if (operation.current || locked || !view.id) return '다른 작업이 끝난 뒤 다시 시도하세요.';
+    if (operation.current || locked || !view.id) return tx('다른 작업이 끝난 뒤 다시 시도하세요.');
     operation.current = true;
     generationEpoch.current += 1;
     setSinglePlan(undefined);
@@ -1143,10 +1145,10 @@ export default function ConnectedWorkspace({
     try {
       if (!(await project.save())) {
         const { error } = project.getSnapshot();
-        return error ? projectErrorMessage(error) : '프로젝트를 저장하지 못했습니다.';
+        return error ? projectErrorMessage(error) : tx('프로젝트를 저장하지 못했습니다.');
       }
       const saved = project.getSnapshot();
-      if (!mounted.current || saved.id !== view.id) return '프로젝트가 변경되었습니다.';
+      if (!mounted.current || saved.id !== view.id) return tx('프로젝트가 변경되었습니다.');
       const reply = await projects.setImageDeleted(
         saved.id!,
         saved.revision!,
@@ -1154,7 +1156,7 @@ export default function ConnectedWorkspace({
         deleted,
       );
       if (!reply.ok) throw new ProjectError(reply.code);
-      if (!mounted.current || project.getSnapshot().id !== saved.id) return '프로젝트가 변경되었습니다.';
+      if (!mounted.current || project.getSnapshot().id !== saved.id) return tx('프로젝트가 변경되었습니다.');
       project.acceptGenerated(reply.value);
       if (deleted === true) setLastTrashedImage({ projectId: saved.id!, imageIds });
       else setLastTrashedImage(previous => previous && {
@@ -1287,11 +1289,11 @@ export default function ConnectedWorkspace({
     const groups = quickGroups[kind];
     if (!groups.length) return null;
     const label =
-      kind === 'main' ? '메인 프리셋 바로 적용' : '이 캐릭터에 프리셋 바로 적용';
+      kind === 'main' ? tx('메인 프리셋 바로 적용') : tx('이 캐릭터에 프리셋 바로 적용');
     return (
       <select
         aria-label={label}
-        title="바로 적용하면 프롬프트와 UC를 교체합니다. 덧붙이려면 프리셋 편집에서 적용하세요."
+        title={tx('바로 적용하면 프롬프트와 UC를 교체합니다. 덧붙이려면 프리셋 편집에서 적용하세요.')}
         value=""
         disabled={locked}
         onChange={(event) => {
@@ -1340,18 +1342,18 @@ export default function ConnectedWorkspace({
   const mainUse = activeUse('main');
   const matchedMain = matchingPreset(presets, state.draft);
   const mainLabel =
-    mainUse?.name ?? (matchedMain ? `일치: ${matchedMain.name}` : undefined);
+    mainUse?.name ?? (matchedMain ? tx('일치: {0}', matchedMain.name) : undefined);
   const mainModified =
     !!mainUse && mainUse.fingerprint !== presetTextKey(state.draft);
   const characterLabels = Object.fromEntries(
     state.draft.characters.map((c) => {
       const use = activeUse('character', c.id);
       const matched = matchingPreset(presets, state.draft, c.id);
-      const fallback = matched ? `일치: ${matched.name}` : '';
+      const fallback = matched ? tx('일치: {0}', matched.name) : '';
       return [
         c.id,
         use
-          ? `${use.name}${use.fingerprint !== presetTextKey(state.draft, c.id) ? ' · 수정됨' : ''}`
+          ? `${use.name}${use.fingerprint !== presetTextKey(state.draft, c.id) ? tx(' · 수정됨') : ''}`
           : fallback,
       ];
     }),
@@ -1376,14 +1378,14 @@ export default function ConnectedWorkspace({
     (!canInpaint ||
       inpaint.width !== size.width ||
       inpaint.height !== size.height);
-  let generateLabel = variation ? '변형 생성' : '이미지 생성';
-  if (inpaint) generateLabel = '마스크 영역 생성';
-  if (phase === 'save') generateLabel = '생성 중…';
+  let generateLabel = variation ? tx('변형 생성') : tx('이미지 생성');
+  if (inpaint) generateLabel = tx('마스크 영역 생성');
+  if (phase === 'save') generateLabel = tx('생성 중…');
   else if (phase === 'reference' || phase === 'image')
-    generateLabel = '불러오는 중…';
-  else if (phase === 'run' || phase === 'queue-run') generateLabel = '생성 중…';
-  else if (pending) generateLabel = '결과 저장 필요';
-  else if (singlePlan || queuePlan) generateLabel = '실행 확인 대기';
+    generateLabel = tx('불러오는 중…');
+  else if (phase === 'run' || phase === 'queue-run') generateLabel = tx('생성 중…');
+  else if (pending) generateLabel = tx('결과 저장 필요');
+  else if (singlePlan || queuePlan) generateLabel = tx('실행 확인 대기');
   return (
     <div
       className={`preview-workspace connected-workspace ${darkMode ? '' : 'pw-light'}`}
@@ -1401,7 +1403,7 @@ export default function ConnectedWorkspace({
         event.stopPropagation();
         if (!locked && event.dataTransfer.files.length === 1)
           receiveImage(event.dataTransfer.files[0]);
-        else if (!locked) setMessage('이미지 한 장을 선택해 주세요.');
+        else if (!locked) setMessage(tx('이미지 한 장을 선택해 주세요.'));
       }}
     >
       <header className="pw-header">
@@ -1410,26 +1412,22 @@ export default function ConnectedWorkspace({
           <strong>{PRODUCT_NAME}</strong>
         </div>
         <span className="connected-connection">
-          {runtimeOptions.offline ? '오프라인' : '온라인'}
+          {runtimeOptions.offline ? tx('오프라인') : tx('온라인')}
         </span>
         <WorkspaceProjectControls controller={project} locked={locked} mode="bar" connected />
-        <nav aria-label="작업실 화면">
+        <nav aria-label={tx('작업실 화면')}>
           <button
             type="button"
             data-testid="open-vibe-editor"
             disabled={locked || runtimeOptions.offline}
             onClick={() => setVibeOpen(true)}
-          >
-            바이브 에디터
-          </button>
+          >{tx('바이브 에디터')}</button>
           <button
             type="button"
             data-testid="open-prompt-library"
             disabled={locked}
             onClick={() => setLibraryRequest({ tab: 'browse', kind: 'main' })}
-          >
-            라이브러리
-          </button>
+          >{tx('라이브러리')}</button>
           <button
             type="button"
             className="connected-mobile-switch"
@@ -1437,7 +1435,7 @@ export default function ConnectedWorkspace({
               setMobilePane(mobilePane === 'input' ? 'result' : 'input')
             }
           >
-            {mobilePane === 'input' ? '이미지 보기' : '입력 편집'}
+            {mobilePane === 'input' ? tx('이미지 보기') : tx('입력 편집')}
           </button>
           <button
             type="button"
@@ -1445,12 +1443,8 @@ export default function ConnectedWorkspace({
             aria-expanded={sidebarOpen}
             aria-controls="connected-sidebar"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-          >
-            자동화
-          </button>
-          <button type="button" data-testid="open-image-converter" onClick={() => setConversionIds([])}>
-            형식 변환
-          </button>
+          >{tx('자동화')}</button>
+          <button type="button" data-testid="open-image-converter" onClick={() => setConversionIds([])}>{tx('형식 변환')}</button>
           {settingsButton}
         </nav>
       </header>
@@ -1461,11 +1455,11 @@ export default function ConnectedWorkspace({
       <main className="connected-body">
         <WorkspaceSplitter side="left" />
         <WorkspaceSplitter side="right" />
-        <section className="connected-input" aria-label="생성 입력">
+        <section className="connected-input" aria-label={tx('생성 입력')}>
           <div className="connected-input-scroll" data-testid="input-scroll">
             <fieldset disabled={locked}>
               <div className="connected-scene-select">
-                <label htmlFor="live-scene">편집할 씬</label>
+                <label htmlFor="live-scene">{tx('편집할 씬')}</label>
                 <select
                   id="live-scene"
                   disabled={locked}
@@ -1485,17 +1479,13 @@ export default function ConnectedWorkspace({
                   ))}
                 </select>
                 <button type="button" data-testid="add-scene" disabled={sceneCreationDisabled}
-                  onClick={() => addScene('blank')}>
-                  + 새 씬
-                </button>
+                  onClick={() => addScene('blank')}>{tx('+ 새 씬')}</button>
               </div>
-              {atSceneLimit && <small>씬은 프로젝트당 {PROJECT_LIMITS.scenes}개까지 만들 수 있습니다.</small>}
+              {atSceneLimit && <small>{tx('씬은 프로젝트당 {0}개까지 만들 수 있습니다.', PROJECT_LIMITS.scenes)}</small>}
               <details>
-                <summary data-testid="manage-scene">씬 관리</summary>
+                <summary data-testid="manage-scene">{tx('씬 관리')}</summary>
                 <button type="button" data-testid="duplicate-scene" disabled={sceneCreationDisabled}
-                  onClick={() => addScene('copy')}>
-                  현재 씬 복제
-                </button>
+                  onClick={() => addScene('copy')}>{tx('현재 씬 복제')}</button>
                 <button
                   type="button"
                   disabled={
@@ -1510,21 +1500,14 @@ export default function ConnectedWorkspace({
                   }
                   data-testid="remove-scene"
                   onClick={() => setRemoveId(state.selectedSceneId)}
-                >
-                  현재 씬 제거
-                </button>
+                >{tx('현재 씬 제거')}</button>
                 {state.scenes.length === 1 && (
-                  <small>프로젝트에는 편집할 씬이 하나 필요합니다.</small>
+                  <small>{tx('프로젝트에는 편집할 씬이 하나 필요합니다.')}</small>
                 )}
                 {removeId === state.selectedSceneId && (
                   <div>
-                    <p>
-                      ‘{selectedSceneLabel}’ 씬을 편집 목록에서 제거할까요?
-                      생성한 결과는 보관됩니다.
-                    </p>
-                    <button type="button" onClick={() => setRemoveId('')}>
-                      취소
-                    </button>
+                    <p>{tx('‘{0}’ 씬을 편집 목록에서 제거할까요? 생성한 결과는 보관됩니다.', selectedSceneLabel)}</p>
+                    <button type="button" onClick={() => setRemoveId('')}>{tx('취소')}</button>
                     <button
                       data-testid="remove-scene-confirm"
                       type="button"
@@ -1556,9 +1539,7 @@ export default function ConnectedWorkspace({
                         setQueuePlan(undefined);
                         setRemoveId('');
                       }}
-                    >
-                      제거 확인
-                    </button>
+                    >{tx('제거 확인')}</button>
                   </div>
                 )}
                 {availableUndo && (
@@ -1566,9 +1547,7 @@ export default function ConnectedWorkspace({
                     data-testid="undo-scene-preset"
                     type="button"
                     onClick={undoPresetDraft}
-                  >
-                    ‘{availableUndo.name}’ 적용 되돌리기
-                  </button>
+                  >{tx('‘{0}’ 적용 되돌리기', availableUndo.name)}</button>
                 )}
               </details>
               <div className="connected-model-settings">
@@ -1579,11 +1558,8 @@ export default function ConnectedWorkspace({
                 />
               </div>
               {medium && (
-                <p>
-                  Medium은 14스텝과 고정 부정 프리셋을 사용합니다. 편집한 부정
-                  입력은 High에서 다시 사용할 수 있습니다.
-                  {state.draft.reference &&
-                    ' 정밀 참조를 해제하거나 High를 선택하세요.'}
+                <p>{tx('Medium은 14스텝과 고정 부정 프리셋을 사용합니다. 편집한 부정 입력은 High에서 다시 사용할 수 있습니다.')}{state.draft.reference &&
+                    tx(' 정밀 참조를 해제하거나 High를 선택하세요.')}
                 </p>
               )}
               <ConnectedReference
@@ -1606,37 +1582,27 @@ export default function ConnectedWorkspace({
               />
               {inpaint && (
                 <fieldset disabled={locked}>
-                  <legend>
-                    인페인팅 · {inpaint.width}×{inpaint.height}
-                  </legend>
+                  <legend>{tx('인페인팅 · {0}×{1}', inpaint.width, inpaint.height)}</legend>
                   <button
                     type="button"
                     disabled={mismatchedInpaint}
                     onClick={editMask}
                   >
                     {state.draft.inpaintMask
-                      ? '마스크 다시 편집'
-                      : '마스크 그리기'}
+                      ? tx('마스크 다시 편집')
+                      : tx('마스크 그리기')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setSceneImage('inpaintSource')}
-                  >
-                    인페인팅 해제
-                  </button>
+                  >{tx('인페인팅 해제')}</button>
                   {mismatchedInpaint && (
-                    <p>
-                      원본에 맞춰 V3 Anime · {inpaint.width}×{inpaint.height}를
-                      선택하세요.
-                    </p>
+                    <p>{tx('원본에 맞춰 V3 Anime · {0}×{1}를 선택하세요.', inpaint.width, inpaint.height)}</p>
                   )}
                 </fieldset>
               )}
               {mismatchedVariation && variation && (
-                <p role="status">
-                  변형 원본에 맞춰 V5 · {variation.width}×{variation.height}를
-                  선택하거나 이미지를 다시 선택하세요.
-                </p>
+                <p role="status">{tx('변형 원본에 맞춰 V5 · {0}×{1}를 선택하거나 이미지를 다시 선택하세요.', variation.width, variation.height)}</p>
               )}
               {canUndoMetadata && (
                 <button
@@ -1661,13 +1627,11 @@ export default function ConnectedWorkspace({
                       setCharacterEpoch((previous) => previous + 1);
                     setMetadataUndo(undefined);
                   }}
-                >
-                  가져오기 되돌리기
-                </button>
+                >{tx('가져오기 되돌리기')}</button>
               )}
               <section className="connected-scene-prompts" aria-labelledby="scene-input-heading">
                 <header>
-                  <h3 id="scene-input-heading">씬 전체</h3>
+                  <h3 id="scene-input-heading">{tx('씬 전체')}</h3>
                   {state.draft.family === 'v5' && (
                     <label>
                       <input
@@ -1679,9 +1643,7 @@ export default function ConnectedWorkspace({
                             transparentBackground: e.target.checked || undefined,
                           })
                         }
-                      />
-                      투명 배경
-                    </label>
+                      />{tx('투명 배경')}</label>
                   )}
                 </header>
                 <div className="connected-metadata-entry">
@@ -1691,8 +1653,7 @@ export default function ConnectedWorkspace({
                     disabled={locked}
                     data-testid="main-preset"
                     onClick={() => setLibraryRequest({ kind: 'main' })}
-                  >
-                    메인 프리셋{' '}
+                  >{tx('메인 프리셋')}{' '}
                     {
                       presets.filter((p) => !p.deleted && p.kind === 'main')
                         .length
@@ -1704,28 +1665,24 @@ export default function ConnectedWorkspace({
                     className="preset-current"
                     data-testid="applied-main-preset"
                   >
-                    <span>메인 · {mainLabel}</span>
-                    {mainModified && <small>수정됨</small>}
+                    <span>{tx('메인 · {0}', mainLabel)}</span>
+                    {mainModified && <small>{tx('수정됨')}</small>}
                   </div>
                 )}
-                <PromptScopeTabs scope="씬 전체" model={modelId(state.draft)} active={promptTab} onChange={setPromptTab}
+                <PromptScopeTabs scope={tx('씬 전체')} model={modelId(state.draft)} active={promptTab} onChange={setPromptTab}
                   promptId="live-prompt" negativeId="live-negative"
                   hasNegative={!!state.draft.negativePrompt.trim()} />
-                <label className="connected-sr-only" htmlFor="live-prompt">
-                  씬 전체 프롬프트
-                </label>
+                <label className="connected-sr-only" htmlFor="live-prompt">{tx('씬 전체 프롬프트')}</label>
                 <PromptField model={modelId(state.draft)}
                   id="live-prompt"
-                  placeholder="프롬프트 (선택 사항)"
+                  placeholder={tx('프롬프트 (선택 사항)')}
                   data-testid="live-prompt"
                   rows={11}
                   hidden={promptTab !== 'prompt'}
                   value={state.draft.prompt}
                   onChange={(e) => patch({ prompt: e.target.value })}
                 />
-                <label className="connected-sr-only" htmlFor="live-negative">
-                  씬 전체 UC (부정 프롬프트)
-                </label>
+                <label className="connected-sr-only" htmlFor="live-negative">{tx('씬 전체 UC (부정 프롬프트)')}</label>
                 <PromptField model={modelId(state.draft)}
                   id="live-negative"
                   rows={11}
@@ -1738,18 +1695,12 @@ export default function ConnectedWorkspace({
                   (transparentBackgroundTags(state.draft.prompt).suppressed ||
                     transparentBackgroundTags(state.draft.negativePrompt)
                       .present) && (
-                    <small role="status">
-                      투명 배경 태그가 기본 입력에서 억제되거나 부정 프롬프트에
-                      들어 있습니다. 원하는 효과에 맞게 입력을 확인하세요.
-                    </small>
+                    <small role="status">{tx('투명 배경 태그가 기본 입력에서 억제되거나 부정 프롬프트에 들어 있습니다. 원하는 효과에 맞게 입력을 확인하세요.')}</small>
                   )}
                 {state.draft.family === 'v5' &&
                   state.draft.transparentBackground &&
                   state.draft.img2img && (
-                    <small>
-                      불투명한 변형 원본을 사용하면 결과에 배경이 남을 수
-                      있습니다.
-                    </small>
+                    <small>{tx('불투명한 변형 원본을 사용하면 결과에 배경이 남을 수 있습니다.')}</small>
                   )}
               </section>
               <ConnectedCharacters
@@ -1769,11 +1720,11 @@ export default function ConnectedWorkspace({
               <section
                 className="connected-ai-settings"
                 data-testid="ai-settings"
-                aria-label="생성 설정"
+                aria-label={tx('생성 설정')}
               >
-                <h3>생성 설정</h3>
+                <h3>{tx('생성 설정')}</h3>
                 <div className="connected-settings-fields">
-                  <label htmlFor="live-seed-mode">시드 방식</label>
+                  <label htmlFor="live-seed-mode">{tx('시드 방식')}</label>
                   <select
                     id="live-seed-mode"
                     value={state.draft.seedMode}
@@ -1781,10 +1732,10 @@ export default function ConnectedWorkspace({
                       patch({ seedMode: e.target.value as 'random' | 'fixed' })
                     }
                   >
-                    <option value="random">매번 무작위</option>
-                    <option value="fixed">고정</option>
+                    <option value="random">{tx('매번 무작위')}</option>
+                    <option value="fixed">{tx('고정')}</option>
                   </select>
-                  <label htmlFor="live-seed">고정 시드</label>
+                  <label htmlFor="live-seed">{tx('고정 시드')}</label>
                   <input
                     id="live-seed"
                     disabled={state.draft.seedMode !== 'fixed'}
@@ -1793,7 +1744,7 @@ export default function ConnectedWorkspace({
                   />
                   {(state.draft.family === 'v5' || state.draft.model) && (
                     <>
-                      <label htmlFor="live-steps">스텝</label>
+                      <label htmlFor="live-steps">{tx('스텝')}</label>
                       <input
                         id="live-steps"
                         disabled={medium}
@@ -1803,7 +1754,7 @@ export default function ConnectedWorkspace({
                         value={medium ? '14' : state.draft.steps}
                         onChange={(e) => patch({ steps: e.target.value })}
                       />
-                      <label htmlFor="live-guidance">가이던스</label>
+                      <label htmlFor="live-guidance">{tx('가이던스')}</label>
                       <input
                         id="live-guidance"
                         type="number"
@@ -1814,18 +1765,15 @@ export default function ConnectedWorkspace({
                         onChange={(e) => patch({ guidance: e.target.value })}
                       />
                       {state.draft.family !== 'v5' && (
-                        <small>
-                          V5 품질 태그·부정 프리셋은 이 모델에 적용되지
-                          않습니다.
-                        </small>
+                        <small>{tx('V5 품질 태그·부정 프리셋은 이 모델에 적용되지 않습니다.')}</small>
                       )}
                       <details
                         hidden={state.draft.family !== 'v5'}
                         className="connected-extra-settings"
                       >
-                        <summary>품질·부정 설정</summary>
+                        <summary>{tx('품질·부정 설정')}</summary>
                         <div className="connected-settings-fields">
-                          <label htmlFor="live-quality">품질 태그</label>
+                          <label htmlFor="live-quality">{tx('품질 태그')}</label>
                           <select
                             id="live-quality"
                             value={state.draft.qualityTags ?? 'none'}
@@ -1836,13 +1784,11 @@ export default function ConnectedWorkspace({
                               })
                             }
                           >
-                            <option value="none">추가 안 함</option>
+                            <option value="none">{tx('추가 안 함')}</option>
                             <option value="light">Light</option>
                             <option value="standard">Standard</option>
                           </select>
-                          <label htmlFor="live-uc-preset">
-                            부정 프롬프트 프리셋
-                          </label>
+                          <label htmlFor="live-uc-preset">{tx('부정 프롬프트 프리셋')}</label>
                           <select
                             id="live-uc-preset"
                             disabled={medium}
@@ -1858,17 +1804,13 @@ export default function ConnectedWorkspace({
                               })
                             }
                           >
-                            <option value="none">추가 안 함</option>
+                            <option value="none">{tx('추가 안 함')}</option>
                             <option value="light">Light</option>
                             <option value="heavy">Heavy</option>
                             <option value="human">Human focus</option>
                             <option value="furry">Furry focus</option>
                           </select>
-                          <p>
-                            품질 태그는 프롬프트 뒤에, 부정 프리셋은 부정
-                            프롬프트 앞에 추가합니다. 직접 같은 태그를 쓰셨다면
-                            ‘추가 안 함’을 선택하세요.
-                          </p>
+                          <p>{tx('품질 태그는 프롬프트 뒤에, 부정 프리셋은 부정 프롬프트 앞에 추가합니다. 직접 같은 태그를 쓰셨다면 ‘추가 안 함’을 선택하세요.')}</p>
                         </div>
                       </details>
                     </>
@@ -1879,22 +1821,20 @@ export default function ConnectedWorkspace({
             </fieldset>
           </div>
         </section>
-        <section className="connected-results" aria-label="프로젝트 PNG 결과">
+        <section className="connected-results" aria-label={tx('프로젝트 PNG 결과')}>
           <header className="connected-canvas-heading">
-            <span>{result ? '저장된 원본 PNG' : '미리보기'}</span>
+            <span>{result ? tx('저장된 원본 PNG') : tx('미리보기')}</span>
             <div
               className="connected-canvas-actions"
-              aria-label="선택 이미지 작업"
+              aria-label={tx('선택 이미지 작업')}
             >
               {pinnedImage && (
                 <button
                   type="button"
                   data-testid="follow-latest-result"
-                  title="컷을 직접 연 뒤 새로 도착한 결과를 봅니다."
+                  title={tx('컷을 직접 연 뒤 새로 도착한 결과를 봅니다.')}
                   onClick={() => setPinned(undefined)}
-                >
-                  최신 결과 따라가기
-                  {newResultCount > 0 && ` (새 ${newResultCount}장)`}
+                >{tx('최신 결과 따라가기')}{newResultCount > 0 && tx(' (새 {0}장)', newResultCount)}
                 </button>
               )}
               {result && (
@@ -1909,8 +1849,8 @@ export default function ConnectedWorkspace({
                       }
                       title={
                         state.scenes.length >= PROJECT_LIMITS.scenes
-                          ? `프로젝트에 씬이 ${PROJECT_LIMITS.scenes}개 있습니다. 씬을 정리하면 추가할 수 있습니다.`
-                          : '현재 편집을 함께 저장합니다. 새 씬은 이 컷의 시드와 와일드카드 선택값을 사용합니다.'
+                          ? tx('프로젝트에 씬이 {0}개 있습니다. 씬을 정리하면 추가할 수 있습니다.', PROJECT_LIMITS.scenes)
+                          : tx('현재 편집을 함께 저장합니다. 새 씬은 이 컷의 시드와 와일드카드 선택값을 사용합니다.')
                       }
                       onClick={async () => {
                         if (operation.current) return;
@@ -1921,34 +1861,26 @@ export default function ConnectedWorkspace({
                         setMobilePane('input');
                         setMessage(project.getSnapshot().message);
                       }}
-                    >
-                      이 컷의 입력으로 새 씬
-                    </button>
+                    >{tx('이 컷의 입력으로 새 씬')}</button>
                   )}
                   <button
                     type="button"
                     data-testid="result-director-tools"
                     disabled={locked || !imageURL || decodedURL !== imageURL}
                     onClick={() => preview && setDirectorSource({ blob: preview.blob, sceneId: result.sceneId, sourceId: result.id })}
-                  >
-                    이미지 편집
-                  </button>
+                  >{tx('이미지 편집')}</button>
                   <button
                     type="button"
                     disabled={locked || !imageURL || decodedURL !== imageURL}
                     data-testid="result-inpaint"
                     onClick={openResultMask}
-                  >
-                    부분 수정
-                  </button>
+                  >{tx('부분 수정')}</button>
                   <button
                     type="button"
                     disabled={locked || state.draft.family !== 'v5'}
                     data-testid="result-use-variation"
                     onClick={() => reuseResultImage('img2img')}
-                  >
-                    이 컷 변형
-                  </button>
+                  >{tx('이 컷 변형')}</button>
                   <button
                     type="button"
                     disabled={
@@ -1959,27 +1891,21 @@ export default function ConnectedWorkspace({
                     }
                     data-testid="result-use-reference"
                     onClick={() => reuseResultImage('reference')}
-                  >
-                    참조로
-                  </button>
+                  >{tx('참조로')}</button>
                   <button
                     type="button"
                     disabled={locked}
                     data-testid="trash-result"
-                    aria-label="선택 이미지 휴지통으로"
+                    aria-label={tx('선택 이미지 휴지통으로')}
                     onClick={() => setResultDeleted([result.id], true)}
-                  >
-                    휴지통으로
-                  </button>
+                  >{tx('휴지통으로')}</button>
                 </>
               )}
               {undoImageIds.length === 1 && (
                 <button type="button" disabled={locked} data-testid="canvas-undo-trash"
-                  onClick={() => setResultDeleted(undoImageIds, false)}>
-                  1장 이동 되돌리기
-                </button>
+                  onClick={() => setResultDeleted(undoImageIds, false)}>{tx('1장 이동 되돌리기')}</button>
               )}
-              <small>{images.length}장</small>
+              <small>{tx('{0}장', images.length)}</small>
             </div>
           </header>
           <div className="connected-feedback">
@@ -1988,53 +1914,42 @@ export default function ConnectedWorkspace({
                 ref={singleConfirmation}
                 tabIndex={-1}
                 className="connected-confirm"
-                aria-label="생성 사용량 확인"
+                aria-label={tx('생성 사용량 확인')}
                 data-testid="high-steps-confirm"
               >
-                <h3>사용량 확인</h3>
+                <h3>{tx('사용량 확인')}</h3>
                 {!runtimeOptions.offline && window.electron?.naiAuth && (
                   <ImageAnlasBalance key={singlePlan.ticket} client={window.electron.naiAuth} onOpenAuth={onOpenAuth} />
                 )}
                 {requiresAnlasWarning(singlePlan) && (
-                  <p>{ANLAS_STEP_WARNING}</p>
+                  <p>{tx(ANLAS_STEP_WARNING)}</p>
                 )}
                 {singlePlan.img2img && (
-                  <p>
-                    이미지 변형 · 강도 {singlePlan.img2img.strength} · 노이즈{' '}
+                  <p>{tx('이미지 변형 · 강도 {0} · 노이즈', singlePlan.img2img.strength)}{' '}
                     {singlePlan.img2img.noise}
                   </p>
                 )}
                 {singlePlan.reference && (
-                  <p data-testid="single-reference-cost">
-                    {referenceSummary(singlePlan.reference)} · 참조 추가분{' '}
-                    {singlePlan.reference.count * REFERENCE_ANLAS} Anlas. 총
-                    차감액은 생성 설정에 따라 달라집니다. 이 세션에서는 참조
-                    장수별로 처음 한 번 확인합니다.
-                  </p>
+                  <p data-testid="single-reference-cost">{tx('{0} · 참조 추가분', referenceSummary(singlePlan.reference))}{' '}{tx('{0} Anlas. 총 차감액은 생성 설정에 따라 달라집니다. 이 세션에서는 참조 장수별로 처음 한 번 확인합니다.', singlePlan.reference.count * REFERENCE_ANLAS)}</p>
                 )}
                 <p>
                   {singlePlan.model} · {singlePlan.width}×{singlePlan.height} ·{' '}
-                  {singlePlan.sampling && `${samplingLabel(singlePlan.sampling)} · `}
-                  {singlePlan.steps}스텝 · 가이던스 {singlePlan.scale} · 시드{' '}
+                  {singlePlan.sampling && `${samplingLabel(singlePlan.sampling)} · `}{tx('{0}스텝 · 가이던스 {1} · 시드', singlePlan.steps, singlePlan.scale)}{' '}
                   {singlePlan.seed}
-                  {singlePlan.transparentBackground && ' · 투명 배경'}
+                  {singlePlan.transparentBackground && tx(' · 투명 배경')}
                   {!!singlePlan.characters &&
-                    ` · 캐릭터 ${singlePlan.characters}명 · 자동 배치`}
+                    tx(' · 캐릭터 {0}명 · 자동 배치', singlePlan.characters)}
                 </p>
                 <button
                   type="button"
                   data-testid="send-high-steps"
                   onClick={confirmHighSteps}
-                >
-                  확인하고 생성
-                </button>
+                >{tx('확인하고 생성')}</button>
                 <button
                   type="button"
                   data-testid="cancel-high-steps"
                   onClick={cancel}
-                >
-                  취소·설정 변경
-                </button>
+                >{tx('취소·설정 변경')}</button>
               </section>
             )}
             {queuePlan && (
@@ -2042,33 +1957,27 @@ export default function ConnectedWorkspace({
                 ref={queueConfirmation}
                 tabIndex={-1}
                 className="connected-confirm"
-                aria-label="대기열 실행 전 확인"
+                aria-label={tx('대기열 실행 전 확인')}
                 data-testid="queue-confirm"
               >
-                <h3>
-                  총 {queuePlan.total}회 요청 · 이미지 {queuePlan.total}장 ·
-                  간격 {queuePlan.intervalSeconds}초 · 한 번에 최대 60장
-                </h3>
+                <h3>{tx('총 {0}회 요청 · 이미지 {1}장 · 간격 {2}초 · 한 번에 최대 60장', queuePlan.total, queuePlan.total, queuePlan.intervalSeconds)}</h3>
                 {!runtimeOptions.offline && window.electron?.naiAuth && (
                   <ImageAnlasBalance key={queuePlan.ticket} client={window.electron.naiAuth} onOpenAuth={onOpenAuth} />
                 )}
                 {queuePlan.settings.map((settings) => (
                   <p key={JSON.stringify(settings)}>
-                    {settings.model} · {settings.width}×{settings.height} ·{' '}
-                    {settings.steps}스텝 · 가이던스 {settings.scale}
-                    {settings.sampling && ` · ${samplingLabel(settings.sampling)}`}
+                    {settings.model} · {settings.width}×{settings.height} ·{' '}{tx('{0}스텝 · 가이던스 {1}', settings.steps, settings.scale)}{settings.sampling && ` · ${samplingLabel(settings.sampling)}`}
                     {settings.img2img &&
-                      ` · 변형 강도 ${settings.img2img.strength} · 노이즈 ${settings.img2img.noise}`}
+                      tx(' · 변형 강도 {0} · 노이즈 {1}', settings.img2img.strength, settings.img2img.noise)}
                     {settings.reference &&
                       ` · ${referenceSummary(settings.reference)}`}
-                    {settings.transparentBackground && ' · 투명 배경'}
+                    {settings.transparentBackground && tx(' · 투명 배경')}
                     {!!settings.characters &&
-                      ` · 캐릭터 ${settings.characters}명 · 자동 배치`}
+                      tx(' · 캐릭터 {0}명 · 자동 배치', settings.characters)}
                   </p>
                 ))}
                 {queuePlan.settings.some((settings) => settings.reference) && (
-                  <p data-testid="queue-reference-cost">
-                    이번 예약의 참조 추가분{' '}
+                  <p data-testid="queue-reference-cost">{tx('이번 예약의 참조 추가분')}{' '}
                     {queuePlan.items.reduce(
                       (sum, item) =>
                         sum +
@@ -2076,31 +1985,22 @@ export default function ConnectedWorkspace({
                           REFERENCE_ANLAS,
                       0,
                     )}{' '}
-                    Anlas. {REFERENCE_COST_NOTICE}
+                    Anlas. {REFERENCE_COST_NOTICE()}
                   </p>
                 )}
                 {queuePlan.repeatsFixedSeed && (
-                  <p>
-                    고정 시드로 반복하는 씬은 조각·와일드카드도 매번 같은 선택을
-                    사용합니다.
-                  </p>
+                  <p>{tx('고정 시드로 반복하는 씬은 조각·와일드카드도 매번 같은 선택을 사용합니다.')}</p>
                 )}
                 {queuePlan.settings.some(requiresAnlasWarning) && (
-                  <p data-testid="queue-anlas-warning">{ANLAS_STEP_WARNING}</p>
+                  <p data-testid="queue-anlas-warning">{tx(ANLAS_STEP_WARNING)}</p>
                 )}
-                <p>
-                  아래 씬과 시드로 실행합니다. 비용·Opus 사용량은 설정에 따라
-                  달라집니다. 저장 결과는 새 앱에서 읽을 수 있는 형식으로
-                  보관합니다.
-                </p>
+                <p>{tx('아래 씬과 시드로 실행합니다. 비용·Opus 사용량은 설정에 따라 달라집니다. 저장 결과는 새 앱에서 읽을 수 있는 형식으로 보관합니다.')}</p>
                 <ol>
                   {queuePlan.items.map((item) => (
-                    <li key={item.id}>
-                      {item.sceneName} · {queueItemLabel(item)} · 시드 {item.seed}
-                      {item.settings?.img2img &&
-                        ` · I2I 강도 ${item.settings.img2img.strength}`}
+                    <li key={item.id}>{tx('{0} · {1} · 시드 {2}', item.sceneName, queueItemLabel(item), item.seed)}{item.settings?.img2img &&
+                        tx(' · I2I 강도 {0}', item.settings.img2img.strength)}
                       {!!item.settings?.characters &&
-                        ` · 캐릭터 ${item.settings.characters}명`}
+                        tx(' · 캐릭터 {0}명', item.settings.characters)}
                     </li>
                   ))}
                 </ol>
@@ -2108,22 +2008,14 @@ export default function ConnectedWorkspace({
                   type="button"
                   data-testid="send-live-queue"
                   onClick={() => void runQueue()}
-                >
-                  확인한 {queuePlan.total}회 실행
-                </button>
-                <p>예약을 변경해도 미전송 목록은 남습니다. 새 예약을 검토하면 새 목록으로 바뀝니다.</p>
-                <button type="button" onClick={cancel}>
-                  취소·예약 변경
-                </button>
+                >{tx('확인한 {0}회 실행', queuePlan.total)}</button>
+                <p>{tx('예약을 변경해도 미전송 목록은 남습니다. 새 예약을 검토하면 새 목록으로 바뀝니다.')}</p>
+                <button type="button" onClick={cancel}>{tx('취소·예약 변경')}</button>
               </section>
             )}
             {interruption && (
               <section role="alert">
-                <p>
-                  {interruption} 재시작 후 자동으로 재전송한 요청은 없습니다.
-                  이전 요청이 처리됐을 수 있습니다. 같은 컷을 다시 생성하면
-                  Anlas가 추가로 들 수 있으니 잔액을 확인한 뒤 결정하세요.
-                </p>
+                <p>{tx('{0} 재시작 후 자동으로 재전송한 요청은 없습니다. 이전 요청이 처리됐을 수 있습니다. 같은 컷을 다시 생성하면 Anlas가 추가로 들 수 있으니 잔액을 확인한 뒤 결정하세요.', interruption)}</p>
                 <button
                   type="button"
                   disabled={!!phase || active}
@@ -2135,32 +2027,24 @@ export default function ConnectedWorkspace({
                       setMessage(generationMessage(error, sceneNames.current));
                     }
                   }}
-                >
-                  이전 요청 기록 지우기
-                </button>
+                >{tx('이전 요청 기록 지우기')}</button>
               </section>
             )}
             {pending && (
               <section role="alert">
-                <p>
-                  저장하지 못한 이미지가 있습니다. 창을 닫기 전에 저장해 주세요.
-                </p>
+                <p>{tx('저장하지 못한 이미지가 있습니다. 창을 닫기 전에 저장해 주세요.')}</p>
                 <button
                   type="button"
                   data-testid="retry-result-save"
                   disabled={!!phase || active}
                   onClick={() => retryResult()}
-                >
-                  이미지 다시 저장
-                </button>
+                >{tx('이미지 다시 저장')}</button>
                 <button
                   type="button"
                   data-testid="save-result-new-project"
                   disabled={!!phase || active}
                   onClick={() => retryResult(true)}
-                >
-                  새 프로젝트에 저장
-                </button>
+                >{tx('새 프로젝트에 저장')}</button>
                 {storageStopped && (
                   <button
                     type="button"
@@ -2170,16 +2054,14 @@ export default function ConnectedWorkspace({
                         const restarted = await projects.restartStorage();
                         if (!restarted.ok) throw restarted;
                         setStorageStopped(false);
-                        setMessage('이미지 저장을 다시 선택해 주세요.');
+                        setMessage(tx('이미지 저장을 다시 선택해 주세요.'));
                       } catch {
                         setMessage(
-                          '저장 기능을 복구하지 못했습니다. PNG는 아직 메모리에 있습니다.',
+                          tx('저장 기능을 복구하지 못했습니다. PNG는 아직 메모리에 있습니다.'),
                         );
                       }
                     }}
-                  >
-                    저장 기능 다시 시작
-                  </button>
+                  >{tx('저장 기능 다시 시작')}</button>
                 )}
                 <label htmlFor="discard-pending-result">
                   <input
@@ -2187,9 +2069,7 @@ export default function ConnectedWorkspace({
                     type="checkbox"
                     checked={discardConfirmed}
                     onChange={(e) => setDiscardConfirmed(e.target.checked)}
-                  />
-                  저장하지 않은 이미지를 버립니다.
-                </label>
+                  />{tx('저장하지 않은 이미지를 버립니다.')}</label>
                 <button
                   type="button"
                   disabled={!!phase || active || !discardConfirmed}
@@ -2205,9 +2085,7 @@ export default function ConnectedWorkspace({
                       generationEpoch.current += 1;
                     }
                   }}
-                >
-                  미저장 결과 버리기
-                </button>
+                >{tx('미저장 결과 버리기')}</button>
               </section>
             )}
           </div>
@@ -2225,23 +2103,17 @@ export default function ConnectedWorkspace({
                 data-testid="generated-png"
                 src={imageURL}
                 onLoad={() => setDecodedURL(imageURL)}
-                alt="프로젝트에 저장된 NovelAI 생성 결과"
+                alt={tx('프로젝트에 저장된 NovelAI 생성 결과')}
                 onError={() =>
                   setMessage(
-                    '원본 PNG는 보관됐지만 화면에서 해석하지 못했습니다. 자동으로 다시 생성하지 않습니다.',
+                    tx('원본 PNG는 보관됐지만 화면에서 해석하지 못했습니다. 자동으로 다시 생성하지 않습니다.'),
                   )
                 }
               />
             ) : (
               <div className="connected-empty">
-                <strong>다음 장면을 만들어 보세요</strong>
-                <span>
-                  왼쪽에서 생성 설정을 고르세요.
-                  <br />
-                  생성한 이미지는 아래 결과 목록에서 다시 볼 수 있습니다.
-                  <br />
-                  이미지를 끌어놓으면 입력 정보를 가져올 수 있습니다.
-                </span>
+                <strong>{tx('다음 장면을 만들어 보세요')}</strong>
+                <span>{tx('왼쪽에서 생성 설정을 고르세요.')}<br />{tx('생성한 이미지는 아래 결과 목록에서 다시 볼 수 있습니다.')}<br />{tx('이미지를 끌어놓으면 입력 정보를 가져올 수 있습니다.')}</span>
               </div>
             )}
           </div>
@@ -2257,24 +2129,22 @@ export default function ConnectedWorkspace({
           )}
             <details className="workspace-results-tray" open>
             <summary className="connected-history-heading">
-              <strong>결과 목록</strong>
+              <strong>{tx('결과 목록')}</strong>
               <span>
                 {images.length}
                 {view.trashedImages.length > 0 &&
-                  ` · 휴지통 ${view.trashedImages.length}`}
+                  tx(' · 휴지통 {0}', view.trashedImages.length)}
                 {images.length + view.trashedImages.length >=
                   PROJECT_LIMITS.results - 10 && ` / ${PROJECT_LIMITS.results}`}
                 {view.remainingBytes <= 40 * 1024 * 1024 &&
-                  ` · 보관 여유 ${Math.floor(view.remainingBytes / (1024 * 1024))} MiB (총 ${(PROJECT_LIMITS.totalPNGBytes / (1024 * 1024)).toLocaleString('ko-KR')} MiB)`}
-                {view.remainingBytes < 32 * 1024 * 1024 && ' · 새 생성에 32 MiB 필요'}
+                  tx(' · 보관 여유 {0} MiB (총 {1} MiB)', Math.floor(view.remainingBytes / (1024 * 1024)), (PROJECT_LIMITS.totalPNGBytes / (1024 * 1024)).toLocaleString(interfaceLanguage()))}
+                {view.remainingBytes < 32 * 1024 * 1024 && tx(' · 새 생성에 32 MiB 필요')}
               </span>
             </summary>
             {undoImageIds.length > 0 && (
               <div className="result-list-actions">
                 <button type="button" disabled={locked} data-testid="undo-result-trash"
-                  onClick={() => setResultDeleted(undoImageIds, false)}>
-                  {undoImageIds.length}장 이동 되돌리기
-                </button>
+                  onClick={() => setResultDeleted(undoImageIds, false)}>{tx('{0}장 이동 되돌리기', undoImageIds.length)}</button>
               </div>
             )}
             <div className="workspace-result-scroll">
@@ -2291,9 +2161,7 @@ export default function ConnectedWorkspace({
                       setTrashReport(undefined);
                       setResultTrashOpen(true);
                     }}
-                  >
-                    휴지통 {view.trashedImages.length}
-                  </button>
+                  >{tx('휴지통 {0}', view.trashedImages.length)}</button>
                 }
                 onRemove={ids => setResultDeleted(ids, 'remove')}
                 onBatch={(ids) => setResultDeleted(ids, true)}
@@ -2332,18 +2200,16 @@ export default function ConnectedWorkspace({
         <aside
           id="connected-sidebar"
           className={`connected-sidebar ${sidebarOpen ? 'is-open' : ''}`}
-          aria-label="생성 자동화"
+          aria-label={tx('생성 자동화')}
         >
           <div className="connected-sidebar-heading">
-            <strong>자동화</strong>
+            <strong>{tx('자동화')}</strong>
             <button
               type="button"
               className="connected-sidebar-toggle"
-              aria-label="자동화 패널 닫기"
+              aria-label={tx('자동화 패널 닫기')}
               onClick={() => setSidebarOpen(false)}
-            >
-              닫기
-            </button>
+            >{tx('닫기')}</button>
           </div>
           <div
             className="connected-sidebar-scroll"
@@ -2378,7 +2244,7 @@ export default function ConnectedWorkspace({
                 const existing = project.content().scenes;
                 const { ids, additions } = matchRecipeScenes(existing, scenes);
                 if (existing.length + additions.length > PROJECT_LIMITS.scenes)
-                  throw Error('프로젝트에 조합을 담을 씬 자리가 부족합니다.');
+                  throw Error(tx('프로젝트에 조합을 담을 씬 자리가 부족합니다.'));
                 flushSync(() => {
                   setState((old) => ({
                     ...old,
@@ -2456,7 +2322,7 @@ export default function ConnectedWorkspace({
         type="file"
         accept="image/png,image/webp,image/jpeg,.png,.webp,.jpg,.jpeg"
         hidden
-        aria-label="가져올 이미지"
+        aria-label={tx('가져올 이미지')}
         data-testid="metadata-file"
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -2510,7 +2376,7 @@ export default function ConnectedWorkspace({
         <DirectorTools
           source={directorSource.blob}
           sourceId={directorSource.sourceId}
-          sceneName={state.scenes.find(s => s.id === directorSource.sceneId)?.name ?? '원본 컷의 씬'}
+          sceneName={state.scenes.find(s => s.id === directorSource.sceneId)?.name ?? tx('원본 컷의 씬')}
           onSave={async (tool, sourceId, cuts) => {
             const saved = await project.addEditedCuts(directorSource.sceneId, sourceId, tool, cuts);
             if (!saved) throw Error(project.getSnapshot().message);
@@ -2632,9 +2498,7 @@ export default function ConnectedWorkspace({
             data-testid="generation-capacity-copy"
             disabled={locked}
             onClick={() => project.copy(true)}
-          >
-            입력만 새 프로젝트로
-          </button>
+          >{tx('입력만 새 프로젝트로')}</button>
         )}
         {(phase === 'run' || phase === 'queue-run') && (
           <button
@@ -2642,9 +2506,7 @@ export default function ConnectedWorkspace({
             className="connected-stop"
             data-testid="cancel-generation"
             onClick={cancel}
-          >
-            중지 · 현재 요청 취소
-          </button>
+          >{tx('중지 · 현재 요청 취소')}</button>
         )}
         <button
           type="button"
@@ -2666,9 +2528,7 @@ export default function ConnectedWorkspace({
             <span
               className="connected-cost-badge"
               data-testid="reference-cost-badge"
-            >
-              참조 +
-              {(1 + (state.draft.additionalReferences?.length ?? 0)) *
+            >{tx('참조 +')}{(1 + (state.draft.additionalReferences?.length ?? 0)) *
                 REFERENCE_ANLAS}{' '}
               Anlas
             </span>
@@ -2676,8 +2536,8 @@ export default function ConnectedWorkspace({
         </button>
         <small>
           {phase === 'run' || phase === 'queue-run'
-            ? '진행 중'
-            : '현재 씬 · 1장'}
+            ? tx('진행 중')
+            : tx('현재 씬 · 1장')}
         </small>
       </footer>
     </div>

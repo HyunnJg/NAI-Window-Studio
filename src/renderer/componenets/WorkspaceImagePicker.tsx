@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEventHandler, ReactNode } from 'react';
 import type { ProjectImage } from '../../workspaceProject';
@@ -59,9 +60,7 @@ function ResultDialog({
       <header>
         <strong>{title}</strong>
         <span>{summary}</span>
-        <button type="button" disabled={locked} onClick={onClose}>
-          닫기
-        </button>
+        <button type="button" disabled={locked} onClick={onClose}>{tx('닫기')}</button>
       </header>
       {children}
     </dialog>
@@ -116,7 +115,7 @@ function useBatchActions({
   }, [picks, restore]);
   const [receipt, setReceipt] = useState('');
   const [pending, setPending] = useState('');
-  const [error, setError] = useState<{ message: string; retry: string }>();
+  const [error, setError] = useState<{ message: string; retry: '선택 영구 삭제' | '복원' | '휴지통으로 이동' }>();
   const [confirmation, setConfirmation] = useState<string>();
   const ids = useMemo(() => visible.filter(id => selection.has(id)), [visible, selection]);
   useEffect(() => {
@@ -147,20 +146,20 @@ function useBatchActions({
     setError(undefined);
     const retry = remove ? '선택 영구 삭제' : restore ? '복원' : '휴지통으로 이동';
     setPending(remove
-      ? `${ids.length}장을 영구 삭제하는 중…`
+      ? tx('{0}장을 영구 삭제하는 중…', ids.length)
       : restore
-        ? `원본 PNG를 확인하고 ${ids.length}장을 복원하는 중…`
-        : `${ids.length}장을 휴지통으로 옮기는 중…`);
+        ? tx('원본 PNG를 확인하고 {0}장을 복원하는 중…', ids.length)
+        : tx('{0}장을 휴지통으로 옮기는 중…', ids.length));
     try {
       const failure = await action(ids);
       if (failure) setError({ message: failure, retry });
       else if (restore || ids.length === visible.length) onClose();
       else {
         select([]);
-        setReceipt(remove ? `${ids.length}장 영구 삭제 완료` : `${ids.length}장 휴지통으로 이동 완료`);
+        setReceipt(remove ? tx('{0}장 영구 삭제 완료', ids.length) : tx('{0}장 휴지통으로 이동 완료', ids.length));
       }
     } catch {
-      setError({ message: '처리하지 못했습니다.', retry });
+      setError({ message: tx('처리하지 못했습니다.'), retry });
     } finally {
       setPending('');
     }
@@ -179,51 +178,40 @@ function useBatchActions({
     <>
       {confirming ? (
         <div key="confirm-removal" className="result-list-actions batch-remove-confirm">
-          <p role="alert">
-            선택한 {ids.length}장({picked.length
-              ? <strong>선별 {picked.length}장 포함</strong>
-              : '선별 0장'})을 영구 삭제할까요?
-            <br />휴지통을 거치지 않습니다. 프로젝트 이력과 원본 파일은 남습니다.
-          </p>
+          <p role="alert">{tx('선택한 {0}장(', ids.length)}{picked.length
+              ? <strong>{tx('선별 {0}장 포함', picked.length)}</strong>
+              : tx('선별 0장')}{tx(')을 영구 삭제할까요?')}<br />{tx('휴지통을 거치지 않습니다. 프로젝트 이력과 원본 파일은 남습니다.')}</p>
           <button type="button" data-testid="batch-remove-cancel" autoFocus
-            onClick={() => setConfirmation(undefined)}>취소</button>
+            onClick={() => setConfirmation(undefined)}>{tx('취소')}</button>
           <button type="button" data-testid="batch-remove-confirm" className="batch-remove-submit" disabled={busy}
-            onClick={() => apply(true)}>{ids.length}장 영구 삭제</button>
+            onClick={() => apply(true)}>{tx('{0}장 영구 삭제', ids.length)}</button>
         </div>
       ) : (
         <div className="result-list-actions">
           <button type="button" disabled={busy || !visible.length}
             onClick={() => select(ids.length === visible.length ? [] : visible)}>
-            {ids.length === visible.length ? '선택 해제' : '전체 선택'}
+            {ids.length === visible.length ? tx('선택 해제') : tx('전체 선택')}
           </button>
           <button type="button" data-testid="batch-invert" disabled={busy || !visible.length}
-            onClick={() => select(visible.filter(id => !selection.has(id)))}>
-            선택 반전
-          </button>
+            onClick={() => select(visible.filter(id => !selection.has(id)))}>{tx('선택 반전')}</button>
           {!restore && (
             <button type="button" data-testid="batch-unpicked" disabled={busy || !unpicked?.length}
-              onClick={() => unpicked && select(unpicked)}>
-              미선별 컷 선택{unpicked && ` (${unpicked.length}장)`}
+              onClick={() => unpicked && select(unpicked)}>{tx('미선별 컷 선택')}{unpicked && tx(' ({0}장)', unpicked.length)}
             </button>
           )}
           <button type="button" data-testid="apply-result-batch" disabled={busy || !ids.length}
-            onClick={() => apply(false)}>
-            {ids.length}장 {restore ? '복원' : '휴지통으로 이동'}
+            onClick={() => apply(false)}>{restore ? tx('{0}장 복원', ids.length) : tx('{0}장 휴지통으로 이동', ids.length)}
           </button>
           {!restore && onRemove && (
             <button type="button" data-testid="batch-remove" className="batch-remove"
               disabled={busy || !canRemove}
-              onClick={() => { setError(undefined); setConfirmation(scope); }}>
-              선택 영구 삭제
-            </button>
+              onClick={() => { setError(undefined); setConfirmation(scope); }}>{tx('선택 영구 삭제')}</button>
           )}
         </div>
       )}
       <div role="status">{pending || receipt}</div>
-      {error && <p role="alert">
-        {error.message} 남은 대상 {ids.length}장
-        {ids.length > 0 && !busy && (error.retry !== '선택 영구 삭제' || canRemove) &&
-          ` · ‘${error.retry}’ 버튼으로 다시 시도하세요.`}
+      {error && <p role="alert">{tx('{0} 남은 대상 {1}장', error.message, ids.length)}{ids.length > 0 && !busy && (error.retry !== '선택 영구 삭제' || canRemove) &&
+          tx(' · ‘{0}’ 버튼으로 다시 시도하세요.', tx(error.retry))}
       </p>}
     </>
   );
@@ -282,36 +270,34 @@ export default function WorkspaceImagePicker(props: Props) {
   const canSwitch = !busy && !batch.confirming;
   return (
     <ResultDialog
-      title={props.restore ? '휴지통에서 여러 컷 복원' : '이미지 선별기'}
-      summary={`${props.restore ? '복원 대상' : organizing ? '정리 대상' : '선별'} ${targets.length} / ${images.length}장`}
+      title={props.restore ? tx('휴지통에서 여러 컷 복원') : tx('이미지 선별기')}
+      summary={tx('{0} {1} / {2}장', props.restore ? tx('복원 대상') : organizing ? tx('정리 대상') : tx('선별'), targets.length, images.length)}
       onKeyDown={selection.shortcut}
       opener={opener}
       locked={organizing && batch.busy}
       onClose={onClose}
     >
       {onPick && !props.restore && (
-        <nav aria-label="선별 방식">
+        <nav aria-label={tx('선별 방식')}>
           <button type="button" aria-pressed={mode === 'pick'} disabled={!canSwitch}
-            onClick={() => switchMode('pick')}>여러 장 선별</button>
+            onClick={() => switchMode('pick')}>{tx('여러 장 선별')}</button>
           <button type="button" aria-pressed={mode === 'compare'} disabled={!canSwitch || images.length < 2}
             onClick={() => switchMode('compare')}>
-            {paired ? '다른 두 컷 고르기' : '두 컷 비교'}
+            {paired ? tx('다른 두 컷 고르기') : tx('두 컷 비교')}
           </button>
           {props.onApply && (
             <button type="button" data-testid="picker-organize" aria-pressed={organizing}
-              disabled={!canSwitch || props.locked} onClick={() => switchMode('batch')}>
-              여러 컷 정리
-            </button>
+              disabled={!canSwitch || props.locked} onClick={() => switchMode('batch')}>{tx('여러 컷 정리')}</button>
           )}
           {selection.undoAll && (
             <button type="button" data-testid={organizing ? 'undo-batch-all' : 'undo-pick-all'} onClick={selection.undoAll}>
-              {organizing ? '전체 선택 되돌리기' : '전체 선별 되돌리기'}
+              {organizing ? tx('전체 선택 되돌리기') : tx('전체 선별 되돌리기')}
             </button>
           )}
           {onZip && (
             <button type="button" className="picker-zip" data-testid="picker-zip" aria-haspopup="dialog"
               disabled={!canSwitch || !images.length || loadingPicks} onClick={event => onZip(event.currentTarget)}>
-              {kept ? `ZIP 저장 · 선별 ${kept}장` : 'ZIP 저장'}
+              {kept ? tx('ZIP 저장 · 선별 {0}장', kept) : tx('ZIP 저장')}
             </button>
           )}
         </nav>
@@ -319,30 +305,26 @@ export default function WorkspaceImagePicker(props: Props) {
       {organizing ? (
         <>
           {!props.restore && !batch.confirming && (
-            <p className="batch-hint">
-              클릭·드래그로 정리 대상 선택 · ✓ 선별한 컷
-              {!!included && <strong> 선별 {included}장 포함</strong>}
-              <br />Ctrl+A 전체 선택 · Delete 현재 컷을 정리 대상에서 제외(파일 유지)
-            </p>
+            <p className="batch-hint">{tx('클릭·드래그로 정리 대상 선택 · ✓ 선별한 컷')}{!!included && <strong>{tx(' 선별 {0}장 포함', included)}</strong>}
+              <br />{tx('Ctrl+A 전체 선택 · Delete 현재 컷을 정리 대상에서 제외(파일 유지)')}</p>
           )}
           {batch.controls}
         </>
       ) : (
         <p>
           {mode === 'compare' && !paired
-            ? `비교할 컷 두 장을 고르세요 (${candidates.length}/2).`
+            ? tx('비교할 컷 두 장을 고르세요 ({0}/2).', candidates.length)
             : paired
-              ? '컷을 눌러 선별하고, 다시 눌러 해제하세요. 두 컷 모두 선별할 수 있습니다.'
-              : <>드래그로 선별하거나 선별한 컷에서 시작해 해제하세요. 스크롤 후 Shift+클릭 또는 Shift+Enter로 범위를 이어갑니다.
-                <br />Ctrl+A 표시된 컷 모두 선별 · Delete 현재 컷 선별만 해제(파일 유지) · Esc 드래그 취소 또는 닫기</>}
+              ? tx('컷을 눌러 선별하고, 다시 눌러 해제하세요. 두 컷 모두 선별할 수 있습니다.')
+              : <>{tx('드래그로 선별하거나 선별한 컷에서 시작해 해제하세요. 스크롤 후 Shift+클릭 또는 Shift+Enter로 범위를 이어갑니다.')}<br />{tx('Ctrl+A 표시된 컷 모두 선별 · Delete 현재 컷 선별만 해제(파일 유지) · Esc 드래그 취소 또는 닫기')}</>}
         </p>
       )}
-      {mode === 'batch' && loadingPicks && <p role="status">선별 기록을 읽는 중…</p>}
+      {mode === 'batch' && loadingPicks && <p role="status">{tx('선별 기록을 읽는 중…')}</p>}
       {error && !props.restore && (
         <p role="alert">
-          {error}{mode === 'batch' && ' 선별 기록을 읽어야 미선별 컷 선택과 영구 삭제가 가능합니다.'}{' '}
+          {error}{mode === 'batch' && tx(' 선별 기록을 읽어야 미선별 컷 선택과 영구 삭제가 가능합니다.')}{' '}
           {onRetry && <button type="button" data-testid="picker-reload-picks" disabled={busy}
-            onClick={onRetry}>선별 다시 읽기</button>}
+            onClick={onRetry}>{tx('선별 다시 읽기')}</button>}
         </p>
       )}
       <div

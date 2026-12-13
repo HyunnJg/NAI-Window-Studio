@@ -1,3 +1,4 @@
+import { tx } from './interfaceLanguage';
 import { V5_SIZES } from './workspaceGenerationSettings';
 import { isRescale, isSampler, isSchedule } from './workspaceSampling';
 import type { NamingContext, NameRule } from './resultNaming';
@@ -116,8 +117,8 @@ export interface EditedCut {
 }
 export type ProjectImage = GeneratedImage | ImportedImage | EditedImage;
 export function resultLabel(image: ProjectImage) {
-  if (image.origin === 'edited') return '편집본 · ' + editToolNames[image.tool];
-  return image.origin === 'v3-pick' ? 'V3 선별 · ' + image.filename : '시드 ' + image.seed;
+  if (image.origin === 'edited') return tx('편집본 · ') + editToolNames[image.tool];
+  return image.origin === 'v3-pick' ? tx('V3 선별 · ') + image.filename : tx('시드 ') + image.seed;
 }
 export type ProjectImageInput = Omit<
   GeneratedImage,

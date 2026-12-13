@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useId, useState } from 'react';
 
 export default function QuickDelete({
@@ -17,9 +18,9 @@ export default function QuickDelete({
         type="button"
         className="quick-delete-button"
         data-confirming={armed}
-        aria-label={name + (armed ? ' 삭제 확인' : ' 바로 삭제')}
+        aria-label={name + (armed ? tx(' 삭제 확인') : tx(' 바로 삭제'))}
         aria-describedby={message ? warningId : undefined}
-        title={name + ' 삭제'}
+        title={name + tx(' 삭제')}
         disabled={disabled}
         onBlur={() => setArmed(false)}
         onKeyDown={event => {
@@ -38,7 +39,7 @@ export default function QuickDelete({
             setArmed(true);
           }
         }}
-      >{armed ? '삭제?' : '×'}</button>
+      >{armed ? tx('삭제?') : '×'}</button>
       {message && <small role="status" id={warningId}>{message}</small>}
     </span>
   );

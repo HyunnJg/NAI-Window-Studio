@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import type { PromptPreset } from '../../promptLibrary';
 import { multiPieceLines } from '../../workspacePromptPieces';
 import { PROJECT_LIMITS } from '../../workspaceProject';
@@ -28,7 +29,7 @@ export function extraCuts(text: string, pasted: boolean): CardCut[] {
     const emotion = line.slice(tab + 1).trim();
     if (!name || name.length > 120 || !emotion || emotion.length > 4096) {
       throw Error(
-        `연출 ${index + 1}의 이름(1~120자)과 태그(1~4096자)를 확인하세요.`,
+        tx('연출 {0}의 이름(1~120자)과 태그(1~4096자)를 확인하세요.', index + 1),
       );
     }
     return { name, emotion };
@@ -68,14 +69,14 @@ export function reviewCardCuts(
   const slots = availableCutSlots(recipe);
   if (cuts.length > slots) {
     throw Error(
-      `새 컷 ${cuts.length}개를 선택했습니다. 이 조합에는 ${slots}개까지 더 넣을 수 있습니다(최대 60개).`,
+      tx('새 컷 {0}개를 선택했습니다. 이 조합에는 {1}개까지 더 넣을 수 있습니다(최대 60개).', cuts.length, slots),
     );
   }
   const next = addCardCuts(recipe, cuts, useActor);
   const count = recipeJobs(next).length;
   if (count > 60)
     throw Error(
-      `인물별로 합계 ${count}장입니다. 한 번에 60장까지 검토할 수 있습니다.`,
+      tx('인물별로 합계 {0}장입니다. 한 번에 60장까지 검토할 수 있습니다.', count),
     );
   const { scenes, added } = previewRecipe(next, base, presets, sources);
   const remaining = PROJECT_LIMITS.scenes - sources.length;

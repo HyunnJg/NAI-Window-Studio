@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import type { ReactNode } from 'react';
 import { emotionCuts } from '../../workspaceEmotionCuts';
 
@@ -29,8 +30,8 @@ export default function EmotionPicker({ testId, label, ...mode }: Props) {
   return (
     <details className="emotion-picker" data-testid={testId}>
       <summary>
-        {`기본 감정 ${emotionCuts.length}종`}
-        {'renderActions' in mode && ' · 추가 연출'}
+        {tx('기본 감정 {0}종', emotionCuts.length)}
+        {'renderActions' in mode && tx(' · 추가 연출')}
       </summary>
       <fieldset>
         <legend>{label}</legend>
@@ -45,15 +46,13 @@ export default function EmotionPicker({ testId, label, ...mode }: Props) {
                   e.target.checked ? emotionCuts.map((cut) => cut.assetId) : [],
                 )
               }
-            />
-            전체 선택
-          </label>
+            />{tx('전체 선택')}</label>
         )}
         <div className="emotion-options">
           {emotionCuts.map((cut) => {
             const caption = (
               <span>
-                {cut.name} <small>{cut.emotion}</small>
+                {tx(cut.name)} <small>{cut.emotion}</small>
               </span>
             );
             return single ? (
@@ -95,9 +94,7 @@ export default function EmotionPicker({ testId, label, ...mode }: Props) {
               type="button"
               disabled={!selected.length || !!mode.blockedReason}
               onClick={() => mode.onAdd(selected)}
-            >
-              선택한 감정 {selected.length}개 {mode.action}
-            </button>
+            >{tx('선택한 감정 {0}개 {1}', selected.length, mode.action)}</button>
           </>
         )}
       </fieldset>

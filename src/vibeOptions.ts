@@ -1,3 +1,4 @@
+import { tx } from './interfaceLanguage';
 import type { Provider } from './recipeAssistant';
 import { defaultModels } from './recipeAssistant';
 
@@ -130,25 +131,25 @@ function object(value: unknown): value is Record<string, unknown> {
 }
 export function parseExtraBody(provider: Provider, raw: string) {
   if (typeof raw !== 'string' || raw.length > 8192)
-    throw Error('추가 요청 JSON은 8192자까지 입력할 수 있습니다.');
+    throw Error(tx('추가 요청 JSON은 8192자까지 입력할 수 있습니다.'));
   if (!raw.trim()) return {};
   let value: unknown;
   try {
     value = JSON.parse(raw);
   } catch {
-    throw Error('추가 요청값의 JSON 문법을 확인하세요.');
+    throw Error(tx('추가 요청값의 JSON 문법을 확인하세요.'));
   }
-  if (!object(value)) throw Error('추가 요청값은 JSON 객체로 입력하세요.');
+  if (!object(value)) throw Error(tx('추가 요청값은 JSON 객체로 입력하세요.'));
   const isGoogle = googleProvider(provider);
   const fields = isGoogle ? value.generationConfig : value;
   if (isGoogle && Object.keys(value).length === 0) return {};
   if (isGoogle && (Object.keys(value).length !== 1 || !object(fields)))
-    throw Error('Google 옵션은 generationConfig 객체 안에 입력하세요.');
+    throw Error(tx('Google 옵션은 generationConfig 객체 안에 입력하세요.'));
   if (
     !object(fields) ||
     Object.keys(fields).some((k) => !extraFields(provider).includes(k))
   )
-    throw Error('추가 요청에 사용할 수 없는 필드가 있습니다.');
+    throw Error(tx('추가 요청에 사용할 수 없는 필드가 있습니다.'));
   const nested: Record<string, string[]> = {
     thinkingConfig: ['thinkingBudget', 'thinkingLevel', 'includeThoughts'],
     thinking: ['type', 'budget_tokens'],
@@ -165,18 +166,18 @@ export function parseExtraBody(provider: Provider, raw: string) {
             !['number', 'string', 'boolean'].includes(typeof v),
         )
       )
-        throw Error('추론 옵션의 필드와 값을 확인하세요.');
+        throw Error(tx('추론 옵션의 필드와 값을 확인하세요.'));
     } else if (['stop', 'stopSequences', 'stop_sequences'].includes(key)) {
       if (
         !(key === 'stop' && typeof arg === 'string') &&
         !(Array.isArray(arg) && arg.every((s) => typeof s === 'string'))
       )
-        throw Error('중지 문자열을 확인하세요.');
+        throw Error(tx('중지 문자열을 확인하세요.'));
     } else if (['reasoning_effort', 'verbosity'].includes(key)) {
       if (typeof arg !== 'string')
-        throw Error('추론 옵션을 문자열로 입력하세요.');
+        throw Error(tx('추론 옵션을 문자열로 입력하세요.'));
     } else if (typeof arg !== 'number' || !Number.isFinite(arg))
-      throw Error('샘플링 및 토큰 옵션은 숫자로 입력하세요.');
+      throw Error(tx('샘플링 및 토큰 옵션은 숫자로 입력하세요.'));
   });
   return fields;
 }

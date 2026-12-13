@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useState } from 'react';
 import type { PresetKind, PromptPreset } from '../../promptLibrary';
 import { libraryId, LIBRARY_LIMITS } from '../../promptLibrary';
@@ -79,8 +80,8 @@ export function groupPresets(
       return entry ? [entry] : [];
     });
   return [
-    { label: '즐겨찾기', entries: take(shortcuts.favorites) },
-    { label: '최근 적용', entries: take(shortcuts.recent) },
-    { label: '저장한 프리셋', entries: [...left.values()] },
+    { label: tx('즐겨찾기'), entries: take(shortcuts.favorites) },
+    { label: tx('최근 적용'), entries: take(shortcuts.recent) },
+    { label: tx('저장한 프리셋'), entries: [...left.values()] },
   ].filter((group) => group.entries.length);
 }

@@ -1,3 +1,4 @@
+import { tx, interfaceLanguage } from '../../interfaceLanguage';
 import {
   useEffect,
   useLayoutEffect,
@@ -110,9 +111,10 @@ export default function PromptField({
     document.execCommand('insertText', false, word);
     close();
   }
+  const language = interfaceLanguage();
   const audit = useMemo(
     () => (attrs.hidden ? undefined : inspectWeights(value, model)),
-    [value, model, attrs.hidden],
+    [value, model, attrs.hidden, language],
   );
   // Include the insertion point immediately before a closing delimiter.
   const weight =
@@ -124,7 +126,7 @@ export default function PromptField({
             span.start <= caret &&
             caret <= span.start + span.text.length,
         )?.weight;
-  const notes = audit?.notes.filter((note) => !typing || note !== openRangeNote);
+  const notes = audit?.notes.filter((note) => !typing || note !== tx(openRangeNote));
   const notesId = notes?.length ? `${attrs.id}-weight-notes` : undefined;
   const weightId = weight !== undefined ? `${attrs.id}-weight` : undefined;
   function alignHighlights() {
@@ -249,11 +251,11 @@ export default function PromptField({
           </div>
         )}
         {weight !== undefined && (
-          <small id={weightId} className="prompt-caret-weight">현재 가중치 ×{weight}</small>
+          <small id={weightId} className="prompt-caret-weight">{tx('현재 가중치 ×{0}', weight)}</small>
         )}
       </div>
       {!attrs.hidden && words.length > 0 && (
-        <div role="listbox" aria-label="영문 태그 후보" id={attrs.id + '-tags'}>
+        <div role="listbox" aria-label={tx('영문 태그 후보')} id={attrs.id + '-tags'}>
           {words.map((word, i) => (
             <button
               type="button"

@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useEffect, useRef, useState } from 'react';
 import type { CutSuggestion } from '../../recipeAssistant';
@@ -77,17 +78,15 @@ export default function RecipeAssistant({
       className="nai-auth vibe-editor"
       ref={modal}
       data-testid="recipe-assistant"
-      aria-label="바이브 에디터"
+      aria-label={tx('바이브 에디터')}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
     >
       <header>
-        <h2>바이브 에디터</h2>
-        <button type="button" onClick={onClose}>
-          닫기
-        </button>
+        <h2>{tx('바이브 에디터')}</h2>
+        <button type="button" onClick={onClose}>{tx('닫기')}</button>
       </header>
       <fieldset disabled={pending || disabled}>
         <ModelFields
@@ -103,17 +102,13 @@ export default function RecipeAssistant({
             },
           }}
         />
-        <button type="button" onClick={onSettings}>
-          API 키·연결 설정
-        </button>
-        <label>
-          컷 요청문
-          <textarea
+        <button type="button" onClick={onSettings}>{tx('API 키·연결 설정')}</button>
+        <label>{tx('컷 요청문')}<textarea
             data-testid="cut-instruction"
             rows={4}
             maxLength={4096}
             value={request}
-            placeholder="알현 직전의 긴장, 알현 중의 미소, 끝난 뒤 안도. 마지막만 클로즈업. 각 2장."
+            placeholder={tx('알현 직전의 긴장, 알현 중의 미소, 끝난 뒤 안도. 마지막만 클로즈업. 각 2장.')}
             onChange={(e) => {
               reset();
               setRequest(e.target.value);
@@ -121,26 +116,21 @@ export default function RecipeAssistant({
           />
         </label>
         <details className="vibe-shared-instruction">
-          <summary>공통 작업 지침{shared.trim() && ' · 적용 중'}</summary>
-          <label>
-            모든 공급자의 컷 초안에 함께 보낼 지침
-            <textarea
+          <summary>{tx('공통 작업 지침')}{shared.trim() && tx(' · 적용 중')}</summary>
+          <label>{tx('모든 공급자의 컷 초안에 함께 보낼 지침')}<textarea
               data-testid="vibe-shared-instruction"
               rows={3}
               maxLength={SHARED_INSTRUCTION_LIMIT}
-              placeholder="예: 모든 컷에서 인물의 얼굴과 복장을 유지해 주세요."
+              placeholder={tx('예: 모든 컷에서 인물의 얼굴과 복장을 유지해 주세요.')}
               value={shared}
               onChange={e => editShared(e.target.value)}
             />
           </label>
-          <small>이 프로필에 자동 저장됩니다.</small>
-          <button type="button" disabled={!shared} onClick={() => editShared('')}>지침 비우기</button>
+          <small>{tx('이 프로필에 자동 저장됩니다.')}</small>
+          <button type="button" disabled={!shared} onClick={() => editShared('')}>{tx('지침 비우기')}</button>
         </details>
-        {storageError && <p role="alert">공통 지침을 저장하지 못했습니다. 현재 입력은 이번 요청에 적용됩니다.</p>}
-        <small>
-          {providerLabels[choice.provider]}에 컷 요청문{shared.trim() && ', 공통 지침'}과 선택한 프리셋 이름을
-          보냅니다. API 이용료가 발생할 수 있습니다.
-        </small>
+        {storageError && <p role="alert">{tx('공통 지침을 저장하지 못했습니다. 현재 입력은 이번 요청에 적용됩니다.')}</p>}
+        <small>{tx('{0}에 컷 요청문{1}과 선택한 프리셋 이름을 보냅니다. API 이용료가 발생할 수 있습니다.', providerLabels[choice.provider], shared.trim() ? tx(', 공통 지침') : '')}</small>
         <button
           type="button"
           data-testid="request-vibe"
@@ -151,25 +141,21 @@ export default function RecipeAssistant({
             !validModelId(choice.model, choice.provider)
           }
           onClick={suggest}
-        >
-          컷 초안 받기
-        </button>
+        >{tx('컷 초안 받기')}</button>
       </fieldset>
       {pending && (
-        <button type="button" data-testid="cancel-vibe" onClick={cancel}>
-          요청 취소
-        </button>
+        <button type="button" data-testid="cancel-vibe" onClick={cancel}>{tx('요청 취소')}</button>
       )}
       <p role="status">
-        {pending && '응답 대기 중…'}
+        {pending && tx('응답 대기 중…')}
         {result &&
           (result.ok
-            ? `${providerLabels[choice.provider]} · HTTP ${result.httpStatus} 응답 완료 · ${result.responseModel ?? choice.model}${result.servedTier ? ` · ${result.servedTier}` : ''}`
+            ? tx('{0} · HTTP {1} 응답 완료 · {2}{3}', providerLabels[choice.provider], result.httpStatus, result.responseModel ?? choice.model, result.servedTier ? ` · ${result.servedTier}` : '')
             : result.message)}
       </p>
       {plan && (
         <>
-          {requestedShared !== shared.trim() && <p>변경한 공통 지침은 다음 컷 요청부터 적용됩니다.</p>}
+          {requestedShared !== shared.trim() && <p>{tx('변경한 공통 지침은 다음 컷 요청부터 적용됩니다.')}</p>}
           <ol>
             {plan.cuts.map((cut, i) => (
               // eslint-disable-next-line react/no-array-index-key
@@ -180,12 +166,10 @@ export default function RecipeAssistant({
             ))}
           </ol>
           <p>
-            {plan.repeats ? `컷마다 ${plan.repeats}회` : '현재 반복 수 유지'}
-            {plan.cuts.length > room && ` · 남은 자리 ${room}개 초과`}
+            {plan.repeats ? tx('컷마다 {0}회', plan.repeats) : tx('현재 반복 수 유지')}
+            {plan.cuts.length > room && tx(' · 남은 자리 {0}개 초과', room)}
           </p>
-          <button type="button" onClick={reset}>
-            응답 버리기
-          </button>
+          <button type="button" onClick={reset}>{tx('응답 버리기')}</button>
           <button
             data-testid="apply-vibe"
             type="button"
@@ -194,9 +178,7 @@ export default function RecipeAssistant({
               onApply(plan);
               onClose();
             }}
-          >
-            초안을 조합에 추가
-          </button>
+          >{tx('초안을 조합에 추가')}</button>
         </>
       )}
     </dialog>

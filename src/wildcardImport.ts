@@ -1,3 +1,4 @@
+import { tx } from './interfaceLanguage';
 import { inspectPieceImport, validPieces } from './workspacePromptPieces';
 import type { PromptPiece } from './workspacePromptPieces';
 import type { WorkspaceDraft } from './renderer/preview/workspaceDraft';
@@ -40,7 +41,7 @@ export function readWildcardText(input: string) {
     input.length > wildcardInputLimit ||
     new TextEncoder().encode(input).length > wildcardInputLimit
   )
-    throw Error('JSON은 1 MiB까지 가져올 수 있습니다.');
+    throw Error(tx('JSON은 1 MiB까지 가져올 수 있습니다.'));
   const trimmed = input.trim();
   const blocks = [
     ...trimmed.matchAll(
@@ -64,13 +65,13 @@ export function readWildcardText(input: string) {
         input.trimStart().length +
         (block ? block.index! + block[0].indexOf('\n') + 1 : 0);
       const lines = input.slice(0, start + position).split(/\r\n|\n|\r/);
-      location = ` (${lines.length}행 ${lines[lines.length - 1].length + 1}열)`;
+      location = tx(' ({0}행 {1}열)', lines.length, lines[lines.length - 1].length + 1);
     }
     const hint =
       comma === undefined
-        ? '큰따옴표, 끝 쉼표, 괄호를 확인하세요.'
-        : '닫는 괄호 앞의 끝 쉼표를 지우세요.';
-    throw Error(`JSON 문법 오류${location}. ${hint}`);
+        ? tx('큰따옴표, 끝 쉼표, 괄호를 확인하세요.')
+        : tx('닫는 괄호 앞의 끝 쉼표를 지우세요.');
+    throw Error(tx('JSON 문법 오류{0}. {1}', location, hint));
   }
   return inspectPieceImport(value);
 }
@@ -84,7 +85,7 @@ export function planWildcardImport(
   const pieces = [...dictionary.values()];
   if (!validPieces(pieces))
     throw Error(
-      `선택 후 ${dictionary.size}개입니다. 씬 한도는 256개, 이름과 내용 합계 131,072자입니다. 가져올 항목을 줄이세요.`,
+      tx('선택 후 {0}개입니다. 씬 한도는 256개, 이름과 내용 합계 131,072자입니다. 가져올 항목을 줄이세요.', dictionary.size),
     );
 
   let warning = '';
@@ -94,7 +95,7 @@ export function planWildcardImport(
     path.add(piece.key);
     const lines = piece.multi ? piece.text.split('\n') : [piece.text];
     for (const [i, line] of lines.entries()) {
-      const label = piece.multi ? `${piece.key} 후보 ${i + 1}` : piece.key;
+      const label = piece.multi ? tx('{0} 후보 {1}', piece.key, i + 1) : piece.key;
       if (!warning && /[{}]/u.test(line)) {
         let balance = 0;
         for (const char of line) {
@@ -103,21 +104,21 @@ export function planWildcardImport(
           if (balance < 0) break;
         }
         if (balance !== 0)
-          warning = `${label} — 중괄호의 짝을 확인하세요. 입력한 문구대로 저장됩니다.`;
+          warning = tx('{0} — 중괄호의 짝을 확인하세요. 입력한 문구대로 저장됩니다.', label);
       }
       if ((line.match(/\|\|/g)?.length ?? 0) % 2)
-        throw Error(`${label} — || 선택 구분자의 짝을 확인하세요.`);
+        throw Error(tx('{0} — || 선택 구분자의 짝을 확인하세요.', label));
       for (const match of line.matchAll(/<([^<>\n]{1,161})>/g)) {
         const key = match[1];
         if (!key.includes('.')) continue;
         const next = dictionary.get(key);
         if (!next && /^lora:/i.test(key))
           throw Error(
-            `${label} — ${match[0]}은 LoRA 표기입니다. 의도한 외형을 영문 태그로 적거나 등록된 <모음.조각>을 쓰세요.`,
+            tx('{0} — {1}은 LoRA 표기입니다. 의도한 외형을 영문 태그로 적거나 등록된 <모음.조각>을 쓰세요.', label, match[0]),
           );
-        if (!next) throw Error(`${label} — ${match[0]} 조각이 없습니다.`);
+        if (!next) throw Error(tx('{0} — {1} 조각이 없습니다.', label, match[0]));
         if (path.has(key))
-          throw Error(`${label} — ${match[0]} 참조가 순환합니다.`);
+          throw Error(tx('{0} — {1} 참조가 순환합니다.', label, match[0]));
         check(next, path);
       }
     }
@@ -134,11 +135,11 @@ export function scenePieceUses(key: string, draft: WorkspaceDraft) {
   function add(label: string, text: string) {
     if (text.includes(token)) uses.push(label);
   }
-  add('기본 프롬프트', draft.prompt);
-  add('부정 프롬프트', draft.negativePrompt);
+  add(tx('기본 프롬프트'), draft.prompt);
+  add(tx('부정 프롬프트'), draft.negativePrompt);
   draft.characters.forEach((c, index) => {
-    add(`캐릭터 ${index + 1} 기본`, c.prompt);
-    add(`캐릭터 ${index + 1} 부정`, c.negativePrompt);
+    add(tx('캐릭터 {0} 기본', index + 1), c.prompt);
+    add(tx('캐릭터 {0} 부정', index + 1), c.negativePrompt);
   });
   for (const p of draft.pieces ?? []) if (p.key !== key) add(p.key, p.text);
   return uses;

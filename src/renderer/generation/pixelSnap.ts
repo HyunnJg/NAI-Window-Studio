@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 /** Work on straight-alpha RGBA pixels. No canvas, network or project writes. */
 interface Raster {
   width: number;
@@ -240,10 +241,10 @@ export async function pixelSnap(source: Raster, options: PixelSnapOptions, signa
   const { width, height, data } = source;
   if (![width, height].every(n => Number.isInteger(n) && n > 0 && n <= PIXEL_SNAP_MAX_SIDE) ||
       width * height > PIXEL_SNAP_MAX_PIXELS || !(data instanceof Uint8ClampedArray) ||
-      data.length !== width * height * 4) throw Error('Pixel Snap 이미지 크기를 확인해 주세요.');
+      data.length !== width * height * 4) throw Error(tx('Pixel Snap 이미지 크기를 확인해 주세요.'));
   const palette = options.customPalette;
   if (options.palette === 'custom' && (!Array.isArray(palette) || !palette.length || palette.length > 64 ||
-      !palette.every(c => typeof c === 'string' && /^#[\da-f]{6}$/i.test(c)))) throw Error('사용자 팔레트에 #RRGGBB 색상 1~64개를 입력해 주세요.');
+      !palette.every(c => typeof c === 'string' && /^#[\da-f]{6}$/i.test(c)))) throw Error(tx('사용자 팔레트에 #RRGGBB 색상 1~64개를 입력해 주세요.'));
   let lastYield = performance.now();
   const checkpoint: Checkpoint = () => {
     signal?.throwIfAborted();

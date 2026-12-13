@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useState } from 'react';
 import type { PromptPreset } from '../../promptLibrary';
 import { scenePieceUses } from '../../wildcardImport';
@@ -63,7 +64,7 @@ export default function RecipeCutActions({
     try {
       review = reviewCardCuts(recipe, cuts, useActor, base, presets, sources);
       if (review.added > review.remaining) {
-        problem = `새 씬 ${review.added}개가 필요합니다. 남은 자리는 ${review.remaining}개입니다.`;
+        problem = tx('새 씬 {0}개가 필요합니다. 남은 자리는 {1}개입니다.', review.added, review.remaining);
       }
     } catch (error) {
       problem = (error as Error).message;
@@ -85,9 +86,7 @@ export default function RecipeCutActions({
   };
   return (
     <div className="recipe-cut-batch">
-      <label htmlFor="extra-cut-source">
-        추가 연출
-        <select
+      <label htmlFor="extra-cut-source">{tx('추가 연출')}<select
           id="extra-cut-source"
           data-testid="extra-cut-source"
           value={source}
@@ -96,25 +95,20 @@ export default function RecipeCutActions({
             resetSelection();
           }}
         >
-          <option value="">없음</option>
-          <option value="paste">한 줄씩 붙여넣기</option>
+          <option value="">{tx('없음')}</option>
+          <option value="paste">{tx('한 줄씩 붙여넣기')}</option>
           {pieces.map((p) => (
-            <option key={p.key} value={p.key}>
-              와일드카드 · {p.key}
-            </option>
+            <option key={p.key} value={p.key}>{tx('와일드카드 · {0}', p.key)}</option>
           ))}
         </select>
       </label>
       {pasted && (
-        <label htmlFor="extra-cut-text">
-          한 줄에 태그 한 묶음 · 이름도 넣으려면 이름과 태그 사이를 탭으로
-          구분하세요.
-          <textarea
+        <label htmlFor="extra-cut-text">{tx('한 줄에 태그 한 묶음 · 이름도 넣으려면 이름과 태그 사이를 탭으로 구분하세요.')}<textarea
             id="extra-cut-text"
             data-testid="extra-cut-text"
             rows={3}
             maxLength={65536}
-            placeholder={'손인사\twaving, smile\nreading a book'}
+            placeholder={tx('손인사\twaving, smile\nreading a book')}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -124,10 +118,7 @@ export default function RecipeCutActions({
         </label>
       )}
       {piece && scenePieceUses(piece.key, base.draft).length > 0 && (
-        <small>
-          이 조각을 참조하는 기존 입력은 그대로 전개됩니다. 연출이 겹치면 원래
-          입력에서 조각을 빼세요.
-        </small>
+        <small>{tx('이 조각을 참조하는 기존 입력은 그대로 전개됩니다. 연출이 겹치면 원래 입력에서 조각을 빼세요.')}</small>
       )}
       {choices.length > 0 && (
         <>
@@ -140,18 +131,14 @@ export default function RecipeCutActions({
               onChange={(e) =>
                 setOmitted(new Set(e.target.checked ? [] : choices.keys()))
               }
-            />
-            추가 연출 전체 선택 · {selected.length} / {choices.length}
-          </label>
+            />{tx('추가 연출 전체 선택 · {0} / {1}', selected.length, choices.length)}</label>
           {choices.length > pageSize && (
             <div className="cut-batch-pages">
               <button
                 type="button"
                 disabled={start === 0}
                 onClick={() => setStart(start - pageSize)}
-              >
-                이전
-              </button>
+              >{tx('이전')}</button>
               <span>
                 {start + 1}–{Math.min(start + pageSize, choices.length)} /{' '}
                 {choices.length}
@@ -161,9 +148,7 @@ export default function RecipeCutActions({
                 data-testid="extra-cuts-next"
                 disabled={start + pageSize >= choices.length}
                 onClick={() => setStart(start + pageSize)}
-              >
-                다음
-              </button>
+              >{tx('다음')}</button>
             </div>
           )}
           <div className="emotion-options" key={start}>
@@ -195,41 +180,25 @@ export default function RecipeCutActions({
       )}
       {source && (
         <div className="cut-batch-summary" role="status">
-          <strong>
-            기본 감정 {emotions.length}개 + 추가 연출 {selected.length}개
-          </strong>
+          <strong>{tx('기본 감정 {0}개 + 추가 연출 {1}개', emotions.length, selected.length)}</strong>
           {!selected.length && !problem && (
-            <small>
-              연출을 한 줄 이상 입력하거나 후보를 선택하세요. 감정만 추가하려면
-              추가 연출에서 ‘없음’을 고르세요.
-            </small>
+            <small>{tx('연출을 한 줄 이상 입력하거나 후보를 선택하세요. 감정만 추가하려면 추가 연출에서 ‘없음’을 고르세요.')}</small>
           )}
           {review && (
             <>
-              <span>
-                현재 조합 포함 · {review.scenes.length}장 / 최대 60장 · 컷당 1장
-              </span>
-              <span data-testid="cut-batch-cost">
-                참조 추가분 {review.cost} Anlas
-              </span>
-              <small>
-                검토 시 새 씬 {review.added}개 저장 ·{' '}
-                {review.scenes.length - review.added}개 재사용. 실행을 취소해도
-                씬은 남습니다.
-              </small>
+              <span>{tx('현재 조합 포함 · {0}장 / 최대 60장 · 컷당 1장', review.scenes.length)}</span>
+              <span data-testid="cut-batch-cost">{tx('참조 추가분 {0} Anlas', review.cost)}</span>
+              <small>{tx('검토 시 새 씬 {0}개 저장 ·', review.added)}{' '}{tx('{0}개 재사용. 실행을 취소해도 씬은 남습니다.', review.scenes.length - review.added)}</small>
             </>
           )}
           {!canPrepare && (
-            <small>
-              온라인 모드와 요청 간격을 확인하세요. 조합에 추가만 할 수도
-              있습니다.
-            </small>
+            <small>{tx('온라인 모드와 요청 간격을 확인하세요. 조합에 추가만 할 수도 있습니다.')}</small>
           )}
           {problem && <span role="alert">{problem}</span>}
         </div>
       )}
       {!source && cuts.length > slots && (
-        <small>이 조합에는 감정을 {slots}개까지 더 넣을 수 있습니다.</small>
+        <small>{tx('이 조합에는 감정을 {0}개까지 더 넣을 수 있습니다.', slots)}</small>
       )}
       <div className="cut-batch-actions">
         <button
@@ -239,8 +208,8 @@ export default function RecipeCutActions({
           onClick={() => commit(false)}
         >
           {source
-            ? `조합에 ${cuts.length}컷 추가`
-            : `선택한 감정 ${emotions.length}개 추가`}
+            ? tx('조합에 {0}컷 추가', cuts.length)
+            : tx('선택한 감정 {0}개 추가', emotions.length)}
         </button>
         {source && (
           <button
@@ -249,8 +218,7 @@ export default function RecipeCutActions({
             disabled={!review || !!problem || !canPrepare}
             onClick={() => commit(true)}
           >
-            {review && `${review.scenes.length}장 `}예약 검토
-          </button>
+            {review ? tx('{0}장 예약 검토', review.scenes.length) : tx('예약 검토')}</button>
         )}
       </div>
       {actionError && <span role="alert">{actionError}</span>}

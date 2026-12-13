@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 
@@ -60,7 +61,7 @@ export default function WorkspaceMaskEditor({
       if (live) setReady(true);
     }
     load().catch(() => {
-      if (live) setMessage('저장된 마스크를 읽을 수 없습니다.');
+      if (live) setMessage(tx('저장된 마스크를 읽을 수 없습니다.'));
     });
     return () => {
       live = false;
@@ -137,7 +138,7 @@ export default function WorkspaceMaskEditor({
       }
     }
     if (!allowEmpty && !selected) {
-      setMessage('다시 그릴 영역을 칠하세요.');
+      setMessage(tx('다시 그릴 영역을 칠하세요.'));
       return;
     }
     setSaving(true);
@@ -164,9 +165,9 @@ export default function WorkspaceMaskEditor({
       if (await onSave(new File([blob], 'mask.png', { type: 'image/png' }), prompt))
         onClose();
       else
-        setMessage('마스크를 적용하지 못했습니다. 프로젝트 상태를 확인하세요.');
+        setMessage(tx('마스크를 적용하지 못했습니다. 프로젝트 상태를 확인하세요.'));
     } catch (error) {
-      setMessage(error instanceof Error && error.message ? error.message : '마스크 PNG를 만들지 못했습니다.');
+      setMessage(error instanceof Error && error.message ? error.message : tx('마스크 PNG를 만들지 못했습니다.'));
     } finally {
       setSaving(false);
     }
@@ -187,36 +188,30 @@ export default function WorkspaceMaskEditor({
           undo();
         }
       }}
-      aria-label="인페인팅 마스크 편집"
+      aria-label={tx('인페인팅 마스크 편집')}
       onCancel={(e) => {
         e.preventDefault();
         if (!saving) onClose();
       }}
     >
       <header>
-        <h2>{images.result ? '부분 수정' : '인페인팅 마스크'}</h2>
-        <button type="button" disabled={saving} onClick={onClose}>
-          닫기
-        </button>
+        <h2>{images.result ? tx('부분 수정') : tx('인페인팅 마스크')}</h2>
+        <button type="button" disabled={saving} onClick={onClose}>{tx('닫기')}</button>
       </header>
-      <p>다시 그릴 영역을 칠하세요. 원본과 같은 위치에 마스크가 적용됩니다.</p>
+      <p>{tx('다시 그릴 영역을 칠하세요. 원본과 같은 위치에 마스크가 적용됩니다.')}</p>
       <fieldset disabled={!ready || saving}>
         <div className="mask-tools">
           <button
             type="button"
             aria-pressed={!eraser}
             onClick={() => setEraser(false)}
-          >
-            브러시
-          </button>
+          >{tx('브러시')}</button>
           <button
             type="button"
             aria-pressed={eraser}
             onClick={() => setEraser(true)}
-          >
-            지우개
-          </button>
-          <label htmlFor="mask-size">굵기 {diameter}px</label>
+          >{tx('지우개')}</button>
+          <label htmlFor="mask-size">{tx('굵기 {0}px', diameter)}</label>
           <input
             id="mask-size"
             type="range"
@@ -225,9 +220,7 @@ export default function WorkspaceMaskEditor({
             value={diameter}
             onChange={(e) => setDiameter(Number(e.target.value))}
           />
-          <button type="button" disabled={!undoCount} onClick={undo}>
-            되돌리기
-          </button>
+          <button type="button" disabled={!undoCount} onClick={undo}>{tx('되돌리기')}</button>
           <button
             type="button"
             onClick={() => {
@@ -235,17 +228,15 @@ export default function WorkspaceMaskEditor({
               remember(ctx);
               ctx.clearRect(0, 0, width, height);
             }}
-          >
-            초기화
-          </button>
+          >{tx('초기화')}</button>
         </div>
         <div className="mask-stage">
-          {url && <img src={url} alt="마스크를 그릴 원본" />}
+          {url && <img src={url} alt={tx('마스크를 그릴 원본')} />}
           <canvas
             ref={canvas}
             width={width}
             height={height}
-            aria-label="다시 그릴 영역"
+            aria-label={tx('다시 그릴 영역')}
             onPointerDown={(e) => paint(e, true)}
             onPointerMove={(e) => paint(e, false)}
             onPointerUp={(e) => {
@@ -259,13 +250,13 @@ export default function WorkspaceMaskEditor({
           />
         </div>
         {images.result && <>
-          <label htmlFor="result-inpaint-prompt">수정 프롬프트</label>
+          <label htmlFor="result-inpaint-prompt">{tx('수정 프롬프트')}</label>
           <textarea id="result-inpaint-prompt" value={prompt} maxLength={65536}
             onChange={(event) => setPrompt(event.target.value)} />
-          <p>V3 Anime · {width}×{height} · 원본과 같은 씬에 새 컷으로 저장합니다. 화질 태그와 UC 프리셋은 자동 추가하지 않습니다.</p>
+          <p>{tx('V3 Anime · {0}×{1} · 원본과 같은 씬에 새 컷으로 저장합니다. 화질 태그와 UC 프리셋은 자동 추가하지 않습니다.', width, height)}</p>
         </>}
         <button type="button" disabled={saveDisabled} onClick={save}>
-          {images.result ? '부분 수정 1장 생성' : '마스크 적용'}
+          {images.result ? tx('부분 수정 1장 생성') : tx('마스크 적용')}
         </button>
       </fieldset>
       <p role="status">{message}</p>

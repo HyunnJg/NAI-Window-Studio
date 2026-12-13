@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import WildcardImporter from './WildcardImporter';
 import EmotionPicker from './EmotionPicker';
@@ -63,20 +64,20 @@ export default function PromptPiecePanel({
   const index = draft.characters.findIndex((c) => c.id === targetId);
   const card = draft.characters[index];
   const current = targetId ? card?.[field] : draft[field];
-  const scope = targetId ? (card ? `캐릭터 ${index + 1}` : '삭제된 캐릭터') : '씬 전체';
-  const destination = scope + (field === 'prompt' ? ' 프롬프트' : ' UC');
+  const scope = targetId ? (card ? tx('캐릭터 {0}', index + 1) : tx('삭제된 캐릭터')) : tx('씬 전체');
+  const destination = scope + (field === 'prompt' ? tx(' 프롬프트') : ' UC');
   let blocked = '';
   if (targetId) {
-    if (!card) blocked = '선택한 캐릭터가 없습니다. 삽입 대상을 다시 선택하세요.';
-    else if (!supportsCards) blocked = '현재 모델에서는 캐릭터 입력을 사용할 수 없습니다.';
-    else if (!card.enabled) blocked = `${scope} 카드가 꺼져 있습니다. 다른 대상을 선택하세요.`;
+    if (!card) blocked = tx('선택한 캐릭터가 없습니다. 삽입 대상을 다시 선택하세요.');
+    else if (!supportsCards) blocked = tx('현재 모델에서는 캐릭터 입력을 사용할 수 없습니다.');
+    else if (!card.enabled) blocked = tx('{0} 카드가 꺼져 있습니다. 다른 대상을 선택하세요.', scope);
   }
   let hint = blocked;
   if (!blocked && field === 'negativePrompt') {
     if (draft.model === 'nai-diffusion-5-full-medium')
-      hint = '이 모델에서 UC는 저장만 합니다. 후보별 촬영에는 프롬프트를 사용하세요.';
+      hint = tx('이 모델에서 UC는 저장만 합니다. 후보별 촬영에는 프롬프트를 사용하세요.');
     else if (card && !card.prompt.trim())
-      hint = '이 카드의 프롬프트를 입력해야 UC가 촬영에 사용됩니다.';
+      hint = tx('이 카드의 프롬프트를 입력해야 UC가 촬영에 사용됩니다.');
   }
   const insert = (key: string) => {
     if (disabled || blocked || current === undefined) return;
@@ -114,25 +115,22 @@ export default function PromptPiecePanel({
       !validPieces(next) ||
       (editing && !pieces.some((p) => p.key === editing))
     ) {
-      setError('모음.조각 형식의 고유한 이름과 조각 크기를 확인하세요.');
+      setError(tx('모음.조각 형식의 고유한 이름과 조각 크기를 확인하세요.'));
       return;
     }
     onChange(next);
     setEditor(piece);
     setEditing(piece.key);
     setDeleting(false);
-    setNotice('조각을 이 씬에 저장했습니다.');
+    setNotice(tx('조각을 이 씬에 저장했습니다.'));
     setError('');
   };
   return (
-    <section className="workspace-pieces" aria-label="현재 씬의 프롬프트 조각">
+    <section className="workspace-pieces" aria-label={tx('현재 씬의 프롬프트 조각')}>
       <div className="piece-heading">
         <div>
-          <h3>현재 씬 · {sceneLabel}</h3>
-          <p>
-            입력란에 {'{맑음|비}'}처럼 선택지를 쓰거나 저장한 조각을 넣으세요.
-            같은 시드는 같은 선택을 사용합니다.
-          </p>
+          <h3>{tx('현재 씬 · {0}', sceneLabel)}</h3>
+          <p>{tx('입력란에 {맑음|비}처럼 선택지를 쓰거나 저장한 조각을 넣으세요. 같은 시드는 같은 선택을 사용합니다.')}</p>
         </div>
         {!importing && (
           <button
@@ -145,9 +143,7 @@ export default function PromptPiecePanel({
               setDeleting(false);
               setImporting(true);
             }}
-          >
-            와일드카드 가져오기
-          </button>
+          >{tx('와일드카드 가져오기')}</button>
         )}
       </div>
       {importing && (
@@ -161,36 +157,34 @@ export default function PromptPiecePanel({
               setImporting(false);
               setEditing('');
               setEditor(empty);
-              setNotice('선택한 와일드카드를 이 씬에 저장했습니다.');
+              setNotice(tx('선택한 와일드카드를 이 씬에 저장했습니다.'));
             }}
           />
         </fieldset>
       )}
       {!importing && (
         <fieldset className="piece-insertion" disabled={disabled}>
-          <legend>와일드카드 삽입</legend>
+          <legend>{tx('와일드카드 삽입')}</legend>
           <div className="piece-controls">
-            <label>
-              삽입 대상
-              <select
+            <label>{tx('삽입 대상')}<select
                 data-testid="piece-target"
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}
               >
-                <option value="">씬 전체</option>
-                {targetId && !card && <option disabled value={targetId}>삭제된 캐릭터</option>}
+                <option value="">{tx('씬 전체')}</option>
+                {targetId && !card && <option disabled value={targetId}>{tx('삭제된 캐릭터')}</option>}
                 {draft.characters.map((c, i) => {
-                  const name = shortCardName(characterLabels[c.id] || c.prompt.trim() || '작성 대기');
-                  const reason = !supportsCards ? '모델 미지원' : !c.enabled ? '꺼짐' : '';
+                  const name = shortCardName(characterLabels[c.id] || c.prompt.trim() || tx('작성 대기'));
+                  const reason = !supportsCards ? tx('모델 미지원') : !c.enabled ? tx('꺼짐') : '';
                   return (
                     <option key={c.id} value={c.id} disabled={!!reason}>
-                      {[`캐릭터 ${i + 1}`, name, reason].filter(Boolean).join(' · ')}
+                      {[tx('캐릭터 {0}', i + 1), name, reason].filter(Boolean).join(' · ')}
                     </option>
                   );
                 })}
               </select>
             </label>
-            <div className="connected-prompt-tabs" role="group" aria-label="삽입할 입력란">
+            <div className="connected-prompt-tabs" role="group" aria-label={tx('삽입할 입력란')}>
               {(['prompt', 'negativePrompt'] as const).map((key) => (
                 <button
                   key={key}
@@ -199,7 +193,7 @@ export default function PromptPiecePanel({
                   aria-pressed={field === key}
                   onClick={() => setField(key)}
                 >
-                  {key === 'prompt' ? '프롬프트' : 'UC (부정)'}
+                  {key === 'prompt' ? tx('프롬프트') : tx('UC (부정)')}
                 </button>
               ))}
             </div>
@@ -207,12 +201,12 @@ export default function PromptPiecePanel({
           {hint && <p role="status" data-testid="piece-target-hint">{hint}</p>}
           {!blocked && (
             <p className="piece-current" role="status">
-              <strong>{destination} 끝부분</strong>
-              {current?.trim() ? (current.length > 100 ? '…' + current.slice(-100) : current) : '비어 있음'}
+              <strong>{tx('{0} 끝부분', destination)}</strong>
+              {current?.trim() ? (current.length > 100 ? '…' + current.slice(-100) : current) : tx('비어 있음')}
             </p>
           )}
           <div className="piece-buttons">
-            {!pieces.length && <p>조각을 저장하거나 가져오면 여기에 표시됩니다.</p>}
+            {!pieces.length && <p>{tx('조각을 저장하거나 가져오면 여기에 표시됩니다.')}</p>}
             {pieces.map((p) => (
               <button
                 type="button"
@@ -220,25 +214,23 @@ export default function PromptPiecePanel({
                 data-piece-insert={p.key}
                 disabled={disabled || !!blocked}
                 onClick={() => insert(p.key)}
-              >
-                {p.key} · {destination}에 삽입
-              </button>
+              >{tx('{0} · {1}에 삽입', p.key, destination)}</button>
             ))}
           </div>
         </fieldset>
       )}
       {!importing && (
         <fieldset disabled={disabled}>
-          <legend>조각 편집</legend>
+          <legend>{tx('조각 편집')}</legend>
           <EmotionPicker
             testId="piece-emotions"
-            label="새 와일드카드로 복사 · 한 줄에 한 후보"
+            label={tx('새 와일드카드로 복사 · 한 줄에 한 후보')}
             selected={emotions}
             onSelect={setEmotions}
-            action="복사"
+            action={tx('복사')}
             blockedReason={
               changed
-                ? '편집 중인 조각을 먼저 저장하거나 변경을 되돌려 주세요.'
+                ? tx('편집 중인 조각을 먼저 저장하거나 변경을 되돌려 주세요.')
                 : undefined
             }
             onAdd={(cuts) => {
@@ -257,40 +249,34 @@ export default function PromptPiecePanel({
               });
               setEmotions([]);
               setNotice(
-                '감정을 복사했습니다. 내용을 확인한 뒤 이 씬에 저장하세요.',
+                tx('감정을 복사했습니다. 내용을 확인한 뒤 이 씬에 저장하세요.'),
               );
               setError('');
             }}
           />
-          <label>
-            편집할 조각
-            <select
+          <label>{tx('편집할 조각')}<select
               data-testid="piece-editor-key"
               value={editing}
               onChange={(e) =>
                 openPiece(pieces.find((p) => p.key === e.target.value))
               }
             >
-              <option value="">새 조각</option>
+              <option value="">{tx('새 조각')}</option>
               {pieces.map((p) => (
                 <option key={p.key}>{p.key}</option>
               ))}
             </select>
           </label>
-          <label>
-            모음.조각
-            <input
-              aria-label="조각 이름"
+          <label>{tx('모음.조각')}<input
+              aria-label={tx('조각 이름')}
               maxLength={161}
               readOnly={!!editing}
               value={editor.key}
               onChange={(e) => setEditor({ ...editor, key: e.target.value })}
             />
           </label>
-          <label>
-            내용
-            <textarea
-              aria-label="조각 내용"
+          <label>{tx('내용')}<textarea
+              aria-label={tx('조각 내용')}
               rows={3}
               maxLength={65536}
               value={editor.text}
@@ -305,12 +291,10 @@ export default function PromptPiecePanel({
               onChange={(e) =>
                 setEditor({ ...editor, multi: e.target.checked })
               }
-            />
-            줄마다 후보 한 개
-          </label>
-          <small>후보별로 한 장씩 촬영하려면 이 옵션을 켜고 후보를 한 줄씩 입력하세요.</small>
+            />{tx('줄마다 후보 한 개')}</label>
+          <small>{tx('후보별로 한 장씩 촬영하려면 이 옵션을 켜고 후보를 한 줄씩 입력하세요.')}</small>
           {lines && lines.ignored > 0 && (
-            <small>빈 줄 {lines.ignored}개 제외</small>
+            <small>{tx('빈 줄 {0}개 제외', lines.ignored)}</small>
           )}
           <div className="piece-edit-actions">
             <button
@@ -318,39 +302,30 @@ export default function PromptPiecePanel({
               type="button"
               disabled={!editor.key.trim() || !editor.text.trim()}
               onClick={savePiece}
-            >
-              이 씬에 저장
-            </button>
+            >{tx('이 씬에 저장')}</button>
             {changed && (
               <button
                 data-testid="piece-reset"
                 type="button"
                 onClick={() => openPiece(original)}
-              >
-                편집 되돌리기
-              </button>
+              >{tx('편집 되돌리기')}</button>
             )}
           </div>
           {editing && (
-            <button type="button" onClick={() => setDeleting(true)}>
-              조각 삭제
-            </button>
+            <button type="button" onClick={() => setDeleting(true)}>{tx('조각 삭제')}</button>
           )}
           {deleting && (
-            <div aria-label="조각 삭제 확인">
-              <p>{editing} 조각을 이 씬에서 삭제할까요?</p>
+            <div aria-label={tx('조각 삭제 확인')}>
+              <p>{tx('{0} 조각을 이 씬에서 삭제할까요?', editing)}</p>
               {uses.length > 0 && (
-                <p>먼저 다음 위치에서 참조를 지우세요. {uses.join(', ')}</p>
+                <p>{tx('먼저 다음 위치에서 참조를 지우세요. {0}', uses.join(', '))}</p>
               )}
               {recipes.length > 0 && (
-                <p>
-                  이 씬으로 다음 조합을 촬영하려면 조각 참조를 바꿔야 합니다.{' '}
+                <p>{tx('이 씬으로 다음 조합을 촬영하려면 조각 참조를 바꿔야 합니다.')}{' '}
                   {recipes.join(', ')}
                 </p>
               )}
-              <button type="button" onClick={() => setDeleting(false)}>
-                돌아가기
-              </button>
+              <button type="button" onClick={() => setDeleting(false)}>{tx('돌아가기')}</button>
               <button
                 type="button"
                 disabled={uses.length > 0}
@@ -360,11 +335,9 @@ export default function PromptPiecePanel({
                   setEditing('');
                   setDeleting(false);
                   setError('');
-                  setNotice('조각을 삭제했습니다.');
+                  setNotice(tx('조각을 삭제했습니다.'));
                 }}
-              >
-                삭제 확인
-              </button>
+              >{tx('삭제 확인')}</button>
             </div>
           )}
         </fieldset>

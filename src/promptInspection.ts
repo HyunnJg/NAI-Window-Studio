@@ -1,3 +1,4 @@
+import { tx } from './interfaceLanguage';
 import type { ModelId } from './workspaceCatalog';
 
 export function tagAt(text: string, caret: number) {
@@ -70,7 +71,7 @@ export function inspectWeights(text: string, model: ModelId) {
         !Number.isFinite(Number(token))
       ) {
         notes.push(
-          at + 1 + '번째 문자 · 수치 가중치의 숫자와 소수점을 확인하세요.',
+          at + 1 + tx('번째 문자 · 수치 가중치의 숫자와 소수점을 확인하세요.'),
         );
         continue;
       }
@@ -98,7 +99,7 @@ export function inspectWeights(text: string, model: ModelId) {
         notes.push(
           at +
             1 +
-            '번째 문자 · 선택한 모델이 이 수치 가중치를 지원하지 않습니다.',
+            tx('번째 문자 · 선택한 모델이 이 수치 가중치를 지원하지 않습니다.'),
         );
       }
     } else {
@@ -108,7 +109,7 @@ export function inspectWeights(text: string, model: ModelId) {
       else {
         delimiter.unmatched = true;
         notes.push(
-          at + 1 + '번째 문자 · 여닫는 괄호의 종류와 위치를 확인하세요.',
+          at + 1 + tx('번째 문자 · 여닫는 괄호의 종류와 위치를 확인하세요.'),
         );
       }
     }
@@ -116,6 +117,6 @@ export function inspectWeights(text: string, model: ModelId) {
   add(text.length);
   if (numericOpener) opens.push(numericOpener);
   for (const opener of opens) opener.unmatched = true;
-  if (opens.length) notes.push(openRangeNote);
+  if (opens.length) notes.push(tx(openRangeNote));
   return { spans, notes };
 }

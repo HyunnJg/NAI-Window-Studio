@@ -1,8 +1,27 @@
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  useRef,
+} from 'react';
 import './App.css';
 import { runtimeOptions } from '../runtime';
-import { useEffect, useState, useSyncExternalStore, useRef } from 'react';
-import { prepareRestart, type RestartFailure } from '../network/restartPreparation';
-import WorkspaceThemePicker, { readWorkspaceTheme, usesDarkColors, type WorkspaceTheme } from './WorkspaceThemePicker';
+import {
+  tx,
+  setInterfaceLanguage,
+  readInterfaceLanguage,
+  type InterfaceLanguage,
+} from '../../interfaceLanguage';
+import {
+  prepareRestart,
+  type RestartFailure,
+} from '../network/restartPreparation';
+import WorkspaceThemePicker, {
+  readWorkspaceTheme,
+  usesDarkColors,
+  type WorkspaceTheme,
+} from './WorkspaceThemePicker';
 import type { Config } from '../../main/config';
 import PreviewWorkspace from './PreviewWorkspace';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
@@ -21,7 +40,7 @@ import ConnectedWorkspace from './ConnectedWorkspace';
 import { createEmptyWorkspace } from '../generation/connectedDraft';
 import { renderDraftPreview } from '../preview/previewArtwork';
 
-export function App() {
+export default function App() {
   const [alert, setAlert] = useState('');
   useEffect(() => {
     if (!alert) return undefined;
@@ -64,7 +83,7 @@ export function App() {
   const singlePreviewBusy = useRef(false);
   const [projectClosing, setProjectClosing] = useState(false);
   const projectClosingRef = useRef(false);
-  const projectTasksBusy = () => {
+  const projectTasksBusy = useCallback(() => {
     const queue = workspaceQueue.getSnapshot();
     return (
       singlePreviewBusy.current ||
@@ -74,7 +93,7 @@ export function App() {
         (job) => job.status === 'pending' || job.status === 'running',
       )
     );
-  };
+  }, [workspaceQueue]);
   const [project] = useState(
     () =>
       new ProjectController({
@@ -89,7 +108,9 @@ export function App() {
         },
         apply: (snapshot) => {
           const { scenes, selectedSceneId } = snapshot.project;
-          const draft = scenes.find((scene) => scene.id === selectedSceneId)!.draft;
+          const { draft } = scenes.find(
+            (scene) => scene.id === selectedSceneId,
+          )!;
           const next: WorkspaceState = {
             scenes,
             selectedSceneId,
@@ -119,7 +140,9 @@ export function App() {
           try {
             if (projectTasksBusy() || project.getSnapshot().operation) {
               setAlert(
-                '저장·생성·형식 변환이나 프리셋 편집을 마친 후 닫아 주세요. 프리셋은 라이브러리에서 저장하거나 편집을 취소할 수 있습니다.',
+                tx(
+                  '저장·생성·형식 변환이나 프리셋 편집을 마친 후 닫아 주세요. 프리셋은 라이브러리에서 저장하거나 편집을 취소할 수 있습니다.',
+                ),
               );
               await window.electron.projectLifecycle.cancelClose();
               return;
@@ -134,7 +157,9 @@ export function App() {
             );
           } catch {
             setAlert(
-              '저장 상태를 확인하지 못해 닫기를 중단했습니다. 입력은 유지됩니다.',
+              tx(
+                '저장 상태를 확인하지 못해 닫기를 중단했습니다. 입력은 유지됩니다.',
+              ),
             );
             await window.electron.projectLifecycle.cancelClose();
           } finally {
@@ -143,7 +168,7 @@ export function App() {
           }
         })();
       }),
-    [project],
+    [project, projectTasksBusy],
   );
   const projectContentRoot = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -152,9 +177,18 @@ export function App() {
       !!projectView.operation || projectClosing,
     );
   }, [projectView.operation, projectClosing]);
+  const [language, setLanguage] = useState<InterfaceLanguage>('ko');
+  const [languageFailed, setLanguageFailed] = useState(false);
+  const applyLanguage = (value: unknown) => {
+    const next = setInterfaceLanguage(value);
+    document.documentElement.lang = next;
+    setLanguage(next);
+  };
   const [theme, setTheme] = useState<WorkspaceTheme>('dark');
-  const [themeBusy, setThemeBusy] = useState(true);
-  const [colorScheme] = useState(() => window.matchMedia('(prefers-color-scheme: dark)'));
+  const [preferenceBusy, setPreferenceBusy] = useState(true);
+  const [colorScheme] = useState(() =>
+    window.matchMedia('(prefers-color-scheme: dark)'),
+  );
   const [systemDark, setSystemDark] = useState(colorScheme.matches);
   const darkMode = usesDarkColors(theme, systemDark);
   const pastel = theme === 'blossom' || theme === 'sky' || theme === 'leaf';
@@ -165,33 +199,71 @@ export function App() {
     return () => colorScheme.removeEventListener('change', update);
   }, [colorScheme]);
   const configClient = window.electron?.ipcRenderer;
+  const previewLanguageKey = 'sdstudio.preview.language';
   const previewThemeKey = 'sdstudio.preview.theme';
   useEffect(() => {
     let active = true;
-    async function loadTheme() {
+    async function loadPreferences() {
       try {
-        const config: Config = !preview && configClient ? await configClient.invoke('get-config') : {};
-        const saved = preview ? localStorage.getItem(previewThemeKey) : config.workspaceTheme;
-        if (active) setTheme(readWorkspaceTheme(saved, config.whiteMode));
+        const config: Config =
+          !preview && configClient
+            ? await configClient.invoke('get-config')
+            : {};
+        const saved = preview
+          ? localStorage.getItem(previewThemeKey)
+          : config.workspaceTheme;
+        if (active) {
+          applyLanguage(
+            preview
+              ? localStorage.getItem(previewLanguageKey)
+              : config.workspaceLanguage,
+          );
+          setTheme(readWorkspaceTheme(saved, config.whiteMode));
+        }
       } catch {
-        if (active) setAlert('테마 설정을 읽지 못했습니다.');
+        if (active) setAlert(tx('언어와 테마 설정을 읽지 못했습니다.'));
       } finally {
-        if (active) setThemeBusy(false);
+        if (active) setPreferenceBusy(false);
       }
     }
-    loadTheme();
-    return () => { active = false; };
+    loadPreferences();
+    return () => {
+      active = false;
+    };
   }, [preview, configClient]);
+  const chooseLanguage = async (value: InterfaceLanguage) => {
+    if (preferenceBusy || language === value) return;
+    setPreferenceBusy(true);
+    setLanguageFailed(false);
+    try {
+      if (preview) {
+        localStorage.setItem(previewLanguageKey, value);
+      } else {
+        const config: Config = await configClient.invoke('get-config');
+        await configClient.invoke('set-config', {
+          ...config,
+          workspaceLanguage: value,
+        });
+      }
+      applyLanguage(value);
+    } catch {
+      setLanguageFailed(true);
+    } finally {
+      setPreferenceBusy(false);
+    }
+  };
   const chooseTheme = async (value: WorkspaceTheme) => {
-    if (value === theme) return true;
-    setThemeBusy(true);
+    if (preferenceBusy || value === theme) return true;
+    setPreferenceBusy(true);
     try {
       if (preview) {
         localStorage.setItem(previewThemeKey, value);
       } else {
         const config = await configClient.invoke('get-config');
         await configClient.invoke('set-config', {
-          ...config, workspaceTheme: value, whiteMode: !usesDarkColors(value, colorScheme.matches),
+          ...config,
+          workspaceTheme: value,
+          whiteMode: !usesDarkColors(value, colorScheme.matches),
         });
       }
       setTheme(value);
@@ -199,15 +271,20 @@ export function App() {
     } catch {
       return false;
     } finally {
-      setThemeBusy(false);
+      setPreferenceBusy(false);
     }
   };
-  async function prepareSettingsRestart(install?: () => Promise<void>): Promise<RestartFailure | undefined> {
-    if (projectClosingRef.current || project.getSnapshot().operation) return 'PROJECT_NOT_READY';
+  async function prepareSettingsRestart(
+    install?: () => Promise<void>,
+  ): Promise<RestartFailure | undefined> {
+    if (projectClosingRef.current || project.getSnapshot().operation)
+      return 'PROJECT_NOT_READY';
     projectClosingRef.current = true;
     setProjectClosing(true);
     try {
-      const failure = await prepareRestart(projectTasksBusy, () => project.prepareLeave());
+      const failure = await prepareRestart(projectTasksBusy, () =>
+        project.prepareLeave(),
+      );
       if (!failure && install) await install();
       return failure;
     } finally {
@@ -217,15 +294,62 @@ export function App() {
   }
   const updates = useStudioUpdates(prepareSettingsRestart);
   const settingsButton = (
-    <button type="button" data-testid="open-api-settings" aria-haspopup="dialog"
-      aria-label={updates.status?.available ? '설정 · 새 버전 있음' : '설정'}
-      title={updates.status?.available ? '새 버전이 있습니다. 설정 → 업데이트에서 확인하세요.' : '환경설정'}
-      onClick={() => setSettingsOpen(true)}>
-      설정
-      {updates.status?.available && <span className="studio-update-dot" aria-hidden="true" />}
+    <button
+      type="button"
+      data-testid="open-api-settings"
+      aria-haspopup="dialog"
+      aria-label={
+        updates.status?.available ? tx('설정 · 새 버전 있음') : tx('설정')
+      }
+      title={
+        updates.status?.available
+          ? tx('새 버전이 있습니다. 설정 → 업데이트에서 확인하세요.')
+          : tx('환경설정')
+      }
+      onClick={() => setSettingsOpen(true)}
+    >
+      {tx('설정')}
+      {updates.status?.available && (
+        <span className="studio-update-dot" aria-hidden="true" />
+      )}
     </button>
   );
-  const themePicker = <WorkspaceThemePicker theme={theme} busy={themeBusy} choose={chooseTheme} />;
+  const languagePicker = (
+    <div className="settings-language">
+      <label htmlFor="workspace-language">{tx('표시 언어')}</label>
+      <select
+        id="workspace-language"
+        data-testid="workspace-language"
+        disabled={preferenceBusy}
+        value={language}
+        onChange={(event) =>
+          chooseLanguage(readInterfaceLanguage(event.target.value))
+        }
+      >
+        <option value="ko" lang="ko">
+          한국어
+        </option>
+        <option value="en" lang="en">
+          English
+        </option>
+        <option value="ja" lang="ja">
+          日本語
+        </option>
+      </select>
+      {languageFailed && (
+        <small role="alert">
+          {tx('표시 언어를 저장하지 못했습니다. 다시 선택해 주세요.')}
+        </small>
+      )}
+    </div>
+  );
+  const themePicker = (
+    <WorkspaceThemePicker
+      theme={theme}
+      busy={preferenceBusy}
+      choose={chooseTheme}
+    />
+  );
   useEffect(() => {
     const preventNavigation = (event: DragEvent) => event.preventDefault();
     window.addEventListener('dragover', preventNavigation);
@@ -265,12 +389,21 @@ export function App() {
     />
   );
   return (
-    <div className={darkMode ? 'dark' : ''} data-workspace-theme={theme} data-pastel={pastel || undefined}>
+    <div
+      className={darkMode ? 'dark' : ''}
+      data-workspace-theme={theme}
+      data-pastel={pastel || undefined}
+    >
       <div ref={projectContentRoot} style={{ display: 'contents' }}>
         {content}
       </div>
       {settingsOpen && (
-        <StudioSettings onClose={() => setSettingsOpen(false)} themePicker={themePicker} updates={updates}>
+        <StudioSettings
+          onClose={() => setSettingsOpen(false)}
+          themePicker={themePicker}
+          languagePicker={languagePicker}
+          updates={updates}
+        >
           {(networkBusy, setNetworkBusy) => (
             <NaiAuthSettings
               networkBusy={networkBusy}
@@ -297,7 +430,7 @@ export function App() {
           >
             {alert}{' '}
             <button type="button" onClick={() => setAlert('')}>
-              닫기
+              {tx('닫기')}
             </button>
           </div>
         </div>

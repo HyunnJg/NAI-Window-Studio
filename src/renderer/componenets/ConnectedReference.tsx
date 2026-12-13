@@ -1,3 +1,4 @@
+import { tx } from '../../interfaceLanguage';
 /* eslint react/require-default-props: ["error", {"functions":"defaultArguments"}], no-void: off -- File selection invokes a bounded asynchronous local operation. */
 import { useEffect, useRef, useState } from 'react';
 import type { GenerationClient } from '../../workspaceGeneration';
@@ -86,15 +87,15 @@ function ImagePreview({
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
   }, [projectId, sceneId, hash, preview, client, purpose, asset.id]);
-  const label = purpose === 'img2img' ? '변형 원본' : '레퍼런스';
+  const label = purpose === 'img2img' ? tx('변형 원본') : tx('레퍼런스');
   return (
     <div>
-      {url && <img src={url} alt={`${label} 전송용 미리보기`} />}
+      {url && <img src={url} alt={tx('{0} 전송용 미리보기', label)} />}
       {unavailable && (
         <p role="alert">
           {purpose === 'img2img'
-            ? '변형 원본을 읽지 못했습니다. 이미지를 다시 선택하세요.'
-            : '참조를 읽지 못했습니다. 다시 선택해 주세요. 참조 없이 자동 생성하지 않습니다.'}
+            ? tx('변형 원본을 읽지 못했습니다. 이미지를 다시 선택하세요.')
+            : tx('참조를 읽지 못했습니다. 다시 선택해 주세요. 참조 없이 자동 생성하지 않습니다.')}
         </p>
       )}
       <small>
@@ -115,7 +116,7 @@ function VariationControl({
   disabled: boolean;
   onChange: (value: number) => void;
 }) {
-  const label = field === 'strength' ? '변형 강도' : '노이즈';
+  const label = field === 'strength' ? tx('변형 강도') : tx('노이즈');
   const [editing, setEditing] = useState<string>();
   return (
     <div className="connected-variation-control">
@@ -131,7 +132,7 @@ function VariationControl({
         onChange={(e) => onChange(Number(e.target.value))}
       />
       <input
-        aria-label={`${label} 수치`}
+        aria-label={tx('{0} 수치', label)}
         type="number"
         min="0"
         max="1"
@@ -179,7 +180,7 @@ export default function ConnectedReference({
     <section
       className="connected-reference"
       data-testid="reference-panel"
-      aria-label="생성 이미지 참조"
+      aria-label={tx('생성 이미지 참조')}
       onDragOver={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -192,12 +193,12 @@ export default function ConnectedReference({
       }}
     >
       <header>
-        <strong>이미지 입력</strong>
+        <strong>{tx('이미지 입력')}</strong>
         <small>
           {references.length > 0 &&
-            `참조 ${references.length} · +${references.length * REFERENCE_ANLAS} Anlas/회`}
-          {variation && (references.length ? ' · 이미지 변형' : '이미지 변형')}
-          {!references.length && !variation && '이미지'}
+            tx('참조 {0} · +{1} Anlas/회', references.length, references.length * REFERENCE_ANLAS)}
+          {variation && (references.length ? tx(' · 이미지 변형') : tx('이미지 변형'))}
+          {!references.length && !variation && tx('이미지')}
         </small>
       </header>
 
@@ -206,7 +207,7 @@ export default function ConnectedReference({
         type="file"
         accept="image/png,image/webp,image/jpeg,.png,.webp,.jpg,.jpeg"
         hidden
-        aria-label="참조 카드 이미지 교체"
+        aria-label={tx('참조 카드 이미지 교체')}
         data-testid="reference-file"
         onChange={(e) => {
           const selected = e.target.files?.[0];
@@ -226,34 +227,23 @@ export default function ConnectedReference({
         data-testid="choose-reference"
         disabled={locked}
         onClick={onChoose}
-      >
-        + 이미지 추가
-      </button>
+      >{tx('+ 이미지 추가')}</button>
       {!supportsReferences && !!references.length && (
-        <p role="status">
-          참조를 해제하거나 V5 Full · High 또는 Curated로 전환해야 생성할 수
-          있습니다.
-        </p>
+        <p role="status">{tx('참조를 해제하거나 V5 Full · High 또는 Curated로 전환해야 생성할 수 있습니다.')}</p>
       )}
       {references.length >= REFERENCE_LIMITS.cards && (
-        <small>{REFERENCE_COUNT_NOTICE}</small>
+        <small>{REFERENCE_COUNT_NOTICE()}</small>
       )}
       {new Set(references.map((r) => r.uploadHash)).size <
         references.length && (
-        <small>
-          같은 이미지가 여러 카드에 있습니다. 각 카드는 참조 추가분에
-          포함됩니다.
-        </small>
+        <small>{tx('같은 이미지가 여러 카드에 있습니다. 각 카드는 참조 추가분에 포함됩니다.')}</small>
       )}
       {supportsReferences && !!references.length && (
-        <small>
-          배경 사진의 색감과 화풍은 ‘화풍’으로 참조하고, 장소와 구도는 기본
-          프롬프트에 적어 주세요.
-        </small>
+        <small>{tx('배경 사진의 색감과 화풍은 ‘화풍’으로 참조하고, 장소와 구도는 기본 프롬프트에 적어 주세요.')}</small>
       )}
       {variation && (
         <fieldset disabled={locked}>
-          <legend>이미지 변형 (I2I)</legend>
+          <legend>{tx('이미지 변형 (I2I)')}</legend>
           <ImagePreview
             projectId={projectId}
             sceneId={sceneId}
@@ -262,7 +252,7 @@ export default function ConnectedReference({
             asset={variation}
             purpose="img2img"
           />
-          {family !== 'v5' && <p>이미지 변형은 V5에서 사용할 수 있습니다.</p>}
+          {family !== 'v5' && <p>{tx('이미지 변형은 V5에서 사용할 수 있습니다.')}</p>}
           {(['strength', 'noise'] as const).map((field) => (
             <VariationControl
               key={`${sceneId}-${variation.id}-${field}`}
@@ -274,9 +264,7 @@ export default function ConnectedReference({
               }
             />
           ))}
-          <button type="button" onClick={() => onVariation(undefined)}>
-            변형 해제
-          </button>
+          <button type="button" onClick={() => onVariation(undefined)}>{tx('변형 해제')}</button>
         </fieldset>
       )}
       {references.map((reference, index) => {
@@ -299,7 +287,7 @@ export default function ConnectedReference({
                 onReplace(e.dataTransfer.files[0], reference.id);
             }}
           >
-            <legend>참조 {index + 1}</legend>
+            <legend>{tx('참조 {0}', index + 1)}</legend>
             <ImagePreview
               projectId={projectId}
               sceneId={sceneId}
@@ -308,11 +296,9 @@ export default function ConnectedReference({
               asset={reference}
               purpose="reference"
             />
-            <label htmlFor={control('reference-role')}>
-              참조 대상
-              <select
+            <label htmlFor={control('reference-role')}>{tx('참조 대상')}<select
                 id={control('reference-role')}
-                aria-label="참조 대상"
+                aria-label={tx('참조 대상')}
                 data-testid={control('reference-role')}
                 disabled={locked || !supportsReferences}
                 value={reference.role}
@@ -334,11 +320,9 @@ export default function ConnectedReference({
                 ))}
               </select>
             </label>
-            <label htmlFor={control('reference-strength')}>
-              강도 {reference.strength}
-              <input
+            <label htmlFor={control('reference-strength')}>{tx('강도 {0}', reference.strength)}<input
                 id={control('reference-strength')}
-                aria-label="참조 강도"
+                aria-label={tx('참조 강도')}
                 data-testid={control('reference-strength')}
                 type="range"
                 min="0"
@@ -368,9 +352,7 @@ export default function ConnectedReference({
                       preferSameOutfit: e.target.checked,
                     })
                   }
-                />{' '}
-                같은 의상 우선
-              </label>
+                />{' '}{tx('같은 의상 우선')}</label>
             )}
 
             <div className="connected-reference-actions">
@@ -381,25 +363,19 @@ export default function ConnectedReference({
                   replacementId.current = reference.id;
                   replacementFile.current?.click();
                 }}
-              >
-                이미지 교체
-              </button>
+              >{tx('이미지 교체')}</button>
               {references.length > 1 && (
                 <>
                   <button
                     type="button"
                     disabled={locked || index === 0}
                     onClick={() => move(index, index - 1)}
-                  >
-                    앞으로
-                  </button>
+                  >{tx('앞으로')}</button>
                   <button
                     type="button"
                     disabled={locked || index === references.length - 1}
                     onClick={() => move(index, index + 1)}
-                  >
-                    뒤로
-                  </button>
+                  >{tx('뒤로')}</button>
                 </>
               )}
               <button
@@ -409,9 +385,7 @@ export default function ConnectedReference({
                 onClick={() =>
                   onChange(references.filter((r) => r.id !== reference.id))
                 }
-              >
-                참조 해제
-              </button>
+              >{tx('참조 해제')}</button>
             </div>
           </fieldset>
         );
@@ -419,10 +393,8 @@ export default function ConnectedReference({
       {!!references.length && (
         <span
           className="connected-reference-help"
-          title={REFERENCE_COST_NOTICE}
-        >
-          ⓘ 비용 안내
-        </span>
+          title={REFERENCE_COST_NOTICE()}
+        >{tx('ⓘ 비용 안내')}</span>
       )}
     </section>
   );

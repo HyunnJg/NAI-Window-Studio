@@ -1,3 +1,4 @@
+import { tx } from '../interfaceLanguage';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -71,7 +72,7 @@ function addGenerationText(chunks: Buffer[], record: Record<string, unknown>) {
     chunks.reduce((sum, chunk) => sum + chunk.length - 12, 0) >
     PNG_IMPORT_LIMITS.metadata
   )
-    throw new ConversionError('생성 정보가 너무 커서 모두 보존할 수 없습니다.');
+    throw new ConversionError(tx('생성 정보가 너무 커서 모두 보존할 수 없습니다.'));
 }
 
 // Preserve original PNG keywords, compression and encoding, including post-IDAT text.
@@ -105,14 +106,14 @@ function unpackText(encoded: string): Buffer[] {
         PNG_IMPORT_LIMITS.metadata + PNG_IMPORT_LIMITS.chunks * 12 ||
       data.length - pos < 12
     )
-      throw new ConversionError('XMP의 PNG 텍스트를 복원할 수 없습니다.');
+      throw new ConversionError(tx('XMP의 PNG 텍스트를 복원할 수 없습니다.'));
     const end = pos + data.readUInt32BE(pos) + 12;
     if (
       end > data.length ||
       !textTypes.includes(data.toString('ascii', pos + 4, pos + 8)) ||
       data.readUInt32BE(end - 4) !== crc32(data.subarray(pos + 4, end - 4))
     )
-      throw new ConversionError('XMP의 PNG 텍스트가 손상됐습니다.');
+      throw new ConversionError(tx('XMP의 PNG 텍스트가 손상됐습니다.'));
     chunks.push(data.subarray(pos, end));
     pos = end;
   }
@@ -121,9 +122,9 @@ function unpackText(encoded: string): Buffer[] {
 
 export async function convertImage(input: Buffer, options: ConversionOptions) {
   if (!validConversion(options))
-    throw new ConversionError('변환 설정을 확인하세요.');
+    throw new ConversionError(tx('변환 설정을 확인하세요.'));
   if (input.length > PNG_IMPORT_LIMITS.bytes)
-    throw new ConversionError('입력은 장당 32 MiB까지 지원합니다.');
+    throw new ConversionError(tx('입력은 장당 32 MiB까지 지원합니다.'));
   const source = sharp(input, {
     limitInputPixels: PNG_IMPORT_LIMITS.pixels,
   });
@@ -147,7 +148,7 @@ export async function convertImage(input: Buffer, options: ConversionOptions) {
     (meta.pages ?? 1) > 1 ||
     animatedPNG
   )
-    throw new ConversionError('정지 이미지 PNG, JPG, WebP를 선택하세요.');
+    throw new ConversionError(tx('정지 이미지 PNG, JPG, WebP를 선택하세요.'));
   let alphaRecord: Record<string, unknown> | undefined;
   if (meta.hasAlpha && meta.width * meta.height >= alphaSignatureBits) {
     const prefix = source.clone().extract({
@@ -189,7 +190,7 @@ export async function convertImage(input: Buffer, options: ConversionOptions) {
     const h = Math.max(1, Math.round(height * scale));
     if (w > 16384 || h > 16384 || w * h > PNG_IMPORT_LIMITS.pixels)
       throw new ConversionError(
-        '출력 크기를 줄여 주세요. 한 변은 16384 px, 전체는 16 Mi 픽셀까지입니다.',
+        tx('출력 크기를 줄여 주세요. 한 변은 16384 px, 전체는 16 Mi 픽셀까지입니다.'),
       );
     image = image.resize({ width: w, height: h, fit: 'fill' });
   }
@@ -200,7 +201,7 @@ export async function convertImage(input: Buffer, options: ConversionOptions) {
     const xmp = meta.xmpAsString ?? '';
     if (options.format === 'jpg' && Buffer.byteLength(xmp) > 65000)
       throw new ConversionError(
-        'JPG에 담기에는 메타데이터가 큽니다. PNG나 WebP를 선택하세요.',
+        tx('JPG에 담기에는 메타데이터가 큽니다. PNG나 WebP를 선택하세요.'),
       );
     const match = xmp.match(envelope);
     if (meta.format === 'png')
@@ -218,14 +219,14 @@ export async function convertImage(input: Buffer, options: ConversionOptions) {
         const base = xmp || emptyXmp;
         if (!base.includes('</rdf:RDF>'))
           throw new ConversionError(
-            '기존 XMP와 PNG 텍스트를 함께 보존할 수 없습니다.',
+            tx('기존 XMP와 PNG 텍스트를 함께 보존할 수 없습니다.'),
           );
         const combined = envelope.test(base)
           ? base.replace(envelope, tag)
           : base.replace('</rdf:RDF>', description(tag) + '</rdf:RDF>');
         if (options.format === 'jpg' && Buffer.byteLength(combined) > 65000)
           throw new ConversionError(
-            'JPG에 담기에는 메타데이터가 큽니다. PNG나 WebP를 선택하세요.',
+            tx('JPG에 담기에는 메타데이터가 큽니다. PNG나 WebP를 선택하세요.'),
           );
         image = image.withXmp(combined);
       }
@@ -294,14 +295,14 @@ export default function registerImageConversion(
   let busy = false;
   const guard = (event: IpcMainInvokeEvent) => {
     if (!trusted(event))
-      throw new ConversionError('작업실에서 다시 열어 주세요.');
+      throw new ConversionError(tx('작업실에서 다시 열어 주세요.'));
   };
   const errorReply = (error: unknown) => ({
     ok: false,
     message:
       error instanceof ConversionError
         ? error.message
-        : '파일을 읽거나 저장할 수 없습니다. 형식, 크기와 폴더 권한을 확인하세요.',
+        : tx('파일을 읽거나 저장할 수 없습니다. 형식, 크기와 폴더 권한을 확인하세요.'),
   });
   async function directory(selected: string) {
     const folder = await fs.realpath(selected);
@@ -311,7 +312,7 @@ export default function registerImageConversion(
       rel.startsWith('..' + path.sep) ||
       path.isAbsolute(rel)
     ))
-      throw new ConversionError('앱 데이터 폴더 밖의 저장 위치를 선택하세요.');
+      throw new ConversionError(tx('앱 데이터 폴더 밖의 저장 위치를 선택하세요.'));
     return folder;
   }
   ipc.handle('workspace-convert-folder', async (event) => {
@@ -337,16 +338,16 @@ export default function registerImageConversion(
       try {
         guard(event);
         if (!destination || token !== destination.token)
-          throw new ConversionError('저장 폴더를 다시 선택하세요.');
+          throw new ConversionError(tx('저장 폴더를 다시 선택하세요.'));
         if (busy)
-          throw new ConversionError('다른 이미지 변환이 진행 중입니다.');
+          throw new ConversionError(tx('다른 이미지 변환이 진행 중입니다.'));
         if (
           !validConversion(options) ||
           !source ||
           typeof source.name !== 'string' ||
           !source.name.length
         )
-          throw new ConversionError('입력과 변환 설정을 확인하세요.');
+          throw new ConversionError(tx('입력과 변환 설정을 확인하세요.'));
         busy = true;
         try {
           const selected = destination.path;
@@ -355,14 +356,14 @@ export default function registerImageConversion(
               ? source.bytes
               : await store.image(source.projectId, source.imageId);
           if (!(input instanceof Uint8Array))
-            throw new ConversionError('이미지 파일을 확인하세요.');
+            throw new ConversionError(tx('이미지 파일을 확인하세요.'));
           const data = await convertImage(
             Buffer.from(input.buffer, input.byteOffset, input.byteLength),
             options,
           );
           guard(event);
           if ((await directory(selected)) !== selected)
-            throw new ConversionError('저장 폴더 위치가 변경됐습니다.');
+            throw new ConversionError(tx('저장 폴더 위치가 변경됐습니다.'));
           return {
             ok: true,
             value: await writeConverted(
