@@ -228,7 +228,7 @@ export default function ConnectedQueueControls({
             {intervalValid && Number(intervalText) <= 2 && (
               <small>짧은 간격에서는 요청 제한에 걸릴 수 있습니다.</small>
             )}
-            {offline && <p id="offline-queue-hint">예약하려면 상단 API 관리에서 온라인 모드로 전환하세요.</p>}
+            {offline && <p id="offline-queue-hint">예약하려면 설정 → API 관리에서 온라인 모드로 전환하세요.</p>}
             <button
               type="button"
               data-testid="prepare-live-queue"

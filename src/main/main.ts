@@ -9,10 +9,12 @@
  * `./src/main.js` using webpack. This gives us some performance wins.
  */
 import developmentProfile from './profileBootstrap';
+import appMetadata from '../../release/app/package.json';
 import { FORK_APP_ID, PRODUCT_NAME } from '../appIdentity';
 import { storageDirectory } from './developmentProfile';
 import { usesDevelopmentAssets, resolvePreloadPath, startDesktop } from './desktopStartup';
 import { createRuntimeOptions } from '../runtimeOptions';
+import { registerStudioUpdates } from './studioUpdates';
 import { installOfflineRequestGuard } from './offlineNetwork';
 import { NaiTokenStore } from './nai/tokenStore';
 import { normalizeVertexAccount } from './vertexAccount';
@@ -884,10 +886,6 @@ const createWindow = async () => {
     if (!runtimeOptions.offline) shell.openExternal(edata.url);
     return { action: 'deny' };
   });
-
-  // Remove this if your app does not use auto updates
-  // eslint-disable-next-line
-  // new AppUpdater();
 };
 
 const dataDir = isDevelopment
@@ -981,6 +979,13 @@ if (!gotTheLock) {
       );
       const trustedFrame = (event: Electron.IpcMainInvokeEvent) =>
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
+      registerStudioUpdates(ipcMain, trustedFrame, {
+        file: path.join(app.getPath('userData'), 'studio-updates.json'),
+        current: app.isPackaged ? app.getVersion() : appMetadata.version,
+        offline: runtimeOptions.offline,
+        packaged: app.isPackaged,
+        openExternal: (url) => shell.openExternal(url),
+      });
       const supportsMcp = process.platform === 'win32' || process.platform === 'linux';
       if (supportsMcp) clearStudioMcpSession(app.getPath('userData'));
       const closeMcp = runtimeOptions.offline || !supportsMcp ? undefined : registerStudioMcp(ipcMain, app.getPath('userData'),

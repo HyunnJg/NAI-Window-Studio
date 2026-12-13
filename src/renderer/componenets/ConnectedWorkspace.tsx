@@ -138,7 +138,7 @@ interface Props {
   darkMode: boolean;
   onBusyChange: (busy: boolean) => void;
   onOpenAuth: () => void;
-  themePicker: ReactNode;
+  settingsButton: ReactNode;
 }
 // Approval is scoped to the per-output reference count within this renderer session.
 const acknowledgedReferenceCounts = new Set<number>();
@@ -159,7 +159,7 @@ export default function ConnectedWorkspace({
   darkMode,
   onBusyChange,
   onOpenAuth,
-  themePicker,
+  settingsButton,
 }: Props) {
   const client: GenerationClient = window.electron.generation;
   const { projects }: { projects: ProjectClient } = window.electron;
@@ -1451,8 +1451,7 @@ export default function ConnectedWorkspace({
           <button type="button" data-testid="open-image-converter" onClick={() => setConversionIds([])}>
             형식 변환
           </button>
-          {themePicker}
-          <button type="button" data-testid="open-api-settings" onClick={onOpenAuth}>API 관리</button>
+          {settingsButton}
         </nav>
       </header>
       {conversionIds && (

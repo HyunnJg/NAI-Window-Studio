@@ -9,6 +9,7 @@ import type { CutRequest, CutResult, Provider } from '../recipeAssistant';
 import type { GenerationClient } from '../workspaceGeneration';
 import type { ProjectClient } from '../workspaceProject';
 import type { LibraryClient } from '../promptLibrary';
+import type { UpdateClient } from '../studioUpdates';
 import type { NetworkMode, NetworkModeResult } from '../networkMode';
 
 export type Channels =
@@ -64,7 +65,14 @@ function providerAuth(
     });
   return ipcRenderer.invoke(`${provider}-auth-${operation}`, ...args);
 }
+const updates: UpdateClient = {
+  status: () => ipcRenderer.invoke('studio-updates', 'status'),
+  check: (trigger) => ipcRenderer.invoke('studio-updates', 'check', trigger),
+  setAutomatic: (enabled) => ipcRenderer.invoke('studio-updates', 'automatic', enabled),
+  open: (target) => ipcRenderer.invoke('studio-updates', 'open', target),
+};
 const electronHandler = {
+  updates,
   studioMcp: {
     supported: process.platform === 'win32' || process.platform === 'linux',
     settings: (enabled?: boolean): Promise<{ enabled: boolean; config: string }> =>

@@ -900,40 +900,10 @@
   outline: 2px solid var(--pw-accent);
   outline-offset: 2px;
 }
-.workspace-theme-picker {
-  margin: auto;
-  width: min(22rem, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  overflow: auto;
-  padding: 16px;
-  border: 1px solid var(--pw-muted);
-  border-radius: 8px;
-  background: var(--pw-panel);
-  color: var(--pw-text);
-}
-.workspace-theme-picker::backdrop { background: #0007; }
-.workspace-theme-picker header, .workspace-theme-options button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.workspace-theme-picker header { justify-content: space-between; margin-bottom: 10px; }
-.workspace-theme-picker h2 { margin: 0; font-size: 16px; }
-.workspace-theme-options { display: grid; gap: 6px; }
-.preview-workspace .workspace-theme-options button {
-  text-align: left;
-  padding: 8px;
-  background: var(--pw-input);
-  border: 1px solid var(--pw-line);
-  border-radius: 5px;
-  color: var(--pw-text);
-}
-.workspace-theme-options button[aria-pressed='true'] { box-shadow: inset 3px 0 var(--pw-accent); }
-.workspace-theme-options button span:last-child { margin-left: auto; }
 .workspace-theme-swatch {
   width: 3rem;
   height: 1.25rem;
-  border: 1px solid var(--pw-muted);
+  border: 1px solid var(--pw-muted, #81919f);
   border-radius: 3px;
   background: linear-gradient(115deg, var(--swatch-bg) 0 45%, var(--swatch-panel) 45% 75%, var(--swatch-accent) 75%);
 }

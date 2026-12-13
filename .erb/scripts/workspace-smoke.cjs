@@ -123,10 +123,18 @@ module.exports = async function exerciseWorkspace(contents) {
   );
   // Theme, scenes and queue remain synthetic; no account or disk backend is involved.
   const chooseTheme = async theme => {
-    await click('[data-testid="toggle-workspace-theme"]');
+    await click('[data-testid=open-api-settings]');
+    await click('[data-testid=toggle-workspace-theme]');
     await click('[data-theme-option="' + theme + '"]');
-    await until(`!!document.querySelector('[data-workspace-theme="${theme}"]') && !document.querySelector('.workspace-theme-picker[open]')`);
+    await until(`!!document.querySelector('[data-workspace-theme="${theme}"]')`);
+    await click('[aria-label="환경설정 닫기"]');
   };
+  await click('[data-testid=open-api-settings]');
+  await click('[data-testid=settings-updates]');
+  assert.ok(await evaluate("document.querySelector('[data-testid=check-update]').disabled && document.querySelector('[data-link=latest]').disabled"));
+  await click('[data-testid=settings-feedback]');
+  assert.ok(await evaluate("document.querySelector('[data-link=feedback]').disabled"));
+  await click('[aria-label="환경설정 닫기"]');
   const initialTheme = await evaluate("document.querySelector('[data-workspace-theme]').dataset.workspaceTheme");
   const imageAppearance = () => evaluate(`(() => {
     const image = document.querySelector('.pw-canvas > img');

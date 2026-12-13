@@ -41,6 +41,8 @@ if (phase === 'recipe') {
   };
 }
 const profile = process.env.SDSTUDIO_USER_DATA_DIR;
+const verifySettings = ['theme', 'theme-reopen'].includes(phase)
+  ? require('./studio-settings-probe.cjs')() : null;
 if (phase === 'theme') {
   const handle = ipcMain.handle.bind(ipcMain);
   let rejectOnce = true;
@@ -406,10 +408,15 @@ app.on('web-contents-created', (_event, contents) => {
       if (selector === '[data-testid=project-list]')
         await until(() => evaluate("!!document.querySelector('[data-testid=project-dialog][open] [data-testid=project-dialog-close]:enabled')"));
     };
-    const chooseTheme = async theme => {
+    const openThemes = async () => {
+      await click('[data-testid=open-api-settings]');
       await click('[data-testid=toggle-workspace-theme]');
+    };
+    const chooseTheme = async theme => {
+      await openThemes();
       await click('[data-theme-option="' + theme + '"]');
-      await until(() => evaluate(`!!document.querySelector('[data-workspace-theme="${theme}"]') && !document.querySelector('.workspace-theme-picker[open]')`));
+      await until(() => evaluate(`!!document.querySelector('[data-workspace-theme="${theme}"]')`));
+      await click('[aria-label="환경설정 닫기"]');
     };
     const fill = async (selector, value) => {
       assert.ok(await evaluate(`!!document.querySelector(${JSON.stringify(selector)})`), 'Missing input ' + selector);
@@ -538,8 +545,7 @@ app.on('web-contents-created', (_event, contents) => {
         await moveCaret(5, weighted.length);
         await until(async () => !(await readWeight()));
         for (const theme of ['light', 'dark']) {
-          await click('[data-testid=toggle-workspace-theme]');
-          await click(`[data-theme-option="${theme}"]`);
+          await chooseTheme(theme);
           const range = await evaluate(`(() => {
             const input = document.querySelector('#live-prompt');
             const layer = input.nextElementSibling;
@@ -710,6 +716,7 @@ app.on('web-contents-created', (_event, contents) => {
           setBusy: value => { simulateBusy = value; }});
       } else if (phase === 'theme' || phase === 'theme-reopen') {
         const light = () => evaluate("document.querySelector('.connected-workspace').classList.contains('pw-light')");
+        await verifySettings({ phase, evaluate, click, until, contents, checks });
         const saved = await evaluate("window.electron.ipcRenderer.invoke('get-config')");
         if (phase === 'theme') {
           assert.equal(saved.whiteMode, true);
@@ -720,12 +727,13 @@ app.on('web-contents-created', (_event, contents) => {
             nativeTheme.themeSource = mode;
             await until(async () => (await light()) === (mode === 'light'));
           }
-          await click('[data-testid=toggle-workspace-theme]');
+          await openThemes();
           await click('[data-theme-option=neutral]');
-          await until(() => evaluate("!!document.querySelector('.workspace-theme-picker[open] [role=alert]')"));
+          await until(() => evaluate("!!document.querySelector('.workspace-theme-picker [role=alert]')"));
           assert.equal(await evaluate("document.querySelector('[data-workspace-theme]').dataset.workspaceTheme"), 'system');
           await click('[data-theme-option=neutral]');
-          await until(() => evaluate("!!document.querySelector('[data-workspace-theme=neutral]') && !document.querySelector('.workspace-theme-picker[open]')"));
+          await until(() => evaluate("!!document.querySelector('[data-workspace-theme=neutral]')"));
+          await click('[aria-label="환경설정 닫기"]');
           checks.push('legacy light preference loads and system theme follows live OS changes');
         } else {
           assert.equal(saved.workspaceTheme, 'neutral');
@@ -750,9 +758,9 @@ app.on('web-contents-created', (_event, contents) => {
           assert.equal(await background('[data-testid=result-trash-dialog]'), 'rgb(48, 48, 48)');
           assert.equal(await dialogScheme('[data-testid=result-trash-dialog]'), 'dark');
           await click('[data-testid=result-trash-close]');
-          await click('[data-testid=toggle-workspace-theme]');
+          await openThemes();
           assert.equal(await evaluate("document.querySelector('[data-theme-option=neutral]').getAttribute('aria-pressed')"), 'true');
-          await click('[aria-label="테마 선택 닫기"]');
+          await click('[aria-label="환경설정 닫기"]');
           checks.push('fresh process reopens the saved neutral palette and selected option');
           await chooseTheme('blossom');
         }
@@ -762,14 +770,14 @@ app.on('web-contents-created', (_event, contents) => {
         const saved = await evaluate("window.electron.ipcRenderer.invoke('get-config')");
         assert.equal(saved.workspaceTheme, theme);
         assert.equal(saved.whiteMode, true);
-        await click('[data-testid=toggle-workspace-theme]');
+        await openThemes();
         const selected = await evaluate(`(() => {
           const option = document.querySelector('.workspace-theme-options [aria-pressed=true]');
           return [option.dataset.themeOption, getComputedStyle(option.firstElementChild).backgroundImage];
         })()`);
         assert.equal(selected[0], theme);
         assert.match(selected[1], /linear-gradient/);
-        await click('[aria-label="테마 선택 닫기"]');
+        await click('[aria-label="환경설정 닫기"]');
         const appearance = await evaluate(`(() => {
           const prompt = document.querySelector('#live-prompt');
           prompt.focus({focusVisible:true});
@@ -1204,6 +1212,10 @@ app.on('web-contents-created', (_event, contents) => {
         await click('[data-testid=send-live-queue]');
         await until(() => evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent.includes('다음 생성')"));
         assert.equal(await evaluate(`!!document.querySelector('${resume}')`), false);
+        await click('[data-testid=open-api-settings]');
+        await click('[data-testid=settings-updates]');
+        assert.ok(await evaluate("!!document.querySelector('[data-testid=check-update]')"));
+        await click('[aria-label="환경설정 닫기"]');
         // Inspect an earlier result while the remaining requests are running.
         assert.equal(await evaluate("document.querySelector('.workspace-results-tray').open"), true);
         await until(() => evaluate("document.querySelectorAll('[data-queue-image]').length >= 2"));

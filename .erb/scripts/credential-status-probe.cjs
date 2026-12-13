@@ -37,7 +37,7 @@ module.exports = async ({ phase, evaluate, click, fill, until, checks }) => {
       checks.push('device-encrypted NovelAI and OpenAI credentials survived a new process and were deleted explicitly');
     }
     await contains('nai-auth-status', '보관된 토큰 없음');
-    await click('[aria-label="토큰 설정 닫기"]');
+    await click('[aria-label="환경설정 닫기"]');
     checks.push('restart drops session credentials and check receipts, and reads the actual device storage state');
     return;
   }
@@ -65,7 +65,7 @@ module.exports = async ({ phase, evaluate, click, fill, until, checks }) => {
   await contains('provider-connection-result', '성공');
   await press('probe-vibe');
   await contains('provider-connection-result', '실패');
-  await click('[aria-label="토큰 설정 닫기"]');
+  await click('[aria-label="환경설정 닫기"]');
   await open();
   await contains('provider-connection-result', '실패');
   await contains('nai-connection-result', '실패');
@@ -99,6 +99,6 @@ module.exports = async ({ phase, evaluate, click, fill, until, checks }) => {
   await press('nai-auth-save');
   await contains('nai-auth-status', status.secureStorageAvailable ? '기기에 암호화' : '이번 실행');
   await contains('nai-connection-result', '연결 확인 전');
-  await click('[aria-label="토큰 설정 닫기"]');
+  await click('[aria-label="환경설정 닫기"]');
   checks.push('replacement starts empty and clears old check results; confirmed deletion returns to registration');
 };

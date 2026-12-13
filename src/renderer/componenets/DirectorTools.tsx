@@ -43,7 +43,7 @@ function transmissionNotice(tool: Tool, offline: boolean) {
 function failureMessage(code: string) {
   switch (code) {
     case 'TOKEN_MISSING':
-      return 'API 토큰·연결 모드에서 NovelAI 토큰을 등록해 주세요.';
+      return '설정 → API 관리에서 NovelAI 토큰을 등록해 주세요.';
     case 'OFFLINE':
       return '서버 변환은 온라인 모드에서 사용할 수 있습니다.';
     case 'BUSY':
