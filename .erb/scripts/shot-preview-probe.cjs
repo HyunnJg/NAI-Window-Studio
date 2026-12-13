@@ -95,6 +95,25 @@ module.exports = async function verifyPreview({
   assert.match(await text(), /traveler, blush/);
   await close();
   assert.deepEqual(await status(), before);
+  for (const value of ['', 'abc']) {
+    await fill('#live-seed', value);
+    await preview();
+    assert.match(await text(), /고정 시드를 확인/);
+    assert.doesNotMatch(await text(), /시드 (NaN|0)/);
+    await close();
+  }
+  await fill('#live-seed', '0');
+  const model = (value) => evaluate(`(() => {
+    const el = document.querySelector('#live-model');
+    el.value = '${value}';
+    el.dispatchEvent(new Event('change', {bubbles: true}));
+  })()`);
+  await model('nai-diffusion-5-full-medium');
+  await preview();
+  assert.match(await text(), /참조 카드 수를 확인/);
+  assert.doesNotMatch(await text(), /30 Anlas/);
+  await close();
+  await model('nai-diffusion-5-full');
   await fill('#live-prompt', '<missing.tag>');
   await preview();
   assert.match(await text(), /<missing.tag>/);

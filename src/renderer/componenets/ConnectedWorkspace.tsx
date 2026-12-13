@@ -2341,8 +2341,13 @@ export default function ConnectedWorkspace({
       {shotPreview && (
         <ShotPreview
           plan={shotPreview.plan}
-          offline={runtimeOptions.offline}
-          review={!locked && !interruption && intervalValid ? shotPreview.review : undefined}
+          blocked={
+            runtimeOptions.offline ? tx('예약하려면 설정 → API 관리에서 온라인 모드로 전환하세요.')
+              : interruption ? tx('이전 요청의 처리 여부를 확인하고 중단 기록을 정리하세요.')
+                : !intervalValid ? tx('요청 간격은 0~3600초 사이의 정수로 입력하세요.')
+                  : locked ? tx('진행 중인 작업이 끝난 뒤 다시 시도하세요.') : ''
+          }
+          review={shotPreview.review}
           onClose={() => setShotPreview(undefined)}
         />
       )}

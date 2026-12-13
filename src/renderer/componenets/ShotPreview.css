@@ -33,6 +33,7 @@
 .shot-preview::backdrop { background: #0b142399; }
 .shot-preview h2, .shot-preview h3, .shot-preview p { margin: 0; }
 .shot-preview h2 { font-size: 19px; }
+.shot-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .shot-preview h3 { font-size: 16px; }
 .shot-stats, .shot-columns { display: grid; gap: 10px; }
 .shot-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }

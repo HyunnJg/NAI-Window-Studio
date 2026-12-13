@@ -1,23 +1,10 @@
 import { randomInt } from 'crypto';
-import { effectiveSampling, isDefaultSampling } from '../../workspaceSampling';
-import { expandGenerationDraft, unexpanded, type CandidateIndex } from '../../workspacePromptPieces';
-/* eslint import/prefer-default-export: off */
-import {
-  MODELS,
-  modelId,
-  draftSize,
-  characterLimit,
-} from '../../workspaceCatalog';
+import { isDefaultSampling } from '../../workspaceSampling';
+import { expandGenerationDraft, type CandidateIndex } from '../../workspacePromptPieces';
 import type { WorkspaceScene } from '../../renderer/preview/workspaceDraft';
 import type { ProjectImageInput, ImageBinding } from '../../workspaceProject';
-import { validateReference, validateVariation } from '../../workspaceProject';
-import {
-  REFERENCE_LIMITS,
-  referenceDescription,
-  sceneReferences,
-} from '../../workspaceReference';
-import { hasActiveCharacterPrompt } from '../../workspaceCharacterInput';
-import { generationPrompts } from '../../workspaceGenerationSettings';
+import { referenceDescription } from '../../workspaceReference';
+import { shotInput, validShotSeed } from '../../workspaceShotInput';
 
 export function bindBasicGeneration(
   scene: WorkspaceScene,
@@ -31,102 +18,22 @@ export function bindBasicGeneration(
   } = {},
   candidate?: CandidateIndex,
 ) {
-  if (scene.draft.seedMode !== 'random' && scene.draft.seedMode !== 'fixed')
-    throw new Error('INVALID_INPUT');
-  if (
-    scene.draft.seedMode === 'fixed' &&
-    (!/^\d+$/.test(scene.draft.seed) || Number(scene.draft.seed) > 4294967295)
-  )
-    throw new Error('INVALID_INPUT');
+  if (!validShotSeed(scene.draft)) throw new Error('INVALID_INPUT');
   const seed =
     scene.draft.seedMode === 'fixed' ? Number(scene.draft.seed) : random();
-  const medium = scene.draft.model === 'nai-diffusion-5-full-medium';
   const d = expandGenerationDraft(scene.draft, seed, candidate ? { candidate } : undefined);
-  const model = modelId(d);
-  const sampling = effectiveSampling(d);
-  if (
-    !Object.hasOwn(MODELS, model) ||
-    model.startsWith('nai-diffusion-5-') !== (d.family === 'v5')
-  )
-    throw Error('UNSUPPORTED_DRAFT');
-  const v3 = model === 'nai-diffusion-3' || model === 'nai-diffusion-furry-3';
-  const v5 = d.family === 'v5';
-  const references = sceneReferences(d).map(validateReference);
+  const {
+    model, sampling, v3, v5, references, variation, characters, steps, scale,
+    prompt, negative, transparent, size, inpaint,
+  } = shotInput(d);
   const uploads =
     images.references ?? (images.reference ? [images.reference] : []);
   if (
-    references.length > REFERENCE_LIMITS.cards ||
     uploads.length !== references.length ||
-    (references.length > 0 && (!v5 || medium)) ||
-    (!d.reference && d.additionalReferences?.length)
+    (variation && !images.img2img) ||
+    (inpaint && (!images.inpaintSource || !images.inpaintMask))
   )
     throw new Error('UNSUPPORTED_DRAFT');
-  const variation = d.img2img ? validateVariation(d.img2img) : undefined;
-  if (variation && (!v5 || !images.img2img))
-    throw new Error('UNSUPPORTED_DRAFT');
-  const enabledCharacters = d.characters.filter((c) => c.enabled);
-  if (
-    enabledCharacters.some(
-      (c) =>
-        typeof c.prompt !== 'string' || typeof c.negativePrompt !== 'string',
-    )
-  )
-    throw new Error('UNSUPPORTED_DRAFT');
-  const characters = enabledCharacters.filter(hasActiveCharacterPrompt);
-  const steps = Number(d.steps);
-  const scale = Number(d.guidance);
-  if (
-    !['v4.5', 'v5'].includes(d.family) ||
-    (characters.length > 0 &&
-      (characterLimit(d) === 0 ||
-        d.placement !== 'auto' ||
-        characters.length > characterLimit(d) ||
-        characters.some(
-          (c) =>
-            !c.prompt?.trim() ||
-            typeof c.negativePrompt !== 'string' ||
-            unexpanded(c.prompt) ||
-            unexpanded(c.negativePrompt),
-        ))) ||
-    [d.prompt, d.negativePrompt].some(unexpanded) ||
-    (v5 || d.model
-      ? !/^\d+$/.test(d.steps) ||
-        !Number.isInteger(steps) ||
-        steps < 1 ||
-        steps > 50 ||
-        !d.guidance.trim() ||
-        !Number.isFinite(scale) ||
-        scale <= 0 ||
-        scale > 10
-      : d.resolution !== 'square' ||
-        d.steps !== '28' ||
-        d.guidance !== '5' ||
-        (d.qualityTags !== undefined && d.qualityTags !== 'none') ||
-        (d.ucPreset !== undefined && d.ucPreset !== 'none'))
-  )
-    throw new Error('UNSUPPORTED_DRAFT');
-  const { prompt, negative, transparent } = generationPrompts(d);
-  const size = draftSize(d);
-  if (
-    variation &&
-    (variation.width !== size.width || variation.height !== size.height)
-  )
-    throw new Error('UNSUPPORTED_DRAFT');
-  const inpaint = d.inpaintSource;
-  if (
-    (inpaint || d.inpaintMask) &&
-    (model !== 'nai-diffusion-3' ||
-      references.length > 0 ||
-      variation ||
-      !inpaint ||
-      !d.inpaintMask ||
-      !images.inpaintSource ||
-      !images.inpaintMask ||
-      [inpaint, d.inpaintMask].some(
-        (asset) => asset.width !== size.width || asset.height !== size.height,
-      ))
-  )
-    throw Error('UNSUPPORTED_DRAFT');
   const captions = (negativeCaption: boolean) =>
     characters.map((c) => ({
       char_caption: negativeCaption ? c.negativePrompt : c.prompt,

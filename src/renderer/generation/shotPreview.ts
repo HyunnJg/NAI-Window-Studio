@@ -1,10 +1,10 @@
 import { tx } from '../../interfaceLanguage';
-import { generationPrompts } from '../../workspaceGenerationSettings';
 import {
-  expandGenerationDraft,
-  fieldLabel,
-  unexpanded,
-} from '../../workspacePromptPieces';
+  shotInput,
+  validShotSeed,
+  ShotInputError,
+} from '../../workspaceShotInput';
+import { expandGenerationDraft, fieldLabel } from '../../workspacePromptPieces';
 import { hasActiveCharacterPrompt } from '../../workspaceCharacterInput';
 import { PROJECT_LIMITS, MIN_GENERATION_BYTES } from '../../workspaceProject';
 import { sceneReferences, REFERENCE_ANLAS } from '../../workspaceReference';
@@ -30,13 +30,11 @@ export function shotText(shot: Shot, trace = false) {
   const origins: Origin[] = [];
   let problem = '';
   let truncated = false;
+  let expanded;
   try {
-    if (
-      draft.seedMode === 'fixed' &&
-      (!/^\d+$/.test(draft.seed) || Number(draft.seed) > 0xffffffff)
-    )
+    if (!validShotSeed(draft))
       return { problem: tx('현재 씬의 고정 시드를 확인하세요.') };
-    const expanded = expandGenerationDraft(draft, shot.seed, {
+    expanded = expandGenerationDraft(draft, shot.seed, {
       candidate: shot.candidate,
       missing(field, key) {
         problem = tx(
@@ -53,7 +51,7 @@ export function shotText(shot: Shot, trace = false) {
           }
         : undefined,
     });
-    const { prompt, negative } = generationPrompts(expanded);
+    const { prompt, negative } = shotInput(expanded);
     const fields = [
       { label: tx('씬 전체 프롬프트'), text: prompt, source: draft.prompt },
       {
@@ -78,13 +76,44 @@ export function shotText(shot: Shot, trace = false) {
         },
       );
     });
-    if (fields.some((f) => unexpanded(f.text)))
-      throw Error('UNSUPPORTED_DRAFT');
     return { fields, origins, truncated, problem };
-  } catch {
+  } catch (error) {
+    if (problem) return { problem };
+    if (error instanceof ShotInputError) {
+      switch (error.field) {
+        case 'reference':
+          return {
+            problem: tx(
+              '선택한 모델과 참조 카드 수를 확인하세요. V5 Full과 Curated에서만 참조를 사용할 수 있습니다.',
+            ),
+          };
+        case 'variation':
+          return {
+            problem: tx('이미지 변형은 V5에서 원본과 같은 크기로 설정하세요.'),
+          };
+        case 'characters':
+          return {
+            problem: tx('선택한 모델의 캐릭터 수와 자동 배치를 확인하세요.'),
+          };
+        case 'settings':
+          return {
+            problem: tx(
+              '스텝은 1~50 사이의 정수, 가이던스는 0 초과 10 이하로 설정하세요.',
+            ),
+          };
+        case 'inpaint':
+          return {
+            problem: tx(
+              '부분 수정에는 V3 Anime과 같은 크기의 원본·마스크가 필요합니다.',
+            ),
+          };
+        case 'syntax':
+          break;
+      }
+    } else if (expanded)
+      return { problem: tx('모델과 이미지 입력 설정을 확인하세요.') };
     return {
-      problem:
-        problem || tx('현재 씬의 와일드카드 이름과 선택지 문법을 확인하세요.'),
+      problem: tx('현재 씬의 와일드카드 이름과 선택지 문법을 확인하세요.'),
     };
   }
 }

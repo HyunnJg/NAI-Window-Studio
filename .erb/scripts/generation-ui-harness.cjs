@@ -1213,6 +1213,10 @@ app.on('web-contents-created', (_event, contents) => {
         assert.deepEqual(await queueFields(), [normalFields[0], overLimit[0]]);
         assert.ok(await evaluate("document.querySelector('[data-testid=prepare-live-queue]').matches(':disabled')"));
         assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /0~3600초/);
+        await click('[data-testid=preview-queue]');
+        assert.match(await evaluate("document.querySelector('[data-testid=shot-preview] footer').innerText"), /0~3600초/);
+        assert.equal(await evaluate("!!document.querySelector('[data-testid=shot-review]')"), false);
+        await click('[data-testid=close-shot-preview]');
         await fill('#live-interval', '1');
         assert.deepEqual(await queueFields(), normalFields);
         assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /짧은 간격/);

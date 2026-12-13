@@ -5,13 +5,13 @@ import './ShotPreview.css';
 
 export default function ShotPreview({
   plan,
-  offline,
+  blocked,
   review,
   onClose,
 }: {
   plan: ReturnType<typeof previewShots>;
-  offline: boolean;
-  review?: () => void;
+  blocked: string;
+  review: () => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,7 +24,12 @@ export default function ShotPreview({
   const [index, setIndex] = useState(Math.max(0, problem));
   const item = plan.items[index];
   const detail = useMemo(() => shotText(item, true), [item]);
-  const canReview = !offline && review && !plan.limited && problem < 0;
+  const reason =
+    problem >= 0
+      ? tx('촬영 순서에서 입력 확인 표시가 있는 컷을 수정하세요.')
+      : plan.limited
+        ? tx('저장 공간과 씬·결과 수를 확인하세요.')
+        : blocked;
   return (
     <dialog
       ref={dialog}
@@ -64,7 +69,9 @@ export default function ShotPreview({
         </div>
         <div>
           <strong>
-            {tx('참조 {0}장 · 추가 {1} Anlas', plan.references, plan.extra)}
+            {problem >= 0
+              ? tx('입력을 수정한 뒤 참조 추가분을 확인하세요.')
+              : tx('참조 {0}장 · 추가 {1} Anlas', plan.references, plan.extra)}
           </strong>
           {tx('총비용은 생성 설정에 따라 달라집니다.')}
         </div>
@@ -94,6 +101,9 @@ export default function ShotPreview({
           )}
         </p>
       )}
+      <span className="shot-announcement" role="status">
+        {index + 1}. {item.label}
+      </span>
       <div className="shot-columns">
         <nav aria-label={tx('촬영 순서')}>
           {plan.items.map((row, i) => (
@@ -117,15 +127,17 @@ export default function ShotPreview({
             </button>
           ))}
         </nav>
-        <section key={index} aria-live="polite" data-testid="shot-input">
+        <section key={index} data-testid="shot-input">
           <h3>
             {index + 1}. {item.label}
           </h3>
-          <small>
-            {item.random
-              ? tx('예시 시드 {0}', item.seed)
-              : tx('시드 {0}', item.seed)}
-          </small>
+          {!detail.problem && (
+            <small>
+              {item.random
+                ? tx('예시 시드 {0}', item.seed)
+                : tx('시드 {0}', item.seed)}
+            </small>
+          )}
           {detail.problem && <p role="alert">{detail.problem}</p>}
           {detail.fields?.map((field) => (
             <div key={field.label} className="shot-field">
@@ -159,13 +171,12 @@ export default function ShotPreview({
       </div>
       <footer>
         <span>
-          {offline
-            ? tx('예약하려면 설정 → API 관리에서 온라인 모드로 전환하세요.')
-            : plan.added
+          {reason ||
+            (plan.added
               ? tx('예약 검토로 이동하면 새 씬 {0}개를 저장합니다.', plan.added)
-              : tx('실행 전 예약 검토에서 실제 시드와 순서를 확인하세요.')}
+              : tx('실행 전 예약 검토에서 실제 시드와 순서를 확인하세요.'))}
         </span>
-        {canReview && (
+        {!reason && (
           <button
             type="button"
             data-testid="shot-review"

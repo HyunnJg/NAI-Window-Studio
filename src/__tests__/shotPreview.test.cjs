@@ -152,6 +152,56 @@ test('missing, cyclic and empty pieces are visible and medium ignores its disabl
   assert.ok(check({ seedMode: 'fixed', seed: '4294967296' }));
 });
 
+test('preview rejects incompatible drafts before a queue can save new recipe scenes', () => {
+  const { role, preferSameOutfit, strength, ...asset } = reference;
+  const img2img = { ...asset, strength, noise: 0 };
+  const actor = { enabled: true, prompt: 'actor', negativePrompt: '' };
+  const v3 = { model: 'nai-diffusion-3', family: 'v4.5' };
+  const images = {
+    references: [new Uint8Array(1)],
+    img2img: new Uint8Array(1),
+    inpaintSource: new Uint8Array(1),
+    inpaintMask: new Uint8Array(1),
+  };
+  for (const [changes, reason] of [
+    [{ model: 'nai-diffusion-5-full-medium', reference }, /참조/],
+    [{ ...v3, reference }, /참조/],
+    [{ ...v3, characters: [actor] }, /캐릭터/],
+    [
+      {
+        family: 'v4.5',
+        model: 'nai-diffusion-4-full',
+        characters: Array(7).fill(actor),
+      },
+      /캐릭터/,
+    ],
+    [{ steps: '51' }, /스텝/],
+    [{ guidance: '0' }, /가이던스/],
+    [{ resolution: 'square', img2img }, /변형/],
+    [{ ...v3, img2img }, /변형/],
+    [{ ...v3, inpaintSource: asset }, /마스크/],
+    [{ inpaintSource: asset, inpaintMask: asset }, /마스크/],
+    [
+      { ...v3, inpaintSource: asset, inpaintMask: { ...asset, width: 512 } },
+      /마스크/,
+    ],
+    [{ seedMode: 'fixed', seed: '' }, /시드/],
+    [{ seedMode: 'fixed', seed: 'abc' }, /시드/],
+  ]) {
+    const s = scene('new', changes);
+    const plan = previewShots([], { recipe: [s] }, 1, storage);
+    assert.match(plan.items[0].problem, reason);
+    assert.throws(
+      () =>
+        bindBasicGeneration(s, () => 1, {
+          ...images,
+          references: changes.reference ? images.references : [],
+        }),
+      /UNSUPPORTED_DRAFT|INVALID_INPUT/,
+    );
+  }
+});
+
 test('a sweep keeps its supplied seed and changes only the requested candidate', () => {
   const s = scene('same', {
     seedMode: 'fixed',
@@ -180,12 +230,14 @@ test('a sweep keeps its supplied seed and changes only the requested candidate',
 });
 
 test('multiple reference cards count separately, variations never count, and a preview has no ticket', () => {
+  const { role, preferSameOutfit, strength, ...asset } = reference;
   const s = scene('s', {
     reference,
     additionalReferences: [reference, reference],
-    img2img: reference,
+    img2img: { ...asset, strength, noise: 0 },
   });
   const result = previewShots([s], { ids: ['s'] }, 2, storage);
+  assert.equal(result.items[0].problem, '');
   assert.equal(result.extra, 30);
   assert.equal(result.references, 6);
   assert.equal('ticket' in result || 'queueId' in result, false);
