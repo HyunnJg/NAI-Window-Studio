@@ -4,6 +4,8 @@
 
 ## 공통 스킬 설치와 다국어 예시 · #238
 
+[#242 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/242#issuecomment-7668210888) 보완은 `e0ad3d8` 기준으로 스킬의 설정 경로와 ZIP, 세 언어의 예약 진행 표시 검사에 한정했다. 3.1.22와 3.1.23의 설정 위치를 구분하고 검토 중에는 세 언어의 AI 요청 표시가 모두 없는지 검사한다. ZIP 갱신 전 바이트 불일치를 재현하고 재생성 후 패키지 단위 검사 2개와 검사 스크립트 문법을 확인했다.
+
 시작 커밋은 [#241](https://github.com/HyunnJg/NAI-Window-Studio/pull/241) 병합본 `f4df27c`이다. 기존 스킬과 예시, 선택 설치 ZIP·패키지 스크립트·단위 검사, Windows 설치본 MCP 검증 및 README·설치 안내·상태·결정 기록을 다룬다.
 
 기존 [단일 파일](../skills/nai-window-studio/SKILL.md)을 유지하고 [설치 방법](STUDIO_SKILL.md)과 [한국어·영어·일본어 예시](../skills/nai-window-studio/references/examples.md)를 추가했다. Windows의 새 프로필 세 개에서 Codex CLI 0.177.1, Claude Code 2.1.346, Antigravity CLI 1.5.30으로 ZIP을 등록하고 활성 상태와 스킬·예시·표시 정보의 파일 해시를 확인했다. Claude Code의 로컬 등록은 `./`를 사용한다. Antigravity는 공통 형식에서 기본 아이콘을 표시할 수 있다.
