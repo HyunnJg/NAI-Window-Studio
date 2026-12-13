@@ -136,6 +136,6 @@ jobs:
         run: |
           npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
-      - name: Upgrade stable 3.1.21 and verify projects, recipes, batch review, shooting, cleanup, filtered ZIP and inpainting
+      - name: Upgrade 3.1.22 and verify automatic download, consent, languages, projects, recipes and image workflows
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1
