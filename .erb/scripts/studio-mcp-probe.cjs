@@ -3,7 +3,7 @@ const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { once } = require('node:events');
 
-module.exports = async function verifyStudioMcp({ evaluate, click, until, checks }) {
+module.exports = async function verifyStudioMcp({ evaluate, click, until, checks, holdNetworkStatus }) {
   const linux = process.platform === 'linux';
   const saved = await evaluate(`window.electron.naiAuth.setToken('synthetic-never-a-real-token', ${linux})`);
   assert.ok(saved.ok, saved.code);
@@ -12,7 +12,7 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     assert.ok((await evaluate('window.electron.naiAuth.check()')).status.locallyReadable);
   }
   await click('[data-testid=open-api-settings]');
-  await until(() => evaluate("!!document.querySelector('[data-testid=mcp-toggle]')"));
+  await until(() => evaluate("!!document.querySelector('[data-testid=mcp-toggle]:enabled')"));
   await evaluate("document.querySelector('[data-testid=mcp-toggle]').closest('details').open=true");
   await click('[data-testid=mcp-toggle]');
   await until(() => evaluate("!!document.querySelector('[aria-label=\"MCP 설정 JSON\"]')"));
@@ -100,8 +100,14 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     const imageId = done[0].imageId;
     await click('[data-image-id="' + imageId + '"]');
     await until(async () => (await call('workspace_status')).picked.some(i => i.id === imageId && i.sceneId === sceneIds[0]));
-    await click('[data-testid=open-api-settings]');
-    await until(() => evaluate("!!document.querySelector('[data-testid=mcp-toggle]')"));
+    // Hold the same busy state used for saving network settings and preparing a restart.
+    const releaseStatus = holdNetworkStatus();
+    try {
+      await click('[data-testid=open-api-settings]');
+      await until(() => evaluate("!!document.querySelector('[data-testid=mcp-check]') && !!document.querySelector('[data-testid=settings-api]:disabled')"));
+      assert.equal(await evaluate("document.querySelectorAll('[data-testid=mcp-toggle]:disabled,[data-testid=mcp-check]:disabled').length"), 2);
+    } finally { releaseStatus(); }
+    await until(() => evaluate("document.querySelectorAll('[data-testid=mcp-toggle]:enabled,[data-testid=mcp-check]:enabled').length === 2"));
     await evaluate("document.querySelector('[data-testid=mcp-toggle]').closest('details').open=true");
     const lastActivity = () => evaluate("document.querySelector('[data-testid=mcp-activity]').textContent");
     const last = await lastActivity();

@@ -123,7 +123,7 @@ export default function NaiAuthSettings({
   return (
     <>
       {!offline && window.electron?.studioMcp?.supported && (
-        <StudioMcpSettings />
+        <StudioMcpSettings disabled={networkBusy} />
       )}
       {offline && networkSettings}
       {offline && window.electron?.studioMcp?.supported && (

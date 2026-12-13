@@ -4,6 +4,8 @@
 
 ## MCP 연결 점검 · #237
 
+[#241 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/241#issuecomment-7667546985) 보완 기준은 `33703db`다. API 관리와 MCP 설정의 잠금 연동 및 설치본 검사에 한정했다. 연결 상태 응답을 보류했을 때 기존 빌드에서 MCP 버튼 두 개가 모두 활성화되는 현상을 재현했다. 보완 후 TypeScript와 격리한 Windows Electron 검사에서 잠금·해제, 예약·중단·선별·연결 해제를 확인했다. 실계정 호출은 없었다.
+
 시작 커밋은 [#236](https://github.com/HyunnJg/NAI-Window-Studio/pull/236) 병합본 `6b5897f`다. 로컬 MCP 서버와 preload, API 관리 화면과 번역, 단위·설치 검사, 연결 안내를 다룬다. 진단을 위해 이번 연결의 마지막 외부 요청 시각과 남은 촬영 장수만 메모리에 유지한다.
 
 Windows에서 TypeScript, 단위 637개(링크 검사 2개 제외), 배포 빌드와 격리한 Windows 패키지 검사가 통과했다. 화면 알림은 Electron 창에 보내는 경로를 명시해 기존 전송 경계 검사로 검증했다. 세 언어의 자체 점검, 외부 요청 기록과 6장 한도, 예약·한 장 저장 후 중단·선별 조회·연결 해제를 확인했다. 외부 AI 클라이언트 설정과 실제 계정 호출은 검사하지 않았다. 기존 native 모듈 고지 원문 1건은 [조사 기록](LICENSE_REVIEW.md)에 남는다.

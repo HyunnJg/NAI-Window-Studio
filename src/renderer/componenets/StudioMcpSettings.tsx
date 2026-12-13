@@ -11,7 +11,7 @@ const checkMessages: Record<StudioMcpCheck, MessageKey> = {
   unavailable: '작업실 응답을 확인하지 못했습니다. 잠시 후 다시 점검하세요.',
 };
 
-export default function StudioMcpSettings() {
+export default function StudioMcpSettings({ disabled }: { disabled: boolean }) {
   const [settings, setSettings] = useState<McpSettings>();
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<StudioMcpCheck>();
@@ -27,11 +27,12 @@ export default function StudioMcpSettings() {
     return () => { alive = false; unsubscribe?.(); };
   }, [api]);
   if (!settings) return null;
+  const locked = disabled || busy || checking;
   return (
     <details>
       <summary>{tx('AI 도구 연결 (MCP)')}</summary>
       <p>{tx('켜면 이 사용자 계정의 연결된 AI 도구가 현재 프로젝트의 씬·선별 정보를 읽고, 이번 연결에서 최대 6장을 생성할 수 있습니다. 생성 시 NovelAI 요금이 적용됩니다.')}</p>
-      <button type="button" data-testid="mcp-toggle" aria-pressed={settings.enabled} disabled={busy || checking}
+      <button type="button" data-testid="mcp-toggle" aria-pressed={settings.enabled} disabled={locked}
         onClick={async () => {
           setBusy(true);
           setMessage(undefined);
@@ -42,7 +43,7 @@ export default function StudioMcpSettings() {
         }}>{settings.enabled ? tx('AI 연결 끄기') : tx('AI 연결 켜기')}</button>
       {settings.enabled && <>
         {' '}
-        <button type="button" data-testid="mcp-check" disabled={busy || checking}
+        <button type="button" data-testid="mcp-check" disabled={locked}
           onClick={async () => {
             setChecking(true);
             setResult(undefined);
