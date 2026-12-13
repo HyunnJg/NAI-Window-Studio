@@ -4,8 +4,10 @@ import { queueItemLabel } from '../generation/generationPresentation';
 import { useState, useEffect } from 'react';
 import type { GenerationQueueState } from '../../workspaceGeneration';
 import type { WorkspaceScene } from '../preview/workspaceDraft';
+import type { OpenShotPreview } from '../generation/shotPreview';
 
 interface Props {
+  onPreview: OpenShotPreview;
   scenes: WorkspaceScene[];
   selected: string[];
   repeats: string;
@@ -55,6 +57,7 @@ export default function ConnectedQueueControls({
   running,
   onSelection,
   onRepeats,
+  onPreview,
   onPrepare,
   onResume,
   onStop,
@@ -144,6 +147,10 @@ export default function ConnectedQueueControls({
       <div id="live-queue-details">
         <fieldset disabled={disabled}>
           <legend>{tx('예약할 씬')}<span role="status" data-testid="queue-selection-count">{tx('{0}개 중 {1}개 선택', scenes.length, selected.length)}</span>
+            <button type="button" className="shot-preview-open" data-testid="preview-queue"
+              disabled={disabled || !total || total > 60}
+              onClick={() => onPreview({ ids: selected }, count, onPrepare)}
+            >{tx('미리보기')}</button>
           </legend>
           <div className="connected-queue-selection-actions">
             <button

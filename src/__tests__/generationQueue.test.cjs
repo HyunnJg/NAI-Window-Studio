@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const { ProjectStore } = require('../main/projects/projectStore');
 const { ProjectError } = require('../workspaceProject');
 const { WorkspaceGeneration } = require('../main/nai/workspaceGeneration');
+const { previewShots, shotText } = require('../renderer/generation/shotPreview');
 const { NaiError } = require('../main/nai/errors');
 const {
   createConnectedWorkspaceState,
@@ -532,10 +533,14 @@ test('selected subset follows saved scene order, preserves fixed0 repeats, and d
   content.scenes[0].draft.seed = '0';
   content.scenes[2].draft.steps = '29';
   const saved = f.core.save(f.first.project.id, f.first.revision, content);
+  const ids = [f.scenes[1].id, f.scenes[0].id];
+  const preview = previewShots(content.scenes, { ids }, 2,
+    { images: 0, trashedImages: [], remainingBytes: 1e9 });
+  assert.deepEqual(f.service.queueStatus(), {});
   const p = await f.service.prepareQueue(
     saved.project.id,
     saved.revision,
-    [f.scenes[1].id, f.scenes[0].id],
+    ids,
     2,
   );
   assert.deepEqual(
@@ -545,6 +550,8 @@ test('selected subset follows saved scene order, preserves fixed0 repeats, and d
   assert.equal(p.items[0].seed, 0);
   assert.equal(p.items[2].seed, 0);
   assert.equal(p.repeatsFixedSeed, true);
+  assert.equal(preview.fixed, p.repeatsFixedSeed);
+  assert.deepEqual(preview.items.map(i => [i.scene.id, i.repeat]), p.items.map(i => [i.sceneId, i.repeat]));
   await f.service.runQueue(p.ticket, true);
   assert.equal(f.count, 4);
   f.service.clearQueue();
@@ -1296,7 +1303,10 @@ test('wildcard shots freeze one seed, bind each candidate on send and keep the o
     {name:'comparison', selectedSceneId:scene.id, scenes:[scene]});
   const args = [project.id, revision, [scene.id], 2, 0];
   await assert.rejects(f.service.prepareQueue(...args, {key:'unused.key', seed:0}), {code:'INVALID_INPUT'});
-  const plan = await f.service.prepareQueue(...args, {key:'wear.coat', seed:0});
+  const sweep = {key:'wear.coat', seed:0};
+  const preview = previewShots([scene], { ids: [scene.id], sweep }, 2,
+    { images: 0, trashedImages: [], remainingBytes: 1e9 });
+  const plan = await f.service.prepareQueue(...args, sweep);
   assert.deepEqual(plan.items.map(i => [i.seed, i.candidateLabel]), [[0,'red {wool|silk}'],[0,'blue linen']]);
   assert.equal(f.count, 0);
   const remaining = await f.service.prepareRemaining(plan.queueId, project.id, revision, 0);
@@ -1304,6 +1314,7 @@ test('wildcard shots freeze one seed, bind each candidate on send and keep the o
   const saved = f.core.readManifest(project.id).project;
   assert.deepEqual(saved.scenes, [scene]);
   const prompts = saved.images.map(i => i.draft.prompt);
+  assert.deepEqual(preview.items.map(i => shotText(i).fields[0].text), prompts);
   assert.equal(prompts.length, 2);
   assert.match(prompts[0], /^red (wool|silk), (rain|snow), red (wool|silk)$/);
   assert.match(prompts[1], /^blue linen, (rain|snow), blue linen$/);

@@ -1,6 +1,6 @@
 import { randomInt } from 'crypto';
 import { effectiveSampling, isDefaultSampling } from '../../workspaceSampling';
-import { expandGenerationDraft, type CandidateIndex } from '../../workspacePromptPieces';
+import { expandGenerationDraft, unexpanded, type CandidateIndex } from '../../workspacePromptPieces';
 /* eslint import/prefer-default-export: off */
 import {
   MODELS,
@@ -17,11 +17,7 @@ import {
   sceneReferences,
 } from '../../workspaceReference';
 import { hasActiveCharacterPrompt } from '../../workspaceCharacterInput';
-import {
-  V5_QUALITY_TAGS,
-  transparentBackgroundTags,
-  V5_UC_PRESETS,
-} from '../../workspaceGenerationSettings';
+import { generationPrompts } from '../../workspaceGenerationSettings';
 
 export function bindBasicGeneration(
   scene: WorkspaceScene,
@@ -77,7 +73,6 @@ export function bindBasicGeneration(
   )
     throw new Error('UNSUPPORTED_DRAFT');
   const characters = enabledCharacters.filter(hasActiveCharacterPrompt);
-  const inline = (p: string) => p.includes('|') || /<[^>]*\.[^>]*>/.test(p);
   const steps = Number(d.steps);
   const scale = Number(d.guidance);
   if (
@@ -90,10 +85,10 @@ export function bindBasicGeneration(
           (c) =>
             !c.prompt?.trim() ||
             typeof c.negativePrompt !== 'string' ||
-            inline(c.prompt) ||
-            inline(c.negativePrompt),
+            unexpanded(c.prompt) ||
+            unexpanded(c.negativePrompt),
         ))) ||
-    [d.prompt, d.negativePrompt].some(inline) ||
+    [d.prompt, d.negativePrompt].some(unexpanded) ||
     (v5 || d.model
       ? !/^\d+$/.test(d.steps) ||
         !Number.isInteger(steps) ||
@@ -110,23 +105,7 @@ export function bindBasicGeneration(
         (d.ucPreset !== undefined && d.ucPreset !== 'none'))
   )
     throw new Error('UNSUPPORTED_DRAFT');
-  const quality = d.qualityTags ?? 'none';
-  const uc = d.ucPreset ?? 'none';
-  if (
-    !Object.hasOwn(V5_QUALITY_TAGS, quality) ||
-    !Object.hasOwn(V5_UC_PRESETS, uc)
-  )
-    throw new Error('INVALID_INPUT');
-  const join = (a: string, b: string) => [a, b].filter(Boolean).join(', ');
-  const transparent = v5 && d.transparentBackground;
-  const basePrompt =
-    transparent && !transparentBackgroundTags(d.prompt).present
-      ? join(d.prompt, 'transparent background')
-      : d.prompt;
-  const prompt = v5 ? join(basePrompt, V5_QUALITY_TAGS[quality]) : basePrompt;
-  const negative = v5
-    ? join(V5_UC_PRESETS[uc], d.negativePrompt)
-    : d.negativePrompt;
+  const { prompt, negative, transparent } = generationPrompts(d);
   const size = draftSize(d);
   if (
     variation &&

@@ -41,6 +41,15 @@ if (phase === 'recipe') {
   };
 }
 const profile = process.env.SDSTUDIO_USER_DATA_DIR;
+const previewEffects = [];
+if (phase === 'shot-preview') {
+  const handle = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (channel, listener) => handle(channel, (...args) => {
+    if (/^(nai-auth-|workspace-project-(create|save)|workspace-generation-(prepare|run))/.test(channel))
+      previewEffects.push(channel);
+    return listener(...args);
+  });
+}
 let holdNetworkStatus;
 if (phase === 'mcp') {
   const handle = ipcMain.handle.bind(ipcMain);
@@ -527,6 +536,8 @@ app.on('web-contents-created', (_event, contents) => {
           assert.equal(requests,0);
           checks.push('a new process reopens the same advanced sampling settings');
         }
+      } else if (phase === 'shot-preview') {
+        await require('./shot-preview-probe.cjs')({contents,evaluate,click,fill,until,checks,expectedPNG,sideEffects:previewEffects,requests:()=>requests});
       } else if (phase === 'card-batch') {
         await require('./card-cut-batch-probe.cjs')({contents, evaluate, click, fill, until, checks, requests: () => requests, expectedPNG});
       } else if (phase === 'scope-start' || phase === 'scope-open') {
@@ -652,7 +663,11 @@ app.on('web-contents-created', (_event, contents) => {
         }
         await fill('#live-prompt', '{red coat|blue coat}');
         await fill('#live-interval', '0');
-        await click('[data-testid=prepare-wildcard-shots]');
+        await click('[data-testid=preview-wildcard]');
+        await click('[data-shot-index="1"]');
+        assert.match(await evaluate("document.querySelector('[data-testid=shot-input]').textContent"),/blue coat/);
+        assert.equal(requests, 0);
+        await click('[data-testid=shot-review]');
         await until(() => evaluate("!!document.querySelector('[data-testid=send-live-queue]:enabled')"));
         const labels = await evaluate("Array.from(document.querySelectorAll('[data-testid=queue-confirm] li'), row => row.textContent)");
         assert.equal(labels.length, 2);
@@ -1201,7 +1216,16 @@ app.on('web-contents-created', (_event, contents) => {
         await fill('#live-interval', '1');
         assert.deepEqual(await queueFields(), normalFields);
         assert.match(await evaluate("document.querySelector('#live-queue-details').innerText"), /짧은 간격/);
-        await click('[data-testid=prepare-live-queue]');
+        for (const [lang, title] of [['en', 'Shot preview'], ['ja', '撮影プレビュー'], ['ko', '촬영 미리보기']]) {
+          await languages.change(lang);
+          await click('[data-testid=preview-queue]');
+          assert.equal(await evaluate("document.querySelector('#shot-preview-title').textContent"), title);
+          assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-shot-index] span'), el => el.textContent)"),
+            ['1. Shot 1', '2. Shot 2', '3. Shot 3', '4. Shot 1', '5. Shot 2', '6. Shot 3']);
+          assert.equal((await evaluate('window.electron.generation.queueStatus()')).value.queue ?? null, null);
+          if (lang !== 'ko') await click('[data-testid=close-shot-preview]');
+        }
+        await click('[data-testid=shot-review]');
         await until(() =>
           evaluate("!!document.querySelector('[data-testid=queue-confirm]')"),
         );
@@ -1237,7 +1261,7 @@ app.on('web-contents-created', (_event, contents) => {
           false,
         );
         checks.push(
-          'selected3 scenes x2 prepare sends0; confirmation shows6 requests, fixed settings and six resolved random seeds',
+          '3 scenes x2 preview in English, Japanese and Korean reserves nothing; confirmation shows6 requests, fixed settings and six resolved random seeds',
         );
         const sceneInputs = () => evaluate(`['live-scene','live-prompt','live-negative','live-repeats','live-interval']
           .map(id => document.getElementById(id).value)`);

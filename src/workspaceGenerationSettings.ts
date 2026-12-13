@@ -1,5 +1,7 @@
 // Settings and literal tag lists observed in the public NovelAI client/docs on 2026-11-24.
 // No client implementation or assets are included. Server acceptance remains a separate check.
+import type { WorkspaceDraft } from './renderer/preview/workspaceDraft';
+
 export function transparentBackgroundTags(prompt: string) {
   const signs = [1];
   let present = false;
@@ -42,6 +44,30 @@ export const V5_UC_PRESETS = Object.freeze({
   furry:
     '{worst quality}, distracting watermark, unfinished, bad quality, {widescreen}, upscale, {sequence}, {{grandfathered content}}, blurred foreground, chromatic aberration, sketch, everyone, [sketch background], simple, [flat colors], ych (character), outline, multiple scenes, [[horror (theme)]], comic',
 });
+
+// Both the local preview and the request binder use the expanded draft.
+export function generationPrompts(d: WorkspaceDraft) {
+  const v5 = d.family === 'v5';
+  const quality = d.qualityTags ?? 'none';
+  const uc = d.ucPreset ?? 'none';
+  if (
+    !Object.hasOwn(V5_QUALITY_TAGS, quality) ||
+    !Object.hasOwn(V5_UC_PRESETS, uc)
+  )
+    throw new Error('INVALID_INPUT');
+  const join = (a: string, b: string) => [a, b].filter(Boolean).join(', ');
+  const transparent = v5 && d.transparentBackground;
+  const basePrompt =
+    transparent && !transparentBackgroundTags(d.prompt).present
+      ? join(d.prompt, 'transparent background')
+      : d.prompt;
+  const prompt = v5 ? join(basePrompt, V5_QUALITY_TAGS[quality]) : basePrompt;
+  const negative = v5
+    ? join(V5_UC_PRESETS[uc], d.negativePrompt)
+    : d.negativePrompt;
+  return { prompt, negative, transparent };
+}
+
 export const V5_SIZES = Object.freeze({
   portrait: { width: 832, height: 1216 },
   landscape: { width: 1216, height: 832 },

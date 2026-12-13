@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process');
 const WebSocket = require('ws');
 if (!process.argv[2])
   throw Error(
-    'Usage: npm run smoke:package -- /absolute/linux-unpacked [real|auth|projects|worker|crash|unresponsive|generation|generation-empty|generation-queue|generation-errors|generation-characters|generation-reference|generation-img2img|generation-trash]',
+    'Usage: npm run smoke:package -- /absolute/linux-unpacked [real|auth|projects|worker|crash|unresponsive|generation|generation-shot-preview|generation-empty|generation-queue|generation-errors|generation-characters|generation-reference|generation-img2img|generation-trash]',
   );
 const directory = fs.realpathSync(process.argv[2]);
 const resilience = ['worker', 'crash', 'unresponsive'].includes(process.argv[3])
@@ -22,12 +22,13 @@ const generationCases = new Map([
   ...['ko', 'en', 'ja'].map(language => [
     'generation-skill-' + language, { phase: 'mcp', requests: 0, checks: 3, language },
   ]),
+  ['generation-shot-preview', { phase: 'shot-preview', requests: 0, checks: 3 }],
   ['generation-mcp', { phase: 'mcp', requests: 1, checks: process.platform === 'linux' ? 4 : 3 }],
   ['generation-wildcard', { phase: 'wildcard', requests: 2, checks: 4 }],
   ['generation-card-batch', { phase: 'card-batch', requests: 4, checks: 4 }],
   ['generation', { phase: 'create', requests: 3, checks: 36 }],
   ['generation-empty', { phase: 'empty', requests: 3, checks: 5 }],
-  ['generation-queue', { phase: 'queue', requests: 13, checks: 11 }],
+  ['generation-queue', { phase: 'queue', requests: 13, checks: 13 }],
   ['generation-errors', { phase: 'queue-errors', requests: 4, checks: 9 }],
   ['generation-characters', { phase: 'characters', requests: 3, checks: 10 }],
   ['generation-img2img', { phase: 'img2img', requests: 2, checks: 8 }],
@@ -62,7 +63,7 @@ const childEnv = {
   ...(windowsGeneration ? { SDSTUDIO_SMOKE_APP_DATA: original } : {}),
   SDSTUDIO_USER_DATA_DIR: path.join(root, 'isolated'),
   SDSTUDIO_MOCK_BACKEND: mock,
-  SDSTUDIO_OFFLINE: authMode || generationMode ? '0' : '1',
+  SDSTUDIO_OFFLINE: authMode || (generationMode && generationCase.phase !== 'shot-preview') ? '0' : '1',
   SDSTUDIO_SMOKE_REPORT: report,
   SDSTUDIO_SMOKE_WORKSPACE: mock,
   SDSTUDIO_SMOKE_SKIP_SINGLETON: '1',

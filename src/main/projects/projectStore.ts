@@ -22,6 +22,7 @@ import type { ImagePurpose, ReferenceAsset } from '../../workspaceReference';
 import {
   PROJECT_FORMAT,
   PROJECT_LIMITS,
+  MIN_GENERATION_BYTES,
   ProjectError,
   projectCheck,
   projectId,
@@ -1145,7 +1146,7 @@ export class ProjectStore {
       'PROJECT_RESULT_LIMIT',
     );
     projectCheck(
-      remainingProjectBytes(snapshot.project) >= 32 * 1024 * 1024,
+      remainingProjectBytes(snapshot.project) >= MIN_GENERATION_BYTES,
       'PROJECT_GENERATION_SPACE',
     );
     projectCheck(this.history(id).length < 1000, 'PROJECT_HISTORY_LIMIT');

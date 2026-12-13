@@ -22,6 +22,7 @@ import type {
 import { REFERENCE_LIMITS, sceneReferences } from './workspaceReference';
 
 export const PROJECT_FORMAT = 'sdstudio-workspace';
+export const MIN_GENERATION_BYTES = 32 * 1024 * 1024;
 export const PROJECT_LIMITS = {
   jsonBytes: 2 * 1024 * 1024,
   scenes: 60,

@@ -11,10 +11,12 @@ import {
 } from '../generation/recipeCutBatch';
 import type { CardCut } from '../generation/recipeCutBatch';
 import type { SceneRecipe } from '../generation/sceneRecipe';
+import type { OpenShotPreview } from '../generation/shotPreview';
 
 const pageSize = 60;
 
 interface Props {
+  onPreview: OpenShotPreview;
   emotions: CardCut[];
   recipe: SceneRecipe;
   useActor: boolean;
@@ -33,6 +35,7 @@ export default function RecipeCutActions({
   presets,
   sources,
   canPrepare,
+  onPreview,
   onCommit,
 }: Props) {
   const [source, setSource] = useState('');
@@ -211,6 +214,11 @@ export default function RecipeCutActions({
             ? tx('조합에 {0}컷 추가', cuts.length)
             : tx('선택한 감정 {0}개 추가', emotions.length)}
         </button>
+        {source && review && (
+          <button type="button" data-testid="preview-cut-batch"
+            onClick={() => onPreview({ recipe: review.scenes }, 1, () => commit(true))}
+          >{tx('촬영 미리보기')}</button>
+        )}
         {source && (
           <button
             type="button"

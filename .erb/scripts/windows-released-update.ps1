@@ -85,6 +85,8 @@ $env:SDSTUDIO_USER_DATA_DIR = Join-Path $env:RUNNER_TEMP 'fresh-restored-workspa
 node .erb/scripts/installed-update-probe.cjs $after restore-release
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-trash
 if ($LASTEXITCODE -ne 0) { throw "Installed cleanup and filtered ZIP verification failed" }
+node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-shot-preview
+if ($LASTEXITCODE -ne 0) { throw "Offline shot preview verification failed" }
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-wildcard
 if ($LASTEXITCODE -ne 0) { throw "Installed wildcard verification failed" }
 node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) generation-card-batch

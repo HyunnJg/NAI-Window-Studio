@@ -53,7 +53,12 @@ module.exports = async ({ phase, evaluate, click, until, checks, requests }) => 
   await select(cut, '1');
   await click('[data-testid=recipe-scope] summary');
   assert.equal(await count(), '선택 범위 · 2장 예약 검토');
-  await click('[data-testid=prepare-recipe]');
+  const countBefore = await evaluate("document.querySelector('#live-scene').length");
+  await click('[data-testid=preview-recipe]');
+  assert.equal(await evaluate("document.querySelectorAll('[data-shot-index]').length"), 2);
+  assert.ok(await evaluate("document.querySelector('[data-testid=shot-input]').textContent.includes('red coat · 분노')"));
+  assert.equal(await evaluate("document.querySelector('#live-scene').length"), countBefore);
+  await click('[data-testid=shot-review]');
   await until(() => evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length === 2"));
   assert.ok(await evaluate("Array.from(document.querySelectorAll('[data-testid=queue-confirm] li')).every(row => row.textContent.includes('red coat · 분노'))"));
   await click('[data-testid=queue-confirm] > button:last-of-type');

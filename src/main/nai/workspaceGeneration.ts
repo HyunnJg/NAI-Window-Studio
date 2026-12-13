@@ -40,6 +40,7 @@ import type { Pending, RequestRecord } from './generationJournal';
 import { shotChoices, type CandidateIndex } from '../../workspacePromptPieces';
 import type { WildcardSweep } from '../../workspaceGeneration';
 import { allowedSize, draftSize } from '../../workspaceCatalog';
+import { queueScenes, scheduleShots } from '../../workspaceShotSchedule';
 
 export class GenerationError extends Error {
   readonly conflictSceneId?: string;
@@ -799,9 +800,7 @@ export class WorkspaceGeneration {
         id,
         revision,
       );
-      const scenes = snapshot.project.scenes.filter((scene) =>
-        sceneIds.includes(scene.id),
-      );
+      const scenes = queueScenes(snapshot.project.scenes, sceneIds);
       if (scenes.length !== sceneIds.length)
         throw new GenerationError('INVALID_INPUT');
       if (
@@ -826,38 +825,19 @@ export class WorkspaceGeneration {
       }
       const tasks: Reservation['tasks'] = [];
       const items: GenerationQueueState['items'] = [];
-      const seeds = new Set<number>();
-      const chooseSeed = () => {
-        let candidate = randomInt(4294967296);
-        while (seeds.has(candidate)) candidate = (candidate + 1) % 4294967296;
-        seeds.add(candidate);
-        return candidate;
-      };
-      // Draw seeds in execution order. Read one scene's original/derivative once for all its reservations.
-      const scheduledSeeds = Array.from(
-        { length: scenes.length * repeats },
-        (_, index) => {
-          const { draft } = scenes[index % scenes.length];
-          if (sweep) return sweep.seed;
-          return draft.seedMode === 'random'
-            ? chooseSeed()
-            : Number(draft.seed);
-        },
-      );
+      // Draw seeds in execution order and read image assets only once per scene.
+      const schedule = scheduleShots(scenes, repeats, () => randomInt(4294967296), sweep);
       for (let sceneIndex = 0; sceneIndex < scenes.length; sceneIndex += 1) {
         const scene = scenes[sceneIndex];
         const image = await this.inputImages(id, scene);
         const imageSettings = WorkspaceGeneration.imageSettings(scene);
-        for (let repeat = 1; repeat <= repeats; repeat += 1) {
-          const index = (repeat - 1) * scenes.length + sceneIndex;
-          const candidate = sweep
-            ? { key: sweep.key, index: repeat - 1 }
-            : undefined;
+        for (let index = sceneIndex; index < schedule.length; index += scenes.length) {
+          const { seed: scheduledSeed, repeat, candidate } = schedule[index];
           let bound;
           try {
             bound = bindBasicGeneration(
               scene,
-              () => scheduledSeeds[index],
+              () => scheduledSeed,
               image,
               candidate,
             );
