@@ -77,6 +77,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   checks.push('sidebar wildcard preview lists both coats in file order at the same fixed seed before transmission');
   const panel = '[data-testid=scene-recipe-editor]';
   const openEditor = async () => {
+    await until(() => evaluate("!!document.querySelector('[data-testid=manage-recipe]:enabled')"));
     await click('[data-testid=manage-recipe]');
     await until(() => evaluate("!!document.querySelector('[data-testid=scene-recipe-editor]')"));
   };
