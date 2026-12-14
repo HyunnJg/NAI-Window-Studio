@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  reviewTargets, verifyReviewTargets, retakePlan, unpickedTargets,
+  reviewTargets, verifyReviewTargets, retakePlan, unpickedTargets, additionalPicks,
 } = require('../renderer/generation/reviewActions');
 
 const images = ['happy', 'happy', 'sad', 'sad', 'flustered', 'flustered'].map((sceneId, i) => ({
@@ -11,6 +11,14 @@ const images = ['happy', 'happy', 'sad', 'sad', 'flustered', 'flustered'].map((s
 const sources = images.map((image, i) => ({ kind: 'result', number: i + 1, id: image.id, sha256: image.sha256 }));
 const scenes = ['happy', 'sad', 'flustered'];
 const { reviewLayout, targetsPerSheet } = require('../vibeReview');
+
+test('review picker waits for picks and uses only the latest snapshot when it opens', () => {
+  const selected = images.slice(0, 2);
+  assert.deepEqual(additionalPicks(selected, undefined), []);
+  assert.deepEqual(additionalPicks(selected, new Set(['shot-0'])), [images[1]]);
+  assert.deepEqual(additionalPicks(selected, new Set(['shot-1'])), [images[0]]);
+  assert.deepEqual(additionalPicks(selected, new Set()), selected);
+});
 
 test('each review thumbnail stays in its own comparison tile, including a partial last page', () => {
   for (let total = 1; total <= 24; total++) {

@@ -4,7 +4,7 @@ import { tx } from '../../interfaceLanguage';
 import { reviewLayout, targetsPerSheet, type Finding, type ReviewSource } from '../../vibeReview';
 import type { ProjectClient, ProjectImage } from '../../workspaceProject';
 import { projectErrorMessage } from '../projects/projectController';
-import { retakePlan, reviewTargets, unpickedTargets, verifyReviewTargets, type ReviewResult } from '../generation/reviewActions';
+import { additionalPicks, retakePlan, reviewTargets, unpickedTargets, verifyReviewTargets, type ReviewResult } from '../generation/reviewActions';
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { Thumbnail } from './ConnectedImageHistory';
 import WorkspaceImagePicker from './WorkspaceImagePicker';
@@ -86,7 +86,7 @@ export default function VibeReviewActions({
   const plan = workspace && chosen.length === selected.length
     ? retakePlan(chosen, [...workspace.scenes.keys()], count) : undefined;
   const missing = picks ? unpickedTargets(chosen, images, picks) : [];
-  const newCount = selected.filter(id => !picks?.has(id)).length;
+  const newCount = additionalPicks(chosen, picks).length;
 
   const act = async (ids: string[], run: (records: ProjectImage[], bytes: Uint8Array) => void | Promise<void>) => {
     if (lock.current || !workspace || !projectId || !revision || !current()) return;
@@ -108,7 +108,7 @@ export default function VibeReviewActions({
   const openPicker = (opener: HTMLButtonElement) => act(selected, async records => {
     const saved = await readPicks();
     setPicks(saved);
-    const fresh = records.filter(i => !saved.has(i.id) && !picks?.has(i.id));
+    const fresh = additionalPicks(records, saved);
     if (!fresh.length) { setError(tx('추가할 컷이 없습니다. 현재 선별을 확인하세요.')); return; }
     setPicker({ opener, images: fresh, staged: new Set(fresh.map(i => i.id)) });
   });

@@ -6,6 +6,10 @@ import { scenesWithoutPicks } from './generationPresentation';
 
 export type ReviewResult = Extract<ReviewSource, { kind: 'result' }>;
 
+export function additionalPicks(selected: ProjectImage[], saved?: Set<string>) {
+  return saved ? selected.filter(image => !saved.has(image.id)) : [];
+}
+
 export function reviewTargets(sources: ReviewResult[], images: ProjectImage[]) {
   const byId = new Map(images.map(image => [image.id, image]));
   const unique = new Map<string, ProjectImage>();
