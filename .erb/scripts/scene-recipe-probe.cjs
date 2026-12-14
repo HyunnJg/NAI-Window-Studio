@@ -405,6 +405,51 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
     await evaluate("document.querySelector('#live-repeats').value"),
     '1',
   );
+  const target = '[data-testid=vibe-target]';
+  const followUp = '[data-testid=vibe-follow-up]';
+  const revision = '[data-testid=apply-vibe-revision]';
+  const draftRows = () => evaluate("Array.from(document.querySelectorAll('[data-testid=recipe-assistant] li'), item => item.textContent)");
+  const original = await draftRows();
+  const revise = async text => {
+    await fill(followUp, text);
+    await click('[data-testid=request-vibe]');
+    await until(() => evaluate("!!document.querySelector('[data-testid=apply-vibe-revision]:enabled')"));
+  };
+  await click('[data-testid=recipe-assistant] li:nth-child(2) button');
+  assert.equal(await evaluate("document.querySelector('[data-testid=vibe-target]').value"), 'draft-2');
+  await click('[data-testid=vibe-transfer] summary');
+  await fill(followUp, '취소할 컷');
+  const outgoing = await evaluate("document.querySelector('[data-testid=vibe-transfer]').textContent");
+  assert.match(outgoing, /draft-2/);
+  assert.match(outgoing, /취소할 컷/);
+  assert.doesNotMatch(outgoing, /표정 세 컷|tense|relieved|art\.coat/);
+  await click('[data-testid=request-vibe]');
+  await click('[data-testid=cancel-vibe]');
+  await until(() => evaluate("document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent.includes('취소했습니다')"));
+  assert.deepEqual(await draftRows(), original);
+  await fill(followUp, '다른 컷');
+  await click('[data-testid=request-vibe]');
+  await until(() => evaluate("document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent.includes('컷 형식')"));
+  assert.deepEqual(await draftRows(), original);
+  await revise('경고');
+  const warning = await evaluate("document.querySelector('[data-testid=vibe-revision]').textContent");
+  assert.match(warning, /중복 태그/);
+  assert.match(warning, /강조 범위/);
+  await revise('시선 피하기');
+  if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
+    await evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+    require('node:fs').writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT,
+      (await contents.capturePage()).toPNG());
+  }
+  assert.deepEqual(await draftRows(), original);
+  await click(revision);
+  const edited = await draftRows();
+  assert.equal(edited[0], original[0]);
+  assert.equal(edited[2], original[2]);
+  assert.match(edited[1], /looking away/);
+  assert.equal(await evaluate("document.querySelector('[data-testid=cut-instruction]').value"), '표정 세 컷, 각 두 장');
+  assert.match(await evaluate("document.querySelector('[data-testid=recipe-assistant]').textContent"), /3컷 × 2장/);
+  checks.push('one of two identically named draft shots revised after cancel and wrong ID, original order and repeats preserved');
   await fill('[data-testid=vibe-shared-instruction]', '다음 요청에는 배경도 유지');
   assert.ok(await evaluate("document.querySelector('[data-testid=recipe-assistant]').textContent.includes('다음 컷 요청부터 적용')"));
   assert.equal(await evaluate("document.querySelectorAll('[data-testid=recipe-assistant] li').length"), 3);
@@ -414,10 +459,24 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
     '2',
   );
   await openEditor();
+  await fill(panel + ' > fieldset > fieldset:last-of-type input[maxlength="120"]', '');
   await fill(
     panel + ' > fieldset > fieldset:last-of-type textarea',
     'relieved, soft smile',
   );
+  await closeEditor();
+  await click('[data-testid=open-vibe-editor]');
+  await select(target, 'recipe-3');
+  assert.match(await evaluate("document.querySelector('[data-testid=vibe-target]').selectedOptions[0].textContent"), /조합 3 · 이름 없는 컷/);
+  await fill(followUp, '다른 컷');
+  await click('[data-testid=request-vibe]');
+  await until(() => evaluate("document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent.includes('컷 형식')"));
+  assert.match(await evaluate("document.querySelector('[data-testid=vibe-transfer]').textContent"), /relieved, soft smile/);
+  await revise('마지막 컷 수정');
+  assert.match(await evaluate("document.querySelector('[data-testid=vibe-revision]').textContent"), /조합 3 · 이름 없는 컷/);
+  await click(revision);
+  await openEditor();
+  assert.equal(await evaluate("document.querySelector('" + panel + " > fieldset > fieldset:last-of-type textarea').value"), 'looking away');
   await closeEditor();
   await click('[data-testid=prepare-recipe]');
   await until(() =>
@@ -547,5 +606,30 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click('[data-testid=project-save]');
   await until(() => evaluate("!!document.querySelector('[aria-label=저장됨]')"));
   checks.push('blank scene and independent copy reopen in the same project without generating images');
+
+  await fill('#live-prompt', 'sky');
+  await fill('#live-negative', 'excluded');
+  await click('[data-testid=open-vibe-editor]');
+  await select(target, 'scene-1');
+  await revise('저녁으로');
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'sky');
+  await click(revision);
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'evening sky');
+  assert.equal(await evaluate("document.querySelector('#live-negative').value"), 'excluded');
+  assert.equal(requests(), beforeCreation);
+  await click('[data-testid=project-save]');
+  await until(() => evaluate("!!document.querySelector('[aria-label=저장됨]')"));
+  checks.push('explicit recipe and scene replacement, UC preserved, no generation');
+  for (const count of ['-1', '2.5', '99', '', '3']) {
+    await fill('#live-repeats', count);
+    await click('[data-testid=open-vibe-editor]');
+    await fill('[data-testid=cut-instruction]', '장수 미지정');
+    await click('[data-testid=request-vibe]');
+    await until(() => evaluate("!!document.querySelector('[data-testid=apply-vibe]')"));
+    const summary = await evaluate("document.querySelector('[data-testid=recipe-assistant]').textContent");
+    assert.match(summary, count === '3' ? /3컷 × 3장/ : /현재 반복 수 유지/);
+    await click('[data-testid=recipe-assistant] header button');
+  }
+  checks.push('untitled recipe and scene edits accept blank names, draft count uses only valid panel repeats');
 
 };

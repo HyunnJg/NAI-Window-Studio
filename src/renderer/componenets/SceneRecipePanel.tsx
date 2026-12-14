@@ -23,6 +23,7 @@ import { changeRecipeShelf, readRecipeShelf, readRecipes, writeRecipes } from '.
 import {
   blankRecipe,
   appendSuggestedCuts,
+  reviseCut,
   recipeHasPlaceholder,
   previewRecipe,
   validRecipe,
@@ -65,6 +66,7 @@ export default function SceneRecipePanel({
   offline,
   vibeOpen,
   openVibeTools,
+  onRevisePrompt,
   onVibeClose,
   onSettings,
   onReveal,
@@ -89,6 +91,7 @@ export default function SceneRecipePanel({
   offline: boolean;
   vibeOpen: boolean;
   openVibeTools: OpenVibeTools;
+  onRevisePrompt: (prompt: string) => void;
   onVibeClose: () => void;
   onSettings: () => void;
   onReveal: () => void;
@@ -109,6 +112,7 @@ export default function SceneRecipePanel({
     beforeRepeats: string;
     afterRepeats: string;
     beforeStorageName?: string;
+    revised?: boolean;
   }>();
   const [storageName, setStorageName] = useState('');
   const [saved, setSaved] = useState<SceneRecipe[]>(() => {
@@ -195,9 +199,9 @@ export default function SceneRecipePanel({
     !!characterLimit(base.draft) &&
     !!(recipe.characterIds.length || actors.length);
   const styleName = visible.find((p) => p.id === recipe.styleId)?.name ?? '';
-  const characterNames = visible
+  const characterLabels = visible
     .filter((p) => recipe.characterIds.includes(p.id))
-    .map((p) => p.name);
+    .map(({ id, name }) => ({ id, name }));
   let sourcePrompt = currentActor?.prompt;
   if (recipe.characterIds.length) {
     sourcePrompt =
@@ -283,7 +287,7 @@ export default function SceneRecipePanel({
         setError('');
       }}
     >
-      {applied.beforeStorageName !== undefined
+      {applied.beforeStorageName !== undefined || applied.revised
         ? tx('이전 조합으로 되돌리기')
         : tx('방금 추가한 컷 되돌리기')}
     </button>
@@ -722,24 +726,29 @@ export default function SceneRecipePanel({
               recipe.characterIds,
               recipe.cutActorId,
               styleName,
-              characterNames,
+              characterLabels,
             ])}
             disabled={disabled}
             onClose={onVibeClose}
             onSettings={onSettings}
             style={styleName}
-            characters={characterNames}
+            characters={characterLabels}
+            scene={base}
+            sceneLabel={baseLabel}
+            recipe={recipe}
+            repeats={validRepeats ? repeats : undefined}
+            onRevisePrompt={onRevisePrompt}
             room={
               recipeHasPlaceholder(recipe.situations)
                 ? 60
                 : 60 - recipe.situations.length
             }
-            onApply={(plan) => {
-              const useCharacter =
-                !!characterLimit(base.draft) &&
-                !!(actors.length || recipe.characterIds.length);
-              const next = appendSuggestedCuts(recipe, plan.cuts, useCharacter);
+            onApply={(plan, index) => {
+              const next = index === undefined
+                ? appendSuggestedCuts(recipe, plan.cuts, useActor)
+                : { ...recipe, situations: reviseCut(recipe.situations, index, plan.cuts[0]) };
               setApplied({
+                revised: index !== undefined,
                 before: recipe,
                 after: next,
                 beforeRepeats: repeatsText,

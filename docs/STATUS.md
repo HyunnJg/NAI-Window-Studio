@@ -2,6 +2,20 @@
 
 갱신일: 2026-12-14 (Asia/Seoul)
 
+## 바이브 에디터에서 한 컷씩 수정 · #248
+
+[#258 검토](https://github.com/HyunnJg/NAI-Window-Studio/pull/258#issuecomment-7695551486) 보완은 `a64ebd0`에서 시작한다. 수정 응답 파서, 바이브와 조합의 장수·행 표시, 단위·격리 화면 검사와 기록을 다룬다.
+
+빈 이름과 반복 수 생략 때문에 수정안이 거절되는 현상을 재현해 수정했다. 이름 없는 행은 목록과 수정안에 같은 대체 문구를 쓰고 장수 요약은 조합의 검증 결과를 따른다. Windows에서 공급자 단위 17건, 타입 검사, 빌드, 격리 Electron 조합·재시작 검사를 통과했다. 실제 외부 요청과 로컬 설치는 하지 않았다. 전체 CI는 [PR #258](https://github.com/HyunnJg/NAI-Window-Studio/pull/258)에서 확인한다.
+
+기준은 #257의 `47efbea`다. 컷 요청과 응답 검증, 바이브 에디터·작업실·조합 편집 연결, 번역, 단위·격리 Electron 검사와 문서에 한정한다.
+
+[#257](https://github.com/HyunnJg/NAI-Window-Studio/pull/257)은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49257615505) 통과 후 `09996e3`에 병합했다. 작업 기준과 파일이 같은지 확인하고 이 커밋으로 갱신했다.
+
+바이브의 **이 컷만 수정**에서 선택한 초안 한 컷을 고치고, **작업 대상**에서 현재 조합의 한 행이나 현재 씬의 메인 프롬프트를 선택해 교체할 수 있다. **전송 내용**은 요청 전에 로컬에서 확인한다. 취소와 잘못된 대상 응답 뒤에도 초안과 수동 편집이 남는다.
+
+Windows에서 단위 661건 통과·심볼릭 링크 검사 2건 건너뜀, TypeScript, 프로덕션 빌드와 격리 Electron 검사 16건·재시작 3건 통과. 이름이 같은 두 컷 중 한 컷의 시선만 바꾸고 3컷 × 2장 예약을 검토했다. 기존 조합과 씬도 별도로 수정하고 UC 보존을 확인했다. 실제 계정·외부 API와 로컬 설치본은 사용하지 않았다. 기존 고지 파일 미해결 1건은 그대로다. [#248](https://github.com/HyunnJg/NAI-Window-Studio/issues/248) 검토 후 [필드별 보호와 답변별 되돌리기](https://github.com/HyunnJg/NAI-Window-Studio/issues/249)를 진행한다.
+
 ## 바이브 에디터와 MCP의 작업실 접근 · #247
 
 [#257 검토](https://github.com/HyunnJg/NAI-Window-Studio/pull/257#issuecomment-7694112422) 후속은 `505f5f2`에서 시작한다. 작업실 도구, 바이브 상태 표시, 예약 취소와 관련 단위·화면 검사를 다룬다.

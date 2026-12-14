@@ -2230,6 +2230,10 @@ export default function ConnectedWorkspace({
               offline={runtimeOptions.offline}
               vibeOpen={vibeOpen}
               openVibeTools={tools.vibe}
+              onRevisePrompt={(prompt) => {
+                patch({ prompt });
+                setPromptTab('prompt');
+              }}
               onVibeClose={() => setVibeOpen(false)}
               onSettings={onOpenAuth}
               onReveal={() => {
