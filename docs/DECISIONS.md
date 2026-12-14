@@ -2,6 +2,16 @@
 
 날짜: 2026-11-20
 
+2026-12-14. [#260 검토](https://github.com/HyunnJg/NAI-Window-Studio/pull/260#issuecomment-7698148365)를 반영해 현재 씬과 저장된 같은 씬에서 ID·원본 해시·업로드 해시가 일치하는 참조만 검수에 표시한다. 미저장 참조가 있으면 저장 후 다시 열도록 안내한다. 검수 때문에 입력을 자동 저장하지 않고 다른 편집 중에도 이미 저장한 카드는 사용할 수 있다. 공급자 오류는 HTTP 상태를 함께 표시하고, 출력 한도에 걸리면 장수를 줄이도록 안내한다. [Astra 6.2](https://developers.openai.com/api/docs/models/gpt-6.2-astra)와 [Astra 6.3](https://developers.openai.com/api/docs/models/gpt-6.3-astra)은 별도 모델이므로 기존 초안·검수 목록을 각각 유지한다.
+
+2026-12-14. [#250](https://github.com/HyunnJg/NAI-Window-Studio/issues/250)은 바이브 에디터에서 직접 고른 기준 한 장과 비교 대상 1~24장만 다룬다. 결과·현재 씬의 참조·직접 첨부한 파일에 화면 번호를 붙이고, 원본 ID와 내용 해시를 함께 유지한다. MCP 선별 목록을 읽어도 이미지가 선택되거나 전송되지 않는다. [SDStudio의 비교표](https://github.com/Dd154663/SDStudio/blob/7ce287354cf9d58b79c52d2d42b0d851da6d4e51/src/renderer/models/agent/agentImageView.ts)와 [AGS의 독립 검토](https://github.com/HyunnJg/AGS/pull/321)는 동작을 설계할 때 참고했다. 코드는 새로 작성했고 기존 sharp를 사용한다.
+
+판단에 필요한 크기를 확보하려고 한 표마다 왼쪽에 같은 기준을 두고 최대 6장을 비교한다. 1~2장만 고르면 더 크게 배치한다. 흰 배경에 합성한 JPEG로 다시 인코딩해 투명 채널과 원본 메타데이터를 제거한다. 별도로 고른 검수 모델에 번호·검수 항목·추가 요청·응답 언어와 비교표를 한 요청으로 보낸다. 이전 초안·공통 지침·추가 JSON·원본 파일명·프로젝트 ID는 포함하지 않는다.
+
+이미지 입력 모델은 [Google](https://ai.google.dev/gemini-api/docs/models), [Vertex AI](https://cloud.google.com/vertex-ai/generative-ai/docs/learn/models), [OpenAI](https://developers.openai.com/api/docs/models), [Anthropic](https://platform.claude.com/docs/en/build-with-claude/vision), [OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/images)의 입력 형식을 기준으로 앱이 지원하는 목록에서만 선택한다. 계정별 사용 가능 여부는 별도이며 모델 지원을 알아보려고 유료 호출을 자동 실행하지 않는다.
+
+전송 전에는 JSON 본문 전체를 4 MiB로 제한한다. 미리보기와 동일한 본문을 메인 프로세스 메모리에 최대 5분간 두고, 전송 승인은 한 번만 받는다. 취소·화면 이탈 시 폐기하고 전송 직전에는 프로젝트 버전과 그림 해시를 재확인한다. 응답에 모르는 번호·중복·누락이 있으면 전체를 거부한다. 번호별 근거를 원본과 대조하되 검수 단계에서 선별·편집·예약은 바꾸지 않는다.
+
 2026-12-14. [#259 검토](https://github.com/HyunnJg/NAI-Window-Studio/pull/259#issuecomment-7696962904)에 따라 첫 저장으로 프로젝트 ID만 생겨도 같은 씬의 되돌리기를 유지한다. 작업 대상을 여는 시점과 씬 ID로 이력을 구분한다. 같은 대상에 다시 요청해도 답변이 바뀌면 이전 선택·수정 내용이 섞이지 않도록 요청 ID로 수정안을 구분한다.
 
 2026-12-14. [#249](https://github.com/HyunnJg/NAI-Window-Studio/issues/249)에서 컷 수정은 표정·동작을 기본으로 한다. 배경·구도나 두 항목은 사용자가 고른다. 잠긴 문장은 전송 입력에서 비우고, 모델 응답과 최종 적용 양쪽에서 원문을 유지한다. 현재 씬을 명시적으로 고르면 메인 프롬프트만 바꿀 수 있다. 화풍·외형·복장이 한 문단에 섞였을 때 자동 분류로 원문을 잃지 않도록 수정 전후를 나란히 보여 주고 직접 편집·선택 적용을 지원한다. 프리셋 본문·UC·참조·시드는 수정 대상에 넣지 않는다.

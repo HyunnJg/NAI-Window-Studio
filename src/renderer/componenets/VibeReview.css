@@ -1,0 +1,102 @@
+.vibe-editor.reviewing {
+  width: min(1060px, calc(100vw - 24px));
+}
+.vr-switch, .vr-line, .vibe-review .vr-line label, .vibe-review label.vr-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.vr-switch {
+  margin: 12px 0 16px;
+  border-bottom: 1px solid #8291a588;
+}
+.vibe-editor .vr-switch button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+.vr-switch button[aria-pressed='true'] {
+  font-weight: bold;
+  border-bottom-color: #21978c;
+}
+.vr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(285px, 32%);
+  align-items: start;
+  gap: 18px;
+}
+.vr-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.vr-cards > div {
+  border: 2px solid #8291a580;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.vr-cards > .vr-chosen, .vr-cards > .vr-base {
+  border-color: #17968b;
+}
+.vibe-review .vr-cards button {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  align-items: center;
+  padding: 4px;
+  border: none;
+  border-radius: 0;
+  outline-offset: -3px;
+}
+.vr-cards img {
+  height: 106px;
+  width: 100%;
+  object-fit: contain;
+}
+.vr-cards .vr-chosen button:first-child, .vibe-review .vr-primary,
+.vr-cards .vr-base button:last-child {
+  background: #086c64;
+  color: white;
+}
+.vibe-review .vr-cards .vr-base button:disabled {
+  opacity: 1;
+}
+.vr-file {
+  position: relative;
+  border: 1px solid #72839a;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.vr-file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.vr-file:focus-within { outline: 3px solid #2894f3; }
+.vibe-review .vr-numbers button { min-height: 32px; padding: 3px 8px; }
+.vr-original img, .vr-pages img {
+  display: block;
+  margin: 10px auto;
+  max-width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+}
+.vr-finding {
+  display: grid;
+  grid-template-columns: 100px 110px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #8291a588;
+  overflow-wrap: anywhere;
+}
+.vr-original strong { margin-inline-start: 10px; }
+@media (max-width: 760px) {
+  .vr-grid { grid-template-columns: minmax(0, 1fr); }
+  .vr-finding { grid-template-columns: 1fr 1fr; }
+}

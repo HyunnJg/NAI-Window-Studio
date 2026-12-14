@@ -6,6 +6,7 @@ import type { ImageBalanceResult, NaiAuthResult } from '../naiAuth';
 import type { DirectorReply, DirectorRequest } from '../directorTools';
 import type { ConversionClient } from '../imageConversion';
 import type { CutRequest, CutResult, Provider } from '../recipeAssistant';
+import type { ReviewClient } from '../vibeReview';
 import type { GenerationClient } from '../workspaceGeneration';
 import type { ProjectClient } from '../workspaceProject';
 import type { LibraryClient } from '../promptLibrary';
@@ -113,6 +114,11 @@ const electronHandler = {
       providerAuth(provider, 'clear'),
   },
   recipeAssistant: {
+    review: {
+      prepare: (id, input, files) => ipcRenderer.invoke('vibe-review-prepare', id, input, files),
+      send: (ticket, files) => ipcRenderer.invoke('vibe-review-send', ticket, files),
+      cancel: (id) => ipcRenderer.invoke('vibe-review-cancel', id),
+    } satisfies ReviewClient,
     status: (): Promise<NaiAuthResult> =>
       ipcRenderer.invoke('gemini-auth-status'),
     setKey: (key: string, remember: boolean): Promise<NaiAuthResult> =>

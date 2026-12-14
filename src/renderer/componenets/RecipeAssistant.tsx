@@ -19,6 +19,7 @@ import {
 } from '../generation/sceneRecipe';
 import useAnswerUndo from '../generation/useAnswerUndo';
 import VibeRevision from './VibeRevision';
+import VibeReview from './VibeReview';
 import VibeCutPreview, { CutText } from './VibeCutPreview';
 import { providerLabels, SHARED_INSTRUCTION_LIMIT, validModelId } from '../../recipeAssistant';
 import { ModelFields, useVibeModel } from './VibeProviderSettings';
@@ -74,6 +75,7 @@ export default function RecipeAssistant({
   const [storageError, setStorageError] = useState(false);
   const [requestedShared, setRequestedShared] = useState('');
   const [tools] = useState(openTools);
+  const [reviewing, setReviewing] = useState(false);
   const { run, cancel, reset, pending, result } = useCutRequest(tools.suggest);
   useEffect(() => {
     if (result) responseStatus.current?.scrollIntoView({ block: 'center' });
@@ -173,7 +175,7 @@ export default function RecipeAssistant({
   };
   return (
     <dialog
-      className="nai-auth vibe-editor"
+      className={'nai-auth vibe-editor' + (reviewing ? ' reviewing' : '')}
       ref={modal}
       data-testid="recipe-assistant"
       aria-label={tx('바이브 에디터')}
@@ -188,6 +190,14 @@ export default function RecipeAssistant({
           {tx('닫기')}
         </button>
       </header>
+      <div className="vr-switch">
+        <button type="button" aria-pressed={!reviewing} onClick={() => setReviewing(false)}>{tx('컷 초안')}</button>
+        <button type="button" data-testid="vibe-review" aria-pressed={reviewing}
+          disabled={pending || disabled || stale} onClick={() => setReviewing(true)}>{tx('이미지 검수')}</button>
+      </div>
+      {reviewing ? (disabled || stale
+        ? <p role="alert">{tx('프로젝트가 변경되었습니다.')}</p>
+        : <VibeReview tools={tools} onSettings={onSettings} />) : <>
       <fieldset disabled={pending || disabled}>
         <ModelFields
           choice={{
@@ -455,6 +465,7 @@ export default function RecipeAssistant({
           </div>
         </>
       )}
+      </>}
     </dialog>
   );
 }

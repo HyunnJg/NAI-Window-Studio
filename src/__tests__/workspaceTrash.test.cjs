@@ -24,6 +24,15 @@ function fixture(t) {
  const folder=path.join(profile,'projects-v1',id), trash=path.join(profile,'projects-v1','.trash',id);
  return {profile,store,content,input,snapshot,id,image,folder,trash};
 }
+test('review reads require the matching revision and a visible result without breaking trash previews', t => {
+  const f = fixture(t);
+  const read = revision => Buffer.from(f.store.image(f.id, f.image.id, revision));
+  assert.deepEqual(read(f.snapshot.revision), png());
+  const hidden = f.store.setImageDeleted(f.id, f.snapshot.revision, f.image.id, true);
+  assert.throws(() => read(f.snapshot.revision));
+  assert.throws(() => read(hidden.revision));
+  assert.deepEqual(read(), png());
+});
 test('result trash adds v6 state and immutable history while preserving original PNG, input and request record',t=>{
  const f=fixture(t), before=fs.readFileSync(path.join(f.folder,'project.json'));
  const hidden=f.store.setImageDeleted(f.id,f.snapshot.revision,f.image.id,true);
