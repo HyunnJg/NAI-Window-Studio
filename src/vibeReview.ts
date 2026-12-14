@@ -2,7 +2,7 @@ import type { Provider } from './recipeAssistant';
 
 // Keep the review profile independent from custom text-only draft models.
 const google = ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash'];
-export const imageModels: Record<Provider, string[]> = {
+export const imageModels: Record<Exclude<Provider, 'compatible'>, string[]> = {
   gemini: google,
   vertex: google,
   vertexAccount: google,

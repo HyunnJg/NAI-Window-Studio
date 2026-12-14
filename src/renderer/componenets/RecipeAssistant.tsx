@@ -110,6 +110,7 @@ export default function RecipeAssistant({
     : row && { id: selection, name: row.name, setting: row.setting, emotion: row.emotion, editable };
   const input = {
     provider: choice.provider,
+    connection: choice.connection,
     model: choice.model,
     rates: choice.options.rates,
     tier: choice.options.tier,
@@ -152,7 +153,8 @@ export default function RecipeAssistant({
   }, []);
   useEffect(() => {
     reset();
-  }, [choice.name, choice.provider, choice.model, choice.options.tier, choice.options.extraBody, reset]);
+  }, [choice.name, choice.provider, choice.model, choice.options.tier, choice.options.extraBody,
+    choice.connection?.baseUrl, choice.connection?.format, choice.connection?.auth, reset]);
   const suggest = async () => {
     const reply = await run(input);
     if (!reply?.ok || !tools.isCurrent()) return;
@@ -210,15 +212,15 @@ export default function RecipeAssistant({
               reset();
               choice.changeProvider(p);
             },
-            changeModel: (id) => {
+            changeModel: (id, fromCatalog) => {
               reset();
-              choice.changeModel(id);
+              choice.changeModel(id, fromCatalog);
             },
           }}
         />
-        <button type="button" onClick={onSettings}>
+        {choice.provider !== 'compatible' && <button type="button" onClick={onSettings}>
           {tx('API 키·연결 설정')}
-        </button>
+        </button>}
         <label>
           {tx('작업 대상')}
           <select
@@ -328,6 +330,7 @@ export default function RecipeAssistant({
           </p>
         )}
         <VibeCutPreview request={input} />
+        {choice.connection && <small className="vp-target">{tx('전송 주소 · {0}', choice.connection.baseUrl)}</small>}
         <small>
           {target
             ? tx(

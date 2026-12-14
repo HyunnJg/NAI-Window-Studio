@@ -26,6 +26,8 @@ import { PROVIDERS } from '../recipeAssistant';
 import type { Provider } from '../recipeAssistant';
 import registerGeminiCuts from './geminiCuts';
 import { modelCatalog } from './vibeCatalog';
+import { compatibleKeys } from './compatibleKeys';
+import type { CompatibleConnection } from '../vibeConnection';
 import { usageBook } from './vibeUsage';
 import registerReview from './vibeReview';
 import { registerNaiAuth, registerImageBalance, isTrustedAuthFrame } from './nai/authIpc';
@@ -1011,11 +1013,15 @@ if (!gotTheLock) {
         registerNaiAuth(ipcMain, store, offline, trustedFrame, `${provider}-auth`);
         app.on('will-quit', () => store.lock());
       }
-      const readProvider = (provider: Provider) => keys.get(provider)!.read();
+      const customKeys = compatibleKeys(ipcMain, path.join(app.getPath('userData'), 'auth'), safeStorage,
+        event => trustedFrame(event) && !offline());
+      app.on('will-quit', () => customKeys.lock());
+      const readProvider = (provider: Provider, connection?: CompatibleConnection) =>
+        provider === 'compatible' ? customKeys.read(connection) : keys.get(provider)!.read();
       const catalog = modelCatalog(readProvider);
       const usage = usageBook(path.join(app.getPath('userData'), 'vibe-months.v1.json'));
-      ipcMain.handle('vibe-models', (event, provider, refresh) =>
-        catalog(provider, refresh === true, () => trustedFrame(event) && !offline()));
+      ipcMain.handle('vibe-models', (event, provider, refresh, connection) =>
+        catalog(provider, refresh === true, () => trustedFrame(event) && !offline(), connection));
       ipcMain.handle('vibe-months', event => trustedFrame(event) ? usage.summary() : undefined);
       registerGeminiCuts(ipcMain, readProvider, offline, trustedFrame, undefined, usage.record);
       const projectService = new ProjectService(app.getPath('userData'),

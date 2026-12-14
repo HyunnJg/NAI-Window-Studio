@@ -26,6 +26,14 @@
 .vp-controls summary, .vp-prices summary, .vp-months summary { cursor: pointer; padding-block: 8px; }
 .vp-catalog, .vp-prices { grid-column: 1 / -1; align-items: center; }
 .vibe-model-fields .vp-tier { grid-column: 1 / -1; }
+.vp-wide, .vp-connection { grid-column: 1 / -1; }
+.vp-connection { display: grid; gap: 8px; min-width: 0; }
+.vp-examples, .vp-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vp-pair label { flex: 1 1 10rem; min-width: 0; }
+.vp-target { display: block; overflow-wrap: anywhere; }
+.vibe-model-fields > fieldset { grid-column: 1 / -1; min-width: 0; }
+.vibe-model-fields .nai-choice { display: flex; align-items: center; gap: 6px; }
+.vibe-model-fields input[type="checkbox"] { width: auto; }
 .vibe-api-settings .vr-switch { margin: 0 0 10px; }
 .vibe-api-settings .vr-switch button[aria-pressed='true'] { border-bottom: 3px solid #21978c; font-weight: bold; }
 .vibe-review code { overflow-wrap: anywhere; }

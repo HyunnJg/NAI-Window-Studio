@@ -53,7 +53,7 @@ const token = (s: unknown): s is string => typeof s === 'string' &&
 const digest = (s: unknown) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
 
 function valid(input: ReviewInput, files: ReviewFiles) {
-  if (!input || !isProvider(input.provider) || !safeModel(input.model, input.provider) ||
+  if (!input || !isProvider(input.provider) || input.provider === 'compatible' || !safeModel(input.model, input.provider) ||
       (!imageModels[input.provider].includes(input.model) && input.customModel !== true) ||
       (input.reviewOptions !== undefined && (!input.reviewOptions || typeof input.reviewOptions.extraBody !== 'string' ||
         (input.reviewOptions.tier !== '' && !serviceTiers(input.provider, input.model).includes(input.reviewOptions.tier)))) ||

@@ -15,6 +15,26 @@ function queuePNG(number) {
 const phase = process.env.SDSTUDIO_GENERATION_PHASE;
 if (process.env.SDSTUDIO_SMOKE_APP_DATA)
   app.setPath('appData', process.env.SDSTUDIO_SMOKE_APP_DATA);
+if (phase === 'recipe-reopen') {
+  global.fetch = async (url, options) => {
+    const { origin, pathname } = new URL(url);
+    const first = origin === 'http://127.0.0.1:11434';
+    assert.ok(first || origin === 'http://127.0.0.1:1234');
+    assert.equal(options.headers.Authorization, first ? 'Bearer synthetic-dedicated-secret' : undefined);
+    assert.equal(options.redirect, 'error');
+    if (pathname === '/v1/models') {
+      assert.equal(options.body, undefined);
+      return Response.json({data:[{id:first ? 'mock-one:7b' : 'mock-two:7b'}]});
+    }
+    assert.equal(first, false);
+    assert.equal(pathname, '/v1/chat/completions');
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, 'mock-two:7b');
+    assert.equal(JSON.parse(body.messages[1].content).instruction, '모의 초안');
+    const content = JSON.stringify({repeats:1, cuts:[{ name:'모의 미소',setting:'park',emotion:'smile' }]});
+    return Response.json({model:body.model, choices:[{finish_reason:'stop',message:{content}}]});
+  };
+}
 if (phase === 'recipe') {
   let reviews = 0;
   global.fetch = async (url, options) => {
@@ -981,8 +1001,8 @@ app.on('web-contents-created', (_event, contents) => {
           await new Promise(resolve=>setTimeout(resolve, 300));
           fs.writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.monthly.png', (await contents.capturePage()).toPNG());
         }
-        await click('[data-testid=nai-auth-dialog] header button');
         checks.push('monthly usage shows drafts, revisions, probes and image review separately from Anlas');
+        await require('./compatible-ui-probe.cjs')({contents,evaluate,click,fill,until,checks});
       } else if (phase === 'trash') {
         await require('./workspace-trash-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,profile,requestCount:()=>requests});
       } else if (phase === 'img2img') {

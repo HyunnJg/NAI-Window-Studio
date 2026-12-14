@@ -1,10 +1,13 @@
 import { type Provider, isProvider, validModelId } from './recipeAssistant';
 import { parseExtraBody, serviceTiers } from './vibeOptions';
+import { compatibleConnection, type CompatibleConnection } from './vibeConnection';
 
 export type Purpose = 'draft' | 'review';
 export type Task = Purpose | 'probe' | 'revision';
 export interface Rates { input: number; output: number }
 export interface Profile {
+  connection?: CompatibleConnection;
+  fromCatalog?: true;
   name: string;
   provider: Provider;
   model: string;
@@ -46,15 +49,20 @@ export function validRates(rates: unknown): rates is Rates {
 }
 
 // Rebuild from permitted fields only. Profiles never include provider credentials or prompts.
-export function profileOf(value: unknown): Profile | undefined {
+export function profileOf(value: unknown, allowPendingModel = false): Profile | undefined {
   if (!value || typeof value !== 'object') return;
   const { name, provider, model, tier, extraBody, rates } = value as Profile;
   if (typeof name !== 'string' || !name.trim() || name.length > 48 ||
-      !isProvider(provider) || !safeModel(model, provider) ||
+      !isProvider(provider) || (!safeModel(model, provider) &&
+        !(allowPendingModel && provider === 'compatible' && model === '')) ||
       (tier !== '' && !serviceTiers(provider, model).includes(tier)) ||
       (rates !== undefined && !validRates(rates))) return;
   try { parseExtraBody(provider, extraBody); } catch { return; }
+  const connection = provider === 'compatible' ? compatibleConnection((value as Profile).connection) : undefined;
+  if (provider === 'compatible' && !connection) return;
   return { name: name.trim(), provider, model, tier, extraBody,
+    ...(connection && { connection }),
+    ...(connection && model && (value as Profile).fromCatalog === true && { fromCatalog:true }),
     ...(rates && { rates: { input: rates.input, output: rates.output } }) };
 }
 

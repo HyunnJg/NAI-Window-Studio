@@ -3,6 +3,7 @@ import { tx } from '../../interfaceLanguage';
 import { defaultModels, isProvider, type Provider } from '../../recipeAssistant';
 import { parseExtraBody, serviceTiers } from '../../vibeOptions';
 import { imageModels } from '../../vibeReview';
+import { compatibleConnection, ollamaBase, type CompatibleConnection } from '../../vibeConnection';
 import { profileOf, readProfiles, safeModel, validRates, type Profile, type Purpose } from '../../vibeProfiles';
 
 const listKey = (purpose: Purpose) => 'vibe.profiles.v1.' + purpose;
@@ -23,20 +24,38 @@ function settings(purpose: Purpose, provider: Provider, model: string): Profile 
   return draft;
 }
 
-function legacy(purpose: Purpose, selected?: Provider) {
+const customKey = 'vibe.compatible.v1';
+// Default settings can be checked before a model has been selected.
+function customDefault(value: Profile) {
+  const checked = profileOf({ ...value, name:'default' }, true);
+  if (checked?.provider === 'compatible') return { ...checked, name:'' };
+  return undefined;
+}
+
+function legacy(purpose: Purpose, selected?: Provider): Profile {
   if (purpose === 'review') {
     const [p, m] = (localStorage.getItem('vibe.reviewProfile') ?? '').split('|');
-    const provider = selected ?? (isProvider(p) ? p : 'gemini');
+    const requested = selected ?? p;
+    const provider = isProvider(requested) && requested !== 'compatible' ? requested : 'gemini';
     return settings(purpose, provider, p === provider && safeModel(m, provider) ? m : imageModels[provider][0]);
   }
   const p = selected ?? localStorage.getItem('vibe.provider');
   const provider = isProvider(p) ? p : 'gemini';
+  if (provider === 'compatible') {
+    try {
+      const saved = customDefault(JSON.parse(localStorage.getItem(customKey) ?? '{}'));
+      if (saved) return saved;
+    } catch { /* Stay on the local connection with no model selected. */ }
+    return { name:'', provider, model:'', tier:'', extraBody:'',
+      connection:{ baseUrl:ollamaBase, auth:'none', format:'chat' } };
+  }
   return settings(purpose, provider, localStorage.getItem('vibe.model.' + provider) ?? defaultModels[provider]);
 }
 
 function load(purpose: Purpose) {
   const key = listKey(purpose);
-  const list = readProfiles(localStorage.getItem(key));
+  const list = readProfiles(localStorage.getItem(key))
+    .filter(item => purpose === 'draft' || item.provider !== 'compatible');
   const active = localStorage.getItem(key + '.active');
   return { list, profile: list.find(x => x.name === active) ?? legacy(purpose) };
 }
@@ -50,10 +69,12 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
     ? prices.every(v => v.trim()) ? { input: Number(prices[0]), output: Number(prices[1]) } : undefined
     : profile.rates;
   const nextProfile = { ...profile, rates };
+  const connection = compatibleConnection(profile.connection);
   const key = listKey(purpose);
   let optionError = '';
   try { parseExtraBody(provider, profile.extraBody); }
   catch (e) { optionError = (e as Error).message; }
+  if (provider === 'compatible' && !connection) optionError = tx('호환 서버 주소와 인증 방식을 확인하세요.');
   const priceError = prices.some(Boolean) && !validRates(rates);
   const editor = useRef(Symbol());
   if (!optionError && priceError) optionError = tx('입력과 출력 단가를 모두 확인하세요.');
@@ -77,7 +98,16 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
   function edit(value: Profile) {
     setState({ list, profile: value });
     // Named profiles change only on an explicit save. Preserve the original per-model defaults.
-    if (value.name || !profileOf({ ...value, name: 'default' })) return;
+    if (value.name) return;
+    if (value.provider === 'compatible') {
+      const checked = customDefault(value);
+      if (checked) persist(() => {
+        localStorage.setItem(customKey, JSON.stringify(checked));
+        localStorage.setItem('vibe.provider', 'compatible');
+      }, editor.current);
+      return;
+    }
+    if (!profileOf({ ...value, name: 'default' })) return;
     persist(() => {
       const p = value.provider;
       const id = value.model;
@@ -95,7 +125,7 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
   }
   const select = (id: string) => localStorage.setItem(key + '.active', id);
   return {
-    purpose, name, provider, model, options: nextProfile, optionError, error, list,
+    purpose, name, provider, model, options: nextProfile, connection, optionError, error, list,
     priceFields: prices.length ? prices : [String(rates?.input ?? ''), String(rates?.output ?? '')],
     changePrices(values: string[]) {
       setPrices(values);
@@ -104,12 +134,22 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
     },
     changeOptions(tier: string, extraBody: string) { edit({ ...profile, tier, extraBody }); },
     changeProvider(p: Provider) {
+      if (purpose === 'review' && p === 'compatible') return;
       setPrices([]);
       edit({ ...legacy(purpose, p), name });
     },
-    changeModel(id: string) {
+    changeConnection(next: CompatibleConnection) {
+      if (provider !== 'compatible') return;
+      const changed = next.baseUrl !== profile.connection?.baseUrl || next.auth !== profile.connection.auth;
+      if (changed) setPrices([]);
+      edit(changed ? { name, provider, model:'', tier:'', extraBody:'', connection:next }
+        : { ...profile, connection:next });
+    },
+    changeModel(id: string, fromCatalog = false) {
       setPrices([]);
-      edit({ ...settings(purpose, provider, id), name });
+      if (provider === 'compatible') edit({ ...profile, model:id, rates:undefined,
+        fromCatalog:fromCatalog && id ? true : undefined });
+      else edit({ ...settings(purpose, provider, id), name });
     },
     activate(id: string) { persist(() => select(id)); },
     save(id: string) {

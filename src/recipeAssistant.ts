@@ -1,5 +1,6 @@
 import { tx } from './interfaceLanguage';
 import type { Usage, Rates } from './vibeProfiles';
+import type { CompatibleConnection } from './vibeConnection';
 export const wrongGeminiKeyMessage =
   'NovelAI 토큰 또는 다른 공급자의 키입니다. 선택한 공급자의 API 키를 입력하세요.';
 
@@ -14,8 +15,11 @@ export const PROVIDERS = [
   'anthropic',
   'openrouter',
 ] as const;
-export type Provider = (typeof PROVIDERS)[number];
+// Built-ins share a key per provider. Compatible endpoints have their own address-bound stores.
+export const draftProviders = [...PROVIDERS, 'compatible'] as const;
+export type Provider = (typeof draftProviders)[number];
 export const providerLabels: Record<Provider, string> = {
+  get compatible() { return tx('OpenAI 호환 · 로컬 LLM'); },
   gemini: 'Google Gemini',
   vertex: 'Vertex AI (Express)',
   get vertexAccount() { return tx('Vertex AI (서비스 계정)'); },
@@ -24,6 +28,7 @@ export const providerLabels: Record<Provider, string> = {
   anthropic: 'Anthropic',
 };
 export const defaultModels: Record<Provider, string> = {
+  compatible: '',
   gemini: 'gemini-3.8-flash',
   vertex: 'gemini-3.8-flash',
   vertexAccount: 'gemini-3.8-flash',
@@ -32,12 +37,13 @@ export const defaultModels: Record<Provider, string> = {
   anthropic: 'claude-sonnet-5-5',
 };
 export function isProvider(value: unknown): value is Provider {
-  return PROVIDERS.some((item) => item === value);
+  return draftProviders.some((item) => item === value);
 }
 export function wrongProviderKey(p: Provider, key: unknown) {
   if (typeof key !== 'string') return false;
   if (key.trimStart().startsWith('{')) return p !== 'vertexAccount';
   if (isNovelAiToken(key)) return true;
+  if (p === 'compatible') return /^(?:sk-ant-|sk-or-|sk-proj-|AIza|ya29\.|github_pat_|ghp_)/i.test(key);
   if (key.startsWith('sk-or-')) return p !== 'openrouter';
   if (key.startsWith('sk-ant-')) return p !== 'anthropic';
   if (key.startsWith('sk-')) return p !== 'openai';
@@ -48,6 +54,8 @@ export function validModelId(
   provider: Provider,
 ): value is string {
   if (typeof value !== 'string' || value.length > 128) return false;
+  if (provider === 'compatible')
+    return /^[a-zA-Z0-9][a-zA-Z0-9._@-]*(\/[a-zA-Z0-9][a-zA-Z0-9._@-]*)*(:[a-zA-Z0-9._-]+)?$/.test(value);
   if (provider === 'openrouter')
     return /^[a-zA-Z0-9][a-zA-Z0-9._-]*(\/[a-zA-Z0-9][a-zA-Z0-9._-]*)?(:[a-zA-Z0-9_-]+)?$/.test(
       value,
@@ -56,6 +64,7 @@ export function validModelId(
 }
 export const SHARED_INSTRUCTION_LIMIT = 4096;
 export interface CutRequest {
+  connection?: CompatibleConnection;
   probe?: boolean;
   rates?: Rates;
   provider?: Provider;

@@ -17,6 +17,7 @@ const claude = [
   'claude-haiku-5-5',
 ];
 const catalog: Record<Provider, string[]> = {
+  compatible: [],
   gemini: [
     ...google,
     'gemini-flash-latest',
@@ -40,6 +41,7 @@ const catalog: Record<Provider, string[]> = {
   ],
 };
 export function vibeModels(provider: Provider) {
+  if (provider === 'compatible') return [];
   return [...new Set([defaultModels[provider], ...catalog[provider]])];
 }
 
@@ -94,6 +96,7 @@ const googleFields = [
   'presencePenalty',
 ];
 export function extraFields(provider: Provider) {
+  if (provider === 'compatible') return sampling;
   if (googleProvider(provider)) return googleFields;
   if (provider === 'anthropic')
     return [
