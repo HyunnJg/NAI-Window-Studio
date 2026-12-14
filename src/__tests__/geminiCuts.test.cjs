@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const register = require('../main/geminiCuts').default;
+const { cutInput, applyCutRevision } = require('../recipeAssistant');
 const {
   blankRecipe,
   appendSuggestedCuts,
@@ -72,8 +73,41 @@ test('revision keeps the order and local fields of identically named cuts', () =
   assert.throws(() => reviseCut(rows, 3, cuts[1]));
 });
 
+test('the studio limits both the outbound text and the applied changes, including mixed tags', async () => {
+  const original = { name: 'first', setting: '  1.4::garden::, coat  ', emotion: ' smile, hat ' };
+  const offered = { name: 'renamed', emotion: 'looking away', setting: 'sunset', seed: 77,
+    negativePrompt: 'injected', reference: 'unexpected', editable: 'both' };
+  const sent = [];
+  const invoke = handler({ send: async (_, options) => {
+    const payload = JSON.parse(JSON.parse(options.body).contents[0].parts[0].text);
+    sent.push(payload);
+    return reply({ cuts: [offered], repeats: 9, targetId: payload.target.id });
+  } });
+  for (const editable of [undefined, 'setting', 'both']) {
+    const target = { ...original, id: 'recipe-1', editable };
+    const input = { ...request, target };
+    const result = await invoke(input);
+    assert.deepEqual(sent.at(-1), cutInput(input));
+    assert.equal(sent.at(-1).target.setting, editable ? original.setting : '');
+    assert.equal(sent.at(-1).target.emotion, editable === 'setting' ? '' : original.emotion);
+    assert.deepEqual(result.suggestion, { repeats: 0, cuts: [{
+      name: original.name, setting: editable ? offered.setting : original.setting,
+      emotion: editable === 'setting' ? original.emotion : offered.emotion,
+    }] });
+    assert.deepEqual(applyCutRevision(target, offered, ['setting']),
+      { ...original, ...(editable !== 'setting' && { emotion: offered.emotion }) });
+  }
+  const bad = { ...original, id: 'recipe-1', editable: 'all' };
+  assert.equal((await invoke({ ...request, target: bad })).ok, false);
+  assert.equal(sent.length, 3);
+  const lockedOnly = handler({ send: async () => reply({
+    targetId: 'recipe-1', cuts: [{ ...offered, emotion: '' }], repeats: 0,
+  }) });
+  assert.equal((await lockedOnly({ ...request, target: { ...bad, editable: 'emotion' } })).ok, false);
+});
+
 test('only the chosen cut goes out and the reply must identify exactly that cut', async () => {
-  const target = { id: 'draft-2', ...cuts[1] };
+  const target = { id: 'draft-2', ...cuts[1], editable: 'both' };
   const input = { ...request, instruction: '시선을 피하게', target: { ...target, localId: 'private' } };
   const sent = [];
   const revised = { ...cuts[1], name: 'renamed', emotion: 'looking away' };
@@ -104,7 +138,7 @@ test('edits accept an empty echoed name and omitted repeats without weakening ne
   let answer;
   const invoke = handler({ send: async () => reply(answer) });
   for (const id of ['scene-1', 'recipe-1']) {
-    const input = { ...request, target: { id, ...cut, setting: 'sky' } };
+    const input = { ...request, target: { id, ...cut, setting: 'sky', editable: 'setting' } };
     for (const extras of [{}, { repeats: 3 }]) {
       answer = { targetId: id, cuts: [cut], ...extras };
       assert.deepEqual((await invoke(input)).suggestion, { cuts: [cut], repeats: 0 });
@@ -123,7 +157,7 @@ test('edits accept an empty echoed name and omitted repeats without weakening ne
 });
 
 test('editing a scene sends only the main prompt and refuses a character edit', async () => {
-  const target = { id: 'scene-1', name: '', setting: 'sky', emotion: '' };
+  const target = { id: 'scene-1', name: '', setting: 'sky', emotion: '', editable: 'setting' };
   const input = { ...request, target };
   let emotion = 'smile';
   const invoke = handler({ send: async (_, options) => {
@@ -341,7 +375,7 @@ test('oversized, malformed and rate limited replies produce only local error mes
 });
 
 test('selected provider binds its own key, exact model, endpoint, and reply format', async () => {
-  const target = { id: 'recipe-2', ...cuts[1] };
+  const target = { id: 'recipe-2', ...cuts[1], editable: 'both' };
   for (const [provider, model, origin] of [
     ['vertex', 'gemini-3.5-flash', 'https://aiplatform.googleapis.com'],
     ['openai', 'gpt-4.1-mini', 'https://api.openai.com'],

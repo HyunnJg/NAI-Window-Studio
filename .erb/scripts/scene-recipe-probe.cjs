@@ -422,7 +422,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   const outgoing = await evaluate("document.querySelector('[data-testid=vibe-transfer]').textContent");
   assert.match(outgoing, /draft-2/);
   assert.match(outgoing, /취소할 컷/);
-  assert.doesNotMatch(outgoing, /표정 세 컷|tense|relieved|art\.coat/);
+  assert.doesNotMatch(outgoing, /표정 세 컷|tense|relieved|art\.coat|courtyard/);
   await click('[data-testid=request-vibe]');
   await click('[data-testid=cancel-vibe]');
   await until(() => evaluate("document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent.includes('취소했습니다')"));
@@ -435,7 +435,21 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   const warning = await evaluate("document.querySelector('[data-testid=vibe-revision]').textContent");
   assert.match(warning, /중복 태그/);
   assert.match(warning, /강조 범위/);
-  await revise('시선 피하기');
+  await click('[data-testid=vibe-revision] button:first-child');
+  assert.deepEqual(await draftRows(), original);
+  await select('[data-testid=vibe-scope]', 'both');
+  assert.match(await evaluate("document.querySelector('[data-testid=vibe-transfer]').textContent"), /courtyard/);
+  await revise('시선과 배경');
+  assert.match(await evaluate("document.querySelector('.vibe-impact').textContent"), /1씬 × 2장 = 2장/);
+  await click('[data-testid=vibe-include-setting]');
+  await fill('[data-testid=vibe-after-emotion]', 'unsent local edit');
+  await click('[data-testid=request-vibe]');
+  await until(() => evaluate("document.querySelector('[data-testid=vibe-include-setting]')?.checked && document.querySelector('[data-testid=vibe-after-emotion]').value === 'looking away'"));
+  await click('[data-testid=vibe-include-setting]');
+  await click('[data-testid=vibe-include-emotion]');
+  assert.equal(await evaluate("document.querySelector('[data-testid=apply-vibe-revision]').disabled"), true);
+  await click('[data-testid=vibe-include-emotion]');
+  await fill('[data-testid=vibe-after-emotion]', 'looking away, blue coat');
   if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
     await evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
     require('node:fs').writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT,
@@ -443,7 +457,32 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   }
   assert.deepEqual(await draftRows(), original);
   await click(revision);
+  const partial = await draftRows();
+  assert.match(partial[1], /courtyard/);
+  assert.match(partial[1], /looking away, blue coat/);
+  assert.doesNotMatch(partial[1], /sunset/);
+  await select(target, 'draft-2');
+  await select('[data-testid=vibe-scope]', 'both');
+  await revise('두 항목 다시 수정');
+  await click(revision);
+  assert.match((await draftRows())[1], /sunset.*soft smile/);
+  await click('[data-testid=undo-vibe-draft]');
+  assert.deepEqual(await draftRows(), partial);
+  await click('[data-testid=undo-vibe-draft]');
+  assert.deepEqual(await draftRows(), original);
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=undo-vibe-draft]')"), false);
+  await select(target, 'draft-2');
+  await revise('시선 피하기');
+  await select(target, 'draft-1');
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=apply-vibe-revision]')"), false);
+  assert.deepEqual(await draftRows(), original);
+  checks.push('two accepted fields undo as one response, another undo restores the previous draft, target switch retires a proposal');
+  await select(target, 'draft-2');
+  await revise('시선 피하기');
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=vibe-after-setting]')"), false);
+  await click(revision);
   const edited = await draftRows();
+  assert.match(edited[1], /courtyard/);
   assert.equal(edited[0], original[0]);
   assert.equal(edited[2], original[2]);
   assert.match(edited[1], /looking away/);
@@ -460,6 +499,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   );
   await openEditor();
   await fill(panel + ' > fieldset > fieldset:last-of-type input[maxlength="120"]', '');
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=undo-recipe-answer]')"), false);
   await fill(
     panel + ' > fieldset > fieldset:last-of-type textarea',
     'relieved, soft smile',
@@ -477,7 +517,10 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click(revision);
   await openEditor();
   assert.equal(await evaluate("document.querySelector('" + panel + " > fieldset > fieldset:last-of-type textarea').value"), 'looking away');
+  await click(panel + ' [data-testid=undo-recipe-answer]');
+  assert.equal(await evaluate("document.querySelector('" + panel + " > fieldset > fieldset:last-of-type textarea').value"), 'relieved, soft smile');
   await closeEditor();
+  checks.push('protected setting, discarded response, selective edit and undo preserve manual recipe text');
   await click('[data-testid=prepare-recipe]');
   await until(() =>
     evaluate("!!document.querySelector('[data-testid=queue-confirm]')"),
@@ -616,6 +659,16 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click(revision);
   assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'evening sky');
   assert.equal(await evaluate("document.querySelector('#live-negative').value"), 'excluded');
+  await fill('#live-negative', 'manual UC');
+  await click('[data-testid=undo-vibe-prompt]');
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'sky');
+  assert.equal(await evaluate("document.querySelector('#live-negative').value"), 'manual UC');
+  await click('[data-testid=open-vibe-editor]');
+  await select(target, 'scene-1');
+  await revise('저녁으로');
+  await click(revision);
+  await fill('#live-prompt', 'manual sky');
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=undo-vibe-prompt]')"), false);
   assert.equal(requests(), beforeCreation);
   await click('[data-testid=project-save]');
   await until(() => evaluate("!!document.querySelector('[aria-label=저장됨]')"));
@@ -631,5 +684,26 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
     await click('[data-testid=recipe-assistant] header button');
   }
   checks.push('untitled recipe and scene edits accept blank names, draft count uses only valid panel repeats');
+  await click('[data-testid=project-list]');
+  await click('[data-testid=project-new]');
+  await until(() => evaluate("document.querySelector('#live-prompt').value === ''"));
+  await fill('#live-prompt', 'sky');
+  await click('[data-testid=open-vibe-editor]');
+  await select(target, 'scene-1');
+  await revise('저녁으로');
+  await click(revision);
+  await click('[data-testid=project-save]');
+  await until(() => evaluate("!!document.querySelector('[aria-label=저장됨]')"));
+  await click('[data-testid=undo-vibe-prompt]');
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'sky');
+  await click('[data-testid=open-vibe-editor]');
+  await select(target, 'scene-1');
+  await revise('저녁으로');
+  await click(revision);
+  await click('[data-testid=project-list]');
+  await click('[data-testid=project-new]');
+  await until(() => evaluate("document.querySelector('#live-prompt').value === ''"));
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=undo-vibe-prompt]')"), false);
+  checks.push('same-target response resets edits, first save keeps scene undo, new project drops it');
 
 };

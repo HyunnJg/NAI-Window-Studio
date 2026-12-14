@@ -1,5 +1,6 @@
 import { tx, interfaceLanguage } from '../../interfaceLanguage';
 import { PRODUCT_NAME } from '../../appIdentity';
+import useAnswerUndo from '../generation/useAnswerUndo';
 import { flushSync } from 'react-dom';
 import {
   useEffect,
@@ -414,6 +415,9 @@ export default function ConnectedWorkspace({
   }, [view.id, state.selectedSceneId, state.draft.family]);
   const [promptTab, setPromptTab] = useState<PromptTab>('prompt');
   const [vibeOpen, setVibeOpen] = useState(false);
+  const promptEdits = useAnswerUndo(state.draft.prompt, JSON.stringify([
+    view.inputEpoch, state.selectedSceneId,
+  ]));
   const [conversionIds, setConversionIds] = useState<string[] | null>(null);
   const [converterBusy, setConverterBusy] = useState(false);
   const [removeId, setRemoveId] = useState('');
@@ -1604,6 +1608,13 @@ export default function ConnectedWorkspace({
               {mismatchedVariation && variation && (
                 <p role="status">{tx('변형 원본에 맞춰 V5 · {0}×{1}를 선택하거나 이미지를 다시 선택하세요.', variation.width, variation.height)}</p>
               )}
+              {promptEdits.latest && (
+                <button type="button" disabled={locked} data-testid="undo-vibe-prompt"
+                  onClick={() => promptEdits.undo(({ before }) => {
+                    patch({ prompt: before });
+                    setPromptTab('prompt');
+                  })}>{tx('씬 프롬프트 수정 되돌리기')}</button>
+              )}
               {canUndoMetadata && (
                 <button
                   type="button"
@@ -2231,6 +2242,7 @@ export default function ConnectedWorkspace({
               vibeOpen={vibeOpen}
               openVibeTools={tools.vibe}
               onRevisePrompt={(prompt) => {
+                promptEdits.remember({ before: state.draft.prompt, after: prompt });
                 patch({ prompt });
                 setPromptTab('prompt');
               }}

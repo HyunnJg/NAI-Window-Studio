@@ -9,6 +9,7 @@ import { PROJECT_LIMITS } from '../../workspaceProject';
 import EmotionPicker from './EmotionPicker';
 import RecipeCutActions from './RecipeCutActions';
 import RecipeAssistant from './RecipeAssistant';
+import useAnswerUndo from '../generation/useAnswerUndo';
 import RecipeScopePicker from './RecipeScopePicker';
 import RecipeSourceSummary from './RecipeSourceSummary';
 import { characterLimit } from '../../workspaceCatalog';
@@ -106,14 +107,14 @@ export default function SceneRecipePanel({
   const [loaded, setLoaded] = useState(0);
   const panel = useRef<HTMLElement>(null);
   const [deleteName, setDeleteName] = useState('');
-  const [applied, setApplied] = useState<{
+  const { latest: applied, remember: setApplied, undo: undoAnswer } = useAnswerUndo<SceneRecipe, {
     before: SceneRecipe;
     after: SceneRecipe;
     beforeRepeats: string;
     afterRepeats: string;
     beforeStorageName?: string;
     revised?: boolean;
-  }>();
+  }>(recipe, base.id);
   const [storageName, setStorageName] = useState('');
   const [saved, setSaved] = useState<SceneRecipe[]>(() => {
     try {
@@ -275,19 +276,22 @@ export default function SceneRecipePanel({
       </select>
     </label>
   );
-  const undo = applied && applied.after === recipe && (
+  const undo = applied && (
     <button
       type="button"
-      onClick={() => {
-        setRecipe(applied.before);
+      data-testid="undo-recipe-answer"
+      disabled={disabled}
+      onClick={() => undoAnswer(() => {
+        if (applied.revised) setCurrentRecipe(applied.before);
+        else setRecipe(applied.before);
         if (applied.beforeStorageName !== undefined)
           setStorageName(applied.beforeStorageName);
-        if (repeatsText === applied.afterRepeats) onRepeats(applied.beforeRepeats);
-        setApplied(undefined);
+        if (applied.beforeRepeats !== applied.afterRepeats && repeatsText === applied.afterRepeats)
+          onRepeats(applied.beforeRepeats);
         setError('');
-      }}
+      })}
     >
-      {applied.beforeStorageName !== undefined || applied.revised
+      {applied.revised ? tx('컷 수정 되돌리기') : applied.beforeStorageName !== undefined
         ? tx('이전 조합으로 되돌리기')
         : tx('방금 추가한 컷 되돌리기')}
     </button>
@@ -672,7 +676,7 @@ export default function SceneRecipePanel({
       </div>
       <fieldset disabled={disabled}>
         {recipeSelector}
-        {isStored && <RecipeScopePicker recipe={recipe} presets={visible} scope={scope}
+        {(isStored || scope) && <RecipeScopePicker recipe={recipe} presets={visible} scope={scope}
           onChange={setScope} />}
         <RecipeSourceSummary label={baseLabel} draft={base.draft} />
         <p>{tx('포함한 컷 {0}개', includedCuts.length)}{!recipeHasPlaceholder(recipe.situations) &&
@@ -736,6 +740,7 @@ export default function SceneRecipePanel({
             scene={base}
             sceneLabel={baseLabel}
             recipe={recipe}
+            scope={scope}
             repeats={validRepeats ? repeats : undefined}
             onRevisePrompt={onRevisePrompt}
             room={
@@ -754,7 +759,8 @@ export default function SceneRecipePanel({
                 beforeRepeats: repeatsText,
                 afterRepeats: plan.repeats ? String(plan.repeats) : repeatsText,
               });
-              setRecipe(next);
+              if (index === undefined) setRecipe(next);
+              else setCurrentRecipe(next);
               setError('');
               onReveal();
               if (plan.repeats) onRepeats(String(plan.repeats));
