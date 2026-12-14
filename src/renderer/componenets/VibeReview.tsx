@@ -1,0 +1,290 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { tx } from '../../interfaceLanguage';
+import { isProvider, providerLabels, PROVIDERS, type Provider } from '../../recipeAssistant';
+import { imageFormat, REFERENCE_LIMITS } from '../../workspaceReference';
+import {
+  criteria, imageModels, reviewLimit, reviewFileBytes, type ReviewSource,
+  type Criterion, type ReviewFiles, type ReviewPreview, type Finding,
+} from '../../vibeReview';
+import type { OpenVibeTools } from '../generation/workspaceTools';
+import './VibeReview.css';
+
+const profileKey = 'vibe.reviewProfile';
+const pageSize = 12;
+const criterionNames = { face: '얼굴', outfit: '복장', expression: '표정', pose: '자세' } as const;
+const verdictNames = { same: '일치', different: '차이 있음', uncertain: '판단 어려움' } as const;
+type Item = { source: ReviewSource; file?: File };
+type Tools = ReturnType<OpenVibeTools>;
+
+function profile() {
+  const [provider, model] = (localStorage.getItem(profileKey) ?? '').split('|');
+  const p = isProvider(provider) ? provider : 'gemini';
+  return { provider: p, model: imageModels[p].includes(model) ? model : imageModels[p][0] };
+}
+
+async function hash(bytes: Uint8Array) {
+  const data = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
+  return Array.from(new Uint8Array(data), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function read(item: Item, projectId?: string) {
+  const s = item.source;
+  if (item.file) return new Uint8Array(await item.file.arrayBuffer());
+  if (!projectId || s.kind === 'file') throw Error();
+  const client = window.electron.generation;
+  const result = s.kind === 'result' ? await client.image(projectId, s.id) :
+    await client.referenceImage(projectId, s.sceneId, 'reference', s.id);
+  if (!result.ok) throw Error();
+  return result.value;
+}
+
+function Picture({ item, projectId, page, onLoad }: {
+  item?: Item; projectId?: string; page?: Uint8Array; onLoad?: () => void;
+}) {
+  const [url, setUrl] = useState('');
+  useLayoutEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    setUrl('');
+    async function load() {
+      const bytes = page ?? await read(item!, projectId);
+      if (item && await hash(bytes) !== item.source.sha256) throw Error();
+      if (!active) return;
+      objectUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: page ? 'image/jpeg' : 'image/' + imageFormat(bytes) }));
+      setUrl(objectUrl);
+    }
+    load().catch(() => { if (active) setUrl('error'); });
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [item, projectId, page]);
+  if (url === 'error') return <span role="alert">{tx('선택한 원본 이미지를 읽을 수 없습니다.')}</span>;
+  return url ? <img src={url} onError={() => setUrl('error')} onLoad={onLoad}
+    alt={item ? tx('결과 {0} 미리보기', item.source.number) : tx('전송할 비교표')} /> : <span>…</span>;
+}
+
+export default function VibeReview({ tools, onSettings }: { tools: Tools; onSettings: () => void }) {
+  const [{ projectId, revision, sources }] = useState(tools.reviewImages);
+  const [items, setItems] = useState<Item[]>(() => sources.map(source => ({ source })));
+  const [page, setPage] = useState(0);
+  const [base, setBase] = useState<number>();
+  const [selected, setSelected] = useState<number[]>([]);
+  const [checks, setChecks] = useState<Criterion[]>(['face', 'outfit']);
+  const [instruction, setInstruction] = useState('');
+  const [{ provider, model }, setProfile] = useState(profile);
+  const [preview, setPreview] = useState<ReviewPreview>();
+  const [loaded, setLoaded] = useState<Set<number>>(new Set());
+  const [findings, setFindings] = useState<Finding[]>();
+  const [original, setOriginal] = useState<Item>();
+  const [busy, setBusy] = useState<'files' | 'prepare' | 'send'>();
+  const [message, setMessage] = useState('');
+  const active = useRef('');
+  const submitting = useRef(false);
+  const client = window.electron.recipeAssistant.review;
+  const byNumber = (n: number) => items.find(i => i.source.number === n)!;
+  const chosen = base === undefined ? [] : [base, ...selected].map(byNumber);
+  const label = (item: Item) => {
+    const { kind, number } = item.source;
+    return kind === 'result' ? tx('결과 {0}', number) :
+      kind === 'reference' ? tx('참조 {0}', number) : tx('첨부 {0}', number);
+  };
+  const updateProfile = (p: Provider, m: string) => {
+    setProfile({ provider: p, model: m });
+    try { localStorage.setItem(profileKey, p + '|' + m); } catch { /* Session only. */ }
+  };
+  function stop() {
+    const id = active.current;
+    active.current = '';
+    submitting.current = false;
+    if (id) client.cancel(id).catch(() => {});
+  }
+  useLayoutEffect(() => stop, []);
+  const back = () => {
+    stop();
+    setBusy(undefined);
+    setMessage(busy === 'send' ? tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : '');
+    setPreview(undefined);
+    setFindings(undefined);
+    setOriginal(undefined);
+  };
+  const attach = async (files: File[]) => {
+    if (!files.length || busy) return;
+    setMessage('');
+    setBusy('files');
+    try {
+      const existing = items.filter(item => item.file);
+      if (existing.length + files.length > reviewLimit + 1 ||
+          existing.reduce((n, item) => n + item.file!.size, 0) + files.reduce((n, file) => n + file.size, 0) > reviewFileBytes)
+        throw Error();
+      const added: Item[] = [];
+      for (const file of files) {
+        if (file.size > REFERENCE_LIMITS.sourceBytes) throw Error();
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (!imageFormat(bytes)) throw Error();
+        added.push({ source: { number: items.length + added.length + 1, kind: 'file', sha256: await hash(bytes) }, file });
+      }
+      setPage(0);
+      setItems([...added, ...items]);
+    } catch {
+      setMessage(tx('PNG·JPEG·WebP 파일을 확인하세요. 최대 25장, 한 장 32 MiB, 합계 48 MiB입니다.'));
+    } finally { setBusy(undefined); }
+  };
+
+  async function submit() {
+    if (submitting.current || !tools.isCurrent() || !checks.length || !selected.length || !chosen.length) return;
+    submitting.current = true;
+    const id = preview ? active.current : crypto.randomUUID();
+    active.current = id;
+    const current = () => active.current === id && tools.isCurrent();
+    setMessage('');
+    setBusy(preview ? 'send' : 'prepare');
+    try {
+      const files: ReviewFiles = {};
+      for (const item of chosen) {
+        if (item.file) files[item.source.number] = await read(item);
+        if (!current()) return;
+      }
+      if (!preview) {
+        const reply = await client.prepare(id, { projectId, revision, provider, model, criteria: checks,
+          instruction, sources: chosen.map(i => i.source) }, files);
+        if (!current()) return;
+        if (reply.ok) { setLoaded(new Set()); setPreview(reply.value); }
+        else { setMessage(reply.message); active.current = ''; }
+      } else {
+        const reply = await client.send(preview.ticket, files);
+        if (!current()) return;
+        active.current = '';
+        if (reply.ok) setFindings(reply.value);
+        else {
+          setPreview(undefined);
+          setMessage(reply.message + (reply.attempted ? ' ' + tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : ''));
+        }
+      }
+    } catch {
+      if (!current()) return;
+      back();
+      setMessage(tx('비교표를 다시 준비하세요.') + (preview ? ' ' + tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : ''));
+    } finally {
+      if (!active.current || active.current === id) {
+        setBusy(undefined);
+        submitting.current = false;
+      }
+    }
+  }
+
+  if (original) return <div className="vibe-review vr-original">
+    <button type="button" data-testid="review-back" onClick={() => setOriginal(undefined)}>← {tx('검수 결과')}</button>
+    <strong>{label(original)}</strong>
+    <Picture item={original} projectId={projectId} />
+  </div>;
+  const currentItems = items.slice(page * pageSize, (page + 1) * pageSize);
+  return <div className="vibe-review">
+    {message && <p role="alert">{message}</p>}
+    {!preview ? <>
+      <div className="vr-grid">
+        <div>
+          <div className="vr-line">
+            <strong>{tx('비교할 그림')}</strong>
+            <label className="vr-file">{tx('파일 추가')}
+              <input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={!!busy}
+                onChange={e => { void attach(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+            </label>
+          </div>
+          <p>{tx('기준을 한 장 정하고 비교할 그림을 누르세요. 선별 표시는 바뀌지 않습니다.')}</p>
+          {!items.length && <p>{tx('결과가 없으면 파일을 추가하세요.')}</p>}
+          <div className="vr-cards">
+            {currentItems.map(item => {
+              const n = item.source.number;
+              const baseline = n === base;
+              const checked = selected.includes(n);
+              return <div key={n} className={baseline ? 'vr-base' : checked ? 'vr-chosen' : ''}>
+                <button type="button" data-testid={'review-target-' + n} aria-pressed={checked}
+                  disabled={!!busy || baseline || (!checked && selected.length >= reviewLimit)}
+                  onClick={() => setSelected(checked ? selected.filter(x => x !== n) : [...selected, n])}>
+                  <Picture item={item} projectId={projectId} />
+                  <span>{checked && '✓ '}{label(item)}</span>
+                </button>
+                <button type="button" data-testid={'review-base-' + n} aria-pressed={baseline}
+                  disabled={!!busy} aria-label={tx('{0} 기준으로 선택', label(item))}
+                  onClick={() => { setBase(baseline ? undefined : n); setSelected(selected.filter(x => x !== n)); }}>
+                  {baseline ? tx('✓ 기준') : tx('기준으로')}
+                </button>
+              </div>;
+            })}
+          </div>
+          {items.length > pageSize && <div className="vr-line">
+            <button type="button" disabled={!page} onClick={() => setPage(page - 1)}>{tx('이전')}</button>
+            {page + 1} / {Math.ceil(items.length / pageSize)}
+            <button type="button" disabled={(page + 1) * pageSize >= items.length} onClick={() => setPage(page + 1)}>{tx('다음')}</button>
+          </div>}
+        </div>
+        <fieldset disabled={!!busy}>
+          <label>{tx('검수 공급자')}
+            <select value={provider} onChange={e => {
+              const p = e.target.value as Provider;
+              updateProfile(p, imageModels[p][0]);
+            }}>{PROVIDERS.map(p => <option key={p} value={p}>{providerLabels[p]}</option>)}</select>
+          </label>
+          <label>{tx('검수 모델')}
+            <select value={model} onChange={e => updateProfile(provider, e.target.value)}>
+              {imageModels[provider].map(m => <option key={m}>{m}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={onSettings}>{tx('API 키·연결 설정')}</button>
+          <strong>{tx('검수 기준')}</strong>
+          <div className="vr-line">{criteria.map(c => <label key={c}>
+            <input type="checkbox" checked={checks.includes(c)}
+              onChange={e => setChecks(e.target.checked ? [...checks, c] : checks.filter(v => v !== c))} />
+            {tx(criterionNames[c])}</label>)}</div>
+          <label>{tx('추가 요청 (선택)')}
+            <textarea rows={3} maxLength={1000} value={instruction} onChange={e => setInstruction(e.target.value)}
+              placeholder={tx('소매 색이 달라진 번호와 근거를 알려 주세요.')} />
+          </label>
+          <strong>{tx('기준 {0} · 비교 {1}/24장', base ?? '—', selected.length)}</strong>
+          {!!selected.length && <div className="vr-line vr-numbers">{selected.map(n =>
+            <button type="button" key={n} aria-label={tx('{0}번 제외', n)}
+              onClick={() => setSelected(selected.filter(x => x !== n))}>{n} ×</button>)}</div>}
+          <button className="vr-primary" type="button" data-testid="review-prepare"
+            disabled={!chosen.length || !selected.length || !checks.length} onClick={submit}>
+            {busy ? tx('준비 중') : tx('비교표 미리보기')}
+          </button>
+          <small>{tx('미리보기는 이 PC에서 만들며 전송 전에 확인할 수 있습니다.')}</small>
+        </fieldset>
+      </div>
+      {busy === 'prepare' && <button type="button" onClick={back}>{tx('취소')}</button>}
+    </> : <>
+      <div className="vr-line">
+        <strong>{providerLabels[provider]} · {model}</strong>
+        <span>{tx('기준 {0} · 비교 {1}장 · 비교표 {2}장', base, selected.length, preview.pages.length)}</span>
+        <span>{Math.ceil(preview.bytes / 1024)} KiB</span>
+      </div>
+      <p>{checks.map(c => tx(criterionNames[c])).join(' · ')}{instruction && ' — ' + instruction}</p>
+      {findings ? <>
+        <div className="vr-line">
+          <strong>{tx('검수 결과')}</strong>
+          <button type="button" onClick={() => setOriginal(chosen[0])}>{tx('기준 {0} 원본', base)}</button>
+          <button type="button" onClick={back}>{tx('다시 선택')}</button>
+        </div>
+        {findings.map(row => <div key={row.number} className="vr-finding">
+          <button type="button" data-testid={'review-original-' + row.number}
+            onClick={() => setOriginal(byNumber(row.number))}>{tx('{0}번 원본', row.number)}</button>
+          <strong>{tx(verdictNames[row.verdict])}</strong>
+          <span>{row.reason}</span>
+          <button type="button" data-testid={'review-only-' + row.number}
+            onClick={() => { back(); setSelected([row.number]); }}>{tx('이 컷만 다시 선택')}</button>
+        </div>)}
+      </> : <>
+        <p>{tx('아래 비교표와 검수 기준·추가 요청만 보냅니다. 초안 대화와 공통 지침은 보내지 않습니다.')}</p>
+        <div className="vr-pages" data-testid="review-pages">
+          {preview.pages.map((bytes, i) => <Picture key={i} page={bytes}
+            onLoad={() => setLoaded(prev => new Set(prev).add(i))} />)}
+        </div>
+        <div className="vr-line">
+          <button type="button" data-testid="review-cancel" onClick={back}>{busy ? tx('취소') : tx('다시 선택')}</button>
+          <button type="button" className="vr-primary" data-testid="review-send"
+            disabled={!!busy || loaded.size !== preview.pages.length} onClick={submit}>
+            {busy ? tx('응답 대기 중…') : tx('AI에 전송 (API 1회)')}</button>
+          <small>{tx('이미 전송된 요청은 요금이 발생할 수 있습니다.')}</small>
+        </div>
+      </>}
+    </>}
+  </div>;
+}

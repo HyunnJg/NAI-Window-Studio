@@ -119,5 +119,7 @@ test('main network and session inventory changes require an explicit offline rev
     // Consent-gated GitHub release assets in the same offline-guarded session.
     'updateAsset.ts:net.request',
     'updateAsset.ts:session:session',
+    // One approved image review. Recheck online and trusted before key access, Vertex auth and POST.
+    'vibeReview.ts:fetch',
   ]);
 });

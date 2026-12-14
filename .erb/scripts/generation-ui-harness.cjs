@@ -16,10 +16,27 @@ const phase = process.env.SDSTUDIO_GENERATION_PHASE;
 if (process.env.SDSTUDIO_SMOKE_APP_DATA)
   app.setPath('appData', process.env.SDSTUDIO_SMOKE_APP_DATA);
 if (phase === 'recipe') {
+  let reviews = 0;
   global.fetch = async (url, options) => {
     assert.equal(new URL(url).origin, 'https://generativelanguage.googleapis.com');
     assert.equal(options.headers['x-goog-api-key'], 'synthetic-gemini-key');
     const body = JSON.parse(options.body);
+    if (body.contents[0].parts[1]?.inlineData) {
+      assert.equal(++reviews, 1);
+      assert.ok(new URL(url).pathname.endsWith('/gemini-4-hydrogen:generateContent'));
+      assert.equal(body.serviceTier, undefined);
+      assert.equal(body.contents[0].parts.length, 2);
+      assert.equal(body.contents[0].parts[1].inlineData.mimeType, 'image/jpeg');
+      const data = JSON.parse(body.contents[0].parts[0].text);
+      assert.deepEqual(data, { baseline: 3, targets: [4, 5, 6, 7, 8, 9], instruction: '소매 색 확인',
+        criteria: ['face', 'outfit'], language: 'ko' });
+      assert.doesNotMatch(options.body, /private-path|인물의 얼굴과 복장 유지/);
+      const findings = data.targets.reverse().map(number => ({
+        number, verdict: number === 4 ? 'different' : 'uncertain', reason: '검수 근거 ' + number,
+      }));
+      return Response.json({ candidates: [{ finishReason: 'STOP',
+        content: { parts: [{ text: JSON.stringify({ findings }) }] } }] });
+    }
     assert.equal(body.serviceTier, 'flex');
     assert.equal(body.generationConfig.topP, 0.9);
     assert.ok(new URL(url).pathname.endsWith('/gemini-3.8-flash:generateContent'));

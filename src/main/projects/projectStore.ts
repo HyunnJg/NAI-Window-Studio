@@ -837,10 +837,12 @@ export class ProjectStore {
     );
   }
 
-  image(id: string, imageId: string): Uint8Array {
+  image(id: string, imageId: string, revision?: string): Uint8Array {
     return io(() => {
       projectId(imageId);
       const snapshot = this.readManifest(id);
+      if (revision !== undefined)
+        projectCheck(snapshot.revision === revision && !snapshot.project.trashedImageIds?.includes(imageId), 'PROJECT_CONFLICT');
       const image = snapshot.project.images.find((item) => item.id === imageId);
       projectCheck(image, 'PROJECT_NOT_FOUND');
       const bytes = this.readPNG(id, image.sha256);
@@ -1406,8 +1408,10 @@ export class ProjectStore {
     sceneId: string,
     purpose?: ImagePurpose,
     referenceId?: string,
+    revision?: string,
   ): Uint8Array {
     const snapshot = this.readManifest(id);
+    if (revision !== undefined) projectCheck(snapshot.revision === revision, 'PROJECT_CONFLICT');
     const draft = snapshot.project.scenes.find(
       (scene) => scene.id === sceneId,
     )?.draft;

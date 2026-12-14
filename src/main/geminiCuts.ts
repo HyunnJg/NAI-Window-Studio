@@ -141,6 +141,19 @@ function makeCutRequest(
   ].join(' ');
   const format = ' Return only JSON {' + (target ? '"targetId":"...",' : '') +
     '"cuts":[{"name":"...","setting":"...","emotion":"..."}],"repeats":0}, with no markdown.';
+  return makeVibeRequest(provider, model, key, input, instruction, format, target ? {
+    ...schema,
+    properties: { ...schema.properties, targetId: { type: 'STRING' } },
+    required: [...schema.required, 'targetId'],
+  } : schema, project, [], extra, tier);
+}
+
+export function makeVibeRequest(
+  provider: Provider, model: string, key: string, input: string,
+  instruction: string, format: string, responseSchema: object,
+  project?: string, pages: Buffer[] = [], extra: Record<string, unknown> = {}, tier = '',
+): { url: string; headers: Record<string, string>; body: object } {
+  const images = pages.map((page) => page.toString('base64'));
   if (provider === 'openai' || provider === 'openrouter')
     return {
       url:
@@ -157,7 +170,10 @@ function makeCutRequest(
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: instruction + format },
-          { role: 'user', content: input },
+          { role: 'user', content: images.length ? [
+            { type: 'text', text: input },
+            ...images.map((data) => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + data } })),
+          ] : input },
         ],
       },
     };
@@ -171,7 +187,10 @@ function makeCutRequest(
         ...extra,
         ...(tier ? { speed: tier } : {}),
         system: instruction + format,
-        messages: [{ role: 'user', content: input }],
+        messages: [{ role: 'user', content: images.length ? [
+          ...images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
+          { type: 'text', text: input },
+        ] : input }],
       },
     };
   let root = 'https://generativelanguage.googleapis.com/v1beta';
@@ -195,14 +214,11 @@ function makeCutRequest(
     body: {
       ...(provider === 'gemini' && tier ? { serviceTier: tier } : {}),
       systemInstruction: { parts: [{ text: instruction }] },
-      contents: [{ role: 'user', parts: [{ text: input }] }],
+      contents: [{ role: 'user', parts: [{ text: input },
+        ...images.map((data) => ({ inlineData: { mimeType: 'image/jpeg', data } }))] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        responseSchema: target ? {
-          ...schema,
-          properties: { ...schema.properties, targetId: { type: 'STRING' } },
-          required: [...schema.required, 'targetId'],
-        } : schema,
+        responseSchema,
         maxOutputTokens: 8192,
         ...extra,
       },
@@ -210,7 +226,7 @@ function makeCutRequest(
   };
 }
 
-function extractCutText(provider: Provider, reply: any) {
+export function extractVibeText(provider: Provider, reply: any) {
   if (provider === 'openai' || provider === 'openrouter') {
     const item = reply?.choices?.[0];
     if (item?.finish_reason === 'length') return { limited: true, text: '' };
@@ -364,7 +380,7 @@ export default function registerGeminiCuts(
         const reply = await readVibeJSON(response, 256 * 1024);
         signal.throwIfAborted();
         if (!allowed()) throw Error();
-        const output = extractCutText(provider, reply);
+        const output = extractVibeText(provider, reply);
         if (output.limited)
           return {
             ok: false,

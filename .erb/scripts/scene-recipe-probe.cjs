@@ -650,6 +650,62 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await until(() => evaluate("!!document.querySelector('[aria-label=저장됨]')"));
   checks.push('blank scene and independent copy reopen in the same project without generating images');
 
+  await click('[data-testid=open-vibe-editor]');
+  await click('[data-testid=vibe-review]');
+  await click('[data-testid=review-base-1]');
+  await click('[data-testid=review-target-2]');
+  const previewReview = async () => {
+    await click('[data-testid=review-prepare]');
+    await until(() => evaluate("!!document.querySelector('[data-testid=review-pages] img')?.naturalWidth && !document.querySelector('[data-testid=review-send]').disabled"));
+  };
+  await previewReview();
+  await click('[data-testid=review-cancel]');
+  await click('[data-testid=review-target-2]');
+  await evaluate(`(async () => {
+    const transfer = new DataTransfer();
+    const canvas = document.createElement('canvas');
+    canvas.width = 300; canvas.height = 350;
+    const ctx = canvas.getContext('2d');
+    for (const color of ['#325e93','#ac5a45','#346096','#4b867b','#315f93','#90516b','#385997']) {
+      ctx.fillStyle = '#f4eee3'; ctx.fillRect(0,0,300,350);
+      ctx.fillStyle = color;
+      ctx.fill(new Path2D('M 27 125 L 90 74 L 120 65 Q 150 120 180 65 L 210 74 L 273 125 L 228 200 L 208 186 L 218 285 L 82 285 L 92 186 L 72 200 Z'));
+      ctx.fillStyle = '#263954'; ctx.fillRect(92,145,116,140);
+      ctx.fillStyle = '#e9bb6c'; ctx.fillRect(92,207,116,12);
+      transfer.items.add(new File([await new Promise(r => canvas.toBlob(r))], 'private-path.png', {type:'image/png'}));
+    }
+    const input = document.querySelector('.vr-file input');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  })()`);
+  await until(() => evaluate("!!document.querySelector('[data-testid=review-base-3]')"));
+  await click('[data-testid=review-base-3]');
+  for (const n of [4, 5, 6, 7, 8, 9]) await click('[data-testid=review-target-' + n + ']');
+  await fill('.vibe-review textarea', '소매 색 확인');
+  if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
+    await until(() => evaluate("document.querySelectorAll('.vr-cards img').length === 9"));
+    require('node:fs').writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.selection.png',
+      (await contents.capturePage()).toPNG());
+  }
+  await previewReview();
+  if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
+    await evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+    require('node:fs').writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.review.png',
+      (await contents.capturePage()).toPNG());
+  }
+  await click('[data-testid=review-send]');
+  await until(() => evaluate("!!document.querySelector('[data-testid=review-original-4]')"));
+  assert.match(await evaluate("document.querySelector('.vr-finding').textContent"), /검수 근거 4/);
+  await click('[data-testid=review-original-4]');
+  await until(() => evaluate("document.querySelector('.vr-original img')?.naturalWidth === 300"));
+  await click('[data-testid=review-back]');
+  await click('[data-testid=review-only-4]');
+  assert.match(await evaluate("document.querySelector('.vibe-review').textContent"), /비교 1\/24장/);
+  await click('[data-testid=recipe-assistant] header button');
+  assert.deepEqual(JSON.parse(require('node:fs').readFileSync(manifest)).images, updated.images);
+  assert.equal(requests(), beforeCreation);
+  checks.push('preview saved results locally, cancel, review six explicit files in one sheet, open original and reselect by number');
+
   await fill('#live-prompt', 'sky');
   await fill('#live-negative', 'excluded');
   await click('[data-testid=open-vibe-editor]');

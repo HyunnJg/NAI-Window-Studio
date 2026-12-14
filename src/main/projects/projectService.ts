@@ -227,8 +227,8 @@ export class ProjectService implements ProjectOperations {
     return this.call('readManifest', [id]);
   }
 
-  image(id: string, imageId: string) {
-    return this.call('image', [id, imageId]);
+  image(id: string, imageId: string, revision?: string) {
+    return this.call('image', [id, imageId, revision]);
   }
 
   generationSnapshot(...args: Parameters<ProjectStore['generationSnapshot']>) {

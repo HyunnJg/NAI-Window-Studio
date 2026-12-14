@@ -25,6 +25,7 @@ import { normalizeVertexAccount } from './vertexAccount';
 import { PROVIDERS } from '../recipeAssistant';
 import type { Provider } from '../recipeAssistant';
 import registerGeminiCuts from './geminiCuts';
+import registerReview from './vibeReview';
 import { registerNaiAuth, registerImageBalance, isTrustedAuthFrame } from './nai/authIpc';
 import { registerDirectorTools } from './nai/directorToolsIpc';
 import { GenerationJournal } from './nai/generationJournal';
@@ -1016,6 +1017,7 @@ if (!gotTheLock) {
           if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed())
             mainWindow.webContents.send('workspace-backup-progress', completed, total);
         });
+      registerReview(ipcMain, projectService, provider => keys.get(provider)!.read(), offline, trustedFrame);
       const promptLibrary = new PromptLibraryStore(app.getPath('userData'));
       registerPromptLibrary(ipcMain, promptLibrary,
         event => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));

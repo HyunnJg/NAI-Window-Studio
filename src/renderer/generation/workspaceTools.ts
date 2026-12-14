@@ -1,5 +1,7 @@
 import { tx } from '../../interfaceLanguage';
 import type { CutRequest, CutResult } from '../../recipeAssistant';
+import { sceneReferences } from '../../workspaceReference';
+import type { ReviewSource } from '../../vibeReview';
 import type { GenerationQueuePlan, GenerationQueueState } from '../../workspaceGeneration';
 import type { ProjectClient } from '../../workspaceProject';
 import type { ProjectView } from '../projects/projectController';
@@ -76,6 +78,18 @@ export function createWorkspaceTools(read: () => WorkspaceToolPort) {
     return {
       status: scope,
       isCurrent,
+      reviewImages() {
+        if (!isCurrent()) throw Error(tx('프로젝트가 변경되었습니다.'));
+        const { id, revision: saved, imageRecords } = input.view;
+        const sources = imageRecords.map<ReviewSource>((image, i) => ({
+          kind: 'result', id: image.id, number: i + 1, sha256: image.sha256,
+        })).reverse();
+        for (const ref of sceneReferences(input.state.draft)) {
+          sources.unshift({ kind: 'reference', id: ref.id, sceneId: input.state.selectedSceneId,
+            number: sources.length + 1, sha256: ref.uploadHash });
+        }
+        return { projectId: id, revision: saved, sources };
+      },
       async suggest(request: CutRequest, id: string) {
         if (!isCurrent()) return changed();
         const result = await input.suggest(request, id);
