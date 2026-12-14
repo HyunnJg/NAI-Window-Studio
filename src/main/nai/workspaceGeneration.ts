@@ -103,6 +103,8 @@ export class WorkspaceGeneration {
 
   private queue?: Reservation;
 
+  private runningQueueTicket?: string;
+
   private queueApproval?: {
     plan: GenerationQueuePlan;
     reservation: Reservation;
@@ -1001,6 +1003,7 @@ export class WorkspaceGeneration {
     this.queue = q;
     this.working = 'generation';
     q.state.running = true;
+    this.runningQueueTicket = ticket;
     q.state.stopped = false;
     delete q.state.stoppedItemId;
     const controller = new AbortController();
@@ -1077,6 +1080,7 @@ export class WorkspaceGeneration {
       }
     } finally {
       q.state.running = false;
+      this.runningQueueTicket = undefined;
       this.working = undefined;
       this.controller = undefined;
     }
@@ -1126,10 +1130,15 @@ export class WorkspaceGeneration {
     };
   }
 
-  cancel() {
+  cancel(queueTicket?: string) {
+    // A resumed queue has the same queue ID but a fresh approval.
+    if (queueTicket !== undefined && queueTicket !== this.runningQueueTicket &&
+        queueTicket !== this.queueApproval?.plan.ticket)
+      throw new GenerationError('CONFIRMATION_EXPIRED');
     this.prepared = undefined;
     this.queueApproval = undefined;
-    if (this.queue?.state.running) this.queue.state.stopped = true;
+    if (this.queue && (this.queue.state.running || queueTicket !== undefined))
+      this.queue.state.stopped = true;
     this.controller?.abort();
   }
 

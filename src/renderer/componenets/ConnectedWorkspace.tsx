@@ -69,6 +69,7 @@ import type { WildcardSweep } from '../../workspaceGeneration';
 import WildcardShots from './WildcardShots';
 import ConnectedQueueControls from './ConnectedQueueControls';
 import ShotPreview from './ShotPreview';
+import { createWorkspaceTools, type WorkspaceToolPort } from '../generation/workspaceTools';
 import { previewShots, type OpenShotPreview } from '../generation/shotPreview';
 import ConnectedCharacters from './ConnectedCharacters';
 import ConnectedImageHistory from './ConnectedImageHistory';
@@ -982,57 +983,39 @@ export default function ConnectedWorkspace({
     }
   };
   const currentFailure = queueOutcome(queue).error;
-  const mcpQueue = useRef<{ session: string; id: string }>();
-  const mcpCommand = async ({ name, args, session }: {
-    name: string; args: Record<string, unknown>; session: string;
-  }) => {
-    const current = project.getSnapshot();
-    if (name === 'workspace_status') {
-      const picks = current.id ? await projects.resultPicks(current.id) : undefined;
-      if (picks && !picks.ok) throw Error(tx('선별 목록을 읽지 못했습니다.'));
-      if (current.id !== project.getSnapshot().id) throw Error(tx('프로젝트가 변경되었습니다.'));
-      const picked = new Set(picks?.ok ? picks.value : []);
-      const visibleQueue = queue?.projectId === current.id ? queue : undefined;
-      return {
-        projectId: current.id, revision: current.revision, selectedSceneId: state.selectedSceneId,
-        scenes: state.scenes.map(({ id, name: label }) => ({ id, name: label })),
-        picked: current.imageRecords.filter(image => picked.has(image.id)).map(({ id, sceneId }) => ({ id, sceneId })),
-        queue: visibleQueue && { id: visibleQueue.id, running: visibleQueue.running, stopped: visibleQueue.stopped,
-          items: visibleQueue.items.map(({ sceneId, status, imageId }) => ({ sceneId, status, imageId })) },
-      };
-    }
-    if (!current.id || args.projectId !== current.id) throw Error(tx('열린 프로젝트를 다시 확인하세요.'));
-    if (name === 'prepare_shots') {
-      const { sceneIds: ids, repeats: count } = args;
-      if (args.revision !== current.revision || locked || shotPreview || operation.current || queuePlan || singlePlan ||
-          interruption || runtimeOptions.offline || !intervalValid || libraryBlocking || converterBusy ||
-          (queue?.items.some(item => item.status === 'pending') && !queue.stopped))
-        throw Error(tx('현재 작업 또는 예약을 확인하고 다시 요청하세요.'));
-      if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
-          !ids.every(id => state.scenes.some(scene => scene.id === id)) ||
-          typeof count !== 'number' || !Number.isInteger(count) || count < 1 || ids.length * count > 6)
-        throw Error(tx('기존 씬과 반복 수를 확인하세요. 한 번에 최대 6장입니다.'));
-      const prepared = await prepareQueue(false, ids, undefined, count);
-      if (!prepared) throw Error(tx('예약을 준비하지 못했습니다. 작업실 안내를 확인하세요.'));
-      mcpQueue.current = { session, id: prepared.queueId };
-      return { projectId: current.id, queueId: prepared.queueId, total: prepared.total, intervalSeconds: prepared.intervalSeconds,
-        items: prepared.items.map(({ sceneName, repeat }) => ({ sceneName, repeat })) };
-    }
-    if (!mcpQueue.current || mcpQueue.current.session !== session || args.queueId !== mcpQueue.current.id ||
-        queue?.id !== args.queueId) throw Error(tx('이 연결에서 준비한 예약을 확인하세요.'));
-    if (name === 'start_shots' && queuePlan?.queueId === args.queueId && !operation.current) {
-      void runQueue(true);
-      return { accepted: true, queueId: args.queueId };
-    }
-    if (name === 'stop_shots' && (queuePlan || phase === 'queue-run' || queue?.running)) {
-      if (!(await cancel())) throw Error(tx('중단 요청 결과를 작업실에서 확인하세요.'));
-      return { stopRequested: true, queueId: args.queueId };
-    }
-    throw Error(tx('현재 예약 상태에서 실행할 수 없습니다.'));
-  };
-  const latestMcpCommand = useRef(mcpCommand);
-  latestMcpCommand.current = mcpCommand;
-  useEffect(() => window.electron.studioMcp?.onCommand(command => latestMcpCommand.current(command)), []);
+  const toolPort = (): WorkspaceToolPort => ({
+    enabled: mounted.current && !runtimeOptions.offline,
+    view: project.getSnapshot(),
+    state,
+    dirty: () => project.dirty(),
+    picks: (id) => projects.resultPicks(id),
+    queue,
+    plan: queuePlan,
+    canSuggest: vibeOpen && !locked,
+    canPrepare: !locked && !vibeOpen && !shotPreview && !operation.current && !queuePlan && !singlePlan &&
+      !interruption && intervalValid && !libraryBlocking && !converterBusy &&
+      !(queue?.items.some(item => item.status === 'pending') && !queue.stopped),
+    canStart: !operation.current,
+    canStop: !!queuePlan || phase === 'queue-run' || !!queue?.running,
+    prepare: (ids, count) => prepareQueue(false, ids, undefined, count),
+    start: () => { void runQueue(true); },
+    stop: async (ticket) => {
+      const epoch = generationEpoch.current;
+      const reply = await client.cancel(ticket);
+      if (!reply.ok) return false;
+      // A failed post-save check may withdraw a plan before React has rendered it.
+      if (generationEpoch.current === epoch) {
+        setQueuePlan(previous => previous?.ticket === ticket ? undefined : previous);
+        setPhase(previous => previous === 'confirm' ? '' : previous);
+      }
+      return true;
+    },
+    suggest: (request, id) => window.electron.recipeAssistant.suggest(request, id),
+  });
+  const latestPort = useRef(toolPort);
+  latestPort.current = toolPort;
+  const [tools] = useState(() => createWorkspaceTools(() => latestPort.current()));
+  useEffect(() => window.electron.studioMcp?.onCommand(tools.mcp), [tools]);
   const conflictSceneId =
     currentFailure?.code === 'QUEUE_INPUT_CHANGED'
       ? currentFailure.conflictSceneId
@@ -2246,6 +2229,7 @@ export default function ConnectedWorkspace({
               repeats={repeats}
               offline={runtimeOptions.offline}
               vibeOpen={vibeOpen}
+              openVibeTools={tools.vibe}
               onVibeClose={() => setVibeOpen(false)}
               onSettings={onOpenAuth}
               onReveal={() => {

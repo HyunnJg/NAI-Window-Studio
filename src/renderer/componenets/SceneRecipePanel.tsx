@@ -1,5 +1,6 @@
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import type { OpenShotPreview } from '../generation/shotPreview';
+import type { OpenVibeTools } from '../generation/workspaceTools';
 import { createPortal } from 'react-dom';
 import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
@@ -63,6 +64,7 @@ export default function SceneRecipePanel({
   onRepeats,
   offline,
   vibeOpen,
+  openVibeTools,
   onVibeClose,
   onSettings,
   onReveal,
@@ -86,6 +88,7 @@ export default function SceneRecipePanel({
   onRepeats: (count: string) => void;
   offline: boolean;
   vibeOpen: boolean;
+  openVibeTools: OpenVibeTools;
   onVibeClose: () => void;
   onSettings: () => void;
   onReveal: () => void;
@@ -711,6 +714,7 @@ export default function SceneRecipePanel({
       {vibeOpen &&
         createPortal(
           <RecipeAssistant
+            openTools={openVibeTools}
             key={JSON.stringify([
               loaded,
               base.id,
