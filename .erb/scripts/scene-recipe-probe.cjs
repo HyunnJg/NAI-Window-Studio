@@ -470,6 +470,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
     await evaluate("document.querySelector('#live-repeats').value"),
     '1',
   );
+  await require('./vibe-journal-probe.cjs')({contents,evaluate,click,fill,until,checks});
   const target = '[data-testid=vibe-target]';
   const followUp = '[data-testid=vibe-follow-up]';
   const revision = '[data-testid=apply-vibe-revision]';
@@ -775,6 +776,13 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await until(() => evaluate("!!document.querySelector('[data-testid=review-matches]:enabled')"));
   assert.equal(await evaluate("document.querySelectorAll('.vr-thumb svg image').length"), 2);
   const reviewedPicks = async () => (await evaluate(`window.electron.projects.resultPicks('${saved.id}')`)).value;
+  const journal = '[data-testid=vibe-journal] > summary';
+  await click(journal);
+  await until(() => evaluate("!!document.querySelector('[data-testid=thread-title]:enabled')"));
+  await fill('[data-testid=thread-title]', '검수 기록');
+  await click('[data-testid=thread-save]');
+  await until(() => evaluate("document.querySelectorAll('[data-testid=thread-list] option').length === 3"));
+  await click(journal);
   assert.deepEqual(await reviewedPicks(), []);
   await click('[data-testid=review-matches]');
   assert.equal(await evaluate("document.querySelector('[data-testid=review-select-1]').checked"), true);
@@ -790,6 +798,25 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await evaluate("(() => {const b=document.querySelector('[data-testid=review-add-picks]');b.click(); b.click();})()");
   await until(() => evaluate("!document.querySelector('.workspace-image-picker[open]')"));
   assert.deepEqual(await reviewedPicks(), [saved.images[0].id]);
+  await click(journal);
+  await until(() => evaluate("!!document.querySelector('[data-testid=thread-list]:enabled')"));
+  await select('[data-testid=thread-list]',await evaluate("document.querySelector('[data-testid=thread-list] option:nth-child(2)').value"));
+  assert.match(await evaluate("document.querySelector('.vj-list').textContent"), /선별에 추가/);
+  await evaluate("document.querySelectorAll('[data-testid=turn-fork]')[1].click()");
+  const nested = '[data-testid=recipe-assistant] [data-testid=recipe-assistant]';
+  await until(() => evaluate("!!document.querySelector('" + nested + " [data-testid=review-prepare]')"));
+  assert.ok(await evaluate("document.querySelector('" + nested + " [data-testid=review-prepare]').disabled"));
+  assert.equal(await evaluate("document.querySelectorAll('" + nested + " .vr-chosen').length"), 2);
+  assert.equal(await evaluate("document.querySelector('" + nested + " .vr-file input').files.length"), 0);
+  assert.equal(await evaluate("document.querySelector('" + nested + " [data-testid=review-send]')"), null);
+  await click(nested + ' > header button');
+  await until(() => evaluate("!!document.querySelector('[data-testid=thread-delete]:enabled')"));
+  await click('[data-testid=thread-delete]');
+  await click('[data-testid=thread-delete]');
+  await until(() => evaluate("document.querySelectorAll('[data-testid=thread-list] option').length === 2"));
+  await click(journal);
+  assert.deepEqual(await reviewedPicks(), [saved.images[0].id]);
+  checks.push('fork review without reusing attachments or send tickets, delete the saved log and retain human picks');
   await click('[data-testid=review-mask-2]');
   await until(() => evaluate("!!document.querySelector('.workspace-mask-editor[open] fieldset:enabled')"));
   assert.equal(await evaluate("document.querySelector('.workspace-mask-editor img').naturalWidth"), 640);

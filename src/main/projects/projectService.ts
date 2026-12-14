@@ -51,6 +51,8 @@ export class ProjectService implements ProjectOperations {
       | 'purgeProject'
       | 'emptyResultTrash'
       | 'resultPicks'
+      | 'vibeThreads'
+      | 'changeVibeThreads'
       | 'setResultPicks'
       | 'setImageDeleted'
       | 'create'
@@ -213,6 +215,14 @@ export class ProjectService implements ProjectOperations {
 
   setImageDeleted(...args: Parameters<ProjectStore['setImageDeleted']>) {
     return this.call('setImageDeleted', args);
+  }
+
+  vibeThreads(id: string) {
+    return this.call('vibeThreads', [id]);
+  }
+
+  changeVibeThreads(...args: Parameters<ProjectStore['changeVibeThreads']>) {
+    return this.call('changeVibeThreads', args);
   }
 
   resultPicks(id: string) {

@@ -387,7 +387,10 @@ test('offline local IPC checks trust before storage and returns fixed codes with
     await handlers.get('workspace-project-open')({}, '../../synthetic-private'),
     { ok: false, code: 'PROJECT_INPUT' },
   );
-  assert.equal(handlers.size, 17);
+  assert.equal(handlers.size, 19);
+  assert.deepEqual(await handlers.get('workspace-vibe-threads')({}, id), {ok:true,value:[]});
+  assert.deepEqual(await handlers.get('workspace-vibe-change')({}, id, created.value.revision,
+    {op:'save', title:'empty', turns:[]}), {ok:false,code:'PROJECT_INPUT'});
   assert.ok(handlers.has('workspace-project-add-edits'));
   assert.equal(handlers.has('workspace-project-copy-legacy-scene'), false);
   assert.equal(handlers.has('workspace-project-copy-legacy-masks'), false);

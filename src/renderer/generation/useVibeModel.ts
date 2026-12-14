@@ -60,8 +60,16 @@ function load(purpose: Purpose) {
   return { list, profile: list.find(x => x.name === active) ?? legacy(purpose) };
 }
 
-export default function useVibeModel(purpose: Purpose = 'draft') {
-  const [{ list, profile }, setState] = useState(() => load(purpose));
+export function savedModels(purpose: Purpose) {
+  const { profile,list } = load(purpose);
+  return [profile,...list];
+}
+
+export default function useVibeModel(purpose: Purpose = 'draft', restored?: Profile | true) {
+  const [{ list, profile }, setState] = useState(() => {
+    const selected = load(purpose);
+    return restored ? { ...selected, profile:{ ...(restored === true ? selected.profile : restored), name:'' } } : selected;
+  });
   const [error, setError] = useState('');
   const { provider, model, name } = profile;
   const [prices, setPrices] = useState<string[]>([]);
@@ -81,12 +89,12 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
   useEffect(() => {
     const sync = (e: Event) => {
       // Echo autosaves only to other editors. Keep partially typed decimals here.
-      if (e instanceof CustomEvent && e.detail === editor.current) return;
+      if (restored || (e instanceof CustomEvent && e.detail === editor.current)) return;
       setState(load(purpose)); setPrices([]); setError('');
     };
     window.addEventListener(event(purpose), sync);
     return () => window.removeEventListener(event(purpose), sync);
-  }, [purpose]);
+  }, [purpose,restored]);
   function persist(write: () => void, source?: symbol) {
     try {
       write();
@@ -98,7 +106,7 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
   function edit(value: Profile) {
     setState({ list, profile: value });
     // Named profiles change only on an explicit save. Preserve the original per-model defaults.
-    if (value.name) return;
+    if (value.name || restored) return;
     if (value.provider === 'compatible') {
       const checked = customDefault(value);
       if (checked) persist(() => {
@@ -126,6 +134,7 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
   const select = (id: string) => localStorage.setItem(key + '.active', id);
   return {
     purpose, name, provider, model, options: nextProfile, connection, optionError, error, list,
+    detached: !!restored,
     priceFields: prices.length ? prices : [String(rates?.input ?? ''), String(rates?.output ?? '')],
     changePrices(values: string[]) {
       setPrices(values);
@@ -151,7 +160,13 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
         fromCatalog:fromCatalog && id ? true : undefined });
       else edit({ ...settings(purpose, provider, id), name });
     },
-    activate(id: string) { persist(() => select(id)); },
+    activate(id: string) {
+      if (restored) {
+        const original = restored === true ? load(purpose).profile : restored;
+        setState({list,profile:list.find(p => p.name === id) ?? {...original,name:''}});
+        setPrices([]);
+      } else persist(() => select(id));
+    },
     save(id: string) {
       const checked = profileOf({ ...nextProfile, name: id });
       if (!checked || optionError || (checked.name !== name && list.some(p => p.name === checked.name))) return;

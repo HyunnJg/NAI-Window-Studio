@@ -167,6 +167,9 @@ export interface ProjectClient {
   backupWorkspace?(id: string, revision: string, recipes: SceneRecipe[]): Promise<ProjectReply<string | null>>;
   inspectBackup?(): Promise<ProjectReply<{ ticket: string; name: string; recipes: SceneRecipe[] } | null>>;
   restoreBackup?(ticket: string): Promise<ProjectReply<ProjectSnapshot>>;
+  vibeThreads(id: string): Promise<ProjectReply<import('./vibeThread').VibeThread[]>>;
+  changeVibeThreads(id: string, revision: string, change: import('./vibeThread').ThreadChange):
+    Promise<ProjectReply<import('./vibeThread').VibeThread[]>>;
   resultPicks(id: string): Promise<ProjectReply<string[]>>;
   setResultPicks(
     id: string,

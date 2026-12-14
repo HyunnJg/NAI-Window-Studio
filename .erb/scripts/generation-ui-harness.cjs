@@ -963,7 +963,7 @@ app.on('web-contents-created', (_event, contents) => {
       } else if (phase === 'recipe') {
         await require('./scene-recipe-probe.cjs')({contents,evaluate,click,fill,until,checks,requests:()=>requests});
       } else if (phase === 'recipe-reopen') {
-        await click('[data-testid=open-vibe-editor]');
+        await require('./vibe-journal-probe.cjs')({contents,evaluate,click,fill,until,checks,reopen:true});
         assert.equal(await evaluate("document.querySelector('[data-testid=profile-select]').value"), '빠른 초안');
         assert.equal(await evaluate("document.querySelector('[data-testid=rate-1]').value"), '4');
         const summary = await evaluate("window.electron.recipeAssistant.months()");

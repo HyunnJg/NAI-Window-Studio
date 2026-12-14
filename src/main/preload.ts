@@ -256,6 +256,8 @@ const electronHandler = {
       ipcRenderer.invoke('workspace-backup-create', id, revision, recipes),
     inspectBackup: () => ipcRenderer.invoke('workspace-backup-inspect'),
     restoreBackup: (ticket) => ipcRenderer.invoke('workspace-backup-restore', ticket),
+    vibeThreads: id => ipcRenderer.invoke('workspace-vibe-threads', id),
+    changeVibeThreads: (id, revision, change) => ipcRenderer.invoke('workspace-vibe-change', id, revision, change),
     resultPicks: (id) =>
       ipcRenderer.invoke('workspace-project-result-picks', id),
     setResultPicks: (id, revision, ids, picked) =>

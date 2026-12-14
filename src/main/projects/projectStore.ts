@@ -51,6 +51,8 @@ import type {
 } from '../../workspaceProject';
 import { IMAGE_RESPONSE_LIMITS, validatePNGBytes } from '../nai/imageResponse';
 import { editToolNames, type EditTool } from '../../directorTools';
+import { checkAction, checkedThread, conversationBytes } from '../vibeThreadValidation';
+import type { VibeThread, ThreadChange } from '../../vibeThread';
 
 const hash = (bytes: Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex');
@@ -708,6 +710,59 @@ export class ProjectStore {
       fs.renameSync(source, destination);
       syncDirectory(root);
       syncDirectory(this.directory(['.trash']));
+    });
+  }
+
+  private readThreads(id: string): VibeThread[] {
+    const file = path.join(this.folder(id), 'vibe-threads.v1.json');
+    if (!ProjectStore.exists(file)) return [];
+    try {
+      const data = parseJson(read(file, conversationBytes, true)) as { projectId:string; threads:VibeThread[] };
+      projectCheck(data.projectId === id && Array.isArray(data.threads) && data.threads.length <= 100);
+      const items = data.threads.map(checkedThread);
+      projectCheck(new Set(items.map(t => t.id)).size === items.length);
+      return items;
+    } catch { throw new ProjectError('PROJECT_CORRUPT'); }
+  }
+
+  vibeThreads(id: string) {
+    return io(() => {
+      this.readManifest(id);
+      return this.readThreads(id);
+    });
+  }
+
+  changeVibeThreads(id: string, revision: string, change: ThreadChange) {
+    return this.withRevision(id, revision, (_snapshot, folder) => {
+      const threads = this.readThreads(id);
+      if (change.op === 'save') {
+        projectCheck(threads.length < 100, 'PROJECT_LIMIT');
+        const thread = checkedThread({ id:randomUUID(), title:change.title, turns:change.turns });
+        projectCheck(!threads.some(t => t.title === thread.title), 'PROJECT_CONFLICT');
+        threads.unshift(thread);
+      } else {
+        projectId(change.id);
+        const index = threads.findIndex(t => t.id === change.id);
+        projectCheck(index >= 0, 'PROJECT_NOT_FOUND');
+        if (change.op === 'delete') threads.splice(index, 1);
+        else {
+          projectCheck(change.op === 'mark');
+          const item = threads[index].turns.find(t => t.id === change.turnId);
+          projectCheck(item && item.outcome === 'suggested' && !!item.review === (change.action === 'picked'));
+          item.action = checkAction(change.action);
+        }
+      }
+      const bytes = Buffer.from(JSON.stringify({ projectId:id, threads }));
+      projectCheck(bytes.length <= conversationBytes, 'PROJECT_LIMIT');
+      const temporary = path.join(folder, `.vibe-${randomUUID()}.tmp`);
+      try {
+        writeNew(temporary, bytes);
+        fs.renameSync(temporary, path.join(folder, 'vibe-threads.v1.json'));
+        syncDirectory(folder);
+      } finally {
+        if (ProjectStore.exists(temporary)) fs.unlinkSync(temporary);
+      }
+      return threads;
     });
   }
 

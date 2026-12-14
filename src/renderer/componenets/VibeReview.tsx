@@ -11,6 +11,9 @@ import {
 } from '../../vibeReview';
 import type { OpenVibeTools } from '../generation/workspaceTools';
 import VibeReviewActions from './VibeReviewActions';
+import type { WorkspaceScene } from '../preview/workspaceDraft';
+import type useVibeJournal from '../generation/useVibeJournal';
+import { captureTurn, reviewRestore, type VibeBranch } from '../generation/vibeJournal';
 import './VibeReview.css';
 
 const pageSize = 12;
@@ -57,15 +60,21 @@ function Picture({ item, projectId, page, onLoad }: {
     alt={item ? tx('결과 {0} 미리보기', item.source.number) : tx('전송할 비교표')} /> : <span>…</span>;
 }
 
-export default function VibeReview({ tools, onSettings }: { tools: Tools; onSettings: () => void }) {
+export default function VibeReview({ tools, onSettings, log, branch, scene, onBusy }: {
+  tools: Tools; onSettings: () => void; log: ReturnType<typeof useVibeJournal>;
+  branch?: VibeBranch; scene: WorkspaceScene; onBusy: (busy: boolean) => void;
+}) {
   const [{ projectId, revision, sources, unsavedReferences }] = useState(tools.reviewImages);
+  const turn = branch?.source.review ? branch.source : undefined;
+  const [restored] = useState(() => turn && reviewRestore(turn, sources));
+  const last = useRef<string>();
   const [items, setItems] = useState<Item[]>(() => sources.map(source => ({ source })));
   const [page, setPage] = useState(0);
-  const [base, setBase] = useState<number>();
-  const [selected, setSelected] = useState<number[]>([]);
-  const [checks, setChecks] = useState<Criterion[]>(['face', 'outfit']);
-  const [instruction, setInstruction] = useState('');
-  const choice = useVibeModel('review');
+  const [base, setBase] = useState<number | undefined>(restored?.base);
+  const [selected, setSelected] = useState<number[]>(restored?.selected ?? []);
+  const [checks, setChecks] = useState<Criterion[]>(turn?.review?.criteria ?? ['face', 'outfit']);
+  const [instruction, setInstruction] = useState(turn?.instruction ?? '');
+  const choice = useVibeModel('review', branch && (turn ? branch.profile : true));
   const { provider, model, options } = choice;
   const [usage, setUsage] = useState<Usage>();
   useLayoutEffect(() => setUsage(undefined), [choice.name, provider, model]);
@@ -80,6 +89,18 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
   const client = window.electron.recipeAssistant.review;
   const byNumber = (n: number) => items.find(i => i.source.number === n)!;
   const chosen = base === undefined ? [] : [base, ...selected].map(byNumber);
+  useLayoutEffect(() => {
+    onBusy(!!busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
+  async function record(outcome: 'suggested' | 'cancelled' | 'failed', findings?: Finding[]) {
+    const entry = await captureTurn(scene, options, instruction, outcome);
+    last.current = entry.id;
+    log.record({ ...entry, review: {
+      criteria: checks, findings,
+      sources: chosen.map(({source}) => source.kind === 'file' ? {kind:'file', number:source.number} : source),
+    } });
+  }
   const label = (item: Item) => {
     const { kind, number } = item.source;
     return kind === 'result' ? tx('결과 {0}', number) :
@@ -93,6 +114,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
   }
   useLayoutEffect(() => stop, []);
   const back = () => {
+    if (active.current && busy) void record('cancelled');
     stop();
     setBusy(undefined);
     setMessage(busy === 'send' ? tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : '');
@@ -146,20 +168,23 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
           instruction, sources: chosen.map(i => i.source) }, files);
         if (!current()) return;
         if (reply.ok) { setLoaded(new Set()); setPreview(reply.value); }
-        else { setMessage(reply.message); active.current = ''; }
+        else { setMessage(reply.message); active.current = ''; void record('failed'); }
       } else {
         const reply = await client.send(preview.ticket, files);
         if (!current()) return;
         active.current = '';
         setUsage(reply.usage);
-        if (reply.ok) setFindings(reply.value);
+        if (reply.ok) { await record('suggested', reply.value); setFindings(reply.value); }
         else {
+          void record('failed');
           setPreview(undefined);
           setMessage(reply.message + (reply.attempted ? ' ' + tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : ''));
         }
       }
     } catch {
       if (!current()) return;
+      stop();
+      void record('failed');
       back();
       setMessage(tx('비교표를 다시 준비하세요.') + (preview ? ' ' + tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : ''));
     } finally {
@@ -177,6 +202,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
   </div>;
   const currentItems = items.slice(page * pageSize, (page + 1) * pageSize);
   return <div className="vibe-review">
+    {!!restored?.missing && !preview && <p role="note">{tx('원래 자료 중 {0}개를 불러오지 못했습니다. 첨부와 비교 대상을 다시 확인하세요.',restored.missing)}</p>}
     <Receipt usage={usage} />
     {message && <p role="alert">{message}</p>}
     {!preview ? <>
@@ -257,6 +283,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
           <button type="button" onClick={back}>{tx('다시 선택')}</button>
         </div>
         <VibeReviewActions
+          onPicked={() => log.mark(last.current, 'picked')}
           pages={preview.pages}
           rows={findings.map(row => ({ ...row, source: byNumber(row.number).source }))}
           projectId={projectId} revision={revision} isCurrent={tools.isCurrent}

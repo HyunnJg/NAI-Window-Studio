@@ -1,0 +1,18 @@
+.vj-panel { margin-block: 0 10px; border: 1px solid #8291a585; border-radius: 7px; }
+.vj-panel summary { cursor: pointer; padding: 8px 10px; }
+.vj-panel > fieldset { display: grid; gap: 8px; margin: 0; border: 0; min-width: 0; }
+.vj-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.vj-line > input, .vj-line > select { flex: 1 1 10rem; min-width: 0; padding: 8px; color: inherit;
+  background: transparent; border: 1px solid #8291a5; border-radius: 6px; }
+.vj-list { max-height: 38vh; overflow: auto; overscroll-behavior: contain; }
+.vj-item { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; border-top: 1px solid #8291a570; padding: 8px 4px; }
+.vj-item > input { align-self: start; margin-top: 10px; }
+.vj-item button { margin-left: auto; }
+.vj-item p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+.vj-item p.vj-summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vj-notes { font-weight: bold; font-size: .9em; margin-block: 3px; }
+.vj-item small { overflow-wrap: anywhere; }
+.vj-item summary { padding: 4px 0; }
+.vj-branch { border-left: 3px solid #21978c; margin-block: 8px; padding: 6px 10px; }
+.vj-branch strong { display: block; margin-top: 4px; }
+.vj-item article { min-width: 0; }

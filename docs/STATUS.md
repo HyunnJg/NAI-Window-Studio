@@ -2,6 +2,14 @@
 
 갱신일: 2026-12-15 (Asia/Seoul)
 
+## 바이브 임시 대화와 선택 저장 · #254
+
+[#263](https://github.com/HyunnJg/NAI-Window-Studio/pull/263)은 보완 후 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49320988555)이 통과해 `b96e98d`로 병합했다. 이 커밋을 기준으로 [#254](https://github.com/HyunnJg/NAI-Window-Studio/issues/254)의 프로젝트별 대화 파일과 IPC, 바이브 초안·검수 화면과 번역, 단위·격리 앱 검사와 문서만 다룬다.
+
+바이브 에디터 상단의 임시 대화에서 저장할 요청만 선택한다. 저장한 대화는 복제·삭제하거나 원하는 답변까지 별도 임시 초안으로 연다. 편집 이력, 선별, 공통 지침과 예약에는 손대지 않는다. 외부 첨부는 다시 선택하며 바뀐 씬과 누락 자료를 표시한다. 프로젝트 복제와 백업에는 대화가 포함되지 않는다.
+
+Windows 단위 700건 통과, 2건 건너뜀. 타입 검사·프로덕션 빌드와 격리 Electron 25+7건 통과. 저장·선택 복제·분기·검수 결과 선별 후 기록 삭제·재시작·프로젝트 분리·변경 및 삭제된 씬 안내를 확인했다. 실제 외부 API·유료 생성·로컬 설치본 검사는 하지 않았다. 기존 번들 고지 미해결 1건은 그대로다. 다음은 #254 검토 후 [#255 두 원본 확대 비교](https://github.com/HyunnJg/NAI-Window-Studio/issues/255)다.
+
 ## OpenAI 호환 주소와 로컬 LLM · #253
 
 [#263 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/263#issuecomment-7703903092) 보완은 `f599e36`에서 시작했다. 주소별 키 저장소 수명, 변경 표시와 단위·화면 검사, 기록만 다룬다.

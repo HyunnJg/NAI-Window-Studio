@@ -722,6 +722,7 @@ export default function SceneRecipePanel({
       {vibeOpen &&
         createPortal(
           <RecipeAssistant
+            scenes={sources}
             openTools={openVibeTools}
             key={JSON.stringify([
               loaded,

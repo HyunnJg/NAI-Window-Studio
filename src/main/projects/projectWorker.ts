@@ -18,6 +18,8 @@ const operations = [
   'purgeProject',
   'emptyResultTrash',
   'resultPicks',
+  'vibeThreads',
+  'changeVibeThreads',
   'setResultPicks',
   'setImageDeleted',
   'create',
