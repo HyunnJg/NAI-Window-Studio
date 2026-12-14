@@ -33,7 +33,7 @@ export default function RecipeAssistant({
   style: string;
   characters: { id: string; name: string }[];
   recipe: SceneRecipe;
-  repeats: string;
+  repeats?: number;
   scene: WorkspaceScene;
   sceneLabel: string;
   onRevisePrompt: (prompt: string) => void;
@@ -74,8 +74,10 @@ export default function RecipeAssistant({
   const model = modelId(scene.draft);
   const rows = plan?.cuts ?? (recipeHasPlaceholder(recipe.situations) ? [] : recipe.situations);
   const rowId = (i: number) => (plan ? 'draft-' : 'recipe-') + (i + 1);
+  const summaryRepeats = plan?.repeats || repeats;
   const rowLabel = (i: number) =>
-    plan ? tx('초안 {0} · {1}', i + 1, rows[i].name) : tx('조합 {0} · {1}', i + 1, rows[i].name);
+    plan ? tx('초안 {0} · {1}', i + 1, rows[i].name)
+      : tx('조합 {0} · {1}', i + 1, rows[i].name.trim() || tx('이름 없는 컷'));
   const index = rows.findIndex((_, i) => rowId(i) === selection);
   const editingScene = selection === 'scene-1';
   const row = rows[index];
@@ -344,8 +346,8 @@ export default function RecipeAssistant({
             ))}
           </ol>
           <p>
-            {plan.repeats || Number(repeats)
-              ? tx('{0}컷 × {1}장', plan.cuts.length, plan.repeats || Number(repeats))
+            {summaryRepeats
+              ? tx('{0}컷 × {1}장', plan.cuts.length, summaryRepeats)
               : tx('현재 반복 수 유지')}
             {plan.cuts.length > room && tx(' · 남은 자리 {0}개 초과', room)}
           </p>

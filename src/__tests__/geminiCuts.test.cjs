@@ -99,6 +99,29 @@ test('only the chosen cut goes out and the reply must identify exactly that cut'
   assert.equal(sent.length, count);
 });
 
+test('edits accept an empty echoed name and omitted repeats without weakening new drafts', async () => {
+  const cut = { name: '', setting: 'evening sky', emotion: '' };
+  let answer;
+  const invoke = handler({ send: async () => reply(answer) });
+  for (const id of ['scene-1', 'recipe-1']) {
+    const input = { ...request, target: { id, ...cut, setting: 'sky' } };
+    for (const extras of [{}, { repeats: 3 }]) {
+      answer = { targetId: id, cuts: [cut], ...extras };
+      assert.deepEqual((await invoke(input)).suggestion, { cuts: [cut], repeats: 0 });
+    }
+    for (const name of [null, 'x'.repeat(121), 'x\0']) {
+      answer = { targetId: id, cuts: [{ ...cut, name }], repeats: 0 };
+      assert.equal((await invoke(input)).ok, false);
+    }
+    for (const repeats of [null, -1, 0.5, 61]) {
+      answer = { targetId: id, cuts: [{ ...cut, name: 'valid' }], repeats };
+      assert.equal((await invoke(input)).ok, false);
+    }
+  }
+  for (answer of [{ cuts }, { cuts: [cut], repeats: 2 }])
+    assert.equal((await invoke()).ok, false);
+});
+
 test('editing a scene sends only the main prompt and refuses a character edit', async () => {
   const target = { id: 'scene-1', name: '', setting: 'sky', emotion: '' };
   const input = { ...request, target };

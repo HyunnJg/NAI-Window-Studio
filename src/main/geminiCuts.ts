@@ -75,11 +75,12 @@ function validRequest(r: CutRequest) {
 function parseSuggestion(text: string, target: CutRequest['target']): CutSuggestion {
   const fence = /^```(?:json)?[ \t]*\r?\n([\s\S]*)\r?\n```$/i.exec(text.trim());
   const data = JSON.parse(fence ? fence[1] : text);
+  const repeats = target && data?.repeats === undefined ? 0 : data?.repeats;
   if (
-    !Number.isInteger(data?.repeats) ||
-    data.repeats < 0 ||
-    data.repeats > 60 ||
-    !Array.isArray(data.cuts) ||
+    !Number.isInteger(repeats) ||
+    repeats < 0 ||
+    repeats > 60 ||
+    !Array.isArray(data?.cuts) ||
     !data.cuts.length ||
     data.cuts.length > 60
   )
@@ -88,7 +89,7 @@ function parseSuggestion(text: string, target: CutRequest['target']): CutSuggest
     if (
       !row ||
       !boundedText(row.name, 120) ||
-      !row.name.trim() ||
+      (!target && !row.name.trim()) ||
       !boundedText(row.setting, 4096) ||
       !boundedText(row.emotion, 4096) ||
       !(row.setting.trim() || row.emotion.trim())
@@ -105,7 +106,7 @@ function parseSuggestion(text: string, target: CutRequest['target']): CutSuggest
         (target.id === 'scene-1' && cuts[0].emotion)) throw Error();
     return { repeats: 0, cuts: [{ ...cuts[0], name: target.name }] };
   }
-  return { repeats: data.repeats, cuts };
+  return { repeats, cuts };
 }
 
 function makeCutRequest(

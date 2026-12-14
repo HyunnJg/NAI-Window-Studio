@@ -459,6 +459,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
     '2',
   );
   await openEditor();
+  await fill(panel + ' > fieldset > fieldset:last-of-type input[maxlength="120"]', '');
   await fill(
     panel + ' > fieldset > fieldset:last-of-type textarea',
     'relieved, soft smile',
@@ -466,11 +467,13 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await closeEditor();
   await click('[data-testid=open-vibe-editor]');
   await select(target, 'recipe-3');
+  assert.match(await evaluate("document.querySelector('[data-testid=vibe-target]').selectedOptions[0].textContent"), /조합 3 · 이름 없는 컷/);
   await fill(followUp, '다른 컷');
   await click('[data-testid=request-vibe]');
   await until(() => evaluate("document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent.includes('컷 형식')"));
   assert.match(await evaluate("document.querySelector('[data-testid=vibe-transfer]').textContent"), /relieved, soft smile/);
   await revise('마지막 컷 수정');
+  assert.match(await evaluate("document.querySelector('[data-testid=vibe-revision]').textContent"), /조합 3 · 이름 없는 컷/);
   await click(revision);
   await openEditor();
   assert.equal(await evaluate("document.querySelector('" + panel + " > fieldset > fieldset:last-of-type textarea').value"), 'looking away');
@@ -617,5 +620,16 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click('[data-testid=project-save]');
   await until(() => evaluate("!!document.querySelector('[aria-label=저장됨]')"));
   checks.push('explicit recipe and scene replacement, UC preserved, no generation');
+  for (const count of ['-1', '2.5', '99', '', '3']) {
+    await fill('#live-repeats', count);
+    await click('[data-testid=open-vibe-editor]');
+    await fill('[data-testid=cut-instruction]', '장수 미지정');
+    await click('[data-testid=request-vibe]');
+    await until(() => evaluate("!!document.querySelector('[data-testid=apply-vibe]')"));
+    const summary = await evaluate("document.querySelector('[data-testid=recipe-assistant]').textContent");
+    assert.match(summary, count === '3' ? /3컷 × 3장/ : /현재 반복 수 유지/);
+    await click('[data-testid=recipe-assistant] header button');
+  }
+  checks.push('untitled recipe and scene edits accept blank names, draft count uses only valid panel repeats');
 
 };

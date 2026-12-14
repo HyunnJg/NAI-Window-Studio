@@ -736,7 +736,7 @@ export default function SceneRecipePanel({
             scene={base}
             sceneLabel={baseLabel}
             recipe={recipe}
-            repeats={repeatsText}
+            repeats={validRepeats ? repeats : undefined}
             onRevisePrompt={onRevisePrompt}
             room={
               recipeHasPlaceholder(recipe.situations)
