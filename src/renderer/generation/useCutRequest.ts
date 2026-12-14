@@ -2,7 +2,10 @@ import { tx } from '../../interfaceLanguage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CutRequest, CutResult } from '../../recipeAssistant';
 
-export default function useCutRequest() {
+export default function useCutRequest(
+  suggest: (request: CutRequest, id: string) => Promise<CutResult> =
+    (request, id) => window.electron.recipeAssistant.suggest(request, id),
+) {
   const current = useRef<string>();
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<CutResult>();
@@ -24,7 +27,7 @@ export default function useCutRequest() {
     reset();
     setPending(true);
     try {
-      const reply = await window.electron.recipeAssistant.suggest(request, id);
+      const reply = await suggest(request, id);
       if (current.current === id) {
         setResult(reply);
         return reply;

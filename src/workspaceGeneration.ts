@@ -176,7 +176,7 @@ export interface GenerationClient {
   queueStatus(
     knownRevision?: string,
   ): Promise<GenerationReply<GenerationQueueStatus>>;
-  cancel(): Promise<GenerationReply<void>>;
+  cancel(queueTicket?: string): Promise<GenerationReply<void>>;
   retrySave(asNewProject?: boolean): Promise<GenerationReply<GeneratedProject>>;
   discardPending(): Promise<GenerationReply<void>>;
   image(id: string, imageId: string): Promise<GenerationReply<Uint8Array>>;

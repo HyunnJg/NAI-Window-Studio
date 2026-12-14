@@ -64,6 +64,8 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     if (!reviewLanguage)
       await call('prepare_shots', { projectId, revision: 'stale', sceneIds, repeats: 2 }, true);
     const plan = await call('prepare_shots', { projectId, revision, sceneIds, repeats: 2 });
+    assert.equal('ticket' in plan, false);
+    assert.ok(plan.items.every(item => !('seed' in item) && !('settings' in item)));
     const args = { projectId, queueId: plan.queueId };
     assert.equal(plan.total, 6);
     assert.deepEqual(plan.items.map(i => i.sceneName), ['기쁨', '슬픔', '당황', '기쁨', '슬픔', '당황']);
@@ -88,7 +90,7 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     await until(async () => (await progress()).includes('AI 요청'));
     await call('start_shots', args, true);
     await until(async () => (await call('workspace_status')).queue?.items.some(i => i.status === 'done'));
-    await call('stop_shots', args);
+    assert.deepEqual(await call('stop_shots', args), { stopRequested: true, queueId: plan.queueId, remainingShots: 0 });
     await until(async () => {
       const queue = (await call('workspace_status')).queue;
       return queue?.stopped && !queue.running;

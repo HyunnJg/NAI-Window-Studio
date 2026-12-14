@@ -223,7 +223,7 @@ const electronHandler = {
     clearQueue: () => ipcRenderer.invoke('workspace-generation-clear-queue'),
     queueStatus: (revision) =>
       ipcRenderer.invoke('workspace-generation-queue-status', revision),
-    cancel: () => ipcRenderer.invoke('workspace-generation-cancel'),
+    cancel: (queueTicket) => ipcRenderer.invoke('workspace-generation-cancel', queueTicket),
     retrySave: (asNewProject) =>
       ipcRenderer.invoke('workspace-generation-retry-save', asNewProject),
     discardPending: () => ipcRenderer.invoke('workspace-generation-discard'),

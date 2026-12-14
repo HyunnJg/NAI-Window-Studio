@@ -13,6 +13,7 @@ fs.mkdirSync(original);
 const reports = [];
 const scenario = process.argv[2];
 const specialPhases = new Map([
+  ['mcp', ['mcp']],
   ['mask-assist', ['mask-assist']],
   ['shot-preview', ['shot-preview']],
   ['sampling', ['sampling', 'sampling-reopen']],

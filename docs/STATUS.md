@@ -1,6 +1,14 @@
 # 현재 상태
 
-갱신일: 2026-12-13 (Asia/Seoul)
+갱신일: 2026-12-14 (Asia/Seoul)
+
+## 바이브 에디터와 MCP의 작업실 접근 · #247
+
+시작 커밋은 `09c7268`이다. 작업실 도구와 화면 연결, 바이브 초안 요청, MCP와 생성 중단 경계, 합성 검사와 관련 문서를 다룬다. 기존 이미지·프로젝트 저장 형식과 공급자 요청 본문은 유지한다.
+
+[공통 작업실 도구](../src/renderer/generation/workspaceTools.ts)에 씬 조회와 입력 변경 검사를 모았다. 바이브 에디터는 조회와 제안만 사용한다. MCP의 예약은 연결과 프로젝트에 묶고 실행별 승인 번호로 중단한다. #247·#248·#250·#252~#254에 AGS에서 참고할 사항을 정리했다. [두 컷 확대 비교](https://github.com/HyunnJg/NAI-Window-Studio/issues/255)와 [진행·중단·복구](https://github.com/HyunnJg/NAI-Window-Studio/issues/256)는 별도 후속 작업이다.
+
+Windows에서 TypeScript, 단위 656건 통과·심볼릭 링크 검사 2건 건너뜀, 프로덕션 빌드를 확인했다. 기존 native ISC 고지 원문 1건은 미해결이다. 격리한 Electron에서 `node .erb/scripts/smoke-generation.cjs mcp`와 `recipe`를 실행했다. 기쁨·슬픔·당황 6장 검토, 한 장 저장 후 중단, 사람의 선별 조회와 연결 해제, 바이브 요청 취소와 초안 명시적 적용, 재시작 후 공통 지침을 검증했다. 실계정 호출과 로컬 설치본 검사는 실행하지 않았다. 다음은 [#248 선택한 컷만 대화로 수정](https://github.com/HyunnJg/NAI-Window-Studio/issues/248)이다.
 
 ## Windows 3.1.24 설치 후보
 

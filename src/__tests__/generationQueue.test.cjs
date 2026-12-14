@@ -241,7 +241,8 @@ test('stop during metadata preflight sends nothing; pending items require a new 
   const p = await f.prepare(1),
     run = f.service.runQueue(p.ticket, true);
   await entered.promise;
-  f.service.cancel();
+  assert.throws(() => f.service.cancel('other-ticket'), { code: 'CONFIRMATION_EXPIRED' });
+  f.service.cancel(p.ticket);
   release.resolve();
   const stopped = await run;
   assert.equal(f.count, 0);
@@ -257,7 +258,12 @@ test('stop during metadata preflight sends nothing; pending items require a new 
   );
   assert.equal(resume.total, 3);
   assert.equal(f.count, 0);
-  await f.service.runQueue(resume.ticket, true);
+  // Continuing the queue keeps its ID. A delayed stop from the previous run must not cancel it.
+  assert.equal(resume.queueId, p.queueId);
+  assert.throws(() => f.service.cancel(p.ticket), { code: 'CONFIRMATION_EXPIRED' });
+  const resumed = f.service.runQueue(resume.ticket, true);
+  assert.throws(() => f.service.cancel(p.ticket), { code: 'CONFIRMATION_EXPIRED' });
+  await resumed;
   assert.equal(f.count, 3);
 });
 test('in-flight stop aborts exactly one request, never retries it, and fresh continuation includes only untransmitted tasks', async (t) => {

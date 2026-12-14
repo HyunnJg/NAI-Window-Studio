@@ -79,7 +79,7 @@ export function registerGeneration(
   handle('workspace-generation-queue-status', (revision) =>
     service.queueStatus(revision),
   );
-  handle('workspace-generation-cancel', () => service.cancel());
+  handle('workspace-generation-cancel', (queueTicket) => service.cancel(queueTicket));
   handle('workspace-generation-retry-save', (asNewProject) =>
     service.retrySave(asNewProject),
   );

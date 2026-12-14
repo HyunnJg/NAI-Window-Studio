@@ -5,11 +5,13 @@ import type { CutSuggestion } from '../../recipeAssistant';
 import { providerLabels, SHARED_INSTRUCTION_LIMIT, validModelId } from '../../recipeAssistant';
 import { ModelFields, useVibeModel } from './VibeProviderSettings';
 import useCutRequest from '../generation/useCutRequest';
+import type { OpenVibeTools } from '../generation/workspaceTools';
 import './NaiAuthSettings.css';
 
 const sharedInstructionKey = 'vibe.sharedInstruction';
 
 export default function RecipeAssistant({
+  openTools,
   style,
   characters,
   room,
@@ -18,6 +20,7 @@ export default function RecipeAssistant({
   onSettings,
   disabled,
 }: {
+  openTools: OpenVibeTools;
   style: string;
   characters: string[];
   room: number;
@@ -32,7 +35,8 @@ export default function RecipeAssistant({
   const [shared, setShared] = useState(() => localStorage.getItem(sharedInstructionKey) ?? '');
   const [storageError, setStorageError] = useState(false);
   const [requestedShared, setRequestedShared] = useState('');
-  const { run, cancel, reset, pending, result } = useCutRequest();
+  const [tools] = useState(openTools);
+  const { run, cancel, reset, pending, result } = useCutRequest(tools.suggest);
   const editShared = (text: string) => {
     setShared(text);
     try {
@@ -43,7 +47,8 @@ export default function RecipeAssistant({
       setStorageError(true);
     }
   };
-  const plan = result?.ok ? result.suggestion : undefined;
+  const stale = !disabled && !tools.isCurrent();
+  const plan = result?.ok && !stale ? result.suggestion : undefined;
   useEffect(() => {
     const dialog = modal.current;
     dialog?.showModal();
@@ -136,6 +141,7 @@ export default function RecipeAssistant({
           data-testid="request-vibe"
           disabled={
             !!choice.optionError ||
+            stale ||
             !request.trim() ||
             !room ||
             !validModelId(choice.model, choice.provider)
@@ -148,7 +154,8 @@ export default function RecipeAssistant({
       )}
       <p role="status">
         {pending && tx('응답 대기 중…')}
-        {result &&
+        {stale && tx('프로젝트가 변경되었습니다.')}
+        {!stale && result &&
           (result.ok
             ? tx('{0} · HTTP {1} 응답 완료 · {2}{3}', providerLabels[choice.provider], result.httpStatus, result.responseModel ?? choice.model, result.servedTier ? ` · ${result.servedTier}` : '')
             : result.message)}
@@ -175,6 +182,7 @@ export default function RecipeAssistant({
             type="button"
             disabled={disabled || plan.cuts.length > room}
             onClick={() => {
+              if (!tools.isCurrent()) return;
               onApply(plan);
               onClose();
             }}
