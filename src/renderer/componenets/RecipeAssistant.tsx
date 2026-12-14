@@ -1,10 +1,24 @@
 import { tx } from '../../interfaceLanguage';
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useEffect, useRef, useState } from 'react';
-import type { CutRequest, CutSuggestion } from '../../recipeAssistant';
+import type {
+  CutRequest,
+  CutScope,
+  CutSuggestion,
+  CutTarget,
+  SuggestedCut,
+} from '../../recipeAssistant';
 import { modelId } from '../../workspaceCatalog';
 import type { WorkspaceScene } from '../preview/workspaceDraft';
-import { recipeHasPlaceholder, reviseCut, type SceneRecipe } from '../generation/sceneRecipe';
+import {
+  recipeHasPlaceholder,
+  recipeJobs,
+  reviseCut,
+  type RecipeScope,
+  type SceneRecipe,
+} from '../generation/sceneRecipe';
+import useAnswerUndo from '../generation/useAnswerUndo';
+import VibeRevision from './VibeRevision';
 import VibeCutPreview, { CutText } from './VibeCutPreview';
 import { providerLabels, SHARED_INSTRUCTION_LIMIT, validModelId } from '../../recipeAssistant';
 import { ModelFields, useVibeModel } from './VibeProviderSettings';
@@ -19,6 +33,7 @@ export default function RecipeAssistant({
   style,
   characters,
   recipe,
+  scope,
   repeats,
   scene,
   sceneLabel,
@@ -33,6 +48,7 @@ export default function RecipeAssistant({
   style: string;
   characters: { id: string; name: string }[];
   recipe: SceneRecipe;
+  scope?: RecipeScope;
   repeats?: number;
   scene: WorkspaceScene;
   sceneLabel: string;
@@ -50,6 +66,8 @@ export default function RecipeAssistant({
   const [request, setRequest] = useState('');
   const [followUp, setFollowUp] = useState('');
   const [plan, setPlan] = useState<CutSuggestion>();
+  const drafts = useAnswerUndo(plan);
+  const [editable, setEditable] = useState<CutScope>('emotion');
   const [originalRecipe] = useState(recipe);
   const [selection, setSelection] = useState('');
   const [shared, setShared] = useState(() => localStorage.getItem(sharedInstructionKey) ?? '');
@@ -76,15 +94,16 @@ export default function RecipeAssistant({
   const rowId = (i: number) => (plan ? 'draft-' : 'recipe-') + (i + 1);
   const summaryRepeats = plan?.repeats || repeats;
   const rowLabel = (i: number) =>
-    plan ? tx('초안 {0} · {1}', i + 1, rows[i].name)
+    plan
+      ? tx('초안 {0} · {1}', i + 1, rows[i].name)
       : tx('조합 {0} · {1}', i + 1, rows[i].name.trim() || tx('이름 없는 컷'));
   const index = rows.findIndex((_, i) => rowId(i) === selection);
   const editingScene = selection === 'scene-1';
   const row = rows[index];
   const local = !plan && row ? recipe.situations[index] : undefined;
-  const target = editingScene
-    ? { id: selection, name: '', setting: scene.draft.prompt, emotion: '' }
-    : row && { id: selection, name: row.name, setting: row.setting, emotion: row.emotion };
+  const target: CutTarget | undefined = editingScene
+    ? { id: selection, name: '', setting: scene.draft.prompt, emotion: '', editable: 'setting' }
+    : row && { id: selection, name: row.name, setting: row.setting, emotion: row.emotion, editable };
   const input = {
     provider: choice.provider,
     model: choice.model,
@@ -99,11 +118,24 @@ export default function RecipeAssistant({
     target,
   } satisfies CutRequest;
   const revision = target && result?.ok ? result.suggestion.cuts[0] : undefined;
-  const missingEmotion = local?.cutMode && revision && !revision.emotion;
+  const affected =
+    !revision || editingScene
+      ? 0
+      : plan
+        ? Math.max(recipe.characterIds.length, 1)
+        : recipeJobs(recipe, scope).filter((job) => job.index === index).length;
+  const impact = editingScene
+    ? tx('현재 씬 · 단일 생성 1장. 조합의 기준으로 쓰면 다른 컷에도 반영됩니다.')
+    : !affected
+      ? tx('현재 예약 범위에서 제외된 컷 · 0장')
+      : summaryRepeats
+        ? tx('영향 범위 · {0}씬 × {1}장 = {2}장', affected, summaryRepeats, affected * summaryRepeats)
+        : tx('씬마다 1~60 사이의 정수를 입력하세요.');
   const tooLong = !!target && (target.setting.length > 4096 || target.emotion.length > 4096);
   const changeTarget = (id: string) => {
     reset();
     setSelection(id);
+    setEditable('emotion');
     setFollowUp('');
   };
   useEffect(() => {
@@ -119,18 +151,24 @@ export default function RecipeAssistant({
   const suggest = async () => {
     const reply = await run(input);
     if (!reply?.ok || !tools.isCurrent()) return;
-    if (!target) setPlan(reply.suggestion);
+    if (!target) {
+      if (plan) drafts.remember({ before: plan, after: reply.suggestion });
+      setPlan(reply.suggestion);
+    }
     setRequestedShared(shared.trim());
   };
-  const applyRevision = () => {
-    if (!target || !revision || !tools.isCurrent() || originalRecipe !== recipe) return;
+  const applyRevision = (accepted: SuggestedCut) => {
+    if (!target || !revision || !tools.isCurrent() || originalRecipe !== recipe || disabled || pending)
+      return;
     if (plan) {
-      setPlan({ ...plan, cuts: reviseCut(plan.cuts, index, revision) });
+      const next = { ...plan, cuts: reviseCut(plan.cuts, index, accepted) };
+      drafts.remember({ before: plan, after: next });
+      setPlan(next);
       changeTarget('');
       return;
     }
-    if (editingScene) onRevisePrompt(revision.setting);
-    else onApply({ cuts: [revision], repeats: 0 }, index);
+    if (editingScene) onRevisePrompt(accepted.setting);
+    else onApply({ cuts: [accepted], repeats: 0 }, index);
     onClose();
   };
   return (
@@ -187,6 +225,30 @@ export default function RecipeAssistant({
             )}
           </select>
         </label>
+        {target && !editingScene && (
+          <label>
+            {tx('바꿀 항목')}
+            <select
+              data-testid="vibe-scope"
+              value={editable}
+              onChange={(e) => {
+                reset();
+                setEditable(e.target.value as CutScope);
+              }}
+            >
+              <option value="emotion">{tx('표정·동작만')}</option>
+              <option value="setting">{tx('배경·구도만')}</option>
+              <option value="both">{tx('표정·동작과 배경·구도')}</option>
+            </select>
+          </label>
+        )}
+        {target && (
+          <small>
+            {tx(
+              '프리셋 원본·UC·참조·시드는 유지됩니다. 한 칸에 섞인 화풍·외형·복장은 수정 전후를 확인하세요.',
+            )}
+          </small>
+        )}
         {target ? (
           <label>
             {tx('이 컷만 수정')}
@@ -195,7 +257,11 @@ export default function RecipeAssistant({
               data-testid="vibe-follow-up"
               rows={3}
               maxLength={4096}
-              placeholder={tx('홍조만 빼고 시선을 피하게 해 줘.')}
+              placeholder={
+                editingScene || editable === 'setting'
+                  ? tx('낮 장면을 해질녘으로 바꿔 줘.')
+                  : tx('홍조만 빼고 시선을 피하게 해 줘.')
+              }
               value={followUp}
               onChange={(e) => {
                 reset();
@@ -301,29 +367,25 @@ export default function RecipeAssistant({
       {!stale && (plan || revision) && requestedShared !== shared.trim() && (
         <p>{tx('변경한 공통 지침은 다음 컷 요청부터 적용됩니다.')}</p>
       )}
-      {!stale && revision && (
-        <section className="vibe-revision" data-testid="vibe-revision">
-          <strong>
-            {tx('수정안')} · {editingScene ? sceneLabel : rowLabel(index)}
-          </strong>
-          <CutText cut={revision} previous={target} model={model} mainPrompt={editingScene} />
-          {missingEmotion && <p role="alert">{tx('예약할 컷의 문단을 입력하세요.')}</p>}
-          <button type="button" onClick={reset}>
-            {tx('응답 버리기')}
-          </button>
-          <button
-            type="button"
-            data-testid="apply-vibe-revision"
-            disabled={disabled || pending || !!missingEmotion}
-            onClick={applyRevision}
-          >
-            {plan
+      {!stale && target && revision && (
+        <VibeRevision
+          target={target}
+          proposal={revision}
+          model={model}
+          impact={impact}
+          title={editingScene ? sceneLabel : rowLabel(index)}
+          requireEmotion={!!local?.cutMode}
+          disabled={disabled || pending}
+          action={
+            plan
               ? tx('초안에 반영')
               : editingScene
                 ? tx('씬 전체 프롬프트 교체')
-                : tx('조합의 이 컷 교체')}
-          </button>
-        </section>
+                : tx('조합의 이 컷 교체')
+          }
+          onApply={applyRevision}
+          onDiscard={reset}
+        />
       )}
       {!stale && plan && (
         <>
@@ -352,6 +414,21 @@ export default function RecipeAssistant({
             {plan.cuts.length > room && tx(' · 남은 자리 {0}개 초과', room)}
           </p>
           <div className="nai-actions">
+            {drafts.latest && (
+              <button
+                type="button"
+                data-testid="undo-vibe-draft"
+                disabled={disabled || pending || !!revision}
+                onClick={() =>
+                  drafts.undo(({ before }) => {
+                    setPlan(before);
+                    changeTarget('');
+                  })
+                }
+              >
+                {tx('마지막 답변 되돌리기')}
+              </button>
+            )}
             <button
               type="button"
               disabled={pending}

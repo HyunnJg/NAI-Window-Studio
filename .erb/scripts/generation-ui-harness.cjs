@@ -35,15 +35,18 @@ if (phase === 'recipe') {
       const { id } = input.target;
       const scene = id === 'scene-1';
       const draft = id === 'draft-2';
+      const second = input.instruction === '두 항목 다시 수정';
+      const both = input.instruction === '시선과 배경' || second;
       const expected = scene
-        ? { id: 'scene-1', name: '', setting: 'sky', emotion: '' }
-        : { id: draft ? 'draft-2' : 'recipe-3', name: draft ? 'smile' : '', setting: 'courtyard',
-            emotion: draft ? 'smile' : 'relieved, soft smile' };
+        ? { id: 'scene-1', name: '', setting: 'sky', emotion: '', editable: 'setting' }
+        : { id: draft ? 'draft-2' : 'recipe-3', name: draft ? 'smile' : '', setting: both ? 'courtyard' : '',
+            editable: both ? 'both' : 'emotion',
+            emotion: second ? 'looking away, blue coat' : draft ? 'smile' : 'relieved, soft smile' };
       assert.deepEqual(input, { instruction: input.instruction,
         sharedInstruction: draft ? '인물의 얼굴과 복장 유지' : '다음 요청에는 배경도 유지',
         style: '', characters: [], target: expected });
-      const revised = { name: draft ? 'changed' : '', setting: scene ? 'evening sky' : 'courtyard',
-        emotion: scene ? '' : input.instruction === '경고' ? 'smile, smile, {blush' : 'looking away' };
+      const revised = { name: draft ? 'changed' : '', setting: scene ? 'evening sky' : both ? 'sunset' : 'unrequested',
+        emotion: scene ? '' : second ? 'soft smile' : input.instruction === '경고' ? 'smile, smile, {blush' : 'looking away' };
       const edit = { targetId: input.instruction === '다른 컷' ? 'draft-1' : id, cuts: [revised], ...(draft && { repeats: 9 }) };
       return Response.json({ candidates: [{ finishReason: 'STOP', content: {
         parts: [{ text: JSON.stringify(edit) }],

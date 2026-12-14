@@ -63,13 +63,30 @@ export interface CutRequest {
   sharedInstruction?: string;
   style: string;
   characters: string[];
-  target?: SuggestedCut & { id: string };
+  target?: CutTarget;
 }
 
 export interface SuggestedCut {
   name: string;
   setting: string;
   emotion: string;
+}
+
+export type CutField = 'setting' | 'emotion';
+export type CutScope = CutField | 'both';
+export type CutTarget = SuggestedCut & { id: string; editable?: CutScope };
+
+export const editScope = (target: CutTarget): CutScope =>
+  target.id === 'scene-1' ? 'setting' : target.editable ?? 'emotion';
+
+// Pin both boundaries to the user's selection. Ignore extra fields in the response.
+export function applyCutRevision(target: CutTarget, proposal: SuggestedCut, skipped: CutField[] = []): SuggestedCut {
+  const scope = editScope(target);
+  return {
+    name: target.name,
+    setting: scope === 'emotion' || skipped.includes('setting') ? target.setting : proposal.setting,
+    emotion: scope === 'setting' || skipped.includes('emotion') ? target.emotion : proposal.emotion,
+  };
 }
 
 // Shared by the local preview and all providers. Never serialize a workspace row.
@@ -84,8 +101,9 @@ export function cutInput(request: CutRequest) {
     ...(target && { target: {
       id: target.id,
       name: scene ? '' : target.name,
-      setting: target.setting,
-      emotion: scene ? '' : target.emotion,
+      editable: editScope(target),
+      setting: editScope(target) === 'emotion' ? '' : target.setting,
+      emotion: editScope(target) === 'setting' ? '' : target.emotion,
     } }),
   };
 }
