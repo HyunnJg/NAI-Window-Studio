@@ -61,8 +61,16 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     const { projectId, revision } = workspace;
     const sceneIds = workspace.scenes.map(scene => scene.id);
     assert.deepEqual(workspace.scenes.map(scene => scene.name), ['기쁨', '슬픔', '당황']);
-    if (!reviewLanguage)
+    if (!reviewLanguage) {
       await call('prepare_shots', { projectId, revision: 'stale', sceneIds, repeats: 2 }, true);
+      await click('[data-testid=open-vibe-editor]');
+      await until(() => evaluate("!!document.querySelector('[data-testid=recipe-assistant][open]')"));
+      await call('prepare_shots', { projectId, revision, sceneIds, repeats: 2 }, true);
+      assert.equal(await evaluate("!!document.querySelector('[data-testid=queue-confirm]')"), false);
+      assert.equal(await evaluate("document.querySelector('[data-testid=cut-instruction]').matches(':enabled')"), true);
+      await click('[data-testid=recipe-assistant] header button');
+      await until(() => evaluate("!document.querySelector('[data-testid=recipe-assistant]')"));
+    }
     const plan = await call('prepare_shots', { projectId, revision, sceneIds, repeats: 2 });
     assert.equal('ticket' in plan, false);
     assert.ok(plan.items.every(item => !('seed' in item) && !('settings' in item)));

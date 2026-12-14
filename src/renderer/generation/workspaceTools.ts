@@ -117,8 +117,12 @@ export function createWorkspaceTools(read: () => WorkspaceToolPort) {
       const prepared = await input.prepare(ids, count);
       if (!prepared) throw Error(tx('예약을 준비하지 못했습니다. 작업실 안내를 확인하세요.'));
       const now = read();
-      if (!now.enabled || view.id !== now.view.id || view.inputEpoch !== now.view.inputEpoch || now.dirty())
+      if (!now.enabled || view.id !== now.view.id || view.inputEpoch !== now.view.inputEpoch || now.dirty()) {
+        // Never use an unscoped cancel here. Another review may already own the workspace.
+        if (!await input.stop(prepared.ticket).catch(() => false))
+          throw Error(tx('중단 요청 결과를 작업실에서 확인하세요.'));
         throw Error(tx('프로젝트가 변경되었습니다.'));
+      }
       review = { session, projectId: view.id, epoch: view.inputEpoch, revision: now.view.revision,
         queueId: prepared.queueId, ticket: prepared.ticket, started: false, stopping: false };
       return { projectId: view.id, queueId: prepared.queueId, total: prepared.total,

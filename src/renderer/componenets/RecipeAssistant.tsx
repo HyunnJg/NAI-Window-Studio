@@ -153,9 +153,9 @@ export default function RecipeAssistant({
         <button type="button" data-testid="cancel-vibe" onClick={cancel}>{tx('요청 취소')}</button>
       )}
       <p role="status">
-        {pending && tx('응답 대기 중…')}
+        {!stale && pending && tx('응답 대기 중…')}
         {stale && tx('프로젝트가 변경되었습니다.')}
-        {!stale && result &&
+        {!stale && !pending && result &&
           (result.ok
             ? tx('{0} · HTTP {1} 응답 완료 · {2}{3}', providerLabels[choice.provider], result.httpStatus, result.responseModel ?? choice.model, result.servedTier ? ` · ${result.servedTier}` : '')
             : result.message)}

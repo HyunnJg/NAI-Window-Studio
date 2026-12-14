@@ -992,7 +992,7 @@ export default function ConnectedWorkspace({
     queue,
     plan: queuePlan,
     canSuggest: vibeOpen && !locked,
-    canPrepare: !locked && !shotPreview && !operation.current && !queuePlan && !singlePlan &&
+    canPrepare: !locked && !vibeOpen && !shotPreview && !operation.current && !queuePlan && !singlePlan &&
       !interruption && intervalValid && !libraryBlocking && !converterBusy &&
       !(queue?.items.some(item => item.status === 'pending') && !queue.stopped),
     canStart: !operation.current,
@@ -1003,7 +1003,8 @@ export default function ConnectedWorkspace({
       const epoch = generationEpoch.current;
       const reply = await client.cancel(ticket);
       if (!reply.ok) return false;
-      if (queuePlan?.ticket === ticket && generationEpoch.current === epoch) {
+      // A failed post-save check may withdraw a plan before React has rendered it.
+      if (generationEpoch.current === epoch) {
         setQueuePlan(previous => previous?.ticket === ticket ? undefined : previous);
         setPhase(previous => previous === 'confirm' ? '' : previous);
       }

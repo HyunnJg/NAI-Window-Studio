@@ -1137,7 +1137,8 @@ export class WorkspaceGeneration {
       throw new GenerationError('CONFIRMATION_EXPIRED');
     this.prepared = undefined;
     this.queueApproval = undefined;
-    if (this.queue?.state.running) this.queue.state.stopped = true;
+    if (this.queue && (this.queue.state.running || queueTicket !== undefined))
+      this.queue.state.stopped = true;
     this.controller?.abort();
   }
 

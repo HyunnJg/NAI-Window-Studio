@@ -221,6 +221,14 @@ test('confirmation is5-minute/single-use and unconfirmed or changed queued input
     code: 'CONFIRMATION_EXPIRED',
   });
 });
+test('a withdrawn MCP approval cannot block another reservation or start its own queue', async (t) => {
+  const f = fixture(t);
+  const p = await f.prepare(1);
+  f.service.cancel(p.ticket);
+  assert.equal(f.service.queueStatus().queue.stopped, true);
+  await assert.rejects(f.service.runQueue(p.ticket, true), { code: 'CONFIRMATION_EXPIRED' });
+  assert.equal(f.count, 0);
+});
 test('stop during metadata preflight sends nothing; pending items require a new confirmation before continuation', async (t) => {
   const entered = deferred(),
     release = deferred();

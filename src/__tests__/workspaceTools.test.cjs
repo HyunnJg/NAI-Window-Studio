@@ -136,6 +136,21 @@ test('the opaque revision follows unsaved input and becomes the saved revision o
   assert.deepEqual(calls, ['prepare', 'start']);
 });
 
+test('a project change during preparation revokes only the new approval', async () => {
+  for (const change of [
+    p => { p.dirty = () => true; },
+    p => { p.view = { ...p.view, id: 'changed' }; },
+    p => { p.enabled = false; },
+  ]) {
+    const { call, port, prepare, action, calls } = fixture();
+    const pending = call('prepare_shots', prepare);
+    change(port);
+    await assert.rejects(pending);
+    assert.deepEqual(calls, ['prepare', 'hidden']);
+    await assert.rejects(call('start_shots', action));
+  }
+});
+
 test('a delayed stop cannot erase a newer review, nor can it be requested twice', async () => {
   const { call, port, prepare, action, calls } = fixture();
   await call('prepare_shots', prepare);
