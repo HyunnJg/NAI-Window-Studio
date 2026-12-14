@@ -97,6 +97,9 @@ module.exports = async function verifyStudioMcp({ evaluate, click, until, checks
     await call('start_shots', args);
     await until(async () => (await progress()).includes('AI 요청'));
     await call('start_shots', args, true);
+    // A status read spanning the first PNG save is correctly rejected as a stale revision.
+    // Wait for the renderer to observe that save before asserting the MCP snapshot.
+    await until(async () => (await progress()).startsWith('1 / 6'));
     await until(async () => (await call('workspace_status')).queue?.items.some(i => i.status === 'done'));
     assert.deepEqual(await call('stop_shots', args), { stopRequested: true, queueId: plan.queueId, remainingShots: 0 });
     await until(async () => {

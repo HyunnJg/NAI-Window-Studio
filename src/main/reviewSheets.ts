@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { imageFormat, REFERENCE_LIMITS } from '../workspaceReference';
-import type { ReviewSource } from '../vibeReview';
+import { reviewLayout, targetsPerSheet, type ReviewSource } from '../vibeReview';
 
 // Draw only digits, without relying on fonts installed on the host.
 const digits = [
@@ -31,7 +31,7 @@ async function tile(bytes: Uint8Array, width: number, height: number) {
   if (((await image.metadata()).pages ?? 1) !== 1) throw Error();
   // Rebuild visible pixels. Never copy alpha bits, EXIF or prompt chunks.
   return image.rotate().flatten({ background: '#ffffff' })
-    .resize(width - 12, height - 58, { fit: 'contain', background: '#ffffff' })
+    .resize(width, height, { fit: 'contain', background: '#ffffff' })
     .png().toBuffer();
 }
 
@@ -40,30 +40,25 @@ export async function reviewSheets(
   signal: AbortSignal,
 ) {
   const [base, ...targets] = sources;
-  const closeUp = targets.length <= 2;
-  const height = 840;
-  const width = closeUp ? (targets.length === 1 ? 704 : 512) : 344;
-  const left = closeUp ? width : 512;
-  const reference = await tile(await read(base), left, height);
+  const { left, height } = reviewLayout(targets.length, 0);
+  const reference = await tile(await read(base), left - 12, height - 58);
   const pages: Buffer[] = [];
-  for (let start = 0; start < targets.length; start += 6) {
-    const group = targets.slice(start, start + 6);
-    const columns = Math.min(group.length, 3);
-    const row = group.length > 3 ? height / 2 : height;
+  for (let start = 0; start < targets.length; start += targetsPerSheet) {
+    const group = targets.slice(start, start + targetsPerSheet);
+    const layout = reviewLayout(targets.length, pages.length);
     const overlays = [
       { input: reference, left: 6, top: 52 },
       { input: label(base.number, true), left: 6, top: 3 },
     ];
     for (const [i, source] of group.entries()) {
       signal.throwIfAborted();
-      const x = left + (i % columns) * width + 6;
-      const y = Math.floor(i / columns) * row;
-      const input = await tile(await read(source), width, row);
-      overlays.push({ input, left: x, top: y + 52 },
-        { input: label(source.number, false), left: x, top: y + 3 });
+      const { x, y, width, height: tileHeight } = layout.target(i);
+      const input = await tile(await read(source), width, tileHeight);
+      overlays.push({ input, left: x, top: y },
+        { input: label(source.number, false), left: x, top: y - 49 });
     }
     signal.throwIfAborted();
-    const page = await sharp({ create: { width: left + columns * width, height,
+    const page = await sharp({ create: { width: layout.sheetWidth, height,
       channels: 3, background: '#e6ebf1' } })
       .composite(overlays).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer();
     pages.push(page);

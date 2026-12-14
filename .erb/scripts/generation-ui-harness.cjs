@@ -22,17 +22,18 @@ if (phase === 'recipe') {
     assert.equal(options.headers['x-goog-api-key'], 'synthetic-gemini-key');
     const body = JSON.parse(options.body);
     if (body.contents[0].parts[1]?.inlineData) {
-      assert.equal(++reviews, 1);
+      assert.ok(++reviews <= 2);
       assert.ok(new URL(url).pathname.endsWith('/gemini-4-hydrogen:generateContent'));
       assert.equal(body.serviceTier, undefined);
       assert.equal(body.contents[0].parts.length, 2);
       assert.equal(body.contents[0].parts[1].inlineData.mimeType, 'image/jpeg');
       const data = JSON.parse(body.contents[0].parts[0].text);
-      assert.deepEqual(data, { baseline: 3, targets: [4, 5, 6, 7, 8, 9], instruction: '소매 색 확인',
+      assert.deepEqual(data, { baseline: 3, targets: reviews === 1 ? [4, 5, 6, 7, 8, 9] : [1, 2], instruction: '소매 색 확인',
         criteria: ['face', 'outfit'], language: 'ko' });
       assert.doesNotMatch(options.body, /private-path|인물의 얼굴과 복장 유지/);
       const findings = data.targets.reverse().map(number => ({
-        number, verdict: number === 4 ? 'different' : 'uncertain', reason: '검수 근거 ' + number,
+        number, verdict: number === 1 ? 'same' : [2, 4].includes(number) ? 'different' : 'uncertain',
+        reason: number === 1 ? '소매 색이 기준과 같습니다.' : number === 2 ? '오른쪽 소매의 배색이 다릅니다.' : '검수 근거 ' + number,
       }));
       return Response.json({ candidates: [{ finishReason: 'STOP',
         content: { parts: [{ text: JSON.stringify({ findings }) }] } }] });
@@ -275,8 +276,23 @@ const server = http.createServer(async (request, response) => {
     assert.equal(parsed.parameters.height,896);
     assert.equal(parsed.parameters.v4_prompt,undefined);
     assert.match(parsed.input,/^(red|blue) coat, (rain|snow)$/);
+    const zip = new JSZip();
+    // Two synthetic shirts in the same scene. Only the right sleeve changes.
+    const pixels = Buffer.alloc(640 * 896 * 4, Buffer.from([227, 238, 244, 255]));
+    for (let y = 160; y < 736; y++) {
+      for (let x = 35; x < 605; x++) {
+        const d = Math.abs(x - 320);
+        if (y < 160 + d * 0.48 || (x - 320) ** 2 + (y - 160) ** 2 < 88 ** 2) continue;
+        const sleeve = d > 143;
+        if (sleeve && y > 535 - d / 3) continue;
+        const color = sleeve && number === 2 && x > 320 ? 0xffac5a45 : sleeve || y < 370
+          ? 0xff325e93 : y >= 540 && y < 564 ? 0xffe9bb6c : 0xff263954;
+        pixels.writeUInt32LE(color, (y * 640 + x) * 4);
+      }
+    }
+    zip.file('image.png', require('electron').nativeImage.createFromBitmap(pixels, { width: 640, height: 896 }).toPNG());
     response.writeHead(200,{'Content-Type':'application/zip'});
-    response.end(await payload);
+    response.end(await zip.generateAsync({ type: 'nodebuffer' }));
     return;
   }
   assert.equal(parsed.model, 'nai-diffusion-5-full');

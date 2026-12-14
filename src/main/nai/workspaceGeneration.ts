@@ -1158,9 +1158,9 @@ export class WorkspaceGeneration {
     this.pending = undefined;
   }
 
-  async image(id: string, imageId: string): Promise<Uint8Array> {
+  async image(id: string, imageId: string, revision?: string): Promise<Uint8Array> {
     projectId(id);
     projectId(imageId);
-    return this.options.store.image(id, imageId);
+    return this.options.store.image(id, imageId, revision);
   }
 }

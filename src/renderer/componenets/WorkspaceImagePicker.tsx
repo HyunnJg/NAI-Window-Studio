@@ -88,6 +88,7 @@ interface Props extends GalleryProps {
   picks?: Set<string>;
   revision?: string;
   onPick?: (ids: string[], picked: boolean) => void;
+  onAddPicks?: () => void;
   disabled?: boolean;
   error?: string;
   onRetry?: () => void;
@@ -274,7 +275,7 @@ export default function WorkspaceImagePicker(props: Props) {
       summary={tx('{0} {1} / {2}장', props.restore ? tx('복원 대상') : organizing ? tx('정리 대상') : tx('선별'), targets.length, images.length)}
       onKeyDown={selection.shortcut}
       opener={opener}
-      locked={organizing && batch.busy}
+      locked={organizing && batch.busy || !!props.onAddPicks && busy}
       onClose={onClose}
     >
       {onPick && !props.restore && (
@@ -294,6 +295,10 @@ export default function WorkspaceImagePicker(props: Props) {
               {organizing ? tx('전체 선택 되돌리기') : tx('전체 선별 되돌리기')}
             </button>
           )}
+          {props.onAddPicks && (
+            <button type="button" data-testid="review-add-picks" disabled={busy || !kept || !!error}
+              onClick={props.onAddPicks}>{tx('{0}장 선별에 추가', kept)}</button>
+          )}
           {onZip && (
             <button type="button" className="picker-zip" data-testid="picker-zip" aria-haspopup="dialog"
               disabled={!canSwitch || !images.length || loadingPicks} onClick={event => onZip(event.currentTarget)}>
@@ -312,7 +317,9 @@ export default function WorkspaceImagePicker(props: Props) {
         </>
       ) : (
         <p>
-          {mode === 'compare' && !paired
+          {props.onAddPicks && mode === 'pick'
+            ? tx('기존 선별은 그대로 둡니다. 추가할 컷만 체크하고 선별에 추가를 누르세요.')
+            : mode === 'compare' && !paired
             ? tx('비교할 컷 두 장을 고르세요 ({0}/2).', candidates.length)
             : paired
               ? tx('컷을 눌러 선별하고, 다시 눌러 해제하세요. 두 컷 모두 선별할 수 있습니다.')

@@ -180,6 +180,7 @@ export default function RecipeAssistant({
       data-testid="recipe-assistant"
       aria-label={tx('바이브 에디터')}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         onClose();
       }}

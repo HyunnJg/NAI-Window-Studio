@@ -12,6 +12,23 @@ export const imageModels: Record<Provider, string[]> = {
 };
 
 export const reviewLimit = 24;
+export const targetsPerSheet = 6;
+
+// Share the exact tile rectangles with the results view. No need to decode 24 full PNGs again.
+export function reviewLayout(total: number, page: number) {
+  const count = Math.min(targetsPerSheet, total - page * targetsPerSheet);
+  const width = total <= 2 ? (total === 1 ? 704 : 512) : 344;
+  const left = total <= 2 ? width : 512;
+  const height = 840;
+  const columns = Math.min(count, 3);
+  const row = count > 3 ? height / 2 : height;
+  const target = (index: number) => ({
+    x: left + (index % columns) * width + 6,
+    y: Math.floor(index / columns) * row + 52,
+    width: width - 12, height: row - 58,
+  });
+  return { left, height, sheetWidth: left + width * columns, target };
+}
 export const reviewFileBytes = 48 * 1024 * 1024;
 export const criteria = ['face', 'outfit', 'expression', 'pose'] as const;
 export type Criterion = (typeof criteria)[number];

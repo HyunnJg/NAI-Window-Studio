@@ -74,6 +74,7 @@ import { createWorkspaceTools, type WorkspaceToolPort } from '../generation/work
 import { previewShots, type OpenShotPreview } from '../generation/shotPreview';
 import ConnectedCharacters from './ConnectedCharacters';
 import ConnectedImageHistory from './ConnectedImageHistory';
+import { ReviewWorkspace } from './VibeReviewActions';
 import PNGMetadataImport from './PNGMetadataImport';
 import PromptLibrary from './PromptLibrary';
 import WorkspaceMaskEditor from './WorkspaceMaskEditor';
@@ -415,6 +416,7 @@ export default function ConnectedWorkspace({
   }, [view.id, state.selectedSceneId, state.draft.family]);
   const [promptTab, setPromptTab] = useState<PromptTab>('prompt');
   const [vibeOpen, setVibeOpen] = useState(false);
+  const [picksVersion, setPicksVersion] = useState(0);
   const promptEdits = useAnswerUndo(state.draft.prompt, JSON.stringify([
     view.inputEpoch, state.selectedSceneId,
   ]));
@@ -761,6 +763,7 @@ export default function ConnectedWorkspace({
   };
   const prepare = async (edit?: ResultInpaint, sceneId = state.selectedSceneId) => {
     if (operation.current) return false;
+    if (edit && vibeOpen) setVibeOpen(false);
     operation.current = true;
     generationEpoch.current += 1;
     setMessage('');
@@ -1088,25 +1091,24 @@ export default function ConnectedWorkspace({
     setMessage('');
     setImageChoice(file);
   };
+  const editResult = (image: (typeof images)[number], source: Blob, width: number, height: number) => {
+    if (!allowedSize(width, height)) {
+      throw Error(tx('이 컷은 V3 인페인팅을 지원하는 크기가 아닙니다. 가로·세로가 64의 배수이고 전체 3,145,728픽셀 이하여야 합니다.'));
+    }
+    const scene = recipeSources.find(s => s.id === image.sceneId);
+    if (!scene) throw Error(tx('이 컷의 원본 씬을 찾을 수 없습니다.'));
+    const { prompt } = image.origin ? scene.draft : image.draft;
+    setMaskImages({
+      source, width, height,
+      result: { imageId: image.id, sceneId: scene.id, prompt },
+    });
+  };
   const openResultMask = () => {
     const img = resultImage.current;
     if (!img || !result || !preview || preview.id !== result.id) return;
-    const { naturalWidth: width, naturalHeight: height } = img;
-    if (!allowedSize(width, height)) {
-      setMessage(tx('이 컷은 V3 인페인팅을 지원하는 크기가 아닙니다. 가로·세로가 64의 배수이고 전체 3,145,728픽셀 이하여야 합니다.'));
-      return;
-    }
-    const scene = state.scenes.find(s => s.id === result.sceneId);
-    if (!scene) {
-      setMessage(tx('이 컷의 원본 씬을 찾을 수 없습니다.'));
-      return;
-    }
-    const sceneDraft = scene.id === state.selectedSceneId ? state.draft : scene.draft;
-    const { prompt } = result.origin ? sceneDraft : result.draft;
-    setMaskImages({
-      source: preview.blob, width, height,
-      result: { imageId: result.id, sceneId: scene.id, prompt },
-    });
+    try {
+      editResult(result, preview.blob, img.naturalWidth, img.naturalHeight);
+    } catch (error) { setMessage((error as Error).message); }
   };
   const reuseResultImage = async (purpose: 'metadata' | 'reference' | 'img2img') => {
     if (locked || operation.current || !view.id || !result) return;
@@ -2160,6 +2162,7 @@ export default function ConnectedWorkspace({
             )}
             <div className="workspace-result-scroll">
               <ConnectedImageHistory
+                picksVersion={picksVersion}
                 exportNameSource={view.exportNameSource}
                 trashButton={
                   <button
@@ -2226,6 +2229,23 @@ export default function ConnectedWorkspace({
             className="connected-sidebar-scroll"
             data-testid="sidebar-scroll"
           >
+            <ReviewWorkspace.Provider value={{
+              images,
+              scenes: new Map(recipeSources.map((s, i) => [s.id, sceneLabels[i]])),
+              refreshPicks: () => setPicksVersion(v => v + 1),
+              mask: editResult,
+              preview: (ids, count, current) => {
+                if (operation.current || !current()) throw Error(tx('프로젝트가 변경되었습니다.'));
+                const plan = previewShots(recipeSources, { ids }, count, view);
+                setShotPreview({ plan, review: () => {
+                  if (!current() || operation.current) return;
+                  setVibeOpen(false);
+                  setSceneIds(ids);
+                  editRepeats(String(count));
+                  void prepareQueue(false, ids, undefined, count);
+                } });
+              },
+            }}>
             <SceneRecipePanel
               onPreview={openShotPreview}
               browserControls={recipeBrowser}
@@ -2274,6 +2294,7 @@ export default function ConnectedWorkspace({
                 void prepareQueue(false, ids, undefined, repeatCount);
               }}
             />
+            </ReviewWorkspace.Provider>
             <ConnectedQueueControls
               onPreview={openShotPreview}
               aiStarted={!!queue && queue.id === aiStartedQueueId && queue.projectId === view.id}
