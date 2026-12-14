@@ -2,6 +2,8 @@
 
 날짜: 2026-11-20
 
+2026-12-14. [#260 검토](https://github.com/HyunnJg/NAI-Window-Studio/pull/260#issuecomment-7698148365)를 반영해 현재 씬과 저장된 같은 씬에서 ID·원본 해시·업로드 해시가 일치하는 참조만 검수에 표시한다. 미저장 참조가 있으면 저장 후 다시 열도록 안내한다. 검수 때문에 입력을 자동 저장하지 않고 다른 편집 중에도 이미 저장한 카드는 사용할 수 있다. 공급자 오류는 HTTP 상태를 함께 표시하고, 출력 한도에 걸리면 장수를 줄이도록 안내한다. [Astra 6.2](https://developers.openai.com/api/docs/models/gpt-6.2-astra)와 [Astra 6.3](https://developers.openai.com/api/docs/models/gpt-6.3-astra)은 별도 모델이므로 기존 초안·검수 목록을 각각 유지한다.
+
 2026-12-14. [#250](https://github.com/HyunnJg/NAI-Window-Studio/issues/250)은 바이브 에디터에서 직접 고른 기준 한 장과 비교 대상 1~24장만 다룬다. 결과·현재 씬의 참조·직접 첨부한 파일에 화면 번호를 붙이고, 원본 ID와 내용 해시를 함께 유지한다. MCP 선별 목록을 읽어도 이미지가 선택되거나 전송되지 않는다. [SDStudio의 비교표](https://github.com/Dd154663/SDStudio/blob/7ce287354cf9d58b79c52d2d42b0d851da6d4e51/src/renderer/models/agent/agentImageView.ts)와 [AGS의 독립 검토](https://github.com/HyunnJg/AGS/pull/321)는 동작을 설계할 때 참고했다. 코드는 새로 작성했고 기존 sharp를 사용한다.
 
 판단에 필요한 크기를 확보하려고 한 표마다 왼쪽에 같은 기준을 두고 최대 6장을 비교한다. 1~2장만 고르면 더 크게 배치한다. 흰 배경에 합성한 JPEG로 다시 인코딩해 투명 채널과 원본 메타데이터를 제거한다. 별도로 고른 검수 모델에 번호·검수 항목·추가 요청·응답 언어와 비교표를 한 요청으로 보낸다. 이전 초안·공통 지침·추가 JSON·원본 파일명·프로젝트 ID는 포함하지 않는다.

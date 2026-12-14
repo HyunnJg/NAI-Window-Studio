@@ -188,12 +188,14 @@ export default function registerReview(
       check();
       if (!response.ok) {
         await response.body?.cancel();
-        return { ok: false, attempted, message: tx('{0} 요청 실패 (HTTP {1}). {2}', label,
+        return { ok: false, attempted, message: tx('{0} 요청 실패 (HTTP {1}). {2}', label, response.status,
           response.status === 400 || response.status === 404 ? tx('이미지 검수 모델과 기준, 선택한 그림을 확인하세요.') : tx('키 권한과 사용 한도를 확인하세요.')) };
       }
       message = tx('검수 번호 또는 근거가 올바르지 않아 답변을 표시하지 않았습니다.');
       const result = extractVibeText(provider, await readVibeJSON(response, 256 * 1024));
       check();
+      if (result.limited) return { ok: false, attempted,
+        message: tx('{0} 출력 한도에 도달했습니다. 컷 수를 줄여 나누어 요청하세요.', label) };
       return { ok: true, value: parseFindings(result.text, targets) };
     } catch {
       return { ok: false, attempted, message };

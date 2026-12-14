@@ -1,4 +1,5 @@
 {
+  "미저장 참조는 목록에서 제외했습니다. 사용하려면 프로젝트를 저장한 뒤 검수를 다시 여세요.": ["Unsaved references are hidden. Save the project and reopen image review to use them.","未保存の参照画像は表示していません。使用するにはプロジェクトを保存し、画像チェックを開き直してください。"],
   "이미지 검수 모델과 기준, 선택한 그림을 확인하세요.": ["Check the review model, criteria and selected images.","検品モデル、基準、選んだ画像を確認してください。"],
   "이미지 검수가 진행 중입니다.": ["An image review is in progress.","画像チェック中です。"],
   "원본을 확인할 수 없습니다. 그림을 다시 선택하세요.": ["Could not verify the original. Select the images again.","元画像を確認できません。画像を選び直してください。"],

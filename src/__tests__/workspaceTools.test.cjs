@@ -55,6 +55,35 @@ test('Vibe and MCP read the same current scenes, but a proposal cannot borrow MC
   assert.equal(calls.length, 1);
 });
 
+test('review only offers current references saved in this scene with identical IDs and hashes', () => {
+  const { tools, port } = fixture();
+  const reference = { id: 'card', uploadHash: 'one', sourceHash: 'original' };
+  const added = { id: 'added', uploadHash: 'two', sourceHash: 'new' };
+  const draft = { reference, additionalReferences: [added] };
+  const save = (id, saved) => {
+    port.view.baseline = JSON.stringify({ scenes: [{ id, draft: saved }] });
+  };
+  port.state.draft = draft;
+  const check = (ids, pending) => {
+    const view = tools.vibe().reviewImages();
+    assert.deepEqual(view.sources.filter(s => s.kind === 'reference').map(s => s.id).sort(), ids);
+    assert.equal(view.unsavedReferences, pending);
+    assert.equal(view.sources.filter(s => s.kind === 'result').length, 2);
+  };
+  save('a', draft);
+  check([], true); // Duplicated but not yet saved in scene b.
+  save('b', { reference });
+  check(['card'], true);
+  save('b', { reference: { ...reference, uploadHash: 'old' } });
+  check([], true);
+  save('b', draft);
+  check(['added', 'card'], false);
+  port.state.draft = { ...draft, prompt: 'unsaved unrelated text' };
+  check(['added', 'card'], false);
+  port.state.draft = {};
+  check([], false);
+});
+
 test('an old status or proposal cannot follow a project switch, input change or revocation', async () => {
   for (const change of [
     p => { p.view = { ...p.view, id: 'other' }; },

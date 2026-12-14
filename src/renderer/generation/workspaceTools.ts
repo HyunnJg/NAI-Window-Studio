@@ -3,13 +3,13 @@ import type { CutRequest, CutResult } from '../../recipeAssistant';
 import { sceneReferences } from '../../workspaceReference';
 import type { ReviewSource } from '../../vibeReview';
 import type { GenerationQueuePlan, GenerationQueueState } from '../../workspaceGeneration';
-import type { ProjectClient } from '../../workspaceProject';
+import type { ProjectClient, ProjectContent } from '../../workspaceProject';
 import type { ProjectView } from '../projects/projectController';
 import type { WorkspaceState } from '../preview/workspaceDraft';
 
 export interface WorkspaceToolPort {
   enabled: boolean;
-  view: Pick<ProjectView, 'id' | 'revision' | 'inputEpoch' | 'imageRecords'>;
+  view: Pick<ProjectView, 'id' | 'revision' | 'inputEpoch' | 'imageRecords' | 'baseline'>;
   state: Pick<WorkspaceState, 'scenes' | 'selectedSceneId' | 'draft'>;
   dirty: () => boolean;
   picks: ProjectClient['resultPicks'];
@@ -84,11 +84,22 @@ export function createWorkspaceTools(read: () => WorkspaceToolPort) {
         const sources = imageRecords.map<ReviewSource>((image, i) => ({
           kind: 'result', id: image.id, number: i + 1, sha256: image.sha256,
         })).reverse();
-        for (const ref of sceneReferences(input.state.draft)) {
+        // referenceImage reads only the saved scene, even if the editor already shows a new card.
+        const refs = sceneReferences(input.state.draft);
+        const baseline: ProjectContent | undefined = refs.length && id && saved && input.view.baseline
+          ? JSON.parse(input.view.baseline) : undefined;
+        const scene = baseline?.scenes.find(s => s.id === input.state.selectedSceneId);
+        const savedRefs = scene ? sceneReferences(scene.draft) : [];
+        let unsavedReferences = false;
+        for (const ref of refs) {
+          if (!savedRefs.some(r => r.id === ref.id && r.uploadHash === ref.uploadHash && r.sourceHash === ref.sourceHash)) {
+            unsavedReferences = true;
+            continue;
+          }
           sources.unshift({ kind: 'reference', id: ref.id, sceneId: input.state.selectedSceneId,
             number: sources.length + 1, sha256: ref.uploadHash });
         }
-        return { projectId: id, revision: saved, sources };
+        return { projectId: id, revision: saved, sources, unsavedReferences };
       },
       async suggest(request: CutRequest, id: string) {
         if (!isCurrent()) return changed();

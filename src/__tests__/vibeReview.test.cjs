@@ -177,6 +177,24 @@ test('offline or untrusted review never reads the key, authorizes Vertex, or sen
   assert.equal(f.env.calls.length, 0);
 });
 
+test('review transport preserves HTTP status and distinguishes output limits from invalid findings', async () => {
+  for (const status of [400, 404, 429, 500, 200]) {
+    const f = await fixture();
+    const preview = await f.prepare();
+    f.env.response = () => status === 200 ? Response.json({ candidates: [{ finishReason: 'MAX_TOKENS' }] })
+      : new Response('private failure body', { status });
+    const reply = await f.send(preview.value.ticket);
+    assert.equal(reply.ok, false);
+    assert.equal(reply.attempted, true);
+    assert.doesNotMatch(reply.message, /private failure body/);
+    if (status === 200) assert.match(reply.message, /출력 한도.*컷 수/);
+    else {
+      assert.ok(reply.message.includes('HTTP ' + status), reply.message);
+      assert.match(reply.message, [400, 404].includes(status) ? /검수 모델/ : /키 권한/);
+    }
+  }
+});
+
 test('review aborts a submitted request and never retries a consumed ticket', async () => {
   const f = await fixture();
   const preview = await f.prepare();

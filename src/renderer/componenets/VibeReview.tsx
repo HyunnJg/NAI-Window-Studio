@@ -62,7 +62,7 @@ function Picture({ item, projectId, page, onLoad }: {
 }
 
 export default function VibeReview({ tools, onSettings }: { tools: Tools; onSettings: () => void }) {
-  const [{ projectId, revision, sources }] = useState(tools.reviewImages);
+  const [{ projectId, revision, sources, unsavedReferences }] = useState(tools.reviewImages);
   const [items, setItems] = useState<Item[]>(() => sources.map(source => ({ source })));
   const [page, setPage] = useState(0);
   const [base, setBase] = useState<number>();
@@ -189,6 +189,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
             </label>
           </div>
           <p>{tx('기준을 한 장 정하고 비교할 그림을 누르세요. 선별 표시는 바뀌지 않습니다.')}</p>
+          {unsavedReferences && <p role="status">{tx('미저장 참조는 목록에서 제외했습니다. 사용하려면 프로젝트를 저장한 뒤 검수를 다시 여세요.')}</p>}
           {!items.length && <p>{tx('결과가 없으면 파일을 추가하세요.')}</p>}
           <div className="vr-cards">
             {currentItems.map(item => {
