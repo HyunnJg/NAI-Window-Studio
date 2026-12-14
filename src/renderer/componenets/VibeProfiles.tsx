@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { tx } from '../../interfaceLanguage';
-import { safeModel, type CatalogModel, type CatalogReply } from '../../vibeProfiles';
+import { profileOf, safeModel, type CatalogModel, type CatalogReply } from '../../vibeProfiles';
 import type useVibeModel from '../generation/useVibeModel';
 import { ollamaBase, studioBase, type CompatibleConnection } from '../../vibeConnection';
 import './VibeProfiles.css';
@@ -13,7 +13,7 @@ export function ProfileBar({ choice }: { choice: Choice }) {
   const [confirm, setConfirm] = useState(false);
   const id = label.trim();
   const current = list.find(item => item.name === name);
-  const changed = current && JSON.stringify(current) !== JSON.stringify(options);
+  const changed = current && (choice.optionError || JSON.stringify(current) !== JSON.stringify(profileOf(options)));
   const duplicate = id !== name && list.some(p => p.name === id);
   return <div className="vp-controls">
     <label>{tx('API 프로필')}

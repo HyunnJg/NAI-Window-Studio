@@ -2,6 +2,8 @@
 
 날짜: 2026-11-20
 
+2026-12-15. [#263 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/263#issuecomment-7703903092)에 따라 주소 입력 중 상태 조회만 한 저장소를 유지하지 않는다. 키 삭제 뒤에는 같은 저장소와 리비전일 때만 해제해 이후에 저장한 세션 키를 지키며 프로필 변경 여부는 저장할 때와 같은 정규화 결과로 비교한다.
+
 2026-12-14. [#253](https://github.com/HyunnJg/NAI-Window-Studio/issues/253)은 온라인 작업실의 바이브 컷 초안·수정안 전용이다. [Ollama](https://docs.ollama.com/api/openai-compatibility)와 [LM Studio](https://lmstudio.ai/docs/developer/openai-compat)의 로컬 API 예시를 제공한다. 사용자가 지정한 API 기본 주소 뒤에 `/models`, `/chat/completions` 또는 `/responses`를 붙인다. 연결 확인은 모델 목록 GET만 수행한다. 목록에서 고른 모델과 직접 입력한 ID를 구별하며 첫 모델을 임의로 선택하지 않는다. 대화 형식, JSON 모드, 단발성 Responses 중 사용자가 선택한 방식으로 한 번 요청한다. 텍스트와 샘플링 옵션만 보내고 다른 형식이나 공급자로 재시도하지 않는다.
 
 HTTP는 이 PC의 루프백 주소에만 허용한다. 다른 서버는 HTTPS를 쓰며 주소에 사용자 정보·쿼리·프래그먼트를 받지 않는다. 리디렉션을 거부하고 인증 없음은 키 조회를 생략한다. Bearer 키는 정규화한 기본 주소의 포트와 경로까지 구분해 기존 저장소 방식으로 관리한다. 같은 주소의 프로필끼리만 키를 공유하며 내장 공급자 키와 분리한다. 주소나 인증 방식이 바뀌면 모델과 조회 결과를 비운다. 주소·키는 월별 집계에 남기지 않는다. 이미지 검수는 기존 공급자만 받는다.

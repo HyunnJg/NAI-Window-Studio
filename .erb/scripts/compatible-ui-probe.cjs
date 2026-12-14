@@ -38,6 +38,8 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks }) => {
   await until(() => evaluate("document.querySelector('[data-testid=profile-select]').value==='로컬 초안'"));
   await select(profile,'빠른 초안');
   await select(profile,'로컬 초안');
+  await click(field('lm-studio'));
+  assert.equal(await evaluate("document.querySelector('.vibe-api-settings .vp-controls summary').textContent"), '프로필 관리');
   assert.equal(await value(field('compatible-url')), 'http://127.0.0.1:1234/v1');
   assert.equal(await value(field('compatible-auth')), 'none');
   assert.equal(await value(field('vibe-model')), 'mock-two:7b');

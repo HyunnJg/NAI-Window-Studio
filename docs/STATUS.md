@@ -1,8 +1,12 @@
 # 현재 상태
 
-갱신일: 2026-12-14 (Asia/Seoul)
+갱신일: 2026-12-15 (Asia/Seoul)
 
 ## OpenAI 호환 주소와 로컬 LLM · #253
+
+[#263 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/263#issuecomment-7703903092) 보완은 `f599e36`에서 시작했다. 주소별 키 저장소 수명, 변경 표시와 단위·화면 검사, 기록만 다룬다.
+
+미등록 주소 조회와 삭제 뒤 저장소 12개가 남는 현상과 같은 주소 재선택 시 변경 표시를 재현했다. 수정 후 사용 중인 저장소 1개만 남고 같은 프로필은 변경으로 표시되지 않는다. 호환 연결 단위 6건, 타입 검사, 빌드, 격리 앱과 재시작 23+6건 통과. 실계정은 사용하지 않았다.
 
 [#262](https://github.com/HyunnJg/NAI-Window-Studio/pull/262)는 리뷰 보완 커밋 `c7dfdcb`에서 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49310361357)을 통과해 `d55eb61`로 병합했다. 이 커밋에서 #253을 시작한다. 범위는 바이브 프로필·자격증명·모델 조회·텍스트 전송과 응답 처리, 설정 화면·번역·검사와 기록이다.
 

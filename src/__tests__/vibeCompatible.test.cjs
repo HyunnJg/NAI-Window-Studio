@@ -94,7 +94,7 @@ function services(t) {
   const catalog = modelCatalog(read);
   const usage = [];
   register(ipc, read, () => !online, allowed, undefined, (...items) => usage.push(items));
-  return { usage, reopen: () => {
+  return { usage, lock:keys.lock, reopen: () => {
       keys.lock();
       return compatibleKeys(ipc, dir, encryption, allowed);
     },
@@ -172,6 +172,23 @@ test('keys, model caches and bearer requests are bound to the whole URL, no redi
   assert.equal((await s.list(b)).ok,false);
   assert.equal((await s.draft(at('a'))).ok,false);
   assert.equal(records.length,7);
+});
+
+test('checking partial addresses or clearing a key leaves only active key stores', async t => {
+  const { NaiTokenStore } = require('../main/nai/tokenStore');
+  const lock = t.mock.method(NaiTokenStore.prototype, 'lock');
+  const s = services(t);
+  const a = { ...base, auth:'bearer' };
+  const b = { ...a, baseUrl:a.baseUrl + '/second' };
+  for (let i=1; i<=10; ++i)
+    assert.equal((await s.key({...a, baseUrl:a.baseUrl + '/' + i})).status.configured,false);
+  await s.key(a, 'set', 'session');
+  await s.key(b, 'set', 'clear-me');
+  await s.key(b, 'clear');
+  assert.equal((await s.key(a)).status.configured, true);
+  assert.equal((await s.key(b)).status.configured, false);
+  s.lock();
+  assert.equal(lock.mock.callCount(), 1);
 });
 
 test('after restart only remembered credentials are available at their original address', async t => {

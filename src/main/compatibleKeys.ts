@@ -13,7 +13,7 @@ export function compatibleKeys(
   allowed: (event: IpcMainInvokeEvent) => boolean,
 ) {
   const stores = new Map<string, NaiTokenStore>();
-  function storeFor(base: string) {
+  function storeFor(base: string, retain = true) {
     const id = createHash('sha256').update(base).digest('hex');
     let store = stores.get(id);
     if (!store) {
@@ -24,9 +24,10 @@ export function compatibleKeys(
             throw new NaiError('WRONG_PROVIDER');
           return key;
         });
-      stores.set(id, store);
+      // Typing a URL can produce many valid prefixes. A status query needs no new session.
+      if (retain) stores.set(id, store);
     }
-    return store;
+    return { id, store };
   }
   ipc.handle('vibe-compatible-key', async (event, input, op, value, remember): Promise<NaiAuthResult> => {
     try {
@@ -34,9 +35,13 @@ export function compatibleKeys(
       const connection = compatibleConnection(input);
       if (connection?.auth !== 'bearer' || !['status','set','clear'].includes(op))
         throw new NaiError('INVALID_INPUT');
-      const store = storeFor(connection.baseUrl);
-      const status = await (op === 'set' ? store.set(value, remember) :
-        op === 'clear' ? store.clear() : store.status());
+      const { id, store } = storeFor(connection.baseUrl, op === 'set');
+      const pending = op === 'set' ? store.set(value, remember) :
+        op === 'clear' ? store.clear() : store.status();
+      const revision = store.revision;
+      const status = await pending;
+      if (op === 'clear' && !status.configured && revision === store.revision && stores.get(id) === store)
+        stores.delete(id);
       if (!allowed(event)) throw new NaiError('OFFLINE');
       return { ok:true, status };
     } catch (error) {
@@ -48,7 +53,7 @@ export function compatibleKeys(
       const connection = compatibleConnection(input);
       if (!connection) throw new NaiError('INVALID_INPUT');
       if (connection.auth === 'none') return '';
-      return storeFor(connection.baseUrl).read();
+      return storeFor(connection.baseUrl).store.read();
     },
     lock() { for (const store of stores.values()) store.lock(); },
   };
