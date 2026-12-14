@@ -4,6 +4,7 @@ const register = require('../main/geminiCuts').default;
 const {
   blankRecipe,
   appendSuggestedCuts,
+  reviseCut,
   buildRecipeScenes,
 } = require('../renderer/generation/sceneRecipe');
 const {
@@ -59,6 +60,59 @@ function handler({
     channels.get('vibe-cancel-cuts')(owner, id);
   return invoke;
 }
+
+test('revision keeps the order and local fields of identically named cuts', () => {
+  const rows = [cuts[0], { ...cuts[0], characterId: 'B', assetCharacterId: 'hero',
+    included: false, cutMode: 'replace', img2imgStrength: '0.4' }, cuts[2]];
+  const after = reviseCut(rows, 1, { ...cuts[1], characterId: 'other' });
+  assert.equal(after[0], rows[0]);
+  assert.equal(after[2], rows[2]);
+  assert.deepEqual(after[1], { ...rows[1], emotion: 'smile' });
+  assert.equal(rows[1].emotion, 'tense');
+  assert.throws(() => reviseCut(rows, 3, cuts[1]));
+});
+
+test('only the chosen cut goes out and the reply must identify exactly that cut', async () => {
+  const target = { id: 'draft-2', ...cuts[1] };
+  const input = { ...request, instruction: '시선을 피하게', target: { ...target, localId: 'private' } };
+  const sent = [];
+  const revised = { ...cuts[1], name: 'renamed', emotion: 'looking away' };
+  const answer = { targetId: target.id, cuts: [revised], repeats: 10 };
+  let plan = answer;
+  const invoke = handler({ send: async (_, options) => {
+    const body = JSON.parse(options.body);
+    sent.push(JSON.parse(body.contents[0].parts[0].text));
+    assert.ok(body.generationConfig.responseSchema.required.includes('targetId'));
+    return reply(plan);
+  } });
+  const result = await invoke(input);
+  assert.deepEqual(sent, [{ ...request, instruction: input.instruction, target }]);
+  assert.deepEqual(result.suggestion, { cuts: [{ ...revised, name: cuts[1].name }], repeats: 0 });
+  for (plan of [
+    { ...answer, targetId: undefined }, { ...answer, targetId: 'draft-1' },
+    { ...answer, cuts }, { ...answer, cuts: [] },
+    { ...answer, cuts: [{ name: 'empty', setting: '', emotion: ' ' }] },
+  ]) assert.equal((await invoke(input)).ok, false);
+  const count = sent.length;
+  for (const change of [{ id: 'draft-0' }, { id: 'recipe-61' }, { id: 'scene-2' }, { setting: 'x'.repeat(4097) }, { emotion: null }])
+    assert.equal((await invoke({ ...input, target: { ...target, ...change } })).ok, false);
+  assert.equal(sent.length, count);
+});
+
+test('editing a scene sends only the main prompt and refuses a character edit', async () => {
+  const target = { id: 'scene-1', name: '', setting: 'sky', emotion: '' };
+  const input = { ...request, target };
+  let emotion = 'smile';
+  const invoke = handler({ send: async (_, options) => {
+    const body = JSON.parse(options.body);
+    assert.deepEqual(JSON.parse(body.contents[0].parts[0].text),
+      { instruction: request.instruction, style: '', characters: [], target });
+    return reply({ targetId: target.id, cuts: [{ name: 'scene', setting: 'sunset', emotion }], repeats: 0 });
+  } });
+  assert.equal((await invoke(input)).ok, false);
+  emotion = '';
+  assert.equal((await invoke(input)).suggestion.cuts[0].setting, 'sunset');
+});
 
 test('cancel during key read frees the slot and a late completion cannot unlock its replacement', async () => {
   const firstId = crypto.randomUUID(),
@@ -264,7 +318,7 @@ test('oversized, malformed and rate limited replies produce only local error mes
 });
 
 test('selected provider binds its own key, exact model, endpoint, and reply format', async () => {
-  const plan = { cuts, repeats: 2 };
+  const target = { id: 'recipe-2', ...cuts[1] };
   for (const [provider, model, origin] of [
     ['vertex', 'gemini-3.5-flash', 'https://aiplatform.googleapis.com'],
     ['openai', 'gpt-4.1-mini', 'https://api.openai.com'],
@@ -272,6 +326,8 @@ test('selected provider binds its own key, exact model, endpoint, and reply form
     ['openrouter', 'vendor/custom-model:free', 'https://openrouter.ai'],
   ]) {
     const key = 'fixture-' + provider;
+    let editing = false;
+    const draft = { cuts, repeats: 2 };
     const suggest = handler({
       read: async (selected) => {
         assert.equal(selected, provider);
@@ -284,7 +340,12 @@ test('selected provider binds its own key, exact model, endpoint, and reply form
         const text = provider === 'vertex'
           ? body.contents[0].parts[0].text
           : body.messages.at(-1).content;
-        assert.deepEqual(JSON.parse(text), { ...request, sharedInstruction });
+        const plan = editing ? { targetId: target.id, cuts: [cuts[0]], repeats: 9 } : draft;
+        assert.deepEqual(JSON.parse(text), { ...request, sharedInstruction, ...(editing && { target }) });
+        if (editing) {
+          const instructions = body.system ?? body.messages?.[0].content ?? body.systemInstruction.parts[0].text;
+          assert.match(instructions, /targetId/);
+        }
         if (provider === 'vertex') {
           assert.equal(
             new URL(url).pathname,
@@ -317,8 +378,11 @@ test('selected provider binds its own key, exact model, endpoint, and reply form
     const result = await suggest({ ...request, provider, model, sharedInstruction });
     assert.equal(result.ok, true);
     assert.equal(result.httpStatus, 200);
-    assert.deepEqual(result.suggestion, plan);
+    assert.deepEqual(result.suggestion, draft);
     if (provider !== 'vertex') assert.equal(result.responseModel, model);
+    editing = true;
+    const edit = await suggest({ ...request, provider, model, sharedInstruction, target });
+    assert.deepEqual(edit.suggestion, { cuts: [{ ...cuts[0], name: target.name }], repeats: 0 });
   }
 });
 test('Anthropic and OpenRouter accept one fenced JSON plan and still validate the entire response', async () => {

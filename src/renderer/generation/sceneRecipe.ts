@@ -67,6 +67,15 @@ export function appendSuggestedCuts(
   };
 }
 
+// The index belongs to the editor's captured list. A reply cannot rename or
+// reorder rows, or replace local character, inclusion and I2I settings.
+export function reviseCut<T extends SuggestedCut>(rows: T[], index: number, next: SuggestedCut): T[] {
+  if (!Number.isInteger(index) || !rows[index]) throw Error(tx('프로젝트가 변경되었습니다.'));
+  return rows.map((row, i) => i === index
+    ? { ...row, setting: next.setting, emotion: next.emotion }
+    : row);
+}
+
 export function validCutStrength(value: string) {
   return (
     typeof value === 'string' &&

@@ -123,6 +123,7 @@
 }
 .vibe-model-fields input,
 .vibe-model-fields select,
+.vibe-editor select,
 .vibe-api-settings textarea,
 .vibe-api-settings form input,
 .vibe-api-settings select,
@@ -135,13 +136,56 @@
   border-radius: 6px;
   padding: 8px;
 }
-.vibe-model-fields option {
+.vibe-model-fields option,
+.vibe-editor option {
   color: #192535;
+  background: #f7f9fc;
+}
+.vibe-editor fieldset,
+.vibe-editor select {
+  min-width: 0;
+  max-width: 100%;
+}
+.vibe-transfer,
+.vibe-revision {
+  border: 1px solid #8291a5;
+  border-radius: 8px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+.vibe-transfer summary {
+  cursor: pointer;
+}
+.vibe-transfer dl {
+  display: grid;
+  grid-template-columns: minmax(5rem, 26%) 1fr;
+  gap: 6px 12px;
+  margin: 8px 0;
+}
+.vibe-transfer dd,
+.vibe-cut-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.vibe-revision button {
+  margin: 8px 6px 0 0;
+}
+.vibe-editor li[aria-current='true'] {
+  border-inline-start: 3px solid var(--pw-accent, currentColor);
+  padding-inline-start: 8px;
+}
+.vibe-cut-text small,
+.vibe-cut-text del {
+  opacity: 0.8;
 }
 .vibe-editor ol {
   list-style: decimal inside;
 }
 .vibe-editor li {
-  padding-block: 4px;
+  padding-block: 8px;
   overflow-wrap: anywhere;
+}
+.vibe-editor li > button {
+  float: right;
+  margin-inline-start: 8px;
 }

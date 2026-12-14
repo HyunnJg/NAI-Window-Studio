@@ -63,12 +63,31 @@ export interface CutRequest {
   sharedInstruction?: string;
   style: string;
   characters: string[];
+  target?: SuggestedCut & { id: string };
 }
 
 export interface SuggestedCut {
   name: string;
   setting: string;
   emotion: string;
+}
+
+// Shared by the local preview and all providers. Never serialize a workspace row.
+export function cutInput(request: CutRequest) {
+  const { target, instruction, sharedInstruction } = request;
+  const scene = target?.id === 'scene-1';
+  return {
+    ...(sharedInstruction?.trim() ? { sharedInstruction: sharedInstruction.trim() } : {}),
+    instruction,
+    style: scene ? '' : request.style,
+    characters: scene ? [] : request.characters,
+    ...(target && { target: {
+      id: target.id,
+      name: scene ? '' : target.name,
+      setting: target.setting,
+      emotion: scene ? '' : target.emotion,
+    } }),
+  };
 }
 
 export interface CutSuggestion {
