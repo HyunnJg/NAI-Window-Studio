@@ -6,6 +6,7 @@ import type { ImageBalanceResult, NaiAuthResult } from '../naiAuth';
 import type { DirectorReply, DirectorRequest } from '../directorTools';
 import type { ConversionClient } from '../imageConversion';
 import type { CutRequest, CutResult, Provider } from '../recipeAssistant';
+import type { CatalogReply, MonthRow } from '../vibeProfiles';
 import type { ReviewClient } from '../vibeReview';
 import type { GenerationClient } from '../workspaceGeneration';
 import type { ProjectClient } from '../workspaceProject';
@@ -114,6 +115,10 @@ const electronHandler = {
       providerAuth(provider, 'clear'),
   },
   recipeAssistant: {
+    models: (provider: Provider, refresh: boolean): Promise<CatalogReply> =>
+      ipcRenderer.invoke('vibe-models', provider, refresh),
+    months: (): Promise<{ rows: MonthRow[]; saved: boolean } | undefined> =>
+      ipcRenderer.invoke('vibe-months'),
     review: {
       prepare: (id, input, files) => ipcRenderer.invoke('vibe-review-prepare', id, input, files),
       send: (ticket, files) => ipcRenderer.invoke('vibe-review-send', ticket, files),

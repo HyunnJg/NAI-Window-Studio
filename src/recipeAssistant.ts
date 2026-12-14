@@ -1,4 +1,5 @@
 import { tx } from './interfaceLanguage';
+import type { Usage, Rates } from './vibeProfiles';
 export const wrongGeminiKeyMessage =
   'NovelAI 토큰 또는 다른 공급자의 키입니다. 선택한 공급자의 API 키를 입력하세요.';
 
@@ -55,6 +56,8 @@ export function validModelId(
 }
 export const SHARED_INSTRUCTION_LIMIT = 4096;
 export interface CutRequest {
+  probe?: boolean;
+  rates?: Rates;
   provider?: Provider;
   model?: string;
   tier?: string;
@@ -114,7 +117,7 @@ export interface CutSuggestion {
   repeats: number;
 }
 
-export type CutResult =
+export type CutResult = { usage?: Usage } & (
   | {
       ok: true;
       suggestion: CutSuggestion;
@@ -122,4 +125,4 @@ export type CutResult =
       responseModel?: string;
       servedTier?: string;
     }
-  | { ok: false; message: string; attempted?: true };
+  | { ok: false; message: string; attempted?: true });

@@ -20,6 +20,10 @@ if (phase === 'recipe') {
   global.fetch = async (url, options) => {
     assert.equal(new URL(url).origin, 'https://generativelanguage.googleapis.com');
     assert.equal(options.headers['x-goog-api-key'], 'synthetic-gemini-key');
+    if (new URL(url).pathname === '/v1beta/models') {
+      assert.equal(options.body, undefined);
+      return Response.json({ models: [{ name: 'models/synthetic-vision', supportedGenerationMethods: ['generateContent'] }] });
+    }
     const body = JSON.parse(options.body);
     if (body.contents[0].parts[1]?.inlineData) {
       assert.ok(++reviews <= 2);
@@ -76,7 +80,9 @@ if (phase === 'recipe') {
     const cuts = ['tense', 'smile', 'relieved'].map((emotion) => ({
       name: emotion === 'relieved' ? 'smile' : emotion, setting: 'courtyard', emotion,
     }));
-    return Response.json({ candidates: [{ finishReason: 'STOP', content: {
+    return Response.json({ modelVersion: 'gemini-reported', usageMetadata: {
+      promptTokenCount: 1000, candidatesTokenCount: 100, cachedContentTokenCount: 80 },
+      candidates: [{ finishReason: 'STOP', content: {
       parts: [{ text: JSON.stringify({ cuts, repeats: unspecified ? 0 : 2 }) }],
     } }] });
   };
@@ -938,6 +944,15 @@ app.on('web-contents-created', (_event, contents) => {
         await require('./scene-recipe-probe.cjs')({contents,evaluate,click,fill,until,checks,requests:()=>requests});
       } else if (phase === 'recipe-reopen') {
         await click('[data-testid=open-vibe-editor]');
+        assert.equal(await evaluate("document.querySelector('[data-testid=profile-select]').value"), '빠른 초안');
+        assert.equal(await evaluate("document.querySelector('[data-testid=rate-1]').value"), '4');
+        const summary = await evaluate("window.electron.recipeAssistant.months()");
+        assert.ok(summary.saved);
+        assert.ok(summary.rows.some(r => r.task === 'review' && r.calls === 2));
+        assert.ok(summary.rows.some(r => r.task === 'draft' && r.model === 'gemini-reported' && r.estimated.count > 0));
+        assert.ok(summary.rows.some(r => r.task === 'probe' && r.input.count === 0));
+        assert.doesNotMatch(JSON.stringify(summary), /인물의 얼굴|표정 세 컷|synthetic-gemini-key|generationConfig|topP/);
+        checks.push('reopen the selected profile and monthly counts without prompts, options or credentials');
         assert.equal(await evaluate("document.querySelector('[data-testid=cut-instruction]').value"), '');
         assert.equal(await evaluate("document.querySelector('[data-testid=vibe-target]').value"), '');
         assert.equal(await evaluate("!!document.querySelector('[data-testid=vibe-revision]')"), false);
@@ -952,6 +967,22 @@ app.on('web-contents-created', (_event, contents) => {
         assert.equal(await evaluate("document.querySelector('[data-testid=vibe-shared-instruction]').value"), '');
         await click('[data-testid=recipe-assistant] header button');
         checks.push('a new process reopens the shared instruction and clearing it preserves the current cut request');
+        await click('[data-testid=open-api-settings]');
+        await until(() => evaluate("!!document.querySelector('.vibe-api-settings summary')"));
+        await click('.vibe-api-settings summary');
+        await click('[data-testid=usage-months] summary');
+        await until(() => evaluate("document.querySelectorAll('.vp-totals').length >= 4"));
+        const months = await evaluate("document.querySelector('[data-testid=usage-months]').textContent");
+        assert.match(months, /gemini-reported/);
+        assert.match(months, /추정 비용/);
+        assert.match(months, /NovelAI/);
+        await evaluate("document.querySelector('[data-testid=usage-months]').scrollIntoView()");
+        if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
+          await new Promise(resolve=>setTimeout(resolve, 300));
+          fs.writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.monthly.png', (await contents.capturePage()).toPNG());
+        }
+        await click('[data-testid=nai-auth-dialog] header button');
+        checks.push('monthly usage shows drafts, revisions, probes and image review separately from Anlas');
       } else if (phase === 'trash') {
         await require('./workspace-trash-ui-probe.cjs')({contents,evaluate,click,fill,until,checks,profile,requestCount:()=>requests});
       } else if (phase === 'img2img') {

@@ -249,6 +249,7 @@ test('Gemini receives only selected labels and instruction, and returns editable
   });
   assert.deepEqual(result, {
     ok: true,
+    usage: {},
     suggestion: { cuts, repeats: 2 },
     httpStatus: 200,
   });

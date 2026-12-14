@@ -11,6 +11,9 @@ import type { ProjectService } from './projects/projectService';
 import { extractVibeText, makeVibeRequest } from './geminiCuts';
 import { reviewSheets } from './reviewSheets';
 import readVibeJSON from './vibeResponse';
+import { readUsage, type RecordCall } from './vibeUsage';
+import { parseExtraBody, serviceTiers } from '../vibeOptions';
+import { safeModel, type Usage } from '../vibeProfiles';
 import { vertexAuthorization } from './vertexAccount';
 
 const instruction = [
@@ -50,12 +53,16 @@ const token = (s: unknown): s is string => typeof s === 'string' &&
 const digest = (s: unknown) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
 
 function valid(input: ReviewInput, files: ReviewFiles) {
-  if (!input || !isProvider(input.provider) || !imageModels[input.provider].includes(input.model) ||
+  if (!input || !isProvider(input.provider) || !safeModel(input.model, input.provider) ||
+      (!imageModels[input.provider].includes(input.model) && input.customModel !== true) ||
+      (input.reviewOptions !== undefined && (!input.reviewOptions || typeof input.reviewOptions.extraBody !== 'string' ||
+        (input.reviewOptions.tier !== '' && !serviceTiers(input.provider, input.model).includes(input.reviewOptions.tier)))) ||
       typeof input.instruction !== 'string' || input.instruction.length > 1000 ||
       !Array.isArray(input.criteria) || !input.criteria.length || input.criteria.length > criteria.length ||
       !input.criteria.every(c => criteria.includes(c)) ||
       !Array.isArray(input.sources) || input.sources.length < 2 || input.sources.length > reviewLimit + 1 ||
       !files || typeof files !== 'object') return false;
+  try { parseExtraBody(input.provider, input.reviewOptions?.extraBody ?? ''); } catch { return false; }
   const numbers = new Set<number>();
   const ids = new Set<string>();
   let size = 0;
@@ -90,7 +97,8 @@ export function reviewBody(input: ReviewInput, pages: Buffer[]) {
   const [baseline, ...targets] = input.sources.map(s => s.number);
   const content = JSON.stringify({ baseline, targets, criteria: input.criteria,
     instruction: input.instruction, language: interfaceLanguage() });
-  const spec = makeVibeRequest(input.provider, input.model, '', content, instruction, format, schema, undefined, pages);
+  const spec = makeVibeRequest(input.provider, input.model, '', content, instruction, format, schema, undefined, pages,
+    parseExtraBody(input.provider, input.reviewOptions?.extraBody ?? ''), input.reviewOptions?.tier);
   const body = JSON.stringify(spec.body);
   const bytes = Buffer.byteLength(body);
   if (bytes > 4 * 1024 * 1024) throw Error();
@@ -108,6 +116,7 @@ export default function registerReview(
   ipc: Pick<IpcMain, 'handle'>, store: Store, readKey: (p: Provider) => Promise<string>,
   offline: () => boolean, trusted: (e: IpcMainInvokeEvent) => boolean,
   send: typeof fetch = (url, options) => fetch(url, options),
+  record?: RecordCall,
 ) {
   let active: Job | undefined;
   function release(job: Job) {
@@ -153,12 +162,13 @@ export default function registerReview(
     job.ready = undefined;
     const { provider, model } = input;
     const label = providerLabels[provider];
-    const signal = AbortSignal.any([job.controller.signal, AbortSignal.timeout(90_000)]);
+    const signal = AbortSignal.any([job.controller.signal, AbortSignal.timeout(input.reviewOptions?.tier === 'flex' ? 600_000 : 90_000)]);
     function check() {
       signal.throwIfAborted();
       if (job !== active || !trusted(e) || offline()) throw Error();
     }
     let attempted = false;
+    let usage: Usage = {};
     let message = tx('원본을 확인할 수 없습니다. 그림을 다시 선택하세요.');
     try {
       check();
@@ -180,7 +190,7 @@ export default function registerReview(
       message = tx('원본을 확인할 수 없습니다. 그림을 다시 선택하세요.');
       await verify();
       check();
-      const { url, headers } = makeVibeRequest(provider, model, auth?.token ?? key, '', '', '', schema, auth?.project);
+      const { url, headers } = makeVibeRequest(provider, model, auth?.token ?? key, '', '', '', schema, auth?.project, [], {}, input.reviewOptions?.tier);
       message = tx('{0} 연결에 실패했거나 시간이 초과됐습니다.', label);
       attempted = true;
       const response = await send(url, { method: 'POST', redirect: 'error', signal,
@@ -188,19 +198,22 @@ export default function registerReview(
       check();
       if (!response.ok) {
         await response.body?.cancel();
-        return { ok: false, attempted, message: tx('{0} 요청 실패 (HTTP {1}). {2}', label, response.status,
+        return { ok: false, attempted, usage, message: tx('{0} 요청 실패 (HTTP {1}). {2}', label, response.status,
           response.status === 400 || response.status === 404 ? tx('이미지 검수 모델과 기준, 선택한 그림을 확인하세요.') : tx('키 권한과 사용 한도를 확인하세요.')) };
       }
       message = tx('검수 번호 또는 근거가 올바르지 않아 답변을 표시하지 않았습니다.');
-      const result = extractVibeText(provider, await readVibeJSON(response, 256 * 1024));
+      const reply = await readVibeJSON(response, 256 * 1024);
+      usage = readUsage(provider, reply, input.reviewOptions?.rates);
+      const result = extractVibeText(provider, reply);
       check();
-      if (result.limited) return { ok: false, attempted,
+      if (result.limited) return { ok: false, attempted, usage,
         message: tx('{0} 출력 한도에 도달했습니다. 컷 수를 줄여 나누어 요청하세요.', label) };
-      return { ok: true, value: parseFindings(result.text, targets) };
+      return { ok: true, usage, value: parseFindings(result.text, targets) };
     } catch {
-      return { ok: false, attempted, message };
+      return { ok: false, attempted, message, ...(attempted && { usage }) };
     } finally {
       release(job);
+      if (attempted) record?.(provider, model, 'review', usage);
     }
   });
 }

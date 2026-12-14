@@ -253,7 +253,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   assert.equal(await evaluate("document.querySelector('[data-testid=vibe-shared-instruction]').value"), '인물의 얼굴과 복장 유지');
   assert.equal(await evaluate("document.querySelector('[data-testid=cut-instruction]').value"), '표정 세 컷, 각 두 장');
   await select(editorProvider, 'gemini');
-  await click(assistant + ' fieldset button');
+  await click(assistant + ' > fieldset > button');
   await click('.vibe-api-settings summary');
   const keys = '[data-testid=provider-key-settings]';
   const provider = '.vibe-api-settings .vibe-model-fields select';
@@ -367,6 +367,66 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
     '',
   );
   await select(models, 'gemini-3.8-flash');
+  const prefs = '.vibe-api-settings ';
+  const profileSelect = prefs + '[data-testid=profile-select]';
+  const saveProfile = async name => {
+    await click(prefs + '.vp-controls summary');
+    await fill(prefs + '[data-testid=profile-name]', name);
+    await click(prefs + '[data-testid=profile-save]');
+    await until(() => evaluate("document.querySelector('" + profileSelect + "').value === '" + name + "'"));
+  };
+  await click(prefs + '[data-testid=catalog-load]');
+  await until(() => evaluate("!!document.querySelector('.vibe-api-settings option[value=synthetic-vision]') || [...document.querySelectorAll('.vibe-api-settings option')].some(o=>o.value==='synthetic-vision')"));
+  await click(prefs + '.vp-prices summary');
+  const price = prefs + '[data-testid=rate-0]';
+  const rateValue = (root, i) => evaluate("document.querySelector('" + root + " [data-testid=rate-" + i + "]').value");
+  await fill(prefs + '[data-testid=rate-1]', '0.3');
+  for (const value of ['0.0', '0.07', '0.075', '1.0', '1.05']) {
+    await fill(price, value);
+    assert.equal(await rateValue(prefs, 0), value);
+    assert.equal(await rateValue(assistant, 0), String(Number(value)));
+  }
+  await fill(price, '');
+  await select(prefs + '[aria-label="처리 등급"]', 'priority');
+  assert.equal(await rateValue(prefs, 1), '0.3');
+  const priceAlert = () => evaluate("document.querySelector('.vibe-api-settings').textContent.includes('입력과 출력 단가를 모두 확인하세요.')");
+  assert.ok(await priceAlert());
+  await select(prefs + '[aria-label="처리 등급"]', 'flex');
+  await select(models, '');
+  await fill(prefs + '.vibe-model-fields label:nth-child(3) input', 'sk-invalid-model');
+  await fill(price, '1');
+  await fill(prefs + '[data-testid=rate-1]', '4');
+  assert.equal(await priceAlert(), false);
+  await select(models, 'gemini-3.8-flash');
+  assert.equal(await rateValue(prefs, 0), '1.05');
+  await fill(prefs + '[data-testid=rate-0]', '1');
+  await fill(prefs + '[data-testid=rate-1]', '4');
+  await saveProfile('빠른 초안');
+  await select(models, 'gemini-4-carbon');
+  await select(prefs + '[aria-label="처리 등급"]', 'priority');
+  await fill(extra, '{"generationConfig":{"topP":0.5}}');
+  await saveProfile('정밀 설계');
+  await select(profileSelect, '빠른 초안');
+  assert.equal(await evaluate("document.querySelector('.vibe-api-settings .vibe-extra-body textarea').value"), '{"generationConfig":{"topP":0.9}}');
+  await select(profileSelect, '정밀 설계');
+  assert.equal(await evaluate("document.querySelector('.vibe-api-settings .vibe-extra-body textarea').value"), '{"generationConfig":{"topP":0.5}}');
+  await select(profileSelect, '빠른 초안');
+  assert.equal(await evaluate("document.querySelector('.vibe-api-settings [data-testid=rate-1]').value"), '4');
+  await click(prefs + '.vibe-extra-body summary');
+  await click(prefs + '.vp-prices summary');
+  await click(prefs + '.vr-switch button:last-child');
+  assert.equal(await evaluate("document.querySelector('.vibe-api-settings .vibe-extra-body textarea').value"), '');
+  assert.equal(await evaluate("document.querySelector('.vibe-api-settings [data-testid=rate-1]').value"), '');
+  await saveProfile('이미지 검수');
+  await click(prefs + '.vr-switch button:first-child');
+  assert.equal(await evaluate("document.querySelector('.vibe-api-settings [data-testid=profile-select]').value"), '빠른 초안');
+  await until(() => evaluate("!!document.querySelector('[data-testid=probe-vibe]:enabled')"));
+  if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
+    await evaluate("document.querySelector('.vibe-api-settings').scrollIntoView()");
+    await new Promise(resolve=>setTimeout(resolve, 200));
+    require('node:fs').writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.settings.png', (await contents.capturePage()).toPNG());
+  }
+  checks.push('load models and switch named profiles without mixing tier, JSON or estimate rates');
   await click('[data-testid=probe-vibe]');
   await click('[data-testid=cancel-vibe]');
   await until(() =>
@@ -402,6 +462,10 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
       "document.querySelectorAll('[data-testid=recipe-assistant] li').length === 3",
     ),
   );
+  const receipt = await evaluate("document.querySelector('[data-testid=vibe-receipt]').textContent");
+  assert.match(receipt, /gemini-reported.*1000.*100.*80.*0\.0014/);
+  if (process.env.SDSTUDIO_GENERATION_SCREENSHOT)
+    require('node:fs').writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.usage.png', (await contents.capturePage()).toPNG());
   assert.equal(
     await evaluate("document.querySelector('#live-repeats').value"),
     '1',
@@ -653,6 +717,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
 
   await click('[data-testid=open-vibe-editor]');
   await click('[data-testid=vibe-review]');
+  assert.equal(await evaluate("document.querySelector('.vibe-review [data-testid=profile-select]').value"), '이미지 검수');
   await click('[data-testid=review-base-1]');
   await click('[data-testid=review-target-2]');
   const previewReview = async () => {
@@ -682,7 +747,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await until(() => evaluate("!!document.querySelector('[data-testid=review-base-3]')"));
   await click('[data-testid=review-base-3]');
   for (const n of [4, 5, 6, 7, 8, 9]) await click('[data-testid=review-target-' + n + ']');
-  await fill('.vibe-review textarea', '소매 색 확인');
+  await fill('.vibe-review textarea[maxlength="1000"]', '소매 색 확인');
   if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
     await until(() => evaluate("document.querySelectorAll('.vr-cards img').length === 9"));
     require('node:fs').writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.selection.png',

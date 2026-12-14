@@ -25,6 +25,8 @@ import { normalizeVertexAccount } from './vertexAccount';
 import { PROVIDERS } from '../recipeAssistant';
 import type { Provider } from '../recipeAssistant';
 import registerGeminiCuts from './geminiCuts';
+import { modelCatalog } from './vibeCatalog';
+import { usageBook } from './vibeUsage';
 import registerReview from './vibeReview';
 import { registerNaiAuth, registerImageBalance, isTrustedAuthFrame } from './nai/authIpc';
 import { registerDirectorTools } from './nai/directorToolsIpc';
@@ -1009,7 +1011,13 @@ if (!gotTheLock) {
         registerNaiAuth(ipcMain, store, offline, trustedFrame, `${provider}-auth`);
         app.on('will-quit', () => store.lock());
       }
-      registerGeminiCuts(ipcMain, provider => keys.get(provider)!.read(), offline, trustedFrame);
+      const readProvider = (provider: Provider) => keys.get(provider)!.read();
+      const catalog = modelCatalog(readProvider);
+      const usage = usageBook(path.join(app.getPath('userData'), 'vibe-months.v1.json'));
+      ipcMain.handle('vibe-models', (event, provider, refresh) =>
+        catalog(provider, refresh === true, () => trustedFrame(event) && !offline()));
+      ipcMain.handle('vibe-months', event => trustedFrame(event) ? usage.summary() : undefined);
+      registerGeminiCuts(ipcMain, readProvider, offline, trustedFrame, undefined, usage.record);
       const projectService = new ProjectService(app.getPath('userData'),
         usesDevelopmentAssets(app.isPackaged, process.env.NODE_ENV)
           ? path.join(__dirname, 'projects/projectWorker.ts') : path.join(__dirname, 'projectWorker.js'),
@@ -1017,7 +1025,7 @@ if (!gotTheLock) {
           if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed())
             mainWindow.webContents.send('workspace-backup-progress', completed, total);
         });
-      registerReview(ipcMain, projectService, provider => keys.get(provider)!.read(), offline, trustedFrame);
+      registerReview(ipcMain, projectService, readProvider, offline, trustedFrame, undefined, usage.record);
       const promptLibrary = new PromptLibraryStore(app.getPath('userData'));
       registerPromptLibrary(ipcMain, promptLibrary,
         event => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));
