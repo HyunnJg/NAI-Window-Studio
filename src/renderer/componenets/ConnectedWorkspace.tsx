@@ -416,7 +416,7 @@ export default function ConnectedWorkspace({
   const [promptTab, setPromptTab] = useState<PromptTab>('prompt');
   const [vibeOpen, setVibeOpen] = useState(false);
   const promptEdits = useAnswerUndo(state.draft.prompt, JSON.stringify([
-    view.id, view.inputEpoch, state.selectedSceneId,
+    view.inputEpoch, state.selectedSceneId,
   ]));
   const [conversionIds, setConversionIds] = useState<string[] | null>(null);
   const [converterBusy, setConverterBusy] = useState(false);

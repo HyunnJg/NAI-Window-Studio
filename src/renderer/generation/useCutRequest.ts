@@ -8,7 +8,7 @@ export default function useCutRequest(
 ) {
   const current = useRef<string>();
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<CutResult>();
+  const [result, setResult] = useState<CutResult & { requestId?: string }>();
   const reset = useCallback(() => setResult(undefined), []);
 
   useEffect(
@@ -29,7 +29,7 @@ export default function useCutRequest(
     try {
       const reply = await suggest(request, id);
       if (current.current === id) {
-        setResult(reply);
+        setResult({ ...reply, requestId: id });
         return reply;
       }
     } catch {

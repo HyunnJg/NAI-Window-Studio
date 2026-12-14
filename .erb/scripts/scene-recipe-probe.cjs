@@ -442,6 +442,10 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await revise('시선과 배경');
   assert.match(await evaluate("document.querySelector('.vibe-impact').textContent"), /1씬 × 2장 = 2장/);
   await click('[data-testid=vibe-include-setting]');
+  await fill('[data-testid=vibe-after-emotion]', 'unsent local edit');
+  await click('[data-testid=request-vibe]');
+  await until(() => evaluate("document.querySelector('[data-testid=vibe-include-setting]')?.checked && document.querySelector('[data-testid=vibe-after-emotion]').value === 'looking away'"));
+  await click('[data-testid=vibe-include-setting]');
   await click('[data-testid=vibe-include-emotion]');
   assert.equal(await evaluate("document.querySelector('[data-testid=apply-vibe-revision]').disabled"), true);
   await click('[data-testid=vibe-include-emotion]');
@@ -680,5 +684,26 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
     await click('[data-testid=recipe-assistant] header button');
   }
   checks.push('untitled recipe and scene edits accept blank names, draft count uses only valid panel repeats');
+  await click('[data-testid=project-list]');
+  await click('[data-testid=project-new]');
+  await until(() => evaluate("document.querySelector('#live-prompt').value === ''"));
+  await fill('#live-prompt', 'sky');
+  await click('[data-testid=open-vibe-editor]');
+  await select(target, 'scene-1');
+  await revise('저녁으로');
+  await click(revision);
+  await click('[data-testid=project-save]');
+  await until(() => evaluate("!!document.querySelector('[aria-label=저장됨]')"));
+  await click('[data-testid=undo-vibe-prompt]');
+  assert.equal(await evaluate("document.querySelector('#live-prompt').value"), 'sky');
+  await click('[data-testid=open-vibe-editor]');
+  await select(target, 'scene-1');
+  await revise('저녁으로');
+  await click(revision);
+  await click('[data-testid=project-list]');
+  await click('[data-testid=project-new]');
+  await until(() => evaluate("document.querySelector('#live-prompt').value === ''"));
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=undo-vibe-prompt]')"), false);
+  checks.push('same-target response resets edits, first save keeps scene undo, new project drops it');
 
 };

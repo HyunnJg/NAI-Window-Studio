@@ -369,6 +369,7 @@ export default function RecipeAssistant({
       )}
       {!stale && target && revision && (
         <VibeRevision
+          key={result?.requestId}
           target={target}
           proposal={revision}
           model={model}
