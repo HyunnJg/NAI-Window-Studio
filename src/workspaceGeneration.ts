@@ -179,5 +179,5 @@ export interface GenerationClient {
   cancel(queueTicket?: string): Promise<GenerationReply<void>>;
   retrySave(asNewProject?: boolean): Promise<GenerationReply<GeneratedProject>>;
   discardPending(): Promise<GenerationReply<void>>;
-  image(id: string, imageId: string): Promise<GenerationReply<Uint8Array>>;
+  image(id: string, imageId: string, revision?: string): Promise<GenerationReply<Uint8Array>>;
 }

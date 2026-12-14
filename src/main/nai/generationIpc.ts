@@ -84,7 +84,7 @@ export function registerGeneration(
     service.retrySave(asNewProject),
   );
   handle('workspace-generation-discard', () => service.discardPending());
-  handle('workspace-generation-image', (id, imageId) =>
-    service.image(id, imageId),
+  handle('workspace-generation-image', (id, imageId, revision) =>
+    service.image(id, imageId, revision),
   );
 }

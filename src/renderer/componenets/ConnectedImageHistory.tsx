@@ -37,7 +37,7 @@ interface ThumbnailProps {
   actionLabel: string;
   disabled: boolean;
 }
-function Thumbnail({
+export function Thumbnail({
   image,
   number,
   selected,
@@ -174,6 +174,7 @@ interface Props {
   currentSceneId?: string;
   queueSceneIds?: string[];
   onPrepareMissing?: (ids: string[]) => void;
+  picksVersion?: number;
   actionLabel?: string;
   disabled?: boolean;
 }
@@ -202,6 +203,7 @@ export default function ConnectedImageHistory({
   currentSceneId = '',
   queueSceneIds = [],
   onPrepareMissing = undefined,
+  picksVersion = 0,
   actionLabel = '',
   disabled = false,
 }: Props) {
@@ -280,7 +282,7 @@ export default function ConnectedImageHistory({
     return () => {
       alive = false;
     };
-  }, [projectId, projects, reload]);
+  }, [projectId, projects, reload, picksVersion]);
 
   const sourceNames = new Map(
     images.flatMap((image) =>

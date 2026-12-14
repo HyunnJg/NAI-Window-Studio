@@ -233,8 +233,8 @@ const electronHandler = {
     retrySave: (asNewProject) =>
       ipcRenderer.invoke('workspace-generation-retry-save', asNewProject),
     discardPending: () => ipcRenderer.invoke('workspace-generation-discard'),
-    image: (id, imageId) =>
-      ipcRenderer.invoke('workspace-generation-image', id, imageId),
+    image: (id, imageId, revision?: string) =>
+      ipcRenderer.invoke('workspace-generation-image', id, imageId, revision),
   } satisfies GenerationClient,
   projects: {
     addEditedCuts: (...args) => ipcRenderer.invoke('workspace-project-add-edits', ...args),

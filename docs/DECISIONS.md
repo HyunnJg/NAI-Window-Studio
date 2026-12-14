@@ -2,6 +2,12 @@
 
 날짜: 2026-11-20
 
+2026-12-14. [#261 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/261#issuecomment-7699535257)에 따라 선별 기록을 알기 전에는 추가 가능 수를 0으로 둔다. 검수 중 선별이 해제될 수 있으므로 선별기를 열 때 다시 읽은 기록만으로 후보를 거른다.
+
+2026-12-14. [#251](https://github.com/HyunnJg/NAI-Window-Studio/issues/251)에서 AI 판정과 기존 선별을 따로 보여준다. 후보는 화면에서만 체크하고 원본을 열었다 돌아와도 유지한다. 검수 근거 옆에 보이는 축소판은 전송한 비교표의 해당 칸이다. 실제 작업은 프로젝트의 저장된 결과만 허용한다. 참조와 외부 첨부는 원본 확인과 재검수에만 쓴다.
+
+선별기에서 추가를 확정한 컷만 최신 선별에 합쳐 사람이 체크한 컷을 유지한다. 부분 수정은 선택한 원본을 마스크 편집기로 연다. 재촬영은 원래 씬의 현재 입력을 쓰고, 같은 씬에서 고른 서로 다른 컷 수를 반복 횟수로 삼는다. 예약은 모든 씬에 같은 횟수를 적용하므로 선택한 장수가 씬마다 다르면 사용자가 횟수를 지정해야 한다. 미리보기와 예약 검토는 기존 절차를 거치며 검수 응답만으로는 선별·예약·촬영이 실행되지 않는다.
+
 2026-12-14. [#260 검토](https://github.com/HyunnJg/NAI-Window-Studio/pull/260#issuecomment-7698148365)를 반영해 현재 씬과 저장된 같은 씬에서 ID·원본 해시·업로드 해시가 일치하는 참조만 검수에 표시한다. 미저장 참조가 있으면 저장 후 다시 열도록 안내한다. 검수 때문에 입력을 자동 저장하지 않고 다른 편집 중에도 이미 저장한 카드는 사용할 수 있다. 공급자 오류는 HTTP 상태를 함께 표시하고, 출력 한도에 걸리면 장수를 줄이도록 안내한다. [Astra 6.2](https://developers.openai.com/api/docs/models/gpt-6.2-astra)와 [Astra 6.3](https://developers.openai.com/api/docs/models/gpt-6.3-astra)은 별도 모델이므로 기존 초안·검수 목록을 각각 유지한다.
 
 2026-12-14. [#250](https://github.com/HyunnJg/NAI-Window-Studio/issues/250)은 바이브 에디터에서 직접 고른 기준 한 장과 비교 대상 1~24장만 다룬다. 결과·현재 씬의 참조·직접 첨부한 파일에 화면 번호를 붙이고, 원본 ID와 내용 해시를 함께 유지한다. MCP 선별 목록을 읽어도 이미지가 선택되거나 전송되지 않는다. [SDStudio의 비교표](https://github.com/Dd154663/SDStudio/blob/7ce287354cf9d58b79c52d2d42b0d851da6d4e51/src/renderer/models/agent/agentImageView.ts)와 [AGS의 독립 검토](https://github.com/HyunnJg/AGS/pull/321)는 동작을 설계할 때 참고했다. 코드는 새로 작성했고 기존 sharp를 사용한다.

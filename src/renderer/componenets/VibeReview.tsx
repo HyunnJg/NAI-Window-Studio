@@ -7,12 +7,12 @@ import {
   type Criterion, type ReviewFiles, type ReviewPreview, type Finding,
 } from '../../vibeReview';
 import type { OpenVibeTools } from '../generation/workspaceTools';
+import VibeReviewActions from './VibeReviewActions';
 import './VibeReview.css';
 
 const profileKey = 'vibe.reviewProfile';
 const pageSize = 12;
 const criterionNames = { face: '얼굴', outfit: '복장', expression: '표정', pose: '자세' } as const;
-const verdictNames = { same: '일치', different: '차이 있음', uncertain: '판단 어려움' } as const;
 type Item = { source: ReviewSource; file?: File };
 type Tools = ReturnType<OpenVibeTools>;
 
@@ -170,7 +170,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
     }
   }
 
-  if (original) return <div className="vibe-review vr-original">
+  const originalView = original && <div className="vr-original">
     <button type="button" data-testid="review-back" onClick={() => setOriginal(undefined)}>← {tx('검수 결과')}</button>
     <strong>{label(original)}</strong>
     <Picture item={original} projectId={projectId} />
@@ -259,19 +259,17 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
       </div>
       <p>{checks.map(c => tx(criterionNames[c])).join(' · ')}{instruction && ' — ' + instruction}</p>
       {findings ? <>
-        <div className="vr-line">
+        <div className="vr-line" hidden={!!original}>
           <strong>{tx('검수 결과')}</strong>
           <button type="button" onClick={() => setOriginal(chosen[0])}>{tx('기준 {0} 원본', base)}</button>
           <button type="button" onClick={back}>{tx('다시 선택')}</button>
         </div>
-        {findings.map(row => <div key={row.number} className="vr-finding">
-          <button type="button" data-testid={'review-original-' + row.number}
-            onClick={() => setOriginal(byNumber(row.number))}>{tx('{0}번 원본', row.number)}</button>
-          <strong>{tx(verdictNames[row.verdict])}</strong>
-          <span>{row.reason}</span>
-          <button type="button" data-testid={'review-only-' + row.number}
-            onClick={() => { back(); setSelected([row.number]); }}>{tx('이 컷만 다시 선택')}</button>
-        </div>)}
+        <VibeReviewActions
+          pages={preview.pages}
+          rows={findings.map(row => ({ ...row, source: byNumber(row.number).source }))}
+          projectId={projectId} revision={revision} isCurrent={tools.isCurrent}
+          original={originalView} onOriginal={n => setOriginal(byNumber(n))}
+          onRetry={n => { back(); setSelected([n]); }} />
       </> : <>
         <p>{tx('아래 비교표와 검수 기준·추가 요청만 보냅니다. 초안 대화와 공통 지침은 보내지 않습니다.')}</p>
         <div className="vr-pages" data-testid="review-pages">

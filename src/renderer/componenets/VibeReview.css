@@ -86,9 +86,50 @@
   max-height: 62vh;
   object-fit: contain;
 }
+.vr-line[hidden] { display: none; }
+.vr-actions {
+  margin: 12px 0;
+  border: 1px solid #8291a588;
+  border-radius: 8px;
+  padding: 10px;
+}
+.vr-actions .vr-line + .vr-line { margin-top: 8px; }
+.vr-actions input[type='number'] {
+  width: 64px;
+  padding: 6px;
+  border: 1px solid #8291a5;
+  border-radius: 4px;
+}
+.vr-actions small, .vr-finding small {
+  display: block;
+  margin-top: 4px;
+}
+.vibe-review .vr-finding label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+}
+.vr-finding > div:last-child {
+  display: grid;
+  gap: 4px;
+}
+.vibe-review .vr-thumb {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 4px;
+}
+.vr-thumb svg {
+  max-height: 86px;
+  max-width: 80px;
+  height: auto;
+  width: auto;
+  overflow: hidden;
+}
 .vr-finding {
   display: grid;
-  grid-template-columns: 100px 110px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(100px, auto) minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 10px 0;
@@ -99,4 +140,5 @@
 @media (max-width: 760px) {
   .vr-grid { grid-template-columns: minmax(0, 1fr); }
   .vr-finding { grid-template-columns: 1fr 1fr; }
+  .vr-finding > div:last-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }
 }
