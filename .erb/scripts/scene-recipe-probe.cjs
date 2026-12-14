@@ -378,6 +378,27 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click(prefs + '[data-testid=catalog-load]');
   await until(() => evaluate("!!document.querySelector('.vibe-api-settings option[value=synthetic-vision]') || [...document.querySelectorAll('.vibe-api-settings option')].some(o=>o.value==='synthetic-vision')"));
   await click(prefs + '.vp-prices summary');
+  const price = prefs + '[data-testid=rate-0]';
+  const rateValue = (root, i) => evaluate("document.querySelector('" + root + " [data-testid=rate-" + i + "]').value");
+  await fill(prefs + '[data-testid=rate-1]', '0.3');
+  for (const value of ['0.0', '0.07', '0.075', '1.0', '1.05']) {
+    await fill(price, value);
+    assert.equal(await rateValue(prefs, 0), value);
+    assert.equal(await rateValue(assistant, 0), String(Number(value)));
+  }
+  await fill(price, '');
+  await select(prefs + '[aria-label="처리 등급"]', 'priority');
+  assert.equal(await rateValue(prefs, 1), '0.3');
+  const priceAlert = () => evaluate("document.querySelector('.vibe-api-settings').textContent.includes('입력과 출력 단가를 모두 확인하세요.')");
+  assert.ok(await priceAlert());
+  await select(prefs + '[aria-label="처리 등급"]', 'flex');
+  await select(models, '');
+  await fill(prefs + '.vibe-model-fields label:nth-child(3) input', 'sk-invalid-model');
+  await fill(price, '1');
+  await fill(prefs + '[data-testid=rate-1]', '4');
+  assert.equal(await priceAlert(), false);
+  await select(models, 'gemini-3.8-flash');
+  assert.equal(await rateValue(prefs, 0), '1.05');
   await fill(prefs + '[data-testid=rate-0]', '1');
   await fill(prefs + '[data-testid=rate-1]', '4');
   await saveProfile('빠른 초안');

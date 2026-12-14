@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tx } from '../../interfaceLanguage';
 import { defaultModels, isProvider, type Provider } from '../../recipeAssistant';
 import { parseExtraBody, serviceTiers } from '../../vibeOptions';
 import { imageModels } from '../../vibeReview';
-import { profileOf, readProfiles, safeModel, type Profile, type Purpose } from '../../vibeProfiles';
+import { profileOf, readProfiles, safeModel, validRates, type Profile, type Purpose } from '../../vibeProfiles';
 
 const listKey = (purpose: Purpose) => 'vibe.profiles.v1.' + purpose;
 const event = (purpose: Purpose) => 'vibe-model-changed-' + purpose;
@@ -54,15 +54,24 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
   let optionError = '';
   try { parseExtraBody(provider, profile.extraBody); }
   catch (e) { optionError = (e as Error).message; }
-  const priceError = prices.some(Boolean) && (!rates || !profileOf({ ...nextProfile, name: 'price' }));
+  const priceError = prices.some(Boolean) && !validRates(rates);
+  const editor = useRef(Symbol());
   if (!optionError && priceError) optionError = tx('입력과 출력 단가를 모두 확인하세요.');
   useEffect(() => {
-    const sync = () => { setState(load(purpose)); setPrices([]); setError(''); };
+    const sync = (e: Event) => {
+      // Echo autosaves only to other editors. Keep partially typed decimals here.
+      if (e instanceof CustomEvent && e.detail === editor.current) return;
+      setState(load(purpose)); setPrices([]); setError('');
+    };
     window.addEventListener(event(purpose), sync);
     return () => window.removeEventListener(event(purpose), sync);
   }, [purpose]);
-  function persist(write: () => void) {
-    try { write(); window.dispatchEvent(new Event(event(purpose))); }
+  function persist(write: () => void, source?: symbol) {
+    try {
+      write();
+      setError('');
+      window.dispatchEvent(new CustomEvent(event(purpose), { detail: source }));
+    }
     catch { setError(tx('프로필을 저장하지 못했습니다.')); }
   }
   function edit(value: Profile) {
@@ -82,7 +91,7 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
       localStorage.setItem(scope + '.body', value.extraBody);
       if (value.rates) localStorage.setItem(scope + '.rates', JSON.stringify(value.rates));
       else localStorage.removeItem(scope + '.rates');
-    });
+    }, editor.current);
   }
   const select = (id: string) => localStorage.setItem(key + '.active', id);
   return {
@@ -93,7 +102,7 @@ export default function useVibeModel(purpose: Purpose = 'draft') {
       if (values.every(v => v.trim())) edit({ ...profile, rates: { input: Number(values[0]), output: Number(values[1]) } });
       else if (values.every(v => !v.trim())) edit({ ...profile, rates: undefined });
     },
-    changeOptions(tier: string, extraBody: string) { edit({ ...nextProfile, tier, extraBody }); },
+    changeOptions(tier: string, extraBody: string) { edit({ ...profile, tier, extraBody }); },
     changeProvider(p: Provider) {
       setPrices([]);
       edit({ ...legacy(purpose, p), name });

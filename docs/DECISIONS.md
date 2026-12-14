@@ -2,6 +2,8 @@
 
 날짜: 2026-11-20
 
+2026-12-14. [#262 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/262#issuecomment-7702385561)에 따라 기본 설정 자동 저장은 다른 편집기만 다시 읽는다. 입력 중인 `0.0`이 저장 숫자 `0`으로 바뀌면 다음 숫자를 잘못 이어 쓰기 때문이다. 미완성 단가는 편집기에 유지하고 모델 ID와 독립적으로 검사한다. 월별 집계 파일 교체에 실패하면 이번에 만든 임시 파일만 정리한다.
+
 2026-12-14. [#252](https://github.com/HyunnJg/NAI-Window-Studio/issues/252)은 초안·수정안과 이미지 검수의 프로필을 분리한다. 기존 공급자별 기본 설정은 자동 저장을 유지한다. 이름을 붙인 프로필은 명시적으로 저장하며 다른 이름으로 저장하면 복제된다. 공급자·모델·등급·허용된 추가 JSON·선택 단가만 보관하고 키는 기존 공급자 연결에서만 읽는다. 초안에 쓰인 옵션이 검수로 넘어가지 않게 검수 요청에 별도 필드를 둔다.
 
 모델 목록은 [Gemini](https://ai.google.dev/api/models), [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/list), [Anthropic](https://platform.claude.com/docs/en/api/models/list), [OpenRouter](https://openrouter.ai/docs/api-reference/list-available-models)의 고정 주소에서 사용자 요청 시에만 읽는다. 온라인 상태와 창 권한을 확인하고 주소와 키에 따라 메모리에 5분간 캐시한다. 수동 갱신과 계정 전환 때 오래된 응답은 버린다. Vertex 두 방식은 기본 목록과 직접 입력을 제공한다. 모델 이름으로 이미지·도구 지원을 추론하지 않는다. [AGS 모델 조회](https://github.com/HyunnJg/AGS/blob/512e792bc11ea4cda9880f0b5df7c646dfe2a978/packages/providers/src/catalog.ts)와 [월별 사용량](https://github.com/HyunnJg/AGS/blob/512e792bc11ea4cda9880f0b5df7c646dfe2a978/apps/server/src/monthly-usage.ts)의 요구사항을 참고했고 코드는 가져오지 않았다.

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { lstatSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { isProvider, type Provider } from '../recipeAssistant';
 import { googleProvider } from '../vibeOptions';
 import { metrics, safeModel, validRates, type Rates, type Usage, type Task, type MonthRow } from '../vibeProfiles';
@@ -95,7 +95,11 @@ export function usageBook(file: string, now = () => new Date()) {
       const json = JSON.stringify(rows);
       if (Buffer.byteLength(json) > 8 * 1024 * 1024) throw Error();
       writeFileSync(tmp, json, { mode: 0o600, flag: 'wx' });
-      renameSync(tmp, file);
+      try { renameSync(tmp, file); }
+      catch (error) {
+        try { unlinkSync(tmp); } catch { /* Keep the original failure. */ }
+        throw error;
+      }
       saved = true;
     } catch { saved = false; }
   };

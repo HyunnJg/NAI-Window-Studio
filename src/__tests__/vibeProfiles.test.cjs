@@ -12,6 +12,20 @@ const fast = { name: 'Quick', provider: 'gemini', model: 'gemini-3.8-flash', tie
   extraBody: '{"generationConfig":{"topP":0.9}}', rates: { input: 1, output: 5 } };
 const precise = { ...fast, name: 'Careful', tier: 'priority', extraBody: '{"generationConfig":{"topP":0.3}}' };
 
+test('a failed usage replacement keeps the old file and removes only the pending write', t => {
+  const fs = require('node:fs');
+  const dir = mkdtempSync(join(tmpdir(),'vibe-replace-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'usage.json');
+  writeFileSync(file, '[]');
+  const book = usageBook(file);
+  t.mock.method(fs, 'renameSync', () => { throw Error('locked'); });
+  book.record('gemini', fast.model, 'draft', { input: 10 });
+  assert.equal(book.summary().saved, false);
+  assert.equal(readFileSync(file, 'utf8'), '[]');
+  assert.deepEqual(fs.readdirSync(dir), ['usage.json']);
+});
+
 test('profiles retain separate options but never serialize a key or a raw request', () => {
   const list = [fast, precise].map(p => ({ ...p, key: 'secret', instruction: 'private',
     rates: { ...p.rates, key: 'secret' } }));
