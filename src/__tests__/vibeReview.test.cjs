@@ -61,6 +61,14 @@ async function fixture(count = 1) {
     send: (ticket, event = owner) => channels.get('vibe-review-send')(event, ticket, files) };
 }
 
+test('compatible draft profiles cannot opt into sending a contact sheet as a custom model', async () => {
+  const f = await fixture();
+  Object.assign(f.input, { provider:'compatible', model:'test', customModel:true });
+  assert.equal((await f.prepare()).ok, false);
+  assert.equal(f.env.keys, 0);
+  assert.equal(f.env.calls.length, 0);
+});
+
 for (const count of [6, 24]) test('review ' + count + ' targets: exact numbered previews, repeated reference, stable ID mapping, one submit', async () => {
   const f = await fixture(count);
   const original = structuredClone(f.input);

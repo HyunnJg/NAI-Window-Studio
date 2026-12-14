@@ -2,6 +2,14 @@
 
 갱신일: 2026-12-14 (Asia/Seoul)
 
+## OpenAI 호환 주소와 로컬 LLM · #253
+
+[#262](https://github.com/HyunnJg/NAI-Window-Studio/pull/262)는 리뷰 보완 커밋 `c7dfdcb`에서 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49310361357)을 통과해 `d55eb61`로 병합했다. 이 커밋에서 #253을 시작한다. 범위는 바이브 프로필·자격증명·모델 조회·텍스트 전송과 응답 처리, 설정 화면·번역·검사와 기록이다.
+
+바이브 에디터 → 컷 초안 → OpenAI 호환 · 로컬 LLM에서 Ollama·LM Studio 주소 예시 또는 직접 입력, 요청 형식, 키 없음·Bearer를 선택한다. 연결 확인은 생성 없이 목록만 가져온다. 모델을 고르거나 ID를 직접 입력한 뒤 프로필 관리에서 이름을 붙여 저장한다. 로컬 서버도 작업실 온라인 모드에서만 통신한다.
+
+Windows 단위 697건 통과, 2건 건너뜀. 타입 검사·빌드와 격리 Electron 23+6건, 자격증명 4+4건 통과. 루프백 모의 서버로 목록·초안·리디렉션 차단·시간 초과·취소를 확인했다. 이미지 검수 목록에 텍스트 전용 연결까지 포함됐던 문제를 수정하고 전송 차단을 별도 검사했다. 실제 Ollama·LM Studio·외부 API, 로컬 설치본 검증은 하지 않았다. 기존 번들 고지 미해결 1건은 그대로다. #253 검토 다음은 [#254 임시 대화와 선택 저장·분기·이력](https://github.com/HyunnJg/NAI-Window-Studio/issues/254)이다.
+
 ## 용도별 API 프로필과 사용량 · #252
 
 [#262 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/262#issuecomment-7702385561) 보완은 `9b334fa`에서 시작했다. 단가 입력과 설정 동기화, 월별 집계 저장 실패 처리, 단위·화면 검사와 기록을 다룬다.

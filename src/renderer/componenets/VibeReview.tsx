@@ -124,6 +124,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
   };
 
   async function submit() {
+    if (provider === 'compatible') return;
     if (submitting.current || !tools.isCurrent() || !checks.length || !selected.length || !chosen.length) return;
     submitting.current = true;
     const id = preview ? active.current : crypto.randomUUID();

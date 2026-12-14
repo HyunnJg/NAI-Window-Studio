@@ -24,6 +24,10 @@ export function readUsage(provider: Provider, reply: any, rates?: Rates): Usage 
     if (fresh !== undefined)
       result.input = tokens(fresh + (result.cached ?? 0) + (tokens(data.cache_creation_input_tokens) ?? 0));
     result.output = tokens(data.output_tokens);
+  } else if (provider === 'compatible' && data.input_tokens !== undefined) {
+    result.input = tokens(data.input_tokens);
+    result.cached = tokens(data.input_tokens_details?.cached_tokens);
+    result.output = tokens(data.output_tokens);
   } else {
     result.input = tokens(data.prompt_tokens);
     result.cached = tokens(data.prompt_tokens_details?.cached_tokens);

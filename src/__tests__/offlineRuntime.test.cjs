@@ -120,7 +120,7 @@ test('main network and session inventory changes require an explicit offline rev
     'updateAsset.ts:net.request',
     'updateAsset.ts:session:session',
     // User-triggered model list only. Online/trusted before credentials and each GET.
-    // Fixed provider hosts, redirect:error, no prompt, no image and no URL supplied by the renderer.
+    // Built-in hosts or a validated compatible API base, redirect:error, no prompt or image.
     'vibeCatalog.ts:fetch',
     // One approved image review. Recheck online and trusted before key access, Vertex auth and POST.
     'vibeReview.ts:fetch',

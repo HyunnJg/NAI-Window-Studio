@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { isProvider, wrongProviderKey, type Provider } from '../recipeAssistant';
 import { safeModel, type CatalogModel, type CatalogReply } from '../vibeProfiles';
 import readVibeJSON from './vibeResponse';
+import { compatibleConnection, type CompatibleConnection } from '../vibeConnection';
 
 const endpoints = {
   gemini: 'https://generativelanguage.googleapis.com/v1beta/models',
@@ -31,25 +32,29 @@ export function parseModels(provider: Provider, data: any): CatalogModel[] {
   return [...models.values()];
 }
 
-export function modelCatalog(readKey: (provider: Provider) => Promise<string>,
+export function modelCatalog(readKey: (provider: Provider, connection?: CompatibleConnection) => Promise<string>,
   send: typeof fetch = (url, options) => fetch(url, options), now = Date.now) {
   const cache = new Map<Provider, { identity: string; expires: number; reply: CatalogReply }>();
   const latest = new Map<Provider, symbol>();
-  return async (provider: Provider, refresh: boolean, allowed: () => boolean): Promise<CatalogReply> => {
+  return async (provider: Provider, refresh: boolean, allowed: () => boolean, input?: CompatibleConnection): Promise<CatalogReply> => {
     const failed = { ok: false } as const;
     if (!allowed() || !isProvider(provider) || provider === 'vertex' || provider === 'vertexAccount') return failed;
+    const connection = provider === 'compatible' ? compatibleConnection(input) : undefined;
+    if (provider === 'compatible' ? !connection : input !== undefined) return failed;
     const token = Symbol();
     latest.set(provider, token);
     const current = () => latest.get(provider) === token && allowed();
-    const endpoint = endpoints[provider];
+    const endpoint = provider === 'compatible' ? connection!.baseUrl + '/models' : endpoints[provider];
+    const noAuth = connection?.auth === 'none';
+    const credential = () => noAuth ? '' : readKey(provider, connection);
     try {
-      const key = await readKey(provider);
-      if (!current() || !key.trim() || wrongProviderKey(provider, key)) return failed;
-      const identity = createHash('sha256').update(endpoint).update(key).digest('hex');
+      const key = await credential();
+      if (!current() || (!noAuth && !key.trim()) || wrongProviderKey(provider, key)) return failed;
+      const identity = createHash('sha256').update(endpoint).update('\0').update(key).digest('hex');
       const old = cache.get(provider);
       if (!refresh && old?.identity === identity && old.expires > now()) return old.reply;
       cache.delete(provider);
-      const headers: Record<string,string> = provider === 'gemini' ? { 'x-goog-api-key': key }
+      const headers: Record<string,string> = noAuth ? {} : provider === 'gemini' ? { 'x-goog-api-key': key }
         : provider === 'anthropic' ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' }
         : { Authorization: 'Bearer ' + key };
       const models = new Map<string, CatalogModel>();
@@ -71,7 +76,7 @@ export function modelCatalog(readKey: (provider: Provider) => Promise<string>,
         if (!cursor || models.size >= 2000) break;
         if (typeof cursor !== 'string' || cursor.length > 4096) return failed;
       }
-      if (!models.size || await readKey(provider) !== key || !current()) return failed;
+      if ((!models.size && !connection) || await credential() !== key || !current()) return failed;
       const reply = { ok: true, models: [...models.values()].slice(0, 2000),
         partial: !!cursor || models.size > 2000 } as const;
       cache.set(provider, { identity, expires: now() + 300_000, reply });

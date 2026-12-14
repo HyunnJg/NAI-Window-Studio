@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   isProvider,
   PROVIDERS,
+  draftProviders,
   providerLabels,
 } from '../../recipeAssistant';
 import type { NaiAuthResult, NaiTokenStatus } from '../../naiAuth';
@@ -25,7 +26,7 @@ import VertexAccountFields, { readAccountFields } from './VertexAccountFields';
 import { imageModels } from '../../vibeReview';
 import { safeModel } from '../../vibeProfiles';
 import useVibeModel from '../generation/useVibeModel';
-import { ProfileBar, RateFields, CatalogStatus, useCatalog } from './VibeProfiles';
+import { ProfileBar, RateFields, CatalogStatus, ConnectionFields, useCatalog } from './VibeProfiles';
 import { MonthlyUsage, Receipt } from './VibeUsage';
 
 export { useVibeModel };
@@ -37,8 +38,9 @@ export function ModelFields({
 }) {
   const [custom, setCustom] = useState(false);
   const review = choice.purpose === 'review';
+  const compatible = choice.provider === 'compatible';
   const catalog = useCatalog(choice);
-  const builtIn = review ? imageModels[choice.provider] : vibeModels(choice.provider);
+  const builtIn = review && choice.provider !== 'compatible' ? imageModels[choice.provider] : vibeModels(choice.provider);
   const models = [...new Set([...builtIn, ...catalog.models.map(item => item.id)])];
   useEffect(() => setCustom(false), [choice.name, choice.provider]);
   const tiers = serviceTiers(choice.provider, choice.model);
@@ -51,11 +53,12 @@ export function ModelFields({
   if (googleProvider(choice.provider))
     example = '{"generationConfig":{"topP":0.9}}';
   if (choice.provider === 'anthropic') example = '{"max_tokens":4096}';
-  const manual = custom || !models.includes(choice.model);
+  if (compatible) example = '{"temperature":0.7}';
+  const manual = compatible ? !choice.options.fromCatalog : custom || !models.includes(choice.model);
   return <>
     <ProfileBar key={choice.name} choice={choice} />
     <div className="vibe-model-fields">
-      <label>{review ? tx('검수 공급자') : tx('공급자')}<select
+      <label className={compatible ? 'vp-wide' : undefined}>{review ? tx('검수 공급자') : tx('공급자')}<select
           value={choice.provider}
           onChange={(e) => {
             if (isProvider(e.target.value)) {
@@ -64,20 +67,29 @@ export function ModelFields({
             }
           }}
         >
-          {PROVIDERS.map((p) => (
+          {(review ? PROVIDERS : draftProviders).map((p) => (
             <option key={p} value={p}>
               {providerLabels[p]}
             </option>
           ))}
         </select>
       </label>
-      <label>{review ? tx('검수 모델') : tx('호출 모델')}<select
+      {compatible && <>
+        <ConnectionFields choice={choice} />
+        {choice.connection?.auth === 'bearer' &&
+          <KeyControls key={choice.connection.baseUrl} choice={choice} />}
+        <CatalogStatus choice={choice} catalog={catalog} />
+      </>}
+      <label className={compatible && !manual ? 'vp-wide' : undefined}>{review ? tx('검수 모델') : tx('호출 모델')}<select
+          data-testid="vibe-model"
           value={manual ? '' : choice.model}
           onChange={(e) => {
             setCustom(!e.target.value);
-            if (e.target.value) choice.changeModel(e.target.value);
+            if (e.target.value || compatible) choice.changeModel(e.target.value, true);
           }}
         >
+          {compatible && !manual && !models.includes(choice.model) &&
+            <option value={choice.model}>{tx('저장한 모델 · {0}', choice.model)}</option>}
           {models.map((id) => (
             <option key={id}>{id}</option>
           ))}
@@ -86,6 +98,7 @@ export function ModelFields({
       </label>
       {manual && (
         <label>{tx('모델 ID')}<input
+            data-testid="vibe-model-id"
             value={choice.model}
             maxLength={128}
             onChange={(e) => choice.changeModel(e.target.value)}
@@ -112,7 +125,7 @@ export function ModelFields({
           )}
         </label>
       )}
-      <CatalogStatus choice={choice} catalog={catalog} />
+      {!compatible && <CatalogStatus choice={choice} catalog={catalog} />}
       <details className="vibe-extra-body">
         <summary>{tx('고급 설정 · 추가 요청값 (JSON)')}</summary>
         <label>{tx('요청 본문 옵션')}<textarea
@@ -198,6 +211,7 @@ function ModelResponseCheck({
 
 function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
   const { provider, model, options } = choice;
+  const connection = choice.connection;
   const account = useRef<HTMLFormElement>(null);
   const client = window.electron.providerKeys;
   const key = useRef<HTMLInputElement>(null);
@@ -223,7 +237,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
     let alive = true;
     async function load() {
       try {
-        const result = await client.status(provider);
+        const result = await client.status(provider, connection);
         if (alive) {
           update(result);
           if (result.ok) setRemember(result.status.storage === 'encrypted');
@@ -238,7 +252,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
     return () => {
       alive = false;
     };
-  }, [client, provider, update]);
+  }, [client, provider, update, connection?.baseUrl]);
   const act = async (action: () => Promise<void>) => {
     setBusy(true);
     setMessage('');
@@ -253,6 +267,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
   return (
     <fieldset disabled={busy} data-testid="provider-key-settings">
       <legend>{tx('{0} 연결', providerLabels[provider])}</legend>
+      {connection && <small className="vp-target">{tx('전송 주소 · {0}', connection.baseUrl)}</small>}
       {provider === 'gemini' && <PaidKeyNotice />}
       {provider === 'openrouter' && (
         <p>{tx('프롬프트를 학습에 사용하는 공급자를 제외하려면 OpenRouter 계정의 Privacy 설정에서 무료 모델과 유료 모델의 학습 허용을 각각 꺼 주세요.')}</p>
@@ -314,6 +329,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
                     ? await readAccountFields(account.current)
                     : (key.current?.value.trim() ?? ''),
                   remember,
+                  connection,
                 );
                 update(result);
                 if (result.ok) {
@@ -344,7 +360,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
               data-testid="provider-confirm-delete"
               onClick={() =>
                 act(async () => {
-                  const reply = await client.clear(provider);
+                  const reply = await client.clear(provider, connection);
                   update(reply);
                   if (reply.ok) {
                     forgetConnection(provider);
@@ -357,7 +373,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
               }
             >{tx('삭제 확인')}</button>
           )}
-          {!replacing && (
+          {!replacing && provider !== 'compatible' && (
             <ModelResponseCheck
               key={JSON.stringify([model, options])}
               choice={choice}
@@ -373,7 +389,7 @@ function ProviderPanel({ purpose }: { purpose: 'draft' | 'review' }) {
   const choice = useVibeModel(purpose);
   return <>
     <ModelFields choice={choice} />
-    <KeyControls key={choice.provider} choice={choice} />
+    {choice.provider !== 'compatible' && <KeyControls key={choice.provider} choice={choice} />}
   </>;
 }
 

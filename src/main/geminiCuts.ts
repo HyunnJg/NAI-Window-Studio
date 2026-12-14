@@ -24,6 +24,7 @@ import readVibeJSON from './vibeResponse';
 import { readUsage, type RecordCall } from './vibeUsage';
 import { safeModel, type Usage } from '../vibeProfiles';
 import { vertexAuthorization } from './vertexAccount';
+import { compatibleConnection, type CompatibleConnection } from '../vibeConnection';
 
 const draftInstruction = [
   'Draft editable NovelAI image cuts for the user. Preserve requested order and pairs.',
@@ -128,6 +129,7 @@ function makeCutRequest(
   tier: string,
   target: CutRequest['target'],
   project?: string,
+  connection?: CompatibleConnection,
 ): {
   url: string;
   headers: Record<string, string>;
@@ -143,6 +145,21 @@ function makeCutRequest(
   ].join(' ');
   const format = ' Return only JSON {' + (target ? '"targetId":"...",' : '') +
     '"cuts":[{"name":"...","setting":"...","emotion":"..."}],"repeats":0}, with no markdown.';
+  if (provider === 'compatible') {
+    if (!connection) throw Error();
+    const headers: Record<string, string> = {};
+    if (connection.auth === 'bearer') headers.Authorization = 'Bearer ' + key;
+    const system = instruction + format;
+    if (connection.format === 'responses') return {
+      url: connection.baseUrl + '/responses', headers,
+      body: { model, instructions: system, input, store: false, ...extra },
+    };
+    return {
+      url: connection.baseUrl + '/chat/completions', headers,
+      body: { model, ...extra, messages: [{ role: 'system', content: system }, { role: 'user', content: input }],
+        ...(connection.format === 'json' && { response_format: { type: 'json_object' } }) },
+    };
+  }
   return makeVibeRequest(provider, model, key, input, instruction, format, target ? {
     ...schema,
     properties: { ...schema.properties, targetId: { type: 'STRING' } },
@@ -155,6 +172,7 @@ export function makeVibeRequest(
   instruction: string, format: string, responseSchema: object,
   project?: string, pages: Buffer[] = [], extra: Record<string, unknown> = {}, tier = '',
 ): { url: string; headers: Record<string, string>; body: object } {
+  if (provider === 'compatible') throw Error();
   const images = pages.map((page) => page.toString('base64'));
   if (provider === 'openai' || provider === 'openrouter')
     return {
@@ -228,9 +246,21 @@ export function makeVibeRequest(
   };
 }
 
-export function extractVibeText(provider: Provider, reply: any) {
-  if (provider === 'openai' || provider === 'openrouter') {
+export function extractVibeText(provider: Provider, reply: any, format?: CompatibleConnection['format']) {
+  if (provider === 'compatible' && format === 'responses') {
+    if (reply?.status === 'incomplete') return { limited: true, text: '' };
+    if (reply?.status !== 'completed' || !Array.isArray(reply.output)) throw Error();
+    const messages = reply.output.filter((item: any) => item?.type !== 'reasoning');
+    const [message] = messages;
+    if (messages.length !== 1 || message?.type !== 'message' || message.role !== 'assistant' ||
+        !Array.isArray(message.content) || !message.content.every((p: any) =>
+          p?.type === 'output_text' && typeof p.text === 'string')) throw Error();
+    return { limited:false, text:message.content.map((p: { text: string }) => p.text).join('') };
+  }
+  if (provider === 'openai' || provider === 'openrouter' || provider === 'compatible') {
     const item = reply?.choices?.[0];
+    if (provider === 'compatible' && (item?.message?.tool_calls?.length || item?.message?.function_call))
+      throw Error();
     if (item?.finish_reason === 'length') return { limited: true, text: '' };
     if (item?.finish_reason !== 'stop' || item.message?.refusal) throw Error();
     return { limited: false, text: item.message.content };
@@ -260,7 +290,7 @@ export function extractVibeText(provider: Provider, reply: any) {
 
 export default function registerGeminiCuts(
   ipc: Pick<IpcMain, 'handle'>,
-  readKey: (provider: Provider) => Promise<string>,
+  readKey: (provider: Provider, connection?: CompatibleConnection) => Promise<string>,
   offline: () => boolean,
   trusted: (e: IpcMainInvokeEvent) => boolean,
   send: typeof fetch = (url, options) => fetch(url, options),
@@ -303,6 +333,10 @@ export default function registerGeminiCuts(
       const provider = r.provider === undefined ? 'gemini' : r.provider;
       if (!isProvider(provider))
         return { ok: false, message: tx('지원하는 공급자를 선택하세요.') };
+      const connection = provider === 'compatible' ? compatibleConnection(r.connection) : undefined;
+      if ((provider === 'compatible' && (!connection || r.probe)) ||
+          (provider !== 'compatible' && r.connection !== undefined))
+        return { ok: false, message: tx('호환 서버 주소와 인증 방식을 확인하세요.') };
       const model = r.model === undefined ? defaultModels[provider] : r.model;
       if (!safeModel(model, provider))
         return { ok: false, message: tx('모델 ID를 확인하세요.') };
@@ -338,10 +372,10 @@ export default function registerGeminiCuts(
       };
       let message = tx('{0} API 키를 읽을 수 없습니다. 메뉴의 API 설정을 확인하세요.', label);
       try {
-        const key = await readKey(provider);
+        const key = connection?.auth === 'none' ? '' : await readKey(provider, connection);
         signal.throwIfAborted();
         if (!allowed()) throw Error();
-        if (wrongProviderKey(provider, key))
+        if ((connection?.auth === 'bearer' && !key.trim()) || wrongProviderKey(provider, key))
           return { ok: false, message: tx(wrongGeminiKeyMessage) };
         message = tx('{0} 연결에 실패했거나 시간이 초과됐습니다.', label);
         const input = JSON.stringify(cutInput(r));
@@ -363,6 +397,7 @@ export default function registerGeminiCuts(
           tier,
           r.target,
           account?.project,
+          connection,
         );
         usage = {};
         const response = await sendRequest(spec.url, {
@@ -387,7 +422,7 @@ export default function registerGeminiCuts(
         usage = readUsage(provider, reply, r.rates);
         signal.throwIfAborted();
         if (!allowed()) throw Error();
-        const output = extractVibeText(provider, reply);
+        const output = extractVibeText(provider, reply, connection?.format);
         if (output.limited)
           return {
             ok: false,

@@ -7,6 +7,7 @@ import type { DirectorReply, DirectorRequest } from '../directorTools';
 import type { ConversionClient } from '../imageConversion';
 import type { CutRequest, CutResult, Provider } from '../recipeAssistant';
 import type { CatalogReply, MonthRow } from '../vibeProfiles';
+import type { CompatibleConnection } from '../vibeConnection';
 import type { ReviewClient } from '../vibeReview';
 import type { GenerationClient } from '../workspaceGeneration';
 import type { ProjectClient } from '../workspaceProject';
@@ -61,7 +62,7 @@ function providerAuth(
   operation: 'status' | 'set' | 'clear',
   ...args: unknown[]
 ) {
-  if (!isProvider(provider))
+  if (!isProvider(provider) || provider === 'compatible')
     return Promise.resolve({
       ok: false as const,
       code: 'INVALID_INPUT' as const,
@@ -104,19 +105,22 @@ const electronHandler = {
       ipcRenderer.invoke('workspace-convert-image', token, source, options),
   } satisfies ConversionClient,
   providerKeys: {
-    status: (provider: Provider): Promise<NaiAuthResult> =>
-      providerAuth(provider, 'status'),
+    status: (provider: Provider, connection?: CompatibleConnection): Promise<NaiAuthResult> =>
+      provider === 'compatible' ? ipcRenderer.invoke('vibe-compatible-key', connection, 'status') : providerAuth(provider, 'status'),
     set: (
       provider: Provider,
       key: string,
       remember: boolean,
-    ): Promise<NaiAuthResult> => providerAuth(provider, 'set', key, remember),
-    clear: (provider: Provider): Promise<NaiAuthResult> =>
-      providerAuth(provider, 'clear'),
+      connection?: CompatibleConnection,
+    ): Promise<NaiAuthResult> => provider === 'compatible'
+      ? ipcRenderer.invoke('vibe-compatible-key', connection, 'set', key, remember)
+      : providerAuth(provider, 'set', key, remember),
+    clear: (provider: Provider, connection?: CompatibleConnection): Promise<NaiAuthResult> =>
+      provider === 'compatible' ? ipcRenderer.invoke('vibe-compatible-key', connection, 'clear') : providerAuth(provider, 'clear'),
   },
   recipeAssistant: {
-    models: (provider: Provider, refresh: boolean): Promise<CatalogReply> =>
-      ipcRenderer.invoke('vibe-models', provider, refresh),
+    models: (provider: Provider, refresh: boolean, connection?: CompatibleConnection): Promise<CatalogReply> =>
+      ipcRenderer.invoke('vibe-models', provider, refresh, connection),
     months: (): Promise<{ rows: MonthRow[]; saved: boolean } | undefined> =>
       ipcRenderer.invoke('vibe-months'),
     review: {
