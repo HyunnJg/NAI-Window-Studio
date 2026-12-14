@@ -2,6 +2,14 @@
 
 날짜: 2026-11-20
 
+2026-12-14. [#252](https://github.com/HyunnJg/NAI-Window-Studio/issues/252)은 초안·수정안과 이미지 검수의 프로필을 분리한다. 기존 공급자별 기본 설정은 자동 저장을 유지한다. 이름을 붙인 프로필은 명시적으로 저장하며 다른 이름으로 저장하면 복제된다. 공급자·모델·등급·허용된 추가 JSON·선택 단가만 보관하고 키는 기존 공급자 연결에서만 읽는다. 초안에 쓰인 옵션이 검수로 넘어가지 않게 검수 요청에 별도 필드를 둔다.
+
+모델 목록은 [Gemini](https://ai.google.dev/api/models), [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/list), [Anthropic](https://platform.claude.com/docs/en/api/models/list), [OpenRouter](https://openrouter.ai/docs/api-reference/list-available-models)의 고정 주소에서 사용자 요청 시에만 읽는다. 온라인 상태와 창 권한을 확인하고 주소와 키에 따라 메모리에 5분간 캐시한다. 수동 갱신과 계정 전환 때 오래된 응답은 버린다. Vertex 두 방식은 기본 목록과 직접 입력을 제공한다. 모델 이름으로 이미지·도구 지원을 추론하지 않는다. [AGS 모델 조회](https://github.com/HyunnJg/AGS/blob/512e792bc11ea4cda9880f0b5df7c646dfe2a978/packages/providers/src/catalog.ts)와 [월별 사용량](https://github.com/HyunnJg/AGS/blob/512e792bc11ea4cda9880f0b5df7c646dfe2a978/apps/server/src/monthly-usage.ts)의 요구사항을 참고했고 코드는 가져오지 않았다.
+
+OpenRouter가 응답으로 준 비용을 우선한다. 공급자가 비용을 주지 않으면 사용자가 입력한 100만 토큰당 USD 단가와 두 토큰 수가 모두 있을 때만 추정한다. 캐시 할인과 별도 요금은 추정에 반영하지 않는다. [Anthropic 입력](https://platform.claude.com/docs/en/api/rate-limits)은 직접 입력·캐시 작성·읽기를 합산하고 Google은 출력에 사고 토큰을 합친다. 캐시 읽기는 입력의 일부로 별도 표시한다. NovelAI의 Anlas와 합산하지 않는다.
+
+이 PC에서 모델에 전송한 시점부터 취소·실패도 호출 수에 포함한다. 모델 목록과 OAuth 교환은 제외한다. 완료 시점의 로컬 월·공급자·응답 모델(미보고 시 요청 모델)·작업별 합계와 항목별 보고 건수만 사용자 데이터의 `vibe-months.v1.json`에 남긴다. 프로젝트·백업·내보내기에 추가하지 않는다. 중간 강제 종료나 저장 실패로 누락될 수 있어 청구서 대조용 참고값으로 쓴다.
+
 2026-12-14. [#261 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/261#issuecomment-7699535257)에 따라 선별 기록을 알기 전에는 추가 가능 수를 0으로 둔다. 검수 중 선별이 해제될 수 있으므로 선별기를 열 때 다시 읽은 기록만으로 후보를 거른다.
 
 2026-12-14. [#251](https://github.com/HyunnJg/NAI-Window-Studio/issues/251)에서 AI 판정과 기존 선별을 따로 보여준다. 후보는 화면에서만 체크하고 원본을 열었다 돌아와도 유지한다. 검수 근거 옆에 보이는 축소판은 전송한 비교표의 해당 칸이다. 실제 작업은 프로젝트의 저장된 결과만 허용한다. 참조와 외부 첨부는 원본 확인과 재검수에만 쓴다.

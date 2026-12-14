@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { tx } from '../../interfaceLanguage';
-import { isProvider, providerLabels, PROVIDERS, type Provider } from '../../recipeAssistant';
+import { ModelFields, useVibeModel } from './VibeProviderSettings';
+import { Receipt } from './VibeUsage';
+import { safeModel, type Usage } from '../../vibeProfiles';
+import { providerLabels } from '../../recipeAssistant';
 import { imageFormat, REFERENCE_LIMITS } from '../../workspaceReference';
 import {
   criteria, imageModels, reviewLimit, reviewFileBytes, type ReviewSource,
@@ -10,17 +13,10 @@ import type { OpenVibeTools } from '../generation/workspaceTools';
 import VibeReviewActions from './VibeReviewActions';
 import './VibeReview.css';
 
-const profileKey = 'vibe.reviewProfile';
 const pageSize = 12;
 const criterionNames = { face: '얼굴', outfit: '복장', expression: '표정', pose: '자세' } as const;
 type Item = { source: ReviewSource; file?: File };
 type Tools = ReturnType<OpenVibeTools>;
-
-function profile() {
-  const [provider, model] = (localStorage.getItem(profileKey) ?? '').split('|');
-  const p = isProvider(provider) ? provider : 'gemini';
-  return { provider: p, model: imageModels[p].includes(model) ? model : imageModels[p][0] };
-}
 
 async function hash(bytes: Uint8Array) {
   const data = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
@@ -69,7 +65,10 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
   const [selected, setSelected] = useState<number[]>([]);
   const [checks, setChecks] = useState<Criterion[]>(['face', 'outfit']);
   const [instruction, setInstruction] = useState('');
-  const [{ provider, model }, setProfile] = useState(profile);
+  const choice = useVibeModel('review');
+  const { provider, model, options } = choice;
+  const [usage, setUsage] = useState<Usage>();
+  useLayoutEffect(() => setUsage(undefined), [choice.name, provider, model]);
   const [preview, setPreview] = useState<ReviewPreview>();
   const [loaded, setLoaded] = useState<Set<number>>(new Set());
   const [findings, setFindings] = useState<Finding[]>();
@@ -85,10 +84,6 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
     const { kind, number } = item.source;
     return kind === 'result' ? tx('결과 {0}', number) :
       kind === 'reference' ? tx('참조 {0}', number) : tx('첨부 {0}', number);
-  };
-  const updateProfile = (p: Provider, m: string) => {
-    setProfile({ provider: p, model: m });
-    try { localStorage.setItem(profileKey, p + '|' + m); } catch { /* Session only. */ }
   };
   function stop() {
     const id = active.current;
@@ -143,7 +138,10 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
         if (!current()) return;
       }
       if (!preview) {
+        setUsage(undefined);
         const reply = await client.prepare(id, { projectId, revision, provider, model, criteria: checks,
+          customModel: !imageModels[provider].includes(model),
+          reviewOptions: { tier: options.tier, extraBody: options.extraBody, rates: options.rates },
           instruction, sources: chosen.map(i => i.source) }, files);
         if (!current()) return;
         if (reply.ok) { setLoaded(new Set()); setPreview(reply.value); }
@@ -152,6 +150,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
         const reply = await client.send(preview.ticket, files);
         if (!current()) return;
         active.current = '';
+        setUsage(reply.usage);
         if (reply.ok) setFindings(reply.value);
         else {
           setPreview(undefined);
@@ -177,6 +176,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
   </div>;
   const currentItems = items.slice(page * pageSize, (page + 1) * pageSize);
   return <div className="vibe-review">
+    <Receipt usage={usage} />
     {message && <p role="alert">{message}</p>}
     {!preview ? <>
       <div className="vr-grid">
@@ -218,17 +218,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
           </div>}
         </div>
         <fieldset disabled={!!busy}>
-          <label>{tx('검수 공급자')}
-            <select value={provider} onChange={e => {
-              const p = e.target.value as Provider;
-              updateProfile(p, imageModels[p][0]);
-            }}>{PROVIDERS.map(p => <option key={p} value={p}>{providerLabels[p]}</option>)}</select>
-          </label>
-          <label>{tx('검수 모델')}
-            <select value={model} onChange={e => updateProfile(provider, e.target.value)}>
-              {imageModels[provider].map(m => <option key={m}>{m}</option>)}
-            </select>
-          </label>
+          <ModelFields choice={choice} />
           <button type="button" onClick={onSettings}>{tx('API 키·연결 설정')}</button>
           <strong>{tx('검수 기준')}</strong>
           <div className="vr-line">{criteria.map(c => <label key={c}>
@@ -244,7 +234,7 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
             <button type="button" key={n} aria-label={tx('{0}번 제외', n)}
               onClick={() => setSelected(selected.filter(x => x !== n))}>{n} ×</button>)}</div>}
           <button className="vr-primary" type="button" data-testid="review-prepare"
-            disabled={!chosen.length || !selected.length || !checks.length} onClick={submit}>
+            disabled={!!choice.optionError || !safeModel(model, provider) || !chosen.length || !selected.length || !checks.length} onClick={submit}>
             {busy ? tx('준비 중') : tx('비교표 미리보기')}
           </button>
           <small>{tx('미리보기는 이 PC에서 만들며 전송 전에 확인할 수 있습니다.')}</small>
@@ -253,7 +243,8 @@ export default function VibeReview({ tools, onSettings }: { tools: Tools; onSett
       {busy === 'prepare' && <button type="button" onClick={back}>{tx('취소')}</button>}
     </> : <>
       <div className="vr-line">
-        <strong>{providerLabels[provider]} · {model}</strong>
+        <strong>{providerLabels[provider]} · {model} {options.tier}</strong>
+        {options.extraBody.trim() && <details><summary>{tx('고급 설정 · 추가 요청값 (JSON)')}</summary><code>{options.extraBody}</code></details>}
         <span>{tx('기준 {0} · 비교 {1}장 · 비교표 {2}장', base, selected.length, preview.pages.length)}</span>
         <span>{Math.ceil(preview.bytes / 1024)} KiB</span>
       </div>

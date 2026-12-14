@@ -21,7 +21,9 @@ import useAnswerUndo from '../generation/useAnswerUndo';
 import VibeRevision from './VibeRevision';
 import VibeReview from './VibeReview';
 import VibeCutPreview, { CutText } from './VibeCutPreview';
-import { providerLabels, SHARED_INSTRUCTION_LIMIT, validModelId } from '../../recipeAssistant';
+import { providerLabels, SHARED_INSTRUCTION_LIMIT } from '../../recipeAssistant';
+import { safeModel } from '../../vibeProfiles';
+import { Receipt } from './VibeUsage';
 import { ModelFields, useVibeModel } from './VibeProviderSettings';
 import useCutRequest from '../generation/useCutRequest';
 import type { OpenVibeTools } from '../generation/workspaceTools';
@@ -109,6 +111,7 @@ export default function RecipeAssistant({
   const input = {
     provider: choice.provider,
     model: choice.model,
+    rates: choice.options.rates,
     tier: choice.options.tier,
     extraBody: choice.options.extraBody,
     instruction: (target ? followUp : request).trim(),
@@ -149,7 +152,7 @@ export default function RecipeAssistant({
   }, []);
   useEffect(() => {
     reset();
-  }, [choice.provider, choice.model, choice.options.tier, choice.options.extraBody, reset]);
+  }, [choice.name, choice.provider, choice.model, choice.options.tier, choice.options.extraBody, reset]);
   const suggest = async () => {
     const reply = await run(input);
     if (!reply?.ok || !tools.isCurrent()) return;
@@ -347,7 +350,7 @@ export default function RecipeAssistant({
             !input.instruction ||
             tooLong ||
             (selection ? !target : !room) ||
-            !validModelId(choice.model, choice.provider)
+            !safeModel(choice.model, choice.provider)
           }
           onClick={suggest}
         >
@@ -367,14 +370,14 @@ export default function RecipeAssistant({
           result &&
           (result.ok
             ? tx(
-                '{0} · HTTP {1} 응답 완료 · {2}{3}',
+                '{0} · HTTP {1} 응답 완료{2}',
                 providerLabels[choice.provider],
                 result.httpStatus,
-                result.responseModel ?? choice.model,
                 result.servedTier ? ` · ${result.servedTier}` : '',
               )
             : result.message)}
       </p>
+      {!stale && <Receipt usage={result?.usage} />}
       {!stale && (plan || revision) && requestedShared !== shared.trim() && (
         <p>{tx('변경한 공통 지침은 다음 컷 요청부터 적용됩니다.')}</p>
       )}

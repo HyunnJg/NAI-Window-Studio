@@ -21,6 +21,8 @@ import {
 
 import { googleProvider, parseExtraBody, serviceTiers } from '../vibeOptions';
 import readVibeJSON from './vibeResponse';
+import { readUsage, type RecordCall } from './vibeUsage';
+import { safeModel, type Usage } from '../vibeProfiles';
 import { vertexAuthorization } from './vertexAccount';
 
 const draftInstruction = [
@@ -262,6 +264,7 @@ export default function registerGeminiCuts(
   offline: () => boolean,
   trusted: (e: IpcMainInvokeEvent) => boolean,
   send: typeof fetch = (url, options) => fetch(url, options),
+  record?: RecordCall,
 ) {
   const validId = (id: unknown): id is string =>
     typeof id === 'string' &&
@@ -301,7 +304,7 @@ export default function registerGeminiCuts(
       if (!isProvider(provider))
         return { ok: false, message: tx('지원하는 공급자를 선택하세요.') };
       const model = r.model === undefined ? defaultModels[provider] : r.model;
-      if (!validModelId(model, provider))
+      if (!safeModel(model, provider))
         return { ok: false, message: tx('모델 ID를 확인하세요.') };
       const tier = r.tier === undefined ? '' : r.tier;
       if (tier !== '' && !serviceTiers(provider, model).includes(tier))
@@ -328,6 +331,7 @@ export default function registerGeminiCuts(
         AbortSignal.timeout(tier === 'flex' ? 600_000 : 60_000),
       ]);
       let attempted = false;
+      let usage: Usage | undefined;
       const sendRequest: typeof send = (url, options) => {
         attempted = true;
         return send(url, options);
@@ -360,6 +364,7 @@ export default function registerGeminiCuts(
           r.target,
           account?.project,
         );
+        usage = {};
         const response = await sendRequest(spec.url, {
           method: 'POST',
           redirect: 'error',
@@ -373,21 +378,24 @@ export default function registerGeminiCuts(
           return {
             ok: false,
             attempted: true,
+            usage,
             message: tx('{0} 요청 실패 (HTTP {1}). {2}', label, response.status, response.status === 400 || response.status === 404 ? tx('모델 ID, 처리 등급과 추가 요청값을 확인하세요.') : tx('키 권한과 사용 한도를 확인하세요.')),
           };
         }
         message = tx('{0} 응답을 받았으나 컷 형식을 읽지 못했습니다. 요청문을 확인하세요.', label);
         const reply = await readVibeJSON(response, 256 * 1024);
+        usage = readUsage(provider, reply, r.rates);
         signal.throwIfAborted();
         if (!allowed()) throw Error();
         const output = extractVibeText(provider, reply);
         if (output.limited)
           return {
             ok: false,
+            usage,
             attempted: true,
             message: tx('{0} 출력 한도에 도달했습니다. 컷 수를 줄여 나누어 요청하세요.', label),
           };
-        const reported = reply.modelVersion ?? reply.model;
+        const reported = usage.model;
         const serving = googleProvider(provider)
           ? (reply.usageMetadata?.trafficType ??
             response.headers.get('x-gemini-service-tier'))
@@ -396,6 +404,7 @@ export default function registerGeminiCuts(
             reply.usage?.service_tier);
         return {
           ok: true,
+          usage,
           ...([
             'standard',
             'standard_only',
@@ -421,10 +430,12 @@ export default function registerGeminiCuts(
         return {
           ok: false,
           ...(attempted && !controller.signal.aborted ? { attempted: true as const } : {}),
+          ...(usage && { usage }),
           message: controller.signal.aborted ? tx('요청을 취소했습니다.') : message,
         };
       } finally {
         if (active?.controller === controller) active = undefined;
+        if (usage) record?.(provider, model, r.probe === true ? 'probe' : r.target ? 'revision' : 'draft', usage);
       }
     },
   );

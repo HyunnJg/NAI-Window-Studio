@@ -38,6 +38,8 @@ export type ReviewSource = { number: number; sha256: string } & (
   | { kind: 'file' }
 );
 export interface ReviewInput {
+  customModel?: boolean;
+  reviewOptions?: Pick<import('./vibeProfiles').Profile, 'tier' | 'extraBody' | 'rates'>;
   provider: Provider;
   model: string;
   projectId?: string;
@@ -57,7 +59,8 @@ export interface ReviewPreview {
   pages: Uint8Array[];
   bytes: number;
 }
-type Reply<T> = { ok: true; value: T } | { ok: false; message: string; attempted?: boolean };
+type Reply<T> = { usage?: import('./vibeProfiles').Usage } &
+  ({ ok: true; value: T } | { ok: false; message: string; attempted?: boolean });
 export type ReviewFiles = Record<number, Uint8Array>;
 export interface ReviewClient {
   prepare(id: string, input: ReviewInput, files: ReviewFiles): Promise<Reply<ReviewPreview>>;

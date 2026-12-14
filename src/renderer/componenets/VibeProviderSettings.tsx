@@ -2,13 +2,10 @@ import { tx } from '../../interfaceLanguage';
 /* eslint jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  defaultModels,
   isProvider,
   PROVIDERS,
   providerLabels,
-  validModelId,
 } from '../../recipeAssistant';
-import type { Provider } from '../../recipeAssistant';
 import type { NaiAuthResult, NaiTokenStatus } from '../../naiAuth';
 import { authErrorMessage } from '../auth/tokenInput';
 import {
@@ -19,82 +16,19 @@ import {
 import {
   extraFields,
   googleProvider,
-  parseExtraBody,
   serviceTiers,
   vibeModels,
 } from '../../vibeOptions';
 import useCutRequest from '../generation/useCutRequest';
 import VertexAccountFields, { readAccountFields } from './VertexAccountFields';
 
-function readOptions(provider: Provider, model: string) {
-  const scope = `vibe.options.${provider}.${model}`;
-  const tier = localStorage.getItem(`${scope}.tier`) ?? '';
-  return {
-    scope,
-    tier: serviceTiers(provider, model).includes(tier) ? tier : '',
-    extraBody: localStorage.getItem(`${scope}.body`) ?? '',
-  };
-}
+import { imageModels } from '../../vibeReview';
+import { safeModel } from '../../vibeProfiles';
+import useVibeModel from '../generation/useVibeModel';
+import { ProfileBar, RateFields, CatalogStatus, useCatalog } from './VibeProfiles';
+import { MonthlyUsage, Receipt } from './VibeUsage';
 
-export function useVibeModel() {
-  const [provider, setProvider] = useState<Provider>(() => {
-    const value = localStorage.getItem('vibe.provider');
-    return isProvider(value) ? value : 'gemini';
-  });
-  const readModel = (p: Provider) =>
-    localStorage.getItem(`vibe.model.${p}`) ?? defaultModels[p];
-  const [model, setModel] = useState(() => readModel(provider));
-  const [options, setOptions] = useState(() => readOptions(provider, model));
-  let optionError = '';
-  try {
-    parseExtraBody(provider, options.extraBody);
-  } catch (error) {
-    optionError = (error as Error).message;
-  }
-  useEffect(() => {
-    const sync = () => {
-      const selected = localStorage.getItem('vibe.provider');
-      const source = isProvider(selected) ? selected : 'gemini';
-      setProvider(source);
-      setModel(readModel(source));
-      setOptions(readOptions(source, readModel(source)));
-    };
-    window.addEventListener('vibe-model-changed', sync);
-    return () => window.removeEventListener('vibe-model-changed', sync);
-  }, []);
-  return {
-    provider,
-    model,
-    options,
-    optionError,
-    changeOptions(tier: string, extraBody: string) {
-      setOptions({ ...options, tier, extraBody });
-      try {
-        parseExtraBody(provider, extraBody);
-      } catch {
-        return;
-      }
-      if (!validModelId(model, provider)) return;
-      localStorage.setItem(`${options.scope}.tier`, tier);
-      localStorage.setItem(`${options.scope}.body`, extraBody);
-      window.dispatchEvent(new Event('vibe-model-changed'));
-    },
-    changeProvider(p: Provider) {
-      localStorage.setItem('vibe.provider', p);
-      setProvider(p);
-      setModel(readModel(p));
-      window.dispatchEvent(new Event('vibe-model-changed'));
-    },
-    changeModel(id: string) {
-      setModel(id);
-      setOptions(readOptions(provider, id));
-      if (validModelId(id, provider)) {
-        localStorage.setItem(`vibe.model.${provider}`, id);
-        window.dispatchEvent(new Event('vibe-model-changed'));
-      }
-    },
-  };
-}
+export { useVibeModel };
 
 export function ModelFields({
   choice,
@@ -102,7 +36,11 @@ export function ModelFields({
   choice: ReturnType<typeof useVibeModel>;
 }) {
   const [custom, setCustom] = useState(false);
-  const models = vibeModels(choice.provider);
+  const review = choice.purpose === 'review';
+  const catalog = useCatalog(choice);
+  const builtIn = review ? imageModels[choice.provider] : vibeModels(choice.provider);
+  const models = [...new Set([...builtIn, ...catalog.models.map(item => item.id)])];
+  useEffect(() => setCustom(false), [choice.name, choice.provider]);
   const tiers = serviceTiers(choice.provider, choice.model);
   const tierLabels: Record<string, string> = {
     flex: tx('Flex · 저비용, 대기 가능'),
@@ -114,9 +52,10 @@ export function ModelFields({
     example = '{"generationConfig":{"topP":0.9}}';
   if (choice.provider === 'anthropic') example = '{"max_tokens":4096}';
   const manual = custom || !models.includes(choice.model);
-  return (
+  return <>
+    <ProfileBar key={choice.name} choice={choice} />
     <div className="vibe-model-fields">
-      <label>{tx('공급자')}<select
+      <label>{review ? tx('검수 공급자') : tx('공급자')}<select
           value={choice.provider}
           onChange={(e) => {
             if (isProvider(e.target.value)) {
@@ -132,7 +71,7 @@ export function ModelFields({
           ))}
         </select>
       </label>
-      <label>{tx('호출 모델')}<select
+      <label>{review ? tx('검수 모델') : tx('호출 모델')}<select
           value={manual ? '' : choice.model}
           onChange={(e) => {
             setCustom(!e.target.value);
@@ -154,7 +93,7 @@ export function ModelFields({
         </label>
       )}
       {tiers.length > 0 && (
-        <label>{tx('처리 등급')}<select
+        <label className="vp-tier">{tx('처리 등급')}<select
             aria-label={tx('처리 등급')}
             value={choice.options.tier}
             onChange={(e) =>
@@ -168,11 +107,12 @@ export function ModelFields({
               </option>
             ))}
           </select>
-          {choice.options.tier && (
+          {choice.options.tier && !choice.name && (
             <small>{tx('이 공급자와 모델의 다음 요청에도 적용됩니다.')}</small>
           )}
         </label>
       )}
+      <CatalogStatus choice={choice} catalog={catalog} />
       <details className="vibe-extra-body">
         <summary>{tx('고급 설정 · 추가 요청값 (JSON)')}</summary>
         <label>{tx('요청 본문 옵션')}<textarea
@@ -193,10 +133,11 @@ export function ModelFields({
             : tx('사용할 수 있는 필드')}{' '}
           · {extraFields(choice.provider).join(', ')}
         </small>
-        {choice.optionError && <p role="alert">{choice.optionError}</p>}
       </details>
+      <RateFields choice={choice} />
+      {choice.optionError && <p role="alert">{choice.optionError}</p>}
     </div>
-  );
+  </>;
 }
 
 export function PaidKeyNotice() {
@@ -223,11 +164,13 @@ function ModelResponseCheck({
         <button
           type="button"
           data-testid="probe-vibe"
-          disabled={!!optionError || !validModelId(model, provider)}
+          disabled={!!optionError || !safeModel(model, provider)}
           onClick={async () => {
             const reply = await run({
               provider,
               model,
+              probe: true,
+              rates: options.rates,
               tier: options.tier,
               extraBody: options.extraBody,
               style: '',
@@ -239,6 +182,7 @@ function ModelResponseCheck({
           }}
         >{tx('모델 응답 확인 (API 1회)')}</button>
       )}
+      <Receipt usage={result?.usage} />
       {(pending || result) && (
         <p role="status">
           {pending && tx('응답 대기 중…')}
@@ -374,6 +318,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
                 update(result);
                 if (result.ok) {
                   forgetConnection(provider);
+                  window.dispatchEvent(new Event('vibe-key-changed'));
                   setReplacing(false);
                   if (key.current) key.current.value = '';
                   account.current?.reset();
@@ -403,6 +348,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
                   update(reply);
                   if (reply.ok) {
                     forgetConnection(provider);
+                    window.dispatchEvent(new Event('vibe-key-changed'));
                     setReplacing(false);
                     setRemember(false);
                   }
@@ -413,7 +359,7 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
           )}
           {!replacing && (
             <ModelResponseCheck
-              key={JSON.stringify([model, options.tier, options.extraBody])}
+              key={JSON.stringify([model, options])}
               choice={choice}
             />
           )}
@@ -423,19 +369,31 @@ function KeyControls({ choice }: { choice: ReturnType<typeof useVibeModel> }) {
     </fieldset>
   );
 }
+function ProviderPanel({ purpose }: { purpose: 'draft' | 'review' }) {
+  const choice = useVibeModel(purpose);
+  return <>
+    <ModelFields choice={choice} />
+    <KeyControls key={choice.provider} choice={choice} />
+  </>;
+}
+
 export default function VibeProviderSettings({
   disabled,
 }: {
   disabled: boolean;
 }) {
-  const choice = useVibeModel();
+  const [purpose, setPurpose] = useState<'draft' | 'review'>('draft');
   return (
     <details className="vibe-api-settings">
       <summary>{tx('바이브 에디터 API · 모델')}</summary>
       <fieldset disabled={disabled}>
-        <ModelFields choice={choice} />
-        <KeyControls key={choice.provider} choice={choice} />
+        <div className="vr-switch">
+          <button type="button" aria-pressed={purpose === 'draft'} onClick={() => setPurpose('draft')}>{tx('컷 초안')}</button>
+          <button type="button" aria-pressed={purpose === 'review'} onClick={() => setPurpose('review')}>{tx('이미지 검수')}</button>
+        </div>
+        <ProviderPanel key={purpose} purpose={purpose} />
       </fieldset>
+      <MonthlyUsage />
     </details>
   );
 }

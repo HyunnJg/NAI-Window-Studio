@@ -1,0 +1,53 @@
+.vp-controls, .vp-catalog, .vp-receipt, .vp-prices > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px 12px;
+}
+.vp-controls { margin-bottom: 10px; }
+.vp-controls > label, .vp-prices label { flex: 1 1 9rem; min-width: 0; }
+.vp-controls details { flex: 0 1 auto; }
+.vp-controls details[open] { flex-basis: 100%; }
+.vp-controls label, .vp-controls small, .vp-prices small, .vp-months small {
+  display: block;
+  margin-block: 4px;
+}
+.vp-controls input, .vp-controls select, .vp-prices input, .vp-months select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid #8291a5;
+  border-radius: 6px;
+}
+.vp-controls option, .vp-months option { color: #192535; background: #f7f9fc; }
+.vp-controls summary, .vp-prices summary, .vp-months summary { cursor: pointer; padding-block: 8px; }
+.vp-catalog, .vp-prices { grid-column: 1 / -1; align-items: center; }
+.vibe-model-fields .vp-tier { grid-column: 1 / -1; }
+.vibe-api-settings .vr-switch { margin: 0 0 10px; }
+.vibe-api-settings .vr-switch button[aria-pressed='true'] { border-bottom: 3px solid #21978c; font-weight: bold; }
+.vibe-review code { overflow-wrap: anywhere; }
+.vibe-review .vr-line details { min-width: 0; }
+.vp-catalog small { flex: 1 1 8rem; }
+.vp-receipt, .vp-totals {
+  padding: 10px;
+  overflow-wrap: anywhere;
+  margin-block: 10px;
+  border-radius: 8px;
+  background: #8291a51a;
+  border: 1px solid #8291a580;
+  font-variant-numeric: tabular-nums;
+}
+.vp-receipt strong:last-child { margin-inline-start: auto; }
+.vp-totals dl { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); margin: 8px 0 0; }
+.vp-totals dd { margin: 2px 0; font-weight: 600; }
+.vp-months select { width: auto; }
+.vr-grid .vibe-model-fields { grid-template-columns: minmax(0,1fr); }
+.vibe-model-fields > label { min-width: 0; }
+.vibe-model-fields select { max-width: 100%; }
+.vp-months { margin-block: 10px; }
+@media (max-width: 660px) {
+  .vibe-editor .vibe-model-fields { grid-template-columns: minmax(0, 1fr); }
+}
