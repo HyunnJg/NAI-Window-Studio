@@ -8,6 +8,7 @@ import { additionalPicks, retakePlan, reviewTargets, unpickedTargets, verifyRevi
 import ThumbnailQueue from '../generation/thumbnailQueue';
 import { Thumbnail } from './ConnectedImageHistory';
 import WorkspaceImagePicker from './WorkspaceImagePicker';
+import OriginalComparison, { type ComparisonSource } from './OriginalComparison';
 
 interface Destinations {
   images: ProjectImage[];
@@ -88,6 +89,19 @@ export default function VibeReviewActions({
     ? retakePlan(chosen, [...workspace.scenes.keys()], count) : undefined;
   const missing = picks ? unpickedTargets(chosen, images, picks) : [];
   const newCount = additionalPicks(chosen, picks).length;
+  // Already picked cuts are still useful as comparison references. This path has no write action.
+  const originalFor = (image: ProjectImage): ComparisonSource => {
+    const source = sources.find(s => s.id === image.id);
+    return {
+      id:image.id, number:source?.number ?? 0,
+      load:async () => {
+        if (!projectId || !revision || !current() || !source || source.sha256 !== image.sha256) throw Error();
+        const reply = await client.image(projectId,image.id,revision);
+        if (!current()) throw Error();
+        return reply;
+      },
+    };
+  };
 
   const act = async (ids: string[], run: (records: ProjectImage[], bytes: Uint8Array) => void | Promise<void>) => {
     if (lock.current || !workspace || !projectId || !revision || !current()) return;
@@ -147,6 +161,9 @@ export default function VibeReviewActions({
         <button type="button" disabled={busy || !selected.length} onClick={() => choose([])}>{tx('선택 해제')}</button>
         <button type="button" disabled={busy || !picks || !newCount} onClick={e => openPicker(e.currentTarget)}
           data-testid="review-picker">{tx('선별기에서 확인 ({0}장)', newCount)}</button>
+        {selected.length === 2 && chosen.length === 2 &&
+          <OriginalComparison sources={chosen.map(originalFor)} disabled={busy}
+            key={JSON.stringify([projectId,revision,selected])} />}
       </div>
       {!!selected.length && <div className="vr-line">
         <button type="button" onClick={() => choose(missing)} disabled={busy || !picks || missing.length === selected.length}
@@ -208,6 +225,7 @@ export default function VibeReviewActions({
       </div>;
     })}
     {picker && <WorkspaceImagePicker
+      original={originalFor} revision={revision}
       images={picker.images} opener={picker.opener} disabled={busy} error={error}
       onClose={() => { setPicker(undefined); setError(''); }}
       picks={picker.staged} onAddPicks={addPicks}

@@ -87,7 +87,7 @@ exports.checkGallery = async ({
   await until(() => evaluate('innerWidth===1400'));
   assert.notEqual(await evaluate("getComputedStyle(document.querySelector('#connected-sidebar')).display"), 'none');
   checks.push('desktop viewport shows the results tray beneath the canvas and the automation column');
-  // Thirty record UUIDs deliberately reuse one synthetic PNG: this measures IPC scheduling, not disk throughput.
+  // Use a shared synthetic source for most thumbnails and distinct PNGs for both comparison pairs.
   const root = path.join(profile, 'projects-v1');
   const source = JSON.parse(
     fs.readFileSync(path.join(root, sourceProjectId, 'project.json')),
@@ -112,6 +112,8 @@ exports.checkGallery = async ({
       seed: i,
     })),
   };
+  const compare = require('./original-comparison-probe.cjs');
+  await compare.addImages(evaluate,dir,fixture.images);
   fs.writeFileSync(path.join(dir, 'project.json'), JSON.stringify(fixture));
   await evaluate(
     `(()=>{const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);window.__layoutURLs=new Set();window.__layoutURLRestore=()=>{URL.createObjectURL=create;URL.revokeObjectURL=revoke;};URL.createObjectURL=(blob)=>{const url=create(blob);window.__layoutURLs.add(url);return url;};URL.revokeObjectURL=(url)=>{window.__layoutURLs.delete(url);revoke(url);};})()`,
@@ -307,6 +309,8 @@ exports.checkGallery = async ({
       await click(`.workspace-image-picker [data-image-id="${image.id}"]`);
     await until(() => evaluate("Array.from(document.querySelectorAll('.image-picker-pair img')).filter(img => img.naturalWidth > 0).length === 2"));
     assert.ok(await evaluate("Array.from(document.querySelectorAll('.image-picker-pair button'), b => b.getBoundingClientRect()).every(r => r.left >= 0 && r.right <= innerWidth)"));
+    await compare.check({contents,evaluate,click,until,missing:path.join(dir,'images',fixture.images[1].sha256+'.png')});
+    checks.push('full-resolution pairs support linked and independent drag, zoom, fit, missing originals and return focus');
     await click('[data-testid=picker-organize]');
     assert.equal(await currentScroll(), top);
     assert.ok(await evaluate("document.querySelector('.workspace-image-picker').scrollWidth <= innerWidth"));

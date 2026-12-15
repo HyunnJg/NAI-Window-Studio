@@ -719,6 +719,10 @@ export default function ConnectedImageHistory({
         <WorkspaceImagePicker
           images={visible} savedScroll={pickerScroll} initialMode={picker.kind} restore={!!actionLabel}
           opener={picker.opener} renderCard={renderDialogCard}
+          original={image => ({
+            id:image.id, number:images.indexOf(image) + 1,
+            load:() => client.image(projectId,image.id,revision),
+          })}
           onClose={() => setPicker(undefined)}
           revision={revision} picks={pickError ? undefined : picks}
           error={pickError} onRetry={() => setReload(n => n + 1)}

@@ -1,4 +1,5 @@
 @import './GameAssetExportEditor.css';
+@import './OriginalComparison.css';
 
 .workspace-image-picker {
   position: fixed;
