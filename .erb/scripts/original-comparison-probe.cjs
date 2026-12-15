@@ -39,6 +39,8 @@ exports.check = async ({contents,evaluate,click,until,missing}) => {
     b => [b.dataset.imageId,b.getAttribute('aria-pressed')])`);
   const before = await snapshot();
   const key = key => evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:"+JSON.stringify(key)+"}))");
+  const scale = () => evaluate("document.querySelector('.oc-scale output').textContent");
+  const focusClick = selector => evaluate(`(() => {const button=document.querySelector('${selector}');button.focus();button.click();})()`);
   const state = () => evaluate(`Array.from(document.querySelectorAll('.oc-stage'), p => {
     const img = p.querySelector('img');
     const r = img.getBoundingClientRect(), b = p.getBoundingClientRect();
@@ -60,6 +62,23 @@ exports.check = async ({contents,evaluate,click,until,missing}) => {
   const initial = await state();
   assert.notEqual(initial[0].px,initial[1].px);
   assert.ok(await evaluate("document.querySelector('.original-comparison').scrollWidth <= innerWidth"));
+  for(let i=0;i<7;i++) await focusClick('[data-testid=compare-in]');
+  assert.equal(await scale(),'8×');
+  await key('0');
+  assert.equal(await scale(),'1×','keyboard after zoom button becomes disabled');
+  await key('+');
+  await focusClick('[data-testid=compare-out]');
+  assert.equal(await scale(),'1×');
+  await key('=');
+  assert.equal(await scale(),'1.25×');
+  await key('0');
+  await evaluate(`(() => {
+    const stage=document.querySelector('.oc-stage');
+    for (let i=0;i<10;i++) stage.dispatchEvent(new WheelEvent('wheel',{deltaY:-4,cancelable:true}));
+  })()`);
+  await until(async () => (await scale())==='1.25×');
+  await evaluate("document.querySelector('.oc-stage').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:999,isPrimary:true}))");
+  await key('0');
   await key('+'); await key('+'); await key('+');
   await until(() => evaluate("document.querySelector('.oc-scale output').textContent==='2×'"));
   const doubled = await state();
@@ -78,8 +97,10 @@ exports.check = async ({contents,evaluate,click,until,missing}) => {
       await click(launch);
       await until(() => evaluate("document.querySelectorAll('.oc-error').length === 1 && !!document.querySelector('.oc-stage img')?.naturalWidth"));
     } finally { fs.renameSync(missing+'.aside',missing); }
-    await click('.oc-error button');
+    await focusClick('.oc-error button');
     await loaded();
+    await key('+');
+    assert.equal(await scale(),'1.25×');
     await click(close);
     await restored();
     return;
@@ -92,6 +113,7 @@ exports.check = async ({contents,evaluate,click,until,missing}) => {
     const drag = async (dx,dy) => {
       await mouse('mouseMoved',0,0,0);
       await mouse('mousePressed',0,0,1);
+      await evaluate("document.querySelector('.oc-stage').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:999}))");
       await mouse('mouseMoved',dx,dy,1);
       await mouse('mouseReleased',dx,dy,0);
     };

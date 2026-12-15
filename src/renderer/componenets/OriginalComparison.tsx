@@ -58,9 +58,18 @@ function Pane({ side, source, camera, change, queue }: {
   const placement = view && frame(view,camera.step,camera.centers[side]);
   useEffect(() => {
     const node = stage.current!;
+    let pixels = 0, last = 0;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       if (!image || !box?.width || !box.height || !e.deltaY) return;
+      // A trackpad emits many tiny pixel deltas per gesture. Keep wheel notches immediate.
+      if (e.deltaMode === WheelEvent.DOM_DELTA_PIXEL && Math.abs(e.deltaY) < 40) {
+        if (e.timeStamp - last > 180 || pixels * e.deltaY < 0) pixels = 0;
+        pixels += e.deltaY;
+        last = e.timeStamp;
+        if (Math.abs(pixels) < 40) return;
+      }
+      pixels = 0;
       const bounds = node.getBoundingClientRect();
       const pointer = { x:e.clientX-bounds.left, y:e.clientY-bounds.top };
       drag.current = undefined;
@@ -71,6 +80,9 @@ function Pane({ side, source, camera, change, queue }: {
   }, [box,image,side,change]);
 
   const label = tx('결과 {0}',source.number);
+  const end = (event: React.PointerEvent) => {
+    if (drag.current?.id === event.pointerId) drag.current = undefined;
+  };
   return <figure>
     <figcaption>
       <b>{side ? 'B' : 'A'}</b> {label}
@@ -80,7 +92,11 @@ function Pane({ side, source, camera, change, queue }: {
       onPointerDown={e => {
         if (!view || !camera.step || e.button !== 0 || !e.isPrimary) return;
         e.preventDefault();
-        e.currentTarget.setPointerCapture(e.pointerId);
+        try { e.currentTarget.setPointerCapture(e.pointerId); }
+        catch (error) {
+          if (error instanceof DOMException && error.name === 'NotFoundError') return;
+          throw error;
+        }
         drag.current = { id:e.pointerId, camera, view, start:{ x:e.clientX,y:e.clientY } };
       }}
       onPointerMove={e => {
@@ -88,9 +104,7 @@ function Pane({ side, source, camera, change, queue }: {
         if (!d || d.id !== e.pointerId || d.camera.step !== camera.step || d.camera.linked !== camera.linked) return;
         change(pan(d.camera,side,d.view,{ x:e.clientX-d.start.x,y:e.clientY-d.start.y }));
       }}
-      onPointerUp={() => { drag.current = undefined; }}
-      onPointerCancel={() => { drag.current = undefined; }}
-      onLostPointerCapture={() => { drag.current = undefined; }}
+      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
     >
       {failed ? <div className="oc-error" role="alert">
         <p>{tx('선택한 원본 이미지를 읽을 수 없습니다.')}</p>
@@ -119,7 +133,20 @@ function Viewer({ items, opener, close }: {
     const parent = opener.closest('dialog');
     const top = parent?.scrollTop;
     node.showModal();
+    // A removed retry button or a disabled zoom button can leave focus on body.
+    const shortcut = (e: KeyboardEvent) => {
+      if (!node.open || !(e.target instanceof Node) || (e.target !== document.body && !node.contains(e.target)) ||
+          e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '+' || e.key === '=') change(c => zoom(c,1));
+      else if (e.key === '-') change(c => zoom(c,-1));
+      else if (e.key === '0') change(c => fit(c.linked));
+      else return;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    window.addEventListener('keydown',shortcut,true);
     return () => {
+      window.removeEventListener('keydown',shortcut,true);
       node.close();
       if (opener.isConnected) opener.focus({preventScroll:true});
       if (parent && top !== undefined) parent.scrollTop = top;
@@ -128,15 +155,7 @@ function Viewer({ items, opener, close }: {
 
   return <dialog ref={dialog} className="original-comparison" aria-label={tx('원본 확대 비교')}
     onCancel={e => { e.stopPropagation(); e.preventDefault(); close(); }}
-    onKeyDown={e => {
-      e.stopPropagation();
-      if (e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === '+' || e.key === '=') change(c => zoom(c,1));
-      else if (e.key === '-') change(c => zoom(c,-1));
-      else if (e.key === '0') reset();
-      else return;
-      e.preventDefault();
-    }}>
+    onKeyDown={e => e.stopPropagation()}>
     <div className="oc-top">
       <strong>{tx('원본 확대 비교')}</strong>
       <button type="button" data-testid="compare-close" onClick={close}>{tx('닫기')}</button>
