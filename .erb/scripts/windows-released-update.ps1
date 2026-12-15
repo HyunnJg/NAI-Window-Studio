@@ -24,13 +24,13 @@ function Get-ReleaseInstaller([string]$version, [string]$sha256, [string]$produc
 }
 
 $migrationVersion = '3.1.12-rc.5'
-$baselineVersion = '3.1.23'
+$baselineVersion = '3.1.24'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $migration = Get-ReleaseInstaller $migrationVersion '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662'
 $bridge = Get-ReleaseInstaller '3.1.12-rc.6' '379360e773e2b4f69b1791b152b49a9d2db8cc8377e77dd65e849e76b93ec0ed'
-$baseline = Get-ReleaseInstaller $baselineVersion 'bb74a3b7e9a35d006094bac56bdedbd55b7c25556ad1650ca1e5827915e60caf' 'NAI-Window-Studio'
+$baseline = Get-ReleaseInstaller $baselineVersion '010c6520a01452153ff3ae1edef0d44c1f8e41788abde1c1e46568dbf71df4eb' 'NAI-Window-Studio'
 $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
@@ -96,6 +96,13 @@ foreach ($language in 'ko','en','ja') {
     node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) "generation-skill-$language"
     if ($LASTEXITCODE -ne 0) { throw "Installed skill review failed for $language" }
 }
+# Keep synthetic Vibe keys, threads and failed-shot tests separate from the restored project.
+$env:SDSTUDIO_VIBE_PROFILE = Join-Path $env:RUNNER_TEMP ('studio-vibe-' + [guid]::NewGuid())
+foreach ($phase in 'recipe','recipe-reopen','errors') {
+    node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) "generation-$phase"
+    if ($LASTEXITCODE -ne 0) { throw "Installed $phase verification failed" }
+}
+Write-Output 'Verified Vibe review, original comparison, saved threads, unconfirmed response on restart and retry cancellation.'
 $backups = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'installed-workspace-backup') -Directory)
 if ($backups.Count -ne 1) { throw 'Expected one upgrade fixture backup' }
 $env:SDSTUDIO_FLOW_BACKUP = $backups[0].FullName

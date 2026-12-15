@@ -19,6 +19,8 @@ const generationCases = new Map([
   ['generation-inpaint', { phase: 'inpaint', requests: 2, checks: 4 }],
   ['generation-release-flow', { phase: 'release-flow', requests: 2, checks: 3 }],
   ['generation-release-reopen', { phase: 'release-reopen', requests: 0, checks: 3 }],
+  ['generation-recipe', { phase: 'recipe', requests: 2, checks: 29 }],
+  ['generation-recipe-reopen', { phase: 'recipe-reopen', requests: 0, checks: 8 }],
   ...['ko', 'en', 'ja'].map(language => [
     'generation-skill-' + language, { phase: 'mcp', requests: 0, checks: 3, language },
   ]),
@@ -78,11 +80,15 @@ const childEnv = {
   SDSTUDIO_GENERATION_PHASE: generationCase?.phase ?? 'create',
   SDSTUDIO_SMOKE_RESILIENCE: resilience,
 };
-if (['release-flow', 'release-reopen'].includes(generationCase?.phase)) {
-  const fixture = process.env.SDSTUDIO_FLOW_PROFILE;
-  if (!fixture || !path.isAbsolute(fixture) || !path.basename(fixture).startsWith('studio-flow-'))
-    throw Error('Expected an isolated release verification profile');
-  if (generationCase.phase === 'release-flow') fs.mkdirSync(fixture);
+const phase = generationCase?.phase;
+const vibe = phase === 'recipe' || phase === 'recipe-reopen';
+if (vibe || phase === 'release-flow' || phase === 'release-reopen') {
+  const fixture = vibe ? process.env.SDSTUDIO_VIBE_PROFILE : process.env.SDSTUDIO_FLOW_PROFILE;
+  const prefix = vibe ? 'studio-vibe-' : 'studio-flow-';
+  if (!fixture || !path.isAbsolute(fixture) || !path.basename(fixture).startsWith(prefix))
+    throw Error('Expected an isolated verification profile');
+  if (phase === 'recipe' || phase === 'release-flow') fs.mkdirSync(fixture);
+  else if (!fs.statSync(fixture).isDirectory()) throw Error('Missing profile to reopen');
   childEnv.SDSTUDIO_USER_DATA_DIR = fixture;
 }
 if (authMode) delete childEnv.SDSTUDIO_USER_DATA_DIR;
@@ -172,7 +178,7 @@ child.stderr.on('data', (chunk) => {
 const timer = setTimeout(() => {
   child.kill('SIGTERM');
   process.exitCode = 1;
-}, 45000);
+}, phase === 'recipe' ? 90000 : 45000);
 child.on('error', (error) => {
   clearTimeout(timer);
   process.stderr.write(String(error));
