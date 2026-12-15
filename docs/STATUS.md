@@ -2,6 +2,22 @@
 
 갱신일: 2026-12-15 (Asia/Seoul)
 
+## Windows 3.1.25 정식 배포 준비
+
+[#267](https://github.com/HyunnJg/NAI-Window-Studio/pull/267)의 `ea2553a`에서 시작한다. 정식판 배포 범위에 맞춰 README의 다운로드와 바이브 사용 예시, 개발 문서의 대응 소스 링크, Windows 업데이트 안내, 상태·결정 기록을 갱신한다.
+
+[설치 후보 검사 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49489212650)이 통과했다. 3.1.24에서 설치 승인을 거쳐 업데이트하고 같은 위치에서 재시작했다. 수동 재설치 전에 프로젝트·선별 컷·조합과 백업 복원, 바이브 검수와 두 원본 비교, 대화 다시 열기와 재촬영 전 취소를 확인했다. 격리 앱에서 15회 실행한 102개 검사에 실제 계정 요청·외부 통신·렌더러 오류가 없었다.
+
+최종 커밋의 검사와 파일 대조 결과는 #267에 남긴다. 배포 시 [3.1.25 정식판](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.25)의 파일 4개를 다시 내려받아 대조하고 3.1.24의 공개 업데이트 경로를 점검한다. 실제 공급자 응답·과금과 기존 `src/native`의 ISC 고지 파일 1건은 미확인이다.
+
+## Windows 3.1.25 설치 후보
+
+[#266](https://github.com/HyunnJg/NAI-Window-Studio/pull/266)은 보완 후 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49483761631)이 통과해 `9ab579a`로 병합했다. 이 커밋에서 시작한다. 루트·배포 앱 버전과 잠금 파일, Windows의 공개판 덮어 설치 검사 및 설치본의 바이브 검사, 관련 사용·개발 기록만 변경한다.
+
+공개 3.1.24 태그 `1e4a176`과 설치본의 SHA-256, 파일 크기, 업데이트 명세 서명을 대조했다. 워크플로·PowerShell·JavaScript 구문 및 버전 일치 검사, 업데이트 모듈 로드, 관련 단위 검사 23건, 프로덕션 빌드를 통과했다. 로컬 Windows x64 패키지에서 바이브 29건·다시 열기 8건·예약 오류 9건을 통과했다. 실제 계정·외부 요청과 렌더러 오류는 0건이었다. 기존 `src/native`의 ISC 고지 파일 미해결 1건은 남아 있다.
+
+[#267](https://github.com/HyunnJg/NAI-Window-Studio/pull/267)의 첫 후보 `92f2d24`에서 3.1.24 자동 업데이트 후 [촬영 미리보기 검사](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49486453905/job/152345929278)가 프로젝트 창을 기다리다 멈췄다. [같은 설치본 재검사](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49486453905/job/152348042745)는 통과했다. 상태 갱신 전까지 프로젝트 버튼이 비활성인 조건에서 동일한 시간 초과를 재현해 공통 검사 스크립트만 보완했다. 활성 상태를 확인한 순간 한 번만 누르고 창이 열렸는지도 확인한다. 같은 조건과 로컬 패키지의 미리보기·마스크·바이브·다시 열기·예약 오류 52건을 통과했다.
+
 ## AI 작업의 중단과 실패 단계 재검토 · #256
 
 [#266 리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/266#issuecomment-7726317948) 보완은 `d04aa02`에서 시작했다. 한 컷 재검토의 종료 사유와 남은 예약의 상태, 바이브의 빈 씬 이름, 관련 단위·앱 검사와 문서를 다룬다.

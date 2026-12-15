@@ -511,13 +511,23 @@ app.on('web-contents-created', (_event, contents) => {
       throw Error('Generation UI wait: ' + String(test));
     };
     const click = async (selector) => {
+      if (selector === '[data-testid=project-list]') {
+        // The previous import may finish before the next status poll unlocks the toolbar.
+        // Click once, in the same renderer task that observes the enabled button.
+        await until(() => evaluate(`(() => {
+          const button = document.querySelector('[data-testid=project-list]:enabled');
+          if (!button) return false;
+          button.click();
+          return true;
+        })()`));
+        await until(() => evaluate("!!document.querySelector('[data-testid=project-dialog][open] [data-testid=project-dialog-close]:enabled')"));
+        return;
+      }
       const found = await evaluate(
         `(() => { const el = document.querySelector(${JSON.stringify(selector)}); el?.click(); return !!el; })()`,
       );
       assert.ok(found, `Missing click target: ${selector}`);
       await pause();
-      if (selector === '[data-testid=project-list]')
-        await until(() => evaluate("!!document.querySelector('[data-testid=project-dialog][open] [data-testid=project-dialog-close]:enabled')"));
     };
     const languages = require('./language-probe.cjs')({contents, evaluate, click, until});
     const openThemes = async () => {

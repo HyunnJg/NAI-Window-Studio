@@ -139,10 +139,10 @@ jobs:
         run: |
           npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
-      - name: Load the updater sources from the published v3.1.23 commit
+      - name: Load the updater sources from the published v3.1.24 commit
         uses: actions/checkout@v7.0.1
         with:
-          ref: 4f47592e558ef9fe449fd8c06e8d82205b841731
+          ref: 1e4a176936fa6097b8f3b956adfcab8a20883dcc
           path: release/build/update-baseline
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -154,6 +154,6 @@ jobs:
             /src/main/windowsInstaller.ts
             /src/main/signedUpdate.ts
             /src/main/updatePublicKey.json
-      - name: Upgrade 3.1.23 and verify automatic download, consent, project recovery, shot preview and mask selection
+      - name: Upgrade 3.1.24 and verify consent, projects, recipes, Vibe review, retry cancellation and mask selection
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1
