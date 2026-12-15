@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEventHandler, ReactNode } from 'react';
 import type { ProjectImage } from '../../workspaceProject';
 import { usePickerSelection } from './usePickerSelection';
+import OriginalComparison, { type ComparisonSource } from './OriginalComparison';
 
 export type ResultCardRenderer = (
   image: ProjectImage,
@@ -53,6 +54,7 @@ function ResultDialog({
       aria-label={title}
       onKeyDown={onKeyDown}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!locked) onClose();
       }}
@@ -79,6 +81,7 @@ type BatchAction = (ids: string[]) => Promise<string | undefined>;
 export type PickerMode = 'pick' | 'compare' | 'batch' | 'restore';
 
 interface Props extends GalleryProps {
+  original: (image: ProjectImage) => ComparisonSource;
   savedScroll?: { current: number };
   initialMode?: 'pick' | 'batch';
   restore?: boolean;
@@ -286,6 +289,8 @@ export default function WorkspaceImagePicker(props: Props) {
             onClick={() => switchMode('compare')}>
             {paired ? tx('다른 두 컷 고르기') : tx('두 컷 비교')}
           </button>
+          {paired && <OriginalComparison sources={shown.map(props.original)}
+            key={JSON.stringify([props.revision,candidates])} disabled={!canSwitch} />}
           {props.onApply && (
             <button type="button" data-testid="picker-organize" aria-pressed={organizing}
               disabled={!canSwitch || props.locked} onClick={() => switchMode('batch')}>{tx('여러 컷 정리')}</button>

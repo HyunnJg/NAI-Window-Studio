@@ -27,7 +27,7 @@ const generationCases = new Map([
   ['generation-mcp', { phase: 'mcp', requests: 1, checks: process.platform === 'linux' ? 4 : 3 }],
   ['generation-wildcard', { phase: 'wildcard', requests: 2, checks: 4 }],
   ['generation-card-batch', { phase: 'card-batch', requests: 4, checks: 4 }],
-  ['generation', { phase: 'create', requests: 3, checks: 36 }],
+  ['generation', { phase: 'create', requests: 3, checks: 37 }],
   ['generation-empty', { phase: 'empty', requests: 3, checks: 5 }],
   ['generation-queue', { phase: 'queue', requests: 13, checks: 13 }],
   ['generation-errors', { phase: 'queue-errors', requests: 4, checks: 9 }],

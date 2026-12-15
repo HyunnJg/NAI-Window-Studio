@@ -125,6 +125,8 @@ module.exports = async function checkSelection({ contents, evaluate, click, unti
   assert.equal(await arrow('ArrowRight'), ids[1]);
   assert.equal(await arrow('ArrowLeft'), ids[0]);
   assert.equal(await count(), previous + 1, 'choosing a pair preserves picks');
+  await require('./original-comparison-probe.cjs').check({contents,evaluate,click,until});
+  assert.equal(await count(), previous + 1, 'zoom and drag preserve picks');
   await click(card(ids[1]));
   await until(async () => await count() === previous + 2);
   await click(picker + ' header button');

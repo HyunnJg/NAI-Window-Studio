@@ -829,6 +829,14 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click('[data-testid=review-select-1]');
   await click('[data-testid=review-select-2]');
   assert.match(await evaluate("document.querySelector('[data-testid=review-retake]').textContent"), /1씬 × 2장 = 2장/);
+  await click('.vr-actions [data-testid=compare-originals]');
+  await until(() => evaluate("Array.from(document.querySelectorAll('.oc-stage img')).filter(img => img.naturalWidth > 0).length === 2"));
+  await click('[data-testid=compare-in]');
+  await click('[data-testid=compare-close]');
+  await until(() => evaluate("document.activeElement.dataset.testid === 'compare-originals'"));
+  assert.deepEqual(await reviewedPicks(), [saved.images[0].id]);
+  assert.equal(await evaluate("document.querySelectorAll('.vr-finding input:checked').length"),2);
+  checks.push('compare two original review results including a saved pick without applying the candidates');
   if (process.env.SDSTUDIO_GENERATION_SCREENSHOT)
     require('node:fs').writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.actions.png',
       (await contents.capturePage()).toPNG());
