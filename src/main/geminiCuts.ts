@@ -365,6 +365,8 @@ export default function registerGeminiCuts(
         AbortSignal.timeout(tier === 'flex' ? 600_000 : 60_000),
       ]);
       let attempted = false;
+      let submitted = false;
+      let received = false;
       let usage: Usage | undefined;
       const sendRequest: typeof send = (url, options) => {
         attempted = true;
@@ -400,6 +402,7 @@ export default function registerGeminiCuts(
           connection,
         );
         usage = {};
+        submitted = true;
         const response = await sendRequest(spec.url, {
           method: 'POST',
           redirect: 'error',
@@ -419,6 +422,7 @@ export default function registerGeminiCuts(
         }
         message = tx('{0} 응답을 받았으나 컷 형식을 읽지 못했습니다. 요청문을 확인하세요.', label);
         const reply = await readVibeJSON(response, 256 * 1024);
+        received = true;
         usage = readUsage(provider, reply, r.rates);
         signal.throwIfAborted();
         if (!allowed()) throw Error();
@@ -465,6 +469,8 @@ export default function registerGeminiCuts(
         return {
           ok: false,
           ...(attempted && !controller.signal.aborted ? { attempted: true as const } : {}),
+          end: controller.signal.aborted ? (submitted ? 'stopped' : 'unsent') :
+            submitted && !received ? 'unknown' : undefined,
           ...(usage && { usage }),
           message: controller.signal.aborted ? tx('요청을 취소했습니다.') : message,
         };

@@ -104,6 +104,7 @@ export class WorkspaceGeneration {
   private queue?: Reservation;
 
   private runningQueueTicket?: string;
+  private runningSingleTicket?: string;
 
   private queueApproval?: {
     plan: GenerationQueuePlan;
@@ -457,12 +458,14 @@ export class WorkspaceGeneration {
     )
       throw new GenerationError('CONFIRMATION_EXPIRED');
     this.prepared = undefined; // Claim before any await. Never replay after errors/cancel/restart.
+    this.runningSingleTicket = ticket;
     this.working = 'generation';
     const controller = new AbortController();
     this.controller = controller;
     try {
       return await this.execute(p, controller);
     } finally {
+      this.runningSingleTicket = undefined;
       this.controller = undefined;
       this.working = undefined;
     }
@@ -707,9 +710,9 @@ export class WorkspaceGeneration {
     };
   }
 
-  private approve(reservation: Reservation): GenerationQueuePlan {
+  private approve(reservation: Reservation, retry?: GenerationQueuePlan['retry'], only?: number): GenerationQueuePlan {
     const items = reservation.state.items.filter(
-      (item) => item.status === 'pending',
+      (item,i) => item.status === 'pending' && (only === undefined || i === only),
     );
     if (!items.length) throw new GenerationError('INVALID_INPUT');
     const first = reservation.tasks.find(
@@ -726,6 +729,7 @@ export class WorkspaceGeneration {
       .filter((item) => fixedScenes.has(item.sceneId))
       .map((item) => item.sceneId);
     const plan: GenerationQueuePlan = {
+      ...(retry && {retry}),
       ...(new Set(pendingFixed).size < pendingFixed.length
         ? { repeatsFixedSeed: true as const }
         : {}),
@@ -760,6 +764,7 @@ export class WorkspaceGeneration {
     repeats: number,
     intervalSeconds = DEFAULT_QUEUE_INTERVAL,
     sweep?: WildcardSweep,
+    retry?: { queue: Reservation; index: number },
   ): Promise<GenerationQueuePlan> {
     this.online();
     this.idle();
@@ -829,6 +834,14 @@ export class WorkspaceGeneration {
       const items: GenerationQueueState['items'] = [];
       // Draw seeds in execution order and read image assets only once per scene.
       const schedule = scheduleShots(scenes, repeats, () => randomInt(4294967296), sweep);
+      if (retry) {
+        // Retain the original random seed and exact wildcard slot. Never rebind a changed sweep.
+        const task = retry.queue.tasks[retry.index];
+        if (task.candidate && !isDeepStrictEqual(task.sourceDraft,scenes[0].draft))
+          throw new GenerationError('QUEUE_INPUT_CHANGED', false, undefined, undefined, undefined, scenes[0].id);
+        schedule[0].seed = task.input.seed;
+        schedule[0].candidate = task.candidate;
+      }
       for (let sceneIndex = 0; sceneIndex < scenes.length; sceneIndex += 1) {
         const scene = scenes[sceneIndex];
         const image = await this.inputImages(id, scene);
@@ -912,6 +925,31 @@ export class WorkspaceGeneration {
       }
       // Bind all scenes before making the new reservation visible. The final preflight rechecks the saved revision.
       await this.options.store.generationSnapshot(id, revision, tasks[0].input);
+      if (retry) {
+        // The old reservation stays visible until this new one-shot approval is claimed.
+        const {queue,index} = retry;
+        const previous = queue.state.items[index];
+        const old = queue.tasks[index].sourceDraft;
+        const now = tasks[0].sourceDraft;
+        const changes = new Set<string>();
+        for (const key of Object.keys({...old,...now}) as (keyof typeof old)[]) {
+          if (isDeepStrictEqual(old[key],now[key])) continue;
+          if (key === 'prompt') changes.add(tx('프롬프트'));
+          else if (key === 'negativePrompt' || key === 'ucPreset') changes.add('UC');
+          else if (key === 'characters' || key === 'placement') changes.add(tx('캐릭터'));
+          else if (key === 'seed' || key === 'seedMode') changes.add(tx('시드'));
+          else if (key === 'pieces') changes.add(tx('와일드카드'));
+          else if (['reference','additionalReferences','img2img','inpaintMask','inpaintSource'].includes(key))
+            changes.add(tx('이미지 입력'));
+          else changes.add(tx('생성 설정'));
+        }
+        const next:Reservation = {state:structuredClone(queue.state),tasks:queue.tasks.slice()};
+        next.state.intervalSeconds = intervalSeconds;
+        next.tasks[index] = tasks[0];
+        next.state.items[index] = {...items[0],repeat:previous.repeat,
+          ...(previous.candidateLabel && {candidateLabel:previous.candidateLabel})};
+        return this.approve(next,{previous:structuredClone(previous),changes:[...changes]},index);
+      }
       const reservation: Reservation = {
         state: {
           id: randomUUID(),
@@ -937,6 +975,7 @@ export class WorkspaceGeneration {
     id: string,
     revision: string,
     intervalSeconds?: number,
+    failedId?: string,
   ): Promise<GenerationQueuePlan> {
     this.online();
     this.idle();
@@ -951,6 +990,11 @@ export class WorkspaceGeneration {
     const interval =
       intervalSeconds === undefined ? q.state.intervalSeconds : intervalSeconds;
     if (!isQueueInterval(interval)) throw new GenerationError('INVALID_INPUT');
+    if (failedId !== undefined) {
+      const index = q.state.items.findIndex(i => i.id === failedId && i.status === 'failed');
+      if (index < 0) throw new GenerationError('INVALID_INPUT');
+      return this.prepareQueue(id,revision,[q.state.items[index].sceneId],1,interval,undefined,{queue:q,index});
+    }
     delete q.state.stoppedItemId;
     this.working = 'generation';
     try {
@@ -1000,6 +1044,8 @@ export class WorkspaceGeneration {
     this.queueApproval = undefined;
     this.prepared = undefined; // Claim the whole approval before the first await.
     const q = a.reservation;
+    const retryId = a.plan.retry && a.plan.items[0].id;
+    const previousQueue = this.queue;
     this.queue = q;
     this.working = 'generation';
     q.state.running = true;
@@ -1011,6 +1057,7 @@ export class WorkspaceGeneration {
     try {
       for (let index = 0; index < q.tasks.length; index += 1) {
         const item = q.state.items[index];
+        if (retryId && item.id !== retryId) continue;
         if (item.status !== 'pending') continue;
         if (q.state.stopped || controller.signal.aborted) break;
         if (this.lastRequestFinished !== undefined) {
@@ -1036,7 +1083,7 @@ export class WorkspaceGeneration {
           const current = await this.options.store.readManifest(
             q.state.projectId,
           );
-          WorkspaceGeneration.checkQueuedInputs(q, current.project);
+          WorkspaceGeneration.checkQueuedInputs(q, current.project, retryId);
           if (q.state.stopped || controller.signal.aborted) {
             item.status = 'pending';
             break;
@@ -1079,6 +1126,14 @@ export class WorkspaceGeneration {
         }
       }
     } finally {
+      if (a.plan.retry) {
+        const index = q.state.items.findIndex(item => item.id === retryId);
+        if (q.state.items[index].status === 'pending' && previousQueue) {
+          q.tasks[index] = previousQueue.tasks[index];
+          q.state.items[index] = a.plan.retry.previous;
+          q.state.stoppedItemId = a.plan.retry.previous.id;
+        }
+      }
       q.state.running = false;
       this.runningQueueTicket = undefined;
       this.working = undefined;
@@ -1089,8 +1144,9 @@ export class WorkspaceGeneration {
 
   /* eslint-enable no-await-in-loop, no-continue */
 
-  private static checkQueuedInputs(q: Reservation, current: ProjectContent) {
+  private static checkQueuedInputs(q: Reservation, current: ProjectContent, retryId?:string) {
     q.tasks.forEach((task, index) => {
+      if (retryId && q.state.items[index].id !== retryId) return;
       const { status } = q.state.items[index];
       if (status !== 'pending' && status !== 'preparing') return;
       const scene = current.scenes.find(
@@ -1130,14 +1186,16 @@ export class WorkspaceGeneration {
     };
   }
 
-  cancel(queueTicket?: string) {
-    // A resumed queue has the same queue ID but a fresh approval.
-    if (queueTicket !== undefined && queueTicket !== this.runningQueueTicket &&
-        queueTicket !== this.queueApproval?.plan.ticket)
+  cancel(ticket?: string) {
+    // Only app shutdown can stop without a ticket. A resumed queue gets a fresh approval.
+    const queueTicket = this.runningQueueTicket ?? this.queueApproval?.plan.ticket;
+    const singleTicket = this.runningSingleTicket ?? this.prepared?.plan.ticket;
+    if (ticket !== undefined && (this.controller?.signal.aborted ||
+        (ticket !== singleTicket && ticket !== queueTicket)))
       throw new GenerationError('CONFIRMATION_EXPIRED');
     this.prepared = undefined;
     this.queueApproval = undefined;
-    if (this.queue && (this.queue.state.running || queueTicket !== undefined))
+    if (this.queue && (this.queue.state.running || (ticket !== undefined && ticket === queueTicket)))
       this.queue.state.stopped = true;
     this.controller?.abort();
   }

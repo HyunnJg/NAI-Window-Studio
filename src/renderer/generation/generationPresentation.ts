@@ -52,7 +52,7 @@ export function generationMessage(
     QUEUE_LIMIT:
       tx('예약은 최대 60건입니다. 참조 이미지·프롬프트 크기가 큰 경우 예약 횟수를 줄여 주세요.'),
     GENERATION_BUSY: tx('진행 중 요청이나 저장하지 못한 결과를 먼저 처리하세요.'),
-    CANCELLED: tx('취소했습니다.'),
+    CANCELLED: e.mayHaveReachedServer ? tx('수신 중단 확인') : tx('전송 전 취소'),
     TIMEOUT: tx('응답 기한을 넘었습니다.'),
     RESULT_SAVE_FAILED:
       tx('PNG는 받았지만 저장 결과를 확정하지 못했습니다. 결과만 다시 저장하면 API를 재호출하지 않습니다.'),

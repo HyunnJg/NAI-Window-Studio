@@ -20,7 +20,11 @@ interface Props {
   canPrepare: boolean;
   offline: boolean;
   reviewing: boolean;
+  retrying: boolean;
+  retake: boolean;
   running: boolean;
+  stopping: boolean;
+  onRetry: (id:string) => void;
   onSelection: (ids: string[]) => void;
   onRepeats: (value: string) => void;
   onPrepare: () => void;
@@ -54,7 +58,11 @@ export default function ConnectedQueueControls({
   canPrepare,
   offline,
   reviewing,
+  retrying,
+  retake,
   running,
+  stopping,
+  onRetry,
   onSelection,
   onRepeats,
   onPreview,
@@ -85,8 +93,14 @@ export default function ConnectedQueueControls({
   else if (!validCount) summary = tx('씬당 장수는 1~60 사이의 정수로 입력하세요.');
   else if (total > 60) summary = tx('총 {0}장 · 한 번에 60장까지 예약할 수 있습니다.', total);
   else if (total) summary = tx('{0}개 씬 × {1}장 · {2}초 간격', selected.length, count, Number(intervalText));
-  const pendingLabel = reviewing ? tx('확인 대기') : labels.pending;
+  const pendingLabel = reviewing && !retrying ? tx('확인 대기') : labels.pending;
+  const current = queue?.items.find(i=>i.status === 'preparing' || i.status === 'running');
+  const failed = queue?.items.find(i=>i.id === queue.stoppedItemId)?.error;
   let status = queue?.stopped ? tx('중지') : tx('준비');
+  if (failed) status = failed.pendingResult ? labels['result-pending'] :
+    failed.mayHaveReachedServer && !failed.httpStatus ? tx('결과 미확인') : labels.failed;
+  else if (queue?.items.length && queue.items.every(i=>i.status === 'done' || i.status === 'skipped')) status=tx('완료');
+  if (reviewing) status=retrying ? tx('이 컷만 다시 검토') : tx('예약 검토');
   if (running) status = tx('실행 중');
   if (running && queue?.nextRequestAt) {
     const seconds = Math.max(
@@ -103,12 +117,13 @@ export default function ConnectedQueueControls({
     >
       <div className="connected-queue-summary">
         <span data-testid="live-queue-progress" hidden={!queue && !running}>
-          {completed} / {queue?.items.length ?? 0} · {status}
+          {retake && tx('보충 촬영') + ' · '}{completed} / {queue?.items.length ?? 0} · {stopping ? tx('중단 요청 중…') : status}
+          {running && current && ' · ' + current.sceneName + ' · ' + queueItemLabel(current)}
           {aiStarted && tx(' · AI 요청')}
           {unsent > 0 && tx(' · {0} {1}건', pendingLabel, unsent)}
         </span>
         {running && (
-          <button type="button" data-testid="stop-live-queue" onClick={onStop}>{tx('중지')}</button>
+          <button type="button" data-testid="stop-live-queue" disabled={stopping} onClick={onStop}>{tx('중지')}</button>
         )}
         {queue?.items.some(
           (item) => item.status === 'pending' || item.status === 'failed',
@@ -256,6 +271,10 @@ export default function ConnectedQueueControls({
                   {item.status === 'pending' ? pendingLabel : labels[item.status]}
                   {item.error?.mayHaveReachedServer && (
                     <span>{tx('서버 처리·사용량 소모 가능')}</span>
+                  )}
+                  {item.status === 'failed' && !running && !reviewing && (
+                    <button type="button" disabled={disabled || !canPrepare || !scenes.some(s=>s.id===item.sceneId)}
+                      data-testid="retry-failed-cut" onClick={() => onRetry(item.id)}>{tx('이 컷만 다시 검토')}</button>
                   )}
                 </li>
               );

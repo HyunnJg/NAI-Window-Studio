@@ -191,12 +191,21 @@ export default function ConnectedWorkspace({
   const recipeBase = recipeSources[selectedIndex];
   const selectedSceneLabel = sceneLabels[selectedIndex];
   const generationEpoch = useRef(0);
+  const runningTicket = useRef<string>();
+  const stopSent = useRef<string>();
+  const [stopping,setStopping] = useState(false);
+  const releaseRun = () => {
+    runningTicket.current = undefined;
+    stopSent.current = undefined;
+    setStopping(false);
+  };
   const [phase, setPhase] = useState('');
   const [singlePlan, setSinglePlan] = useState<GenerationPlan & { resumeMask?: MaskImages }>();
   const singleConfirmation = useRef<HTMLElement>(null);
   const [queuePlan, setQueuePlan] = useState<GenerationQueuePlan>();
   const [queue, setQueue] = useState<GenerationQueueState>();
   const [aiStartedQueueId, setAiStartedQueueId] = useState<string>();
+  const [retakeId,setRetakeId] = useState<string>();
   const [sceneIds, setSceneIds] = useState<string[]>([]);
   const [repeats, setRepeats] = useState('2');
   const [intervalText, setIntervalText] = useState(() => {
@@ -792,7 +801,9 @@ export default function ConnectedWorkspace({
         return true;
       }
       setPhase('run');
+      runningTicket.current = prepared.ticket;
       accept(unwrap(await client.run(prepared.ticket, true)));
+      if (stopSent.current === prepared.ticket) setMessage(tx('중단보다 먼저 완료'));
       return true;
     } catch (error) {
       showGenerationFailure(error);
@@ -805,11 +816,12 @@ export default function ConnectedWorkspace({
     } finally {
       operation.current = false;
       generationEpoch.current += 1;
+      releaseRun();
       setPhase((previous) => (previous === 'single-confirm' ? previous : ''));
     }
   };
   const confirmHighSteps = async () => {
-    if (operation.current || !singlePlan) return;
+    if (operation.current || stopSent.current || !singlePlan) return;
     const { ticket } = singlePlan;
     operation.current = true;
     generationEpoch.current += 1;
@@ -819,7 +831,9 @@ export default function ConnectedWorkspace({
     if (singlePlan.reference)
       acknowledgedReferenceCounts.add(singlePlan.reference.count);
     try {
+      runningTicket.current = ticket;
       accept(unwrap(await client.run(ticket, true)));
+      if (stopSent.current === ticket) setMessage(tx('중단보다 먼저 완료'));
     } catch (error) {
       showGenerationFailure(error);
       setPending(!!(error as GenerationFailure).pendingResult);
@@ -827,6 +841,7 @@ export default function ConnectedWorkspace({
         (error as GenerationFailure).projectCode === 'PROJECT_SERVICE_STOPPED',
       );
     } finally {
+      releaseRun();
       operation.current = false;
       generationEpoch.current += 1;
       setPhase('');
@@ -863,19 +878,43 @@ export default function ConnectedWorkspace({
       setPhase('');
     }
   };
-  const cancel = async () => {
+  const requestStop = async (ticket:string) => {
+    const epoch = generationEpoch.current;
+    if (stopSent.current || (runningTicket.current && runningTicket.current !== ticket)) return false;
+    stopSent.current = ticket;
+    setStopping(true);
     try {
-      unwrap(await client.cancel());
+      const reply = await client.cancel(ticket);
+      // A withdrawn or expired plan can still be dismissed, but never stop a different run.
+      if (!reply.ok && (reply.code !== 'CONFIRMATION_EXPIRED' || runningTicket.current ||
+          (queuePlan?.ticket !== ticket && singlePlan?.ticket !== ticket))) unwrap(reply);
+      if (generationEpoch.current !== epoch) {
+        if (stopSent.current === ticket) { stopSent.current = undefined; setStopping(false); }
+        return true;
+      }
+      if (runningTicket.current) return true; // The original invocation owns the terminal result.
       if (phase === 'single-confirm' && singlePlan?.resumeMask)
         setMaskImages(singlePlan.resumeMask);
-      setSinglePlan(undefined);
-      setQueuePlan(undefined);
-      if (phase === 'confirm' || phase === 'single-confirm') setPhase('');
+      setSinglePlan(previous => previous?.ticket === ticket ? undefined : previous);
+      setQueuePlan(previous => previous?.ticket === ticket ? undefined : previous);
+      setPhase(previous => previous === 'confirm' || previous === 'single-confirm' ? '' : previous);
+      setMessage(tx('전송 전 취소'));
+      releaseRun();
       return true;
     } catch (error) {
-      showGenerationFailure(error);
+      if (stopSent.current === ticket) {
+        stopSent.current = undefined;
+        setStopping(false);
+        if (generationEpoch.current !== epoch) return false;
+        if (!runningTicket.current) showGenerationFailure(error);
+        else setMessage(tx('중단 요청 결과를 작업실에서 확인하세요.'));
+      }
       return false;
     }
+  };
+  const cancel = () => {
+    const ticket = runningTicket.current ?? singlePlan?.ticket ?? queuePlan?.ticket;
+    if (ticket) void requestStop(ticket);
   };
   const acceptQueue = (value: GenerationQueueStatus) => {
     setActive(false);
@@ -892,7 +931,9 @@ export default function ConnectedWorkspace({
     setStorageStopped(outcome.storageStopped);
     if (error) {
       showGenerationFailure(error);
-    } else setMessage(value.queue?.stopped ? tx('중지됨') : tx('완료'));
+    } else if (stopSent.current && value.queue?.items.some(i=>i.status === 'pending'))
+      setMessage(tx('남은 요청 전송을 중단했습니다. 저장된 결과는 유지됩니다.'));
+    else setMessage(stopSent.current ? tx('중단보다 먼저 완료') : value.queue?.stopped ? tx('중지됨') : tx('완료'));
   };
   const editRepeats = (value: string) => {
     setRepeats(value);
@@ -903,6 +944,7 @@ export default function ConnectedWorkspace({
     selectedIds = availableSceneIds,
     wildcard?: { sweep: WildcardSweep; count: number },
     count = Number(repeats),
+    failedId?:string,
   ) => {
     if (operation.current) return;
     operation.current = true;
@@ -920,6 +962,7 @@ export default function ConnectedWorkspace({
               saved.id!,
               saved.revision!,
               Number(intervalText),
+              failedId,
             )
           : client.prepareQueue(
               saved.id!,
@@ -957,15 +1000,16 @@ export default function ConnectedWorkspace({
     }
   };
   const runQueue = async (fromAi = false) => {
-    if (operation.current) return;
+    if (operation.current || stopSent.current || !queuePlan) return;
     operation.current = true;
-    setAiStartedQueueId(fromAi ? queuePlan!.queueId : undefined);
+    setAiStartedQueueId(fromAi ? queuePlan.queueId : undefined);
     generationEpoch.current += 1;
     setPhase('queue-run');
     setMessage('');
-    const { ticket, items } = queuePlan!;
+    const { ticket, items } = queuePlan;
+    runningTicket.current = ticket;
     const scope = [...new Set(items.map((item) => item.sceneId))];
-    if (view.id) {
+    if (view.id && !queuePlan.retry) {
       try {
         const ids = scope.every((id) => availableSceneIds.includes(id))
           ? availableSceneIds
@@ -984,6 +1028,7 @@ export default function ConnectedWorkspace({
     } catch (error) {
       showGenerationFailure(error);
     } finally {
+      releaseRun();
       operation.current = false;
       generationEpoch.current += 1;
       setPhase('');
@@ -1002,21 +1047,11 @@ export default function ConnectedWorkspace({
     canPrepare: !locked && !vibeOpen && !shotPreview && !operation.current && !queuePlan && !singlePlan &&
       !interruption && intervalValid && !libraryBlocking && !converterBusy &&
       !(queue?.items.some(item => item.status === 'pending') && !queue.stopped),
-    canStart: !operation.current,
+    canStart: !operation.current && !stopSent.current,
     canStop: !!queuePlan || phase === 'queue-run' || !!queue?.running,
     prepare: (ids, count) => prepareQueue(false, ids, undefined, count),
     start: () => { void runQueue(true); },
-    stop: async (ticket) => {
-      const epoch = generationEpoch.current;
-      const reply = await client.cancel(ticket);
-      if (!reply.ok) return false;
-      // A failed post-save check may withdraw a plan before React has rendered it.
-      if (generationEpoch.current === epoch) {
-        setQueuePlan(previous => previous?.ticket === ticket ? undefined : previous);
-        setPhase(previous => previous === 'confirm' ? '' : previous);
-      }
-      return true;
-    },
+    stop: requestStop,
     suggest: (request, id) => window.electron.recipeAssistant.suggest(request, id),
   });
   const latestPort = useRef(toolPort);
@@ -1974,6 +2009,12 @@ export default function ConnectedWorkspace({
                 data-testid="queue-confirm"
               >
                 <h3>{tx('총 {0}회 요청 · 이미지 {1}장 · 간격 {2}초 · 한 번에 최대 60장', queuePlan.total, queuePlan.total, queuePlan.intervalSeconds)}</h3>
+                {queuePlan.retry && <div role="note" data-testid="retry-summary">
+                  <strong>{tx('이 컷만 다시 검토')} · {queuePlan.retry.changes.length
+                    ? tx('변경된 입력 · {0}',queuePlan.retry.changes.join(', ')) : tx('입력 동일')}</strong>
+                  <p>{tx('이전')} · {queuePlan.retry.previous.sceneName} · {queuePlan.retry.previous.settings?.model} · {tx('시드 {0}',queuePlan.retry.previous.seed)}</p>
+                  <p>{tx('완료한 컷과 미전송 예약은 유지됩니다. 같은 요청으로도 요금이 다시 발생할 수 있습니다.')}</p>
+                </div>}
                 {!runtimeOptions.offline && window.electron?.naiAuth && (
                   <ImageAnlasBalance key={queuePlan.ticket} client={window.electron.naiAuth} onOpenAuth={onOpenAuth} />
                 )}
@@ -2022,7 +2063,7 @@ export default function ConnectedWorkspace({
                   data-testid="send-live-queue"
                   onClick={() => void runQueue()}
                 >{tx('확인한 {0}회 실행', queuePlan.total)}</button>
-                <p>{tx('예약을 변경해도 미전송 목록은 남습니다. 새 예약을 검토하면 새 목록으로 바뀝니다.')}</p>
+                {!queuePlan.retry && <p>{tx('예약을 변경해도 미전송 목록은 남습니다. 새 예약을 검토하면 새 목록으로 바뀝니다.')}</p>}
                 <button type="button" onClick={cancel}>{tx('취소·예약 변경')}</button>
               </section>
             )}
@@ -2242,7 +2283,7 @@ export default function ConnectedWorkspace({
                   setVibeOpen(false);
                   setSceneIds(ids);
                   editRepeats(String(count));
-                  void prepareQueue(false, ids, undefined, count);
+                  void prepareQueue(false, ids, undefined, count).then(plan=>setRetakeId(plan?.queueId));
                 } });
               },
             }}>
@@ -2299,6 +2340,8 @@ export default function ConnectedWorkspace({
               onPreview={openShotPreview}
               aiStarted={!!queue && queue.id === aiStartedQueueId && queue.projectId === view.id}
               reviewing={!!queuePlan && queuePlan.queueId === queue?.id}
+              retrying={!!queuePlan?.retry}
+              retake={!!retakeId && retakeId === queue?.id}
               offline={runtimeOptions.offline}
               scenes={state.scenes}
               selected={availableSceneIds}
@@ -2317,6 +2360,8 @@ export default function ConnectedWorkspace({
                 !interruption && !runtimeOptions.offline && intervalValid
               }
               running={!!queue?.running}
+              stopping={stopping}
+              onRetry={id => prepareQueue(true,[],undefined,1,id)}
               onSelection={(ids) => {
                 setSceneIds(ids);
                 setQueuePlan(undefined);
@@ -2545,7 +2590,7 @@ export default function ConnectedWorkspace({
       )}
       <footer className="connected-action-dock" data-testid="generation-dock">
         <p role="status" data-testid="generation-status">
-          {phase === 'run' || phase === 'queue-run' ? '' : message}
+          {stopping ? tx('중단 요청 중…') : message}
         </p>
         {capacity && !pending && (
           <button
@@ -2561,7 +2606,8 @@ export default function ConnectedWorkspace({
             className="connected-stop"
             data-testid="cancel-generation"
             onClick={cancel}
-          >{tx('중지 · 현재 요청 취소')}</button>
+            disabled={stopping}
+          >{stopping ? tx('중단 요청 중…') : tx('중지 · 현재 요청 취소')}</button>
         )}
         <button
           type="button"

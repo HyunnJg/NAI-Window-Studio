@@ -148,8 +148,9 @@ export default function registerReview(
       setTimeout(() => { if (job.ready) release(job); }, 5 * 60_000).unref();
       return { ok: true, value: { ticket, pages, bytes: request.bytes } };
     } catch {
+      const cancelled = job.controller.signal.aborted;
       release(job);
-      return { ok: false, message };
+      return { ok: false, message, end:cancelled ? 'unsent' : undefined };
     }
   });
   ipc.handle('vibe-review-send', async (e, ticket: string, files: ReviewFiles):
@@ -168,6 +169,7 @@ export default function registerReview(
       if (job !== active || !trusted(e) || offline()) throw Error();
     }
     let attempted = false;
+    let received = false;
     let usage: Usage = {};
     let message = tx('원본을 확인할 수 없습니다. 그림을 다시 선택하세요.');
     try {
@@ -203,6 +205,7 @@ export default function registerReview(
       }
       message = tx('검수 번호 또는 근거가 올바르지 않아 답변을 표시하지 않았습니다.');
       const reply = await readVibeJSON(response, 256 * 1024);
+      received = true;
       usage = readUsage(provider, reply, input.reviewOptions?.rates);
       const result = extractVibeText(provider, reply);
       check();
@@ -210,7 +213,9 @@ export default function registerReview(
         message: tx('{0} 출력 한도에 도달했습니다. 컷 수를 줄여 나누어 요청하세요.', label) };
       return { ok: true, usage, value: parseFindings(result.text, targets) };
     } catch {
-      return { ok: false, attempted, message, ...(attempted && { usage }) };
+      return { ok: false, attempted, message, ...(attempted && { usage }),
+        end:job.controller.signal.aborted ? (attempted ? 'stopped' : 'unsent') :
+          attempted && !received ? 'unknown' : undefined };
     } finally {
       release(job);
       if (attempted) record?.(provider, model, 'review', usage);

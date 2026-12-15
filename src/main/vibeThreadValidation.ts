@@ -31,6 +31,11 @@ function turn(row: VibeTurn): VibeTurn {
     model:{ provider, model, tier, optionsHash }, instruction:string(row.instruction,row.review ? 1000 : 4096),
     outcome:row.outcome,
   };
+  if (row.end !== undefined) {
+    projectCheck(row.end === 'unknown' ? row.outcome === 'failed' :
+      (row.end === 'unsent' || row.end === 'stopped') && row.outcome === 'cancelled');
+    result.end = row.end;
+  }
   if (row.action !== undefined) {
     projectCheck(row.outcome === 'suggested' && !!row.review === (row.action === 'picked'));
     result.action = checkAction(row.action);

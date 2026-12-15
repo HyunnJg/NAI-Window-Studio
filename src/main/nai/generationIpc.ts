@@ -66,8 +66,8 @@ export function registerGeneration(
   );
   handle(
     'workspace-generation-prepare-remaining',
-    (queueId, id, revision, interval) =>
-      service.prepareRemaining(queueId, id, revision, interval),
+    (queueId, id, revision, interval, failedId) =>
+      service.prepareRemaining(queueId, id, revision, interval, failedId),
   );
   handle('workspace-generation-run-queue', (ticket, confirmed) =>
     service.runQueue(ticket, confirmed),
@@ -79,7 +79,10 @@ export function registerGeneration(
   handle('workspace-generation-queue-status', (revision) =>
     service.queueStatus(revision),
   );
-  handle('workspace-generation-cancel', (queueTicket) => service.cancel(queueTicket));
+  handle('workspace-generation-cancel', (ticket) => {
+    if (typeof ticket !== 'string') throw new GenerationError('CONFIRMATION_EXPIRED');
+    service.cancel(ticket);
+  });
   handle('workspace-generation-retry-save', (asNewProject) =>
     service.retrySave(asNewProject),
   );

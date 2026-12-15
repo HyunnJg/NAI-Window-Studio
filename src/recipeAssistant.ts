@@ -134,4 +134,4 @@ export type CutResult = { usage?: Usage } & (
       responseModel?: string;
       servedTier?: string;
     }
-  | { ok: false; message: string; attempted?: true });
+  | { ok: false; message: string; attempted?: true; end?: import('./vibeThread').VibeEnd });

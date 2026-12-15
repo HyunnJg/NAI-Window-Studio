@@ -10,6 +10,7 @@ import type useVibeJournal from '../generation/useVibeJournal';
 import { savedModels } from '../generation/useVibeModel';
 import type { OpenVibeTools } from '../generation/workspaceTools';
 import './VibeJournal.css';
+import { endLabels } from '../generation/useVibeRun';
 
 type Journal = ReturnType<typeof useVibeJournal>;
 type Tools = ReturnType<OpenVibeTools>;
@@ -43,10 +44,10 @@ function Entry({ turn, selected, scene, hash, sources, active, fork }: {
   return <article>
     <div className="vj-line">
       <strong>{review ? tx('이미지 검수') : turn.target ? tx('수정안') : tx('컷 초안')}</strong>
-      <span>{tx(states[turn.outcome])}{turn.action && ' · ' + tx(actions[turn.action])}</span>
+      <span>{tx(turn.end ? endLabels[turn.end] : states[turn.outcome])}{turn.action && ' · ' + tx(actions[turn.action])}</span>
       {suggestion && <span>{tx('{0}컷', suggestion.cuts.length)}</span>}
       {fork && <button type="button" data-testid="turn-fork" onClick={fork}>
-        {turn.outcome === 'suggested' ? tx('여기서 분기') : tx('새 초안으로 복원')}
+        {turn.outcome === 'suggested' ? tx('여기서 분기') : tx('이 단계만 다시 검토')}
       </button>}
     </div>
     <p className="vj-summary">{turn.instruction || tx('이미지 검수')}</p>

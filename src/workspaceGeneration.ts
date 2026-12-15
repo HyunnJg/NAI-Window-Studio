@@ -84,6 +84,7 @@ export interface GenerationQueueItem {
   settings?: GenerationSettings;
 }
 export interface GenerationQueuePlan {
+  retry?: { previous: GenerationQueueItem; changes: string[] };
   repeatsFixedSeed?: true;
   ticket: string;
   queueId: string;
@@ -162,6 +163,7 @@ export interface GenerationClient {
     id: string,
     revision: string,
     intervalSeconds?: number,
+    failedId?: string,
   ): Promise<GenerationReply<GenerationQueuePlan>>;
   runQueue(
     ticket: string,
@@ -176,7 +178,7 @@ export interface GenerationClient {
   queueStatus(
     knownRevision?: string,
   ): Promise<GenerationReply<GenerationQueueStatus>>;
-  cancel(queueTicket?: string): Promise<GenerationReply<void>>;
+  cancel(ticket: string): Promise<GenerationReply<void>>;
   retrySave(asNewProject?: boolean): Promise<GenerationReply<GeneratedProject>>;
   discardPending(): Promise<GenerationReply<void>>;
   image(id: string, imageId: string, revision?: string): Promise<GenerationReply<Uint8Array>>;

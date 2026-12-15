@@ -11,6 +11,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reopen
   };
   if (reopen) {
     await click('[data-testid=open-vibe-editor]');
+    assert.equal(await evaluate("!!document.querySelector('[data-testid=vibe-interrupted]')"),false);
     await click(summary);
     await until(async () => await count() === 1);
     assert.equal(await entries(),0);
@@ -43,6 +44,11 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reopen
     await click(open);
     await until(() => evaluate("!document.querySelector('[data-testid=project-dialog][open]')"));
     await click('[data-testid=open-vibe-editor]');
+    await until(()=>evaluate("!!document.querySelector('[data-testid=vibe-interrupted]')"));
+    assert.match(await evaluate("document.querySelector('[data-testid=vibe-interrupted]').textContent"),/결과 미확인/);
+    assert.equal(await evaluate("document.querySelector('[data-testid=cut-instruction]').value"),'');
+    await click('[data-testid=vibe-interrupted] button');
+    checks.push('unconfirmed stage is scoped to its project on restart and never restores an active request');
   }
   await click(summary);
   await until(() => evaluate("!!document.querySelector('[data-testid=thread-title]:enabled')"));

@@ -218,13 +218,14 @@ const electronHandler = {
         interval,
         sweep,
       ),
-    prepareRemaining: (queueId, id, revision, interval) =>
+    prepareRemaining: (queueId, id, revision, interval, failedId) =>
       ipcRenderer.invoke(
         'workspace-generation-prepare-remaining',
         queueId,
         id,
         revision,
         interval,
+        failedId,
       ),
     runQueue: (ticket, confirmed) =>
       ipcRenderer.invoke('workspace-generation-run-queue', ticket, confirmed),

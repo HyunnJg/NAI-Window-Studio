@@ -166,13 +166,15 @@ function ModelResponseCheck({
   choice: ReturnType<typeof useVibeModel>;
 }) {
   const { provider, model, options, optionError } = choice;
-  const { run, cancel, pending, result } = useCutRequest();
+  const { run, cancel, pending, result, stopping } = useCutRequest();
   const history = useConnectionHistory(provider);
   return (
     <>
       <p data-testid="provider-connection-result">{history.label}</p>
       {pending ? (
-        <button type="button" data-testid="cancel-vibe" onClick={cancel}>{tx('요청 취소')}</button>
+        <button type="button" data-testid="cancel-vibe" disabled={stopping} onClick={cancel}>
+          {stopping ? tx('중단 요청 중…') : tx('요청 취소')}
+        </button>
       ) : (
         <button
           type="button"

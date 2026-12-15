@@ -26,6 +26,7 @@ import { safeModel } from '../../vibeProfiles';
 import { Receipt } from './VibeUsage';
 import { ModelFields, useVibeModel } from './VibeProviderSettings';
 import useCutRequest from '../generation/useCutRequest';
+import { acknowledgeRun, endMessage, previousRun } from '../generation/useVibeRun';
 import VibeJournal from './VibeJournal';
 import useVibeJournal from '../generation/useVibeJournal';
 import { captureTurn, scopeNames, type VibeBranch } from '../generation/vibeJournal';
@@ -57,6 +58,7 @@ export default function RecipeAssistant(props: {
     onApply,onClose,onSettings,disabled,scenes,branch,onDismiss } = props;
   const seed = branch?.source;
   const cutSeed = seed && !seed.review ? seed : undefined;
+  const needsTarget = !!cutSeed?.target && cutSeed.outcome !== 'suggested' && !branch?.target;
   const choice = useVibeModel('draft', branch && (cutSeed ? branch.profile : true));
   const reviewChoice = useVibeModel('review', branch && (seed?.review ? branch.profile : true));
   const [child,setChild] = useState<VibeBranch>();
@@ -65,7 +67,7 @@ export default function RecipeAssistant(props: {
   const modal = useRef<HTMLDialogElement>(null);
   const followUpField = useRef<HTMLTextAreaElement>(null);
   const responseStatus = useRef<HTMLParagraphElement>(null);
-  const [request, setRequest] = useState(!branch?.target ? cutSeed?.instruction ?? '' : '');
+  const [request, setRequest] = useState(!branch?.target && !needsTarget ? cutSeed?.instruction ?? '' : '');
   const [followUp, setFollowUp] = useState(branch?.target ? cutSeed?.instruction ?? '' : '');
   const [plan, setPlan] = useState<CutSuggestion | undefined>(branch?.draft ??
     (cutSeed && !cutSeed.target ? cutSeed.suggestion : undefined));
@@ -79,7 +81,8 @@ export default function RecipeAssistant(props: {
   const [tools] = useState(openTools);
   const [reviewing, setReviewing] = useState(!!seed?.review);
   const log = useVibeJournal(tools,branch?.turns);
-  const { run, cancel, reset, pending, result } = useCutRequest(tools.suggest);
+  const { run, cancel, reset, pending, result, stopping } = useCutRequest(tools.suggest,log.id);
+  const [interrupted,dismiss] = useState(() => !branch && log.id ? previousRun(log.id) : undefined);
   useEffect(() => {
     if (result) responseStatus.current?.scrollIntoView({ block: 'center' });
   }, [result]);
@@ -142,8 +145,8 @@ export default function RecipeAssistant(props: {
   const changeTarget = (id: string) => {
     reset();
     setSelection(id);
-    setEditable('emotion');
-    setFollowUp('');
+    setEditable(needsTarget && cutSeed?.target ? cutSeed.target.editable : 'emotion');
+    setFollowUp(needsTarget && cutSeed ? cutSeed.instruction : '');
   };
   useEffect(() => {
     const dialog = modal.current;
@@ -158,10 +161,11 @@ export default function RecipeAssistant(props: {
     choice.connection?.baseUrl, choice.connection?.format, choice.connection?.auth, reset]);
   const suggest = async () => {
     const reply = await run(input);
-    if (tools.isCurrent()) {
+    if (reply && tools.isCurrent()) {
+      const end = reply.ok ? undefined : reply.end;
       const entry = await captureTurn(scene,choice.options,input.instruction,
-        reply?.ok ? 'suggested' : reply ? 'failed' : 'cancelled',target);
-      log.record({ ...entry, suggestion:reply?.ok ? reply.suggestion : undefined });
+        reply.ok ? 'suggested' : end === 'unsent' || end === 'stopped' ? 'cancelled' : 'failed',target);
+      log.record({ ...entry, end, suggestion:reply.ok ? reply.suggestion : undefined });
     }
     if (!reply?.ok || !tools.isCurrent()) return;
     if (!target) {
@@ -208,10 +212,27 @@ export default function RecipeAssistant(props: {
           {tx('닫기')}
         </button>
       </header>
+      {interrupted && <div className="vj-branch" role="alert" data-testid="vibe-interrupted">
+        <strong>{interrupted.startsWith('review:') ? tx('이미지 검수') :
+          interrupted.startsWith('revision:') ? tx('수정안') : tx('컷 초안')} · {endMessage('unknown')}</strong>
+        <button type="button" onClick={() => {
+          if (log.id) acknowledgeRun(log.id,interrupted);
+          dismiss(undefined);
+        }}>{tx('확인')}</button>
+      </div>}
       {branch && <div className="vj-branch" role="note">
+        {seed && seed.outcome !== 'suggested' && <>
+          <strong>{tx('이 단계만 다시 검토')} · {tx('기존 승인과 예약은 사용하지 않습니다.')}</strong>
+          <span>{tx('이전')} · {seed.sceneName} · {seed.model.model}
+            {seed.target && ' · ' + seed.target.id}{seed.review && ' · ' + seed.review.sources.map(s=>s.number).join(', ')}</span>
+          <span>{tx('현재')} · {scene.name} · {seed.review ? reviewChoice.model : choice.model}
+            {target && ' · ' + target.id}</span>
+          <details><summary>{tx('이전 요청')}</summary>{seed.instruction}</details>
+        </>}
         {tx('기존 대화와 초안은 그대로입니다. 전송할 내용과 모델을 다시 확인하세요.')}
         {branch.mismatch && <strong>{tx('원본 또는 모델 설정이 달라졌습니다. 일치하지 않는 자료와 추가 옵션은 복원하지 않습니다.')}</strong>}
-        {seed?.target && !branch.target && <strong>{tx('원래 대상을 찾지 못해 요청문만 열었습니다.')}</strong>}
+        {needsTarget && !target && <strong>{tx('원본이 달라졌습니다. 수정할 대상을 다시 선택하세요.')}</strong>}
+        {!needsTarget && seed?.target && !branch.target && <strong>{tx('원래 대상을 찾지 못해 요청문만 열었습니다.')}</strong>}
       </div>}
       <VibeJournal log={log} tools={tools} scene={scene} scenes={scenes} rows={recipe.situations}
         draft={choice.options} review={reviewChoice.options}
@@ -254,7 +275,7 @@ export default function RecipeAssistant(props: {
             value={selection}
             onChange={(e) => changeTarget(e.target.value)}
           >
-            <option value="">{tx('새 컷 초안 받기')}</option>
+            <option value="">{needsTarget ? tx('작업 대상') : tx('새 컷 초안 받기')}</option>
             {rows.map((_, i) => (
               <option key={rowId(i)} value={rowId(i)}>
                 {rowLabel(i)}
@@ -316,6 +337,7 @@ export default function RecipeAssistant(props: {
             {tx('컷 요청문')}
             <textarea
               data-testid="cut-instruction"
+              disabled={needsTarget}
               rows={4}
               maxLength={4096}
               value={request}
@@ -377,6 +399,7 @@ export default function RecipeAssistant(props: {
             !!choice.optionError ||
             stale ||
             !input.instruction ||
+            (needsTarget && !target) ||
             tooLong ||
             (selection ? !target : !room) ||
             !safeModel(choice.model, choice.provider)
@@ -387,24 +410,24 @@ export default function RecipeAssistant(props: {
         </button>
       </fieldset>
       {pending && (
-        <button type="button" data-testid="cancel-vibe" onClick={cancel}>
-          {tx('요청 취소')}
+        <button type="button" data-testid="cancel-vibe" disabled={stopping} onClick={cancel}>
+          {stopping ? tx('중단 요청 중…') : tx('{0} 중단',target ? row ? rowLabel(index) : scene.name : tx('컷 초안'))}
         </button>
       )}
       <p role="status" ref={responseStatus}>
-        {!stale && pending && tx('응답 대기 중…')}
+        {!stale && pending && <>{target ? tx('수정안') : tx('컷 초안')} · 0/1 · {stopping ? tx('중단 요청 중…') : tx('응답 대기 중…')}</>}
         {stale && tx('프로젝트가 변경되었습니다.')}
         {!stale &&
           !pending &&
           result &&
           (result.ok
-            ? tx(
+            ? (result.finishedFirst ? tx('중단보다 먼저 완료') + ' · ' : '') + '1/1 · ' + tx(
                 '{0} · HTTP {1} 응답 완료{2}',
                 providerLabels[choice.provider],
                 result.httpStatus,
                 result.servedTier ? ` · ${result.servedTier}` : '',
               )
-            : result.message)}
+            : result.end ? endMessage(result.end) : result.message)}
       </p>
       {!stale && <Receipt usage={result?.usage} />}
       {!stale && (plan || revision) && requestedShared !== shared.trim() && (
