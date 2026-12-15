@@ -40,7 +40,9 @@ export default function useVibeJournal(tools: Tools, initial: VibeTurn[] = []) {
       }
       setSaved(reply.value);
       if (change?.op === 'save') setMessage(tx('저장했습니다. 이후 대화는 다시 저장해야 합니다.'));
-      if (change?.op === 'delete' && savedCopy.current?.id === change.id) savedCopy.current = undefined;
+      // A branch may have deleted the saved conversation while this editor was inactive.
+      if (savedCopy.current)
+        savedCopy.current = reply.value.find((t: VibeThread) => t.id === savedCopy.current?.id);
       return reply.value;
     } catch { if (stamp === version.current) setMessage(tx('대화를 읽거나 저장하지 못했습니다.')); }
     finally { if (stamp === version.current) setBusy(false); }

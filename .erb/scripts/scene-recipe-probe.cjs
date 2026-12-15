@@ -470,7 +470,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
     await evaluate("document.querySelector('#live-repeats').value"),
     '1',
   );
-  await require('./vibe-journal-probe.cjs')({contents,evaluate,click,fill,until,checks});
+  await require('./vibe-journal-probe.cjs')({contents,evaluate,click,fill,until,checks,select});
   const target = '[data-testid=vibe-target]';
   const followUp = '[data-testid=vibe-follow-up]';
   const revision = '[data-testid=apply-vibe-revision]';
@@ -501,7 +501,11 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   const warning = await evaluate("document.querySelector('[data-testid=vibe-revision]').textContent");
   assert.match(warning, /중복 태그/);
   assert.match(warning, /강조 범위/);
+  await require('./vibe-journal-probe.cjs').removeFromChild({evaluate,click,fill,until,checks,select});
   await click('[data-testid=vibe-revision] button:first-child');
+  await until(() => evaluate("!!document.querySelector('[data-testid=thread-title]:enabled')"));
+  assert.doesNotMatch(await evaluate("document.querySelector('.vj-panel').textContent"), /저장하지 못했습니다/);
+  await click('[data-testid=vibe-journal] > summary');
   assert.deepEqual(await draftRows(), original);
   await select('[data-testid=vibe-scope]', 'both');
   assert.match(await evaluate("document.querySelector('[data-testid=vibe-transfer]').textContent"), /courtyard/);
@@ -780,6 +784,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click(journal);
   await until(() => evaluate("!!document.querySelector('[data-testid=thread-title]:enabled')"));
   await fill('[data-testid=thread-title]', '검수 기록');
+  assert.match(await evaluate("document.querySelector('.vj-item details').textContent"), /얼굴 · 복장/);
   await click('[data-testid=thread-save]');
   await until(() => evaluate("document.querySelectorAll('[data-testid=thread-list] option').length === 3"));
   await click(journal);

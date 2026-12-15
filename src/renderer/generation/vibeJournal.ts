@@ -14,7 +14,9 @@ export async function fingerprint(value: unknown) {
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2,'0')).join('');
 }
 
-export const profileHash = (p: Profile) => fingerprint([p.connection, p.extraBody]);
+export const criterionNames = { face:'얼굴', outfit:'복장', expression:'표정', pose:'자세' } as const;
+export const scopeNames = { emotion:'표정·동작만', setting:'배경·구도만', both:'표정·동작과 배경·구도' } as const;
+export const profileHash = (p: Pick<Profile,'connection' | 'extraBody'>) => fingerprint([p.connection, p.extraBody]);
 export async function captureTurn(scene: WorkspaceScene, profile: Profile, instruction: string,
   outcome: VibeTurn['outcome'], target?: CutTarget): Promise<VibeTurn> {
   const { provider, model, tier } = profile;

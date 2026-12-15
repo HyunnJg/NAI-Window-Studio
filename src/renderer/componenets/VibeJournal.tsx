@@ -3,7 +3,8 @@ import { tx } from '../../interfaceLanguage';
 import { providerLabels, type SuggestedCut } from '../../recipeAssistant';
 import type { VibeTurn } from '../../vibeThread';
 import type { WorkspaceScene } from '../preview/workspaceDraft';
-import { branchAt, fingerprint, profileHash, reviewRestore, type VibeBranch } from '../generation/vibeJournal';
+import { branchAt, criterionNames, fingerprint, profileHash, reviewRestore, scopeNames, type VibeBranch } from '../generation/vibeJournal';
+import type { Profile } from '../../vibeProfiles';
 import type { ReviewSource } from '../../vibeReview';
 import type useVibeJournal from '../generation/useVibeJournal';
 import { savedModels } from '../generation/useVibeModel';
@@ -14,6 +15,20 @@ type Journal = ReturnType<typeof useVibeJournal>;
 type Tools = ReturnType<OpenVibeTools>;
 const actions = { edited:'초안에 반영', applied:'작업실에 적용', picked:'선별에 추가', discarded:'버림', undone:'되돌림' } as const;
 const states = { suggested:'AI 제안', failed:'실패', cancelled:'취소' } as const;
+
+function useModelSummary(open: boolean, profile: Profile) {
+  const { provider, model, tier, connection, extraBody } = profile;
+  const [summary, setSummary] = useState<VibeTurn['model']>();
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    profileHash({ connection, extraBody }).then(optionsHash => {
+      if (live) setSummary({ provider, model, tier, optionsHash });
+    });
+    return () => { live = false; };
+  }, [open, provider, model, tier, connection, extraBody]);
+  return summary;
+}
 
 function Entry({ turn, selected, scene, hash, sources, active, fork }: {
   turn: VibeTurn; selected: string; scene?: WorkspaceScene; hash?: string; sources: ReviewSource[];
@@ -45,16 +60,17 @@ function Entry({ turn, selected, scene, hash, sources, active, fork }: {
     <details>
       <summary>{tx('작업 상세')}</summary>
       <p>{turn.instruction}</p>
-      {turn.target && <small>{tx('작업 대상')} · {turn.target.id} · {turn.target.editable}</small>}
+      {turn.target && <small>{tx('작업 대상')} · {turn.target.id} · {tx(scopeNames[turn.target.editable])}</small>}
       {suggestion?.cuts.map((row,i) => <p key={i}><b>{row.name}</b> {[row.setting,row.emotion].filter(Boolean).join(', ')}</p>)}
-      {review && <p>{review.criteria.join(' · ')} · {review.sources.map(x=>x.number).join(', ')}</p>}
+      {review && <p>{review.criteria.map(c => tx(criterionNames[c])).join(' · ')} · {review.sources.map(x=>x.number).join(', ')}</p>}
       {review?.findings?.map(row => <p key={row.number}>#{row.number} · {tx(row.verdict === 'same' ? '일치' :
         row.verdict === 'different' ? '차이 있음' : '판단 어려움')} · {row.reason}</p>)}
     </details>
   </article>;
 }
 
-export default function VibeJournal({ log, tools, scene, scenes, rows, disabled, openBranch, refresh }: {
+export default function VibeJournal({ log, tools, scene, scenes, rows, disabled, openBranch, refresh, draft, review }: {
+  draft: Profile; review: Profile;
   log:Journal; tools:Tools; scene:WorkspaceScene; scenes:WorkspaceScene[]; rows:SuggestedCut[];
   disabled:boolean; openBranch?: (branch:VibeBranch) => void; refresh:number;
 }) {
@@ -68,7 +84,8 @@ export default function VibeJournal({ log, tools, scene, scenes, rows, disabled,
   const turns = snapshot?.turns ?? log.entries;
   const chosen = turns.filter(t => !omit.includes(t.id));
   const [hashes,setHashes] = useState(new Map<string,string>());
-  const [profiles,setProfiles] = useState<VibeTurn['model'][]>([]);
+  const currentDraft = useModelSummary(open,draft);
+  const currentReview = useModelSummary(open,review);
   const sources = useMemo(() => open && tools.isCurrent() ? tools.reviewImages().sources : [],[tools,open]);
   // Read local metadata once per displayed conversation, without fetching any image.
   useEffect(() => {
@@ -77,10 +94,6 @@ export default function VibeJournal({ log, tools, scene, scenes, rows, disabled,
     const ids = new Set(turns.map(t => t.sceneId));
     Promise.all(scenes.filter(s => ids.has(s.id)).map(async s =>
       [s.id, await fingerprint(s.draft)] as const)).then(list => { if (live) setHashes(new Map(list)); });
-    Promise.all((['draft','review'] as const).map(async purpose => {
-      const [p] = savedModels(purpose);
-      return { provider:p.provider, model:p.model, tier:p.tier, optionsHash:await profileHash(p) };
-    })).then(list => { if (live) setProfiles(list); });
     return () => { live = false; };
   }, [open,scenes,turns,refresh]);
   const select = (id:string) => {
@@ -91,7 +104,8 @@ export default function VibeJournal({ log, tools, scene, scenes, rows, disabled,
     if (!openBranch || !tools.isCurrent()) return;
     setPreparing(true);
     try {
-      const branch = await branchAt(turns,i,scene,rows,savedModels(turns[i].review ? 'review' : 'draft'));
+      const profiles = turns[i].review ? [review,...savedModels('review')] : [draft,...savedModels('draft')];
+      const branch = await branchAt(turns,i,scene,rows,profiles);
       if (tools.isCurrent()) openBranch(branch);
     } finally { setPreparing(false); }
   }
@@ -127,7 +141,7 @@ export default function VibeJournal({ log, tools, scene, scenes, rows, disabled,
           <input type="checkbox" aria-label={tx('{0}번째 작업 포함',i+1)} checked={!omit.includes(turn.id)}
             onChange={e=>setOmit(e.target.checked ? omit.filter(x=>x!==turn.id) : [...omit,turn.id])} />
           <Entry turn={turn} selected={scene.id} scene={scenes.find(s => s.id === turn.sceneId)}
-            hash={hashes.get(turn.sceneId)} sources={sources} active={profiles[turn.review ? 1 : 0]}
+            hash={hashes.get(turn.sceneId)} sources={sources} active={turn.review ? currentReview : currentDraft}
             fork={openBranch && (()=>void fork(i))} />
         </div>)}
       </div>

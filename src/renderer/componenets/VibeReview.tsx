@@ -13,11 +13,10 @@ import type { OpenVibeTools } from '../generation/workspaceTools';
 import VibeReviewActions from './VibeReviewActions';
 import type { WorkspaceScene } from '../preview/workspaceDraft';
 import type useVibeJournal from '../generation/useVibeJournal';
-import { captureTurn, reviewRestore, type VibeBranch } from '../generation/vibeJournal';
+import { captureTurn, criterionNames, reviewRestore, type VibeBranch } from '../generation/vibeJournal';
 import './VibeReview.css';
 
 const pageSize = 12;
-const criterionNames = { face: '얼굴', outfit: '복장', expression: '표정', pose: '자세' } as const;
 type Item = { source: ReviewSource; file?: File };
 type Tools = ReturnType<OpenVibeTools>;
 
@@ -60,7 +59,8 @@ function Picture({ item, projectId, page, onLoad }: {
     alt={item ? tx('결과 {0} 미리보기', item.source.number) : tx('전송할 비교표')} /> : <span>…</span>;
 }
 
-export default function VibeReview({ tools, onSettings, log, branch, scene, onBusy }: {
+export default function VibeReview({ tools, onSettings, log, branch, scene, onBusy, choice }: {
+  choice: ReturnType<typeof useVibeModel>;
   tools: Tools; onSettings: () => void; log: ReturnType<typeof useVibeJournal>;
   branch?: VibeBranch; scene: WorkspaceScene; onBusy: (busy: boolean) => void;
 }) {
@@ -74,7 +74,6 @@ export default function VibeReview({ tools, onSettings, log, branch, scene, onBu
   const [selected, setSelected] = useState<number[]>(restored?.selected ?? []);
   const [checks, setChecks] = useState<Criterion[]>(turn?.review?.criteria ?? ['face', 'outfit']);
   const [instruction, setInstruction] = useState(turn?.instruction ?? '');
-  const choice = useVibeModel('review', branch && (turn ? branch.profile : true));
   const { provider, model, options } = choice;
   const [usage, setUsage] = useState<Usage>();
   useLayoutEffect(() => setUsage(undefined), [choice.name, provider, model]);

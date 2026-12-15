@@ -28,7 +28,7 @@ import { ModelFields, useVibeModel } from './VibeProviderSettings';
 import useCutRequest from '../generation/useCutRequest';
 import VibeJournal from './VibeJournal';
 import useVibeJournal from '../generation/useVibeJournal';
-import { captureTurn, type VibeBranch } from '../generation/vibeJournal';
+import { captureTurn, scopeNames, type VibeBranch } from '../generation/vibeJournal';
 import type { OpenVibeTools } from '../generation/workspaceTools';
 import './NaiAuthSettings.css';
 
@@ -58,6 +58,7 @@ export default function RecipeAssistant(props: {
   const seed = branch?.source;
   const cutSeed = seed && !seed.review ? seed : undefined;
   const choice = useVibeModel('draft', branch && (cutSeed ? branch.profile : true));
+  const reviewChoice = useVibeModel('review', branch && (seed?.review ? branch.profile : true));
   const [child,setChild] = useState<VibeBranch>();
   const [refresh,setRefresh] = useState(0);
   const [reviewBusy,setReviewBusy] = useState(false);
@@ -213,6 +214,7 @@ export default function RecipeAssistant(props: {
         {seed?.target && !branch.target && <strong>{tx('원래 대상을 찾지 못해 요청문만 열었습니다.')}</strong>}
       </div>}
       <VibeJournal log={log} tools={tools} scene={scene} scenes={scenes} rows={recipe.situations}
+        draft={choice.options} review={reviewChoice.options}
         disabled={stale || pending || disabled || reviewBusy} refresh={refresh} openBranch={branch ? undefined : setChild} />
       {child && <RecipeAssistant {...props} branch={child} onDismiss={() => {
         setChild(undefined);
@@ -226,7 +228,7 @@ export default function RecipeAssistant(props: {
       </div>
       {reviewing ? (disabled || stale
         ? <p role="alert">{tx('프로젝트가 변경되었습니다.')}</p>
-        : <VibeReview tools={tools} onSettings={onSettings} branch={branch} scene={scene}
+        : <VibeReview choice={reviewChoice} tools={tools} onSettings={onSettings} branch={branch} scene={scene}
             log={log} onBusy={setReviewBusy} />) : <>
       <fieldset disabled={pending || disabled}>
         <ModelFields
@@ -276,9 +278,9 @@ export default function RecipeAssistant(props: {
                 setEditable(e.target.value as CutScope);
               }}
             >
-              <option value="emotion">{tx('표정·동작만')}</option>
-              <option value="setting">{tx('배경·구도만')}</option>
-              <option value="both">{tx('표정·동작과 배경·구도')}</option>
+              <option value="emotion">{tx(scopeNames.emotion)}</option>
+              <option value="setting">{tx(scopeNames.setting)}</option>
+              <option value="both">{tx(scopeNames.both)}</option>
             </select>
           </label>
         )}

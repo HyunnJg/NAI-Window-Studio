@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 
-module.exports = async ({ contents, evaluate, click, fill, until, checks, reopen }) => {
+module.exports = async ({ contents, evaluate, click, fill, until, checks, reopen, select }) => {
   const summary = '[data-testid=vibe-journal] > summary';
   const count = () => evaluate("document.querySelectorAll('[data-testid=thread-list] option').length");
   const entries = () => evaluate("document.querySelectorAll('.vj-item').length");
@@ -72,6 +72,12 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reopen
   };
   await save('안뜰에서 세 표정',2);
   await choose(1);
+  const different = () => evaluate("document.querySelector('.vj-notes').textContent.includes('현재 모델 설정과 다릅니다.')");
+  await select('[data-testid=profile-select]', '정밀 설계');
+  await until(different);
+  await select('[data-testid=profile-select]', '빠른 초안');
+  await until(async () => !(await different()));
+  checks.push('model mismatch follows both profile switches with the journal open');
   if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
     await evaluate("document.querySelector('[data-testid=recipe-assistant]').scrollTop = 0");
     await new Promise(resolve => setTimeout(resolve,200));
@@ -100,4 +106,29 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reopen
   }
   await click(summary);
   checks.push('save, selectively duplicate, delete and fork cancellation or proposal without replacing the original draft');
+};
+
+module.exports.removeFromChild = async ({evaluate,click,fill,until,checks,select}) => {
+  const nested = '[data-testid=recipe-assistant] [data-testid=recipe-assistant]';
+  const summary = ' [data-testid=vibe-journal] > summary';
+  await click(summary);
+  await until(() => evaluate("!!document.querySelector('[data-testid=thread-title]:enabled')"));
+  await select('[data-testid=thread-list]','');
+  await until(() => evaluate("document.querySelectorAll('.vj-item').length > 2"));
+  assert.match(await evaluate("document.querySelector('.vj-item:last-child details').textContent"), /표정·동작만/);
+  await fill('[data-testid=thread-title]','분기에서 삭제');
+  await click('[data-testid=thread-save]');
+  await until(() => evaluate("document.querySelectorAll('[data-testid=thread-list] option').length===3"));
+  await click('[data-testid=turn-fork]');
+  await until(() => evaluate("document.querySelectorAll('.vibe-editor[open]').length===2"));
+  await click(nested + summary);
+  const list = nested + ' [data-testid=thread-list]';
+  await until(() => evaluate("document.querySelectorAll('" + list + " option').length===3"));
+  await select(list,await evaluate("document.querySelector('" + list + "').options[1].value"));
+  await click(nested + ' [data-testid=thread-delete]');
+  await click(nested + ' [data-testid=thread-delete]');
+  await until(() => evaluate("document.querySelectorAll('" + list + " option').length===2"));
+  await click(nested + ' > header button');
+  await until(() => evaluate("document.querySelectorAll('[data-testid=thread-list] option').length===2"));
+  checks.push('a deletion in the branch removes the saved thread in its parent');
 };
