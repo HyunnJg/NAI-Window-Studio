@@ -223,9 +223,9 @@ export default function RecipeAssistant(props: {
       {branch && <div className="vj-branch" role="note">
         {seed && seed.outcome !== 'suggested' && <>
           <strong>{tx('이 단계만 다시 검토')} · {tx('기존 승인과 예약은 사용하지 않습니다.')}</strong>
-          <span>{tx('이전')} · {seed.sceneName} · {seed.model.model}
+          <span>{tx('이전')} · {seed.sceneName.trim() || tx('이름 없는 씬')} · {seed.model.model}
             {seed.target && ' · ' + seed.target.id}{seed.review && ' · ' + seed.review.sources.map(s=>s.number).join(', ')}</span>
-          <span>{tx('현재')} · {scene.name} · {seed.review ? reviewChoice.model : choice.model}
+          <span>{tx('현재')} · {sceneLabel} · {seed.review ? reviewChoice.model : choice.model}
             {target && ' · ' + target.id}</span>
           <details><summary>{tx('이전 요청')}</summary>{seed.instruction}</details>
         </>}
@@ -411,7 +411,7 @@ export default function RecipeAssistant(props: {
       </fieldset>
       {pending && (
         <button type="button" data-testid="cancel-vibe" disabled={stopping} onClick={cancel}>
-          {stopping ? tx('중단 요청 중…') : tx('{0} 중단',target ? row ? rowLabel(index) : scene.name : tx('컷 초안'))}
+          {stopping ? tx('중단 요청 중…') : tx('{0} 중단',target ? row ? rowLabel(index) : sceneLabel : tx('컷 초안'))}
         </button>
       )}
       <p role="status" ref={responseStatus}>

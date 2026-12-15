@@ -125,6 +125,7 @@ import {
   generationMessage,
   queueItemLabel,
   availableQueueSceneIds,
+  queueCompletionMessage,
   queueOutcome,
   ANLAS_STEP_WARNING,
   requiresAnlasWarning,
@@ -916,7 +917,7 @@ export default function ConnectedWorkspace({
     const ticket = runningTicket.current ?? singlePlan?.ticket ?? queuePlan?.ticket;
     if (ticket) void requestStop(ticket);
   };
-  const acceptQueue = (value: GenerationQueueStatus) => {
+  const acceptQueue = (value: GenerationQueueStatus, retryId?: string) => {
     setActive(false);
     setQueue(value.queue);
     if (
@@ -925,15 +926,13 @@ export default function ConnectedWorkspace({
     ) {
       project.acceptGenerated(value.latest.snapshot);
     }
-    const outcome = queueOutcome(value.queue);
+    const outcome = queueOutcome(value.queue, value.retryFailure);
     const { error } = outcome;
     setPending(outcome.pending);
     setStorageStopped(outcome.storageStopped);
     if (error) {
       showGenerationFailure(error);
-    } else if (stopSent.current && value.queue?.items.some(i=>i.status === 'pending'))
-      setMessage(tx('남은 요청 전송을 중단했습니다. 저장된 결과는 유지됩니다.'));
-    else setMessage(stopSent.current ? tx('중단보다 먼저 완료') : value.queue?.stopped ? tx('중지됨') : tx('완료'));
+    } else setMessage(queueCompletionMessage(value.queue, !!stopSent.current, retryId));
   };
   const editRepeats = (value: string) => {
     setRepeats(value);
@@ -1024,7 +1023,7 @@ export default function ConnectedWorkspace({
     }
     setQueuePlan(undefined);
     try {
-      acceptQueue(unwrap(await client.runQueue(ticket, true)));
+      acceptQueue(unwrap(await client.runQueue(ticket, true)), queuePlan.retry && items[0].id);
     } catch (error) {
       showGenerationFailure(error);
     } finally {

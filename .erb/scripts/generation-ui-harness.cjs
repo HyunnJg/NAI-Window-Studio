@@ -1052,8 +1052,22 @@ app.on('web-contents-created', (_event, contents) => {
         assert.ok(unsentRows > 0);
         assert.ok((await evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent"))
           .endsWith('미전송 ' + unsentRows + '건'));
+        // Stop only the new approval during its interval. Keep the old 429 on its row.
+        await fill('#live-interval', '120');
+        await click('[data-testid=retry-failed-cut]');
+        await confirm();
+        await until(() => evaluate("!!document.querySelector('[data-testid=stop-live-queue]:enabled') && document.querySelector('[data-testid=live-queue-progress]').textContent.includes('다음 생성')"));
+        await click('[data-testid=stop-live-queue]');
+        await until(() => evaluate("document.querySelector('[data-testid=generation-status]').innerText.includes('전송 전 취소')"));
+        assert.doesNotMatch(await evaluate("document.querySelector('[data-testid=generation-status]').innerText"), /요청 한도/);
+        assert.equal(requests, 1);
+        const afterStop = (await evaluate('window.electron.generation.queueStatus()')).value.queue;
+        assert.equal(afterStop.stopped, true);
+        assert.equal(afterStop.items[0].error.httpStatus, 429);
+        assert.equal(afterStop.items.filter(i => i.status === 'pending').length, unsentRows);
+        await fill('#live-interval', '0');
         checks.push(
-          'first429 stops the reservation without retrying and exposes the current stop item',
+          'first 429 stops the queue and a cancelled retry shows the new reason without resending',
         );
         await until(() =>
           evaluate(

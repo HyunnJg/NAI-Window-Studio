@@ -1046,6 +1046,9 @@ export class WorkspaceGeneration {
     const q = a.reservation;
     const retryId = a.plan.retry && a.plan.items[0].id;
     const previousQueue = this.queue;
+    let retryFailure: GenerationFailure | undefined;
+    // A previous run's snapshot can predate edits saved while reviewing this approval.
+    this.latest = undefined;
     this.queue = q;
     this.working = 'generation';
     q.state.running = true;
@@ -1128,10 +1131,17 @@ export class WorkspaceGeneration {
     } finally {
       if (a.plan.retry) {
         const index = q.state.items.findIndex(item => item.id === retryId);
-        if (q.state.items[index].status === 'pending' && previousQueue) {
+        const item = q.state.items[index];
+        if (item.status === 'pending' && previousQueue) {
+          // Preserve the old slot and its possible charge, but report only this attempt's failure.
+          retryFailure = item.error ?? { ok: false, code: 'CANCELLED', mayHaveReachedServer: false };
           q.tasks[index] = previousQueue.tasks[index];
           q.state.items[index] = a.plan.retry.previous;
-          q.state.stoppedItemId = a.plan.retry.previous.id;
+          delete q.state.stoppedItemId;
+          q.state.stopped = true;
+        } else if (item.status === 'done') {
+          // The one approved shot finished. Other pending shots still need fresh approval.
+          q.state.stopped = q.state.items.some(other => other.status === 'pending');
         }
       }
       q.state.running = false;
@@ -1139,7 +1149,9 @@ export class WorkspaceGeneration {
       this.working = undefined;
       this.controller = undefined;
     }
-    return this.queueStatus(undefined, true);
+    const result = this.queueStatus(undefined, true);
+    if (retryFailure) result.retryFailure = retryFailure;
+    return result;
   }
 
   /* eslint-enable no-await-in-loop, no-continue */

@@ -20,6 +20,10 @@ test('literal scene names that include a scene number still have distinct labels
     name,
   }));
   assert.equal(new Set(sceneOptionLabels(scenes)).size, scenes.length);
+  assert.deepEqual(sceneOptionLabels([{ name: '  ' }]), ['이름 없는 씬']);
+  const unnamed = sceneOptionLabels([{ name: '' }, { name: '   ' }, { name: '이름 없는 씬' }]);
+  assert.equal(new Set(unnamed).size, 3);
+  assert.ok(unnamed.every(label => label.startsWith('이름 없는 씬')));
 });
 
 test('first reference shows workspace scene and card positions while selection follows IDs', (t) => {

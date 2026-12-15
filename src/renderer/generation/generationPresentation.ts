@@ -109,15 +109,27 @@ export function scenesWithoutPicks(
   return selected.filter((id) => !covered.has(id));
 }
 
-export function queueOutcome(queue: GenerationQueueState | undefined) {
+export function queueCompletionMessage(
+  queue: GenerationQueueState | undefined,
+  stopRequested: boolean,
+  retryId?: string,
+) {
+  if (retryId && queue?.items.some(item => item.id === retryId && item.status === 'done'))
+    return stopRequested ? tx('중단보다 먼저 완료') : tx('완료');
+  if (stopRequested && queue?.items.some(item => item.status === 'pending'))
+    return tx('남은 요청 전송을 중단했습니다. 저장된 결과는 유지됩니다.');
+  return stopRequested ? tx('중단보다 먼저 완료') : queue?.stopped ? tx('중지됨') : tx('완료');
+}
+
+export function queueOutcome(queue: GenerationQueueState | undefined, retryFailure?: GenerationFailure) {
   const item = queue?.items.find((value) => value.id === queue.stoppedItemId);
-  const error =
+  const error = retryFailure ?? (
     item &&
     (item.status === 'pending' ||
       item.status === 'failed' ||
       item.status === 'result-pending')
       ? item.error
-      : undefined;
+      : undefined);
   return {
     error,
     pending: !!queue?.items.some((value) => value.status === 'result-pending'),

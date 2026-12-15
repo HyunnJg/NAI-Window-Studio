@@ -165,15 +165,16 @@ export type RecipeReferenceChoice = {
 };
 
 export function sceneOptionLabels(scenes: WorkspaceScene[]) {
+  const names = scenes.map(({ name }) => name.trim() || tx('이름 없는 씬'));
   const counts = new Map<string, number>();
-  for (const { name } of scenes) counts.set(name, (counts.get(name) ?? 0) + 1);
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
   const numbered = (name: string, index: number) => `${name} (씬 ${index + 1})`;
-  const labels = scenes.map(({ name }, index) =>
+  const labels = names.map((name, index) =>
     counts.get(name) === 1 ? name : numbered(name, index),
   );
   // A literal scene name can match another scene's generated label.
   if (new Set(labels).size < labels.length)
-    return scenes.map(({ name }, index) => numbered(name, index));
+    return names.map(numbered);
   return labels;
 }
 

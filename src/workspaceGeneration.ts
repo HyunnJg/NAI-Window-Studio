@@ -111,6 +111,8 @@ export interface GenerationQueueState {
 export interface GenerationQueueStatus {
   queue?: GenerationQueueState;
   latest?: GeneratedProject;
+  /** Returned once when a retry did not send. The original failed item retains its history. */
+  retryFailure?: GenerationFailure;
 }
 
 export interface ResultInpaint {

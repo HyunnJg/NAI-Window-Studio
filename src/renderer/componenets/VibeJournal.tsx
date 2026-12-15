@@ -51,7 +51,7 @@ function Entry({ turn, selected, scene, hash, sources, active, fork }: {
       </button>}
     </div>
     <p className="vj-summary">{turn.instruction || tx('이미지 검수')}</p>
-    <small>{turn.sceneName} · {providerLabels[provider]} · {model} {tier}</small>
+    <small>{turn.sceneName.trim() || tx('이름 없는 씬')} · {providerLabels[provider]} · {model} {tier}</small>
     <div className="vj-notes">
       {!scene ? tx('씬이 삭제되었습니다.') : changed ? tx('씬 내용이 변경되었습니다.') :
         turn.sceneId !== selected ? tx('다른 씬의 기록입니다.') : ''}

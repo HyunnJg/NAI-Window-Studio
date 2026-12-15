@@ -369,10 +369,56 @@ test('a failed shot gets its own fresh approval without replaying completed or p
   assert.deepEqual(last.queue.items[0],items[0]);
   assert.deepEqual(last.queue.items.slice(2),items.slice(2));
   assert.equal(last.queue.items[1].status,'done');
+  assert.equal(last.queue.stopped, true, 'other pending cuts must not block a new MCP reservation');
+  assert.equal(last.queue.stoppedItemId, undefined);
+  const { queueCompletionMessage } = require('../renderer/generation/generationPresentation');
+  assert.equal(queueCompletionMessage(last.queue,false,next.items[0].id),'완료');
+  assert.equal(queueCompletionMessage(last.queue,true,next.items[0].id),'중단보다 먼저 완료');
+  assert.match(queueCompletionMessage(last.queue,true),/남은 요청/);
   assert.equal(last.latest.snapshot.project.images.length,2);
   assert.match(Buffer.from(f.bodies[2]).toString(),/new sleeve/);
   await assert.rejects(f.service.runQueue(next.ticket,true),{code:'CONFIRMATION_EXPIRED'});
   await assert.rejects(review(items[1],last.latest.snapshot.revision),{code:'INVALID_INPUT'});
+});
+test('stopping a retry during the interval preserves the failed slot but does not replay its error or snapshot', async t => {
+  const f = fixture(t, { send: async ({ number, bytes }) => {
+    if (number === 2) throw new NaiError('NETWORK', true);
+    return bytes;
+  } });
+  const p = await f.prepare(1);
+  const first = await f.service.runQueue(p.ticket, true);
+  const saved = first.latest.snapshot;
+  const retry = await f.service.prepareRemaining(p.queueId, saved.project.id, saved.revision, 60, p.items[1].id);
+  const run = f.service.runQueue(retry.ticket, true);
+  assert.ok(f.service.queueStatus().queue.nextRequestAt);
+  f.service.cancel(retry.ticket);
+  const result = await run;
+  assert.deepEqual(result.queue.items, first.queue.items);
+  assert.equal(result.queue.stopped, true);
+  assert.equal(result.queue.stoppedItemId, undefined);
+  assert.equal(result.retryFailure.code, 'CANCELLED');
+  assert.equal(result.retryFailure.mayHaveReachedServer, false);
+  assert.equal(result.latest, undefined);
+  assert.equal(f.service.queueStatus().retryFailure, undefined);
+  assert.equal(f.count, 2);
+});
+test('a retry rejected before sending reports the current conflict and keeps the original failure for review', async t => {
+  const f = fixture(t, { send: async () => { throw new NaiError('NETWORK', true); } });
+  const p = await f.prepare(1);
+  const first = await f.service.runQueue(p.ticket, true);
+  const { project, revision } = f.first;
+  const retry = await f.service.prepareRemaining(p.queueId, project.id, revision, 0, p.items[0].id);
+  const { name, selectedSceneId, scenes } = project;
+  scenes[0].draft.prompt = 'modified after confirmation';
+  const changed = f.core.save(project.id, revision, { name, selectedSceneId, scenes });
+  const result = await f.service.runQueue(retry.ticket, true);
+  assert.deepEqual(result.queue.items, first.queue.items);
+  assert.equal(result.queue.stoppedItemId, undefined);
+  assert.equal(result.retryFailure.code, 'QUEUE_INPUT_CHANGED');
+  assert.equal(result.retryFailure.conflictSceneId, scenes[0].id);
+  const next = await f.service.prepareRemaining(p.queueId, project.id, changed.revision, 0, p.items[0].id);
+  assert.deepEqual(next.retry.changes, ['프롬프트']);
+  assert.equal(f.count, 1);
 });
 test('a delayed cancel for a single generation cannot stop another approval',async t=>{
   const f=fixture(t);
