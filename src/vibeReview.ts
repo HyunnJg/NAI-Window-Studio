@@ -60,7 +60,7 @@ export interface ReviewPreview {
   bytes: number;
 }
 type Reply<T> = { usage?: import('./vibeProfiles').Usage } &
-  ({ ok: true; value: T } | { ok: false; message: string; attempted?: boolean });
+  ({ ok: true; value: T } | { ok: false; message: string; attempted?: boolean; end?: import('./vibeThread').VibeEnd });
 export type ReviewFiles = Record<number, Uint8Array>;
 export interface ReviewClient {
   prepare(id: string, input: ReviewInput, files: ReviewFiles): Promise<Reply<ReviewPreview>>;

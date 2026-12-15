@@ -15,6 +15,8 @@ import type { WorkspaceScene } from '../preview/workspaceDraft';
 import type useVibeJournal from '../generation/useVibeJournal';
 import { captureTurn, criterionNames, reviewRestore, type VibeBranch } from '../generation/vibeJournal';
 import './VibeReview.css';
+import { endMessage, useVibeRun } from '../generation/useVibeRun';
+import type { VibeEnd } from '../../vibeThread';
 
 const pageSize = 12;
 type Item = { source: ReviewSource; file?: File };
@@ -83,6 +85,8 @@ export default function VibeReview({ tools, onSettings, log, branch, scene, onBu
   const [original, setOriginal] = useState<Item>();
   const [busy, setBusy] = useState<'files' | 'prepare' | 'send'>();
   const [message, setMessage] = useState('');
+  const job = useVibeRun(projectId);
+  const [first,setFirst] = useState(false);
   const active = useRef('');
   const submitting = useRef(false);
   const client = window.electron.recipeAssistant.review;
@@ -92,10 +96,10 @@ export default function VibeReview({ tools, onSettings, log, branch, scene, onBu
     onBusy(!!busy);
     return () => onBusy(false);
   }, [busy, onBusy]);
-  async function record(outcome: 'suggested' | 'cancelled' | 'failed', findings?: Finding[]) {
+  async function record(outcome: 'suggested' | 'cancelled' | 'failed', findings?: Finding[], end?:VibeEnd) {
     const entry = await captureTurn(scene, options, instruction, outcome);
     last.current = entry.id;
-    log.record({ ...entry, review: {
+    log.record({ ...entry, end, review: {
       criteria: checks, findings,
       sources: chosen.map(({source}) => source.kind === 'file' ? {kind:'file', number:source.number} : source),
     } });
@@ -105,18 +109,17 @@ export default function VibeReview({ tools, onSettings, log, branch, scene, onBu
     return kind === 'result' ? tx('결과 {0}', number) :
       kind === 'reference' ? tx('참조 {0}', number) : tx('첨부 {0}', number);
   };
-  function stop() {
+  // Only a prepared, unclaimed preview owns a ticket here. The run owns any IPC in flight.
+  function releasePreview() {
     const id = active.current;
     active.current = '';
-    submitting.current = false;
     if (id) client.cancel(id).catch(() => {});
   }
-  useLayoutEffect(() => stop, []);
+  useLayoutEffect(() => releasePreview, []);
   const back = () => {
-    if (active.current && busy) void record('cancelled');
-    stop();
-    setBusy(undefined);
-    setMessage(busy === 'send' ? tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : '');
+    if (busy) { job.cancel(); return; }
+    if (active.current) setMessage(endMessage('unsent'));
+    releasePreview();
     setPreview(undefined);
     setFindings(undefined);
     setOriginal(undefined);
@@ -145,52 +148,50 @@ export default function VibeReview({ tools, onSettings, log, branch, scene, onBu
   };
 
   async function submit() {
-    if (provider === 'compatible') return;
-    if (submitting.current || !tools.isCurrent() || !checks.length || !selected.length || !chosen.length) return;
-    submitting.current = true;
+    if (provider === 'compatible' || submitting.current || !tools.isCurrent() ||
+        !checks.length || !selected.length || !chosen.length) return;
     const id = preview ? active.current : crypto.randomUUID();
-    active.current = id;
-    const current = () => active.current === id && tools.isCurrent();
+    if (!id) return;
+    submitting.current = true;
+    active.current = '';
     setMessage('');
+    setFirst(false);
     setBusy(preview ? 'send' : 'prepare');
+    if (!preview) setUsage(undefined);
     try {
-      const files: ReviewFiles = {};
-      for (const item of chosen) {
-        if (item.file) files[item.source.number] = await read(item);
-        if (!current()) return;
-      }
-      if (!preview) {
-        setUsage(undefined);
-        const reply = await client.prepare(id, { projectId, revision, provider, model, criteria: checks,
-          customModel: !imageModels[provider].includes(model),
-          reviewOptions: { tier: options.tier, extraBody: options.extraBody, rates: options.rates },
-          instruction, sources: chosen.map(i => i.source) }, files);
-        if (!current()) return;
-        if (reply.ok) { setLoaded(new Set()); setPreview(reply.value); }
-        else { setMessage(reply.message); active.current = ''; void record('failed'); }
+      const done = await job.run(id,preview ? 'review' : 'prepare',key => client.cancel(key),async canSend => {
+        const files: ReviewFiles = {};
+        for (const item of chosen) if (item.file) files[item.source.number] = await read(item);
+        if (!tools.isCurrent() || !canSend()) throw Error();
+        if (preview) return client.send(preview.ticket,files);
+        return client.prepare(id, { projectId, revision, provider, model, criteria:checks,
+          customModel:!imageModels[provider].includes(model),
+          reviewOptions:{ tier:options.tier, extraBody:options.extraBody, rates:options.rates },
+          instruction, sources:chosen.map(i=>i.source) },files);
+      });
+      if (!done || !tools.isCurrent()) return;
+      const {reply} = done;
+      setUsage(reply.usage);
+      if (!reply.ok) {
+        // Local attachment reads may have failed before the one-use preview was claimed.
+        if (preview && !reply.end) void client.cancel(id).catch(() => {});
+        const stopped = reply.end === 'unsent' || reply.end === 'stopped';
+        setMessage(reply.end ? endMessage(reply.end) : reply.message +
+          ('attempted' in reply && reply.attempted ? ' ' + tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : ''));
+        setPreview(undefined);
+        await record(stopped ? 'cancelled' : 'failed',undefined,reply.end);
+      } else if (Array.isArray(reply.value)) {
+        setFirst(done.finishedFirst);
+        setFindings(reply.value);
+        await record('suggested',reply.value);
       } else {
-        const reply = await client.send(preview.ticket, files);
-        if (!current()) return;
-        active.current = '';
-        setUsage(reply.usage);
-        if (reply.ok) { await record('suggested', reply.value); setFindings(reply.value); }
-        else {
-          void record('failed');
-          setPreview(undefined);
-          setMessage(reply.message + (reply.attempted ? ' ' + tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : ''));
-        }
+        active.current = id;
+        setLoaded(new Set());
+        setPreview(reply.value);
       }
-    } catch {
-      if (!current()) return;
-      stop();
-      void record('failed');
-      back();
-      setMessage(tx('비교표를 다시 준비하세요.') + (preview ? ' ' + tx('이미 전송된 요청은 요금이 발생할 수 있습니다.') : ''));
     } finally {
-      if (!active.current || active.current === id) {
-        setBusy(undefined);
-        submitting.current = false;
-      }
+      setBusy(undefined);
+      submitting.current = false;
     }
   }
 
@@ -203,6 +204,13 @@ export default function VibeReview({ tools, onSettings, log, branch, scene, onBu
   return <div className="vibe-review">
     {!!restored?.missing && !preview && <p role="note">{tx('원래 자료 중 {0}개를 불러오지 못했습니다. 첨부와 비교 대상을 다시 확인하세요.',restored.missing)}</p>}
     <Receipt usage={usage} />
+    {(busy === 'prepare' || preview) && <div className="vr-line" role="status" data-testid="review-progress">
+      <strong>{findings ? '2/2' : preview ? '1/2' : '0/2'} · {findings
+        ? first ? tx('중단보다 먼저 완료') : tx('검수 결과')
+        : job.stopping ? tx('중단 요청 중…') : busy === 'send' ? tx('응답 대기 중…')
+        : preview ? tx('확인 대기') : tx('비교표 미리보기')}</strong>
+      {!preview && <span>{tx('기준 {0} · 비교 {1}장',base,selected.length)}</span>}
+    </div>}
     {message && <p role="alert">{message}</p>}
     {!preview ? <>
       <div className="vr-grid">
@@ -266,7 +274,7 @@ export default function VibeReview({ tools, onSettings, log, branch, scene, onBu
           <small>{tx('미리보기는 이 PC에서 만들며 전송 전에 확인할 수 있습니다.')}</small>
         </fieldset>
       </div>
-      {busy === 'prepare' && <button type="button" onClick={back}>{tx('취소')}</button>}
+      {busy === 'prepare' && <button type="button" disabled={job.stopping} onClick={back}>{tx('{0} 중단',tx('비교표 미리보기'))}</button>}
     </> : <>
       <div className="vr-line">
         <strong>{providerLabels[provider]} · {model} {options.tier}</strong>
@@ -295,7 +303,7 @@ export default function VibeReview({ tools, onSettings, log, branch, scene, onBu
             onLoad={() => setLoaded(prev => new Set(prev).add(i))} />)}
         </div>
         <div className="vr-line">
-          <button type="button" data-testid="review-cancel" onClick={back}>{busy ? tx('취소') : tx('다시 선택')}</button>
+          <button type="button" data-testid="review-cancel" disabled={job.stopping} onClick={back}>{busy ? tx('{0} 중단',tx('이미지 검수')) : tx('다시 선택')}</button>
           <button type="button" className="vr-primary" data-testid="review-send"
             disabled={!!busy || loaded.size !== preview.pages.length} onClick={submit}>
             {busy ? tx('응답 대기 중…') : tx('AI에 전송 (API 1회)')}</button>

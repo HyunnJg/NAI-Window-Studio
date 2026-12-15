@@ -448,7 +448,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   await click('[data-testid=cancel-vibe]');
   await until(() =>
     evaluate(
-      "document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent.includes('요청을 취소했습니다.')",
+      "/수신 중단 확인|전송 전 취소/.test(document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent)",
     ),
   );
   assert.equal(
@@ -491,7 +491,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   assert.doesNotMatch(outgoing, /표정 세 컷|tense|relieved|art\.coat|courtyard/);
   await click('[data-testid=request-vibe]');
   await click('[data-testid=cancel-vibe]');
-  await until(() => evaluate("document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent.includes('취소했습니다')"));
+  await until(() => evaluate("/수신 중단 확인|전송 전 취소/.test(document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent)"));
   assert.deepEqual(await draftRows(), original);
   await fill(followUp, '다른 컷');
   await click('[data-testid=request-vibe]');
@@ -731,6 +731,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   };
   await previewReview();
   await click('[data-testid=review-cancel]');
+  assert.match(await evaluate("document.querySelector('.vibe-review [role=alert]').textContent"), /전송 전 취소/);
   await click('[data-testid=review-target-2]');
   await evaluate(`(async () => {
     const transfer = new DataTransfer();
@@ -759,6 +760,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
       (await contents.capturePage()).toPNG());
   }
   await previewReview();
+  assert.match(await evaluate("document.querySelector('[data-testid=review-progress]').textContent"),/1\/2/);
   if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
     await evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
     require('node:fs').writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT + '.review.png',
@@ -766,6 +768,7 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
   }
   await click('[data-testid=review-send]');
   await until(() => evaluate("!!document.querySelector('[data-testid=review-original-4]')"));
+  assert.match(await evaluate("document.querySelector('[data-testid=review-progress]').textContent"),/2\/2/);
   assert.match(await evaluate("document.querySelector('.vr-finding').textContent"), /검수 근거 4/);
   await click('[data-testid=review-original-4]');
   await until(() => evaluate("document.querySelector('.vr-original img')?.naturalWidth === 300"));
@@ -898,6 +901,20 @@ module.exports = async ({ contents, evaluate, click, fill, until, checks, reques
     await click('[data-testid=recipe-assistant] header button');
   }
   checks.push('untitled recipe and scene edits accept blank names, draft count uses only valid panel repeats');
+  await click('[data-testid=open-vibe-editor]');
+  await fill('[data-testid=cut-instruction]', '모의 응답 유실');
+  await click('[data-testid=request-vibe]');
+  await until(()=>evaluate("document.querySelector('[data-testid=recipe-assistant] [role=status]').textContent.includes('결과 미확인')"));
+  await click(journal);
+  await until(()=>evaluate("!!document.querySelector('[data-testid=turn-fork]:enabled')"));
+  await click('[data-testid=turn-fork]');
+  await until(()=>evaluate("!!document.querySelector('.vj-branch details')"));
+  assert.match(await evaluate("document.querySelector('.vj-branch').textContent"),/이 단계만 다시 검토/);
+  assert.equal(await evaluate("document.querySelector('.vibe-editor .vibe-editor [data-testid=cut-instruction]').value"),'모의 응답 유실');
+  await click('.vibe-editor .vibe-editor header button');
+  await click('[data-testid=recipe-assistant] header button');
+  assert.deepEqual(await reviewedPicks(),[saved.images[0].id]);
+  checks.push('lost draft response leaves the saved pick and reopens only that step without a request');
   await click('[data-testid=project-list]');
   await click('[data-testid=project-new]');
   await until(() => evaluate("document.querySelector('#live-prompt').value === ''"));

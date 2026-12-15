@@ -193,6 +193,7 @@ test('cancel during key read frees the slot and a late completion cannot unlock 
   assert.equal(suggest.cancel(firstId), false);
   reads[0]('fixture');
   assert.match((await first).message, /취소/);
+  assert.equal((await first).end,'unsent');
   assert.equal(sends, 0);
   assert.match((await suggest()).message, /처리 중/);
   reads[1]('fixture');
@@ -222,6 +223,7 @@ test('cancel aborts an in-flight Flex fetch and discards a late successful respo
   const result = await pending;
   assert.match(result.message, /취소/);
   assert.equal(result.attempted, undefined);
+  assert.equal(result.end,'stopped');
   assert.equal(suggest.cancel(id), false);
 });
 

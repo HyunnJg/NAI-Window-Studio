@@ -213,8 +213,19 @@ test('review aborts a submitted request and never retries a consumed ticket', as
   const result = await f.send(preview.value.ticket);
   assert.equal(result.ok, false);
   assert.equal(result.attempted, true);
+  assert.equal(result.end,'stopped');
   assert.equal((await f.send(preview.value.ticket)).ok, false);
   assert.equal(f.env.calls.length, 1);
+});
+
+test('a lost review response is unknown and needs another preview and consent',async()=>{
+  const f=await fixture();
+  const preview=await f.prepare();
+  f.env.response=()=>{throw Error('disconnected');};
+  const result=await f.send(preview.value.ticket);
+  assert.equal(result.end,'unknown');
+  assert.equal((await f.send(preview.value.ticket)).ok,false);
+  assert.equal(f.env.calls.length,1);
 });
 
 test('review findings must cover each requested ID once, with grounds and a known verdict', () => {

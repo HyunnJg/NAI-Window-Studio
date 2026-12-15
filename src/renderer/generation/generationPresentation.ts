@@ -52,7 +52,7 @@ export function generationMessage(
     QUEUE_LIMIT:
       tx('예약은 최대 60건입니다. 참조 이미지·프롬프트 크기가 큰 경우 예약 횟수를 줄여 주세요.'),
     GENERATION_BUSY: tx('진행 중 요청이나 저장하지 못한 결과를 먼저 처리하세요.'),
-    CANCELLED: tx('취소했습니다.'),
+    CANCELLED: e.mayHaveReachedServer ? tx('수신 중단 확인') : tx('전송 전 취소'),
     TIMEOUT: tx('응답 기한을 넘었습니다.'),
     RESULT_SAVE_FAILED:
       tx('PNG는 받았지만 저장 결과를 확정하지 못했습니다. 결과만 다시 저장하면 API를 재호출하지 않습니다.'),
@@ -109,15 +109,27 @@ export function scenesWithoutPicks(
   return selected.filter((id) => !covered.has(id));
 }
 
-export function queueOutcome(queue: GenerationQueueState | undefined) {
+export function queueCompletionMessage(
+  queue: GenerationQueueState | undefined,
+  stopRequested: boolean,
+  retryId?: string,
+) {
+  if (retryId && queue?.items.some(item => item.id === retryId && item.status === 'done'))
+    return stopRequested ? tx('중단보다 먼저 완료') : tx('완료');
+  if (stopRequested && queue?.items.some(item => item.status === 'pending'))
+    return tx('남은 요청 전송을 중단했습니다. 저장된 결과는 유지됩니다.');
+  return stopRequested ? tx('중단보다 먼저 완료') : queue?.stopped ? tx('중지됨') : tx('완료');
+}
+
+export function queueOutcome(queue: GenerationQueueState | undefined, retryFailure?: GenerationFailure) {
   const item = queue?.items.find((value) => value.id === queue.stoppedItemId);
-  const error =
+  const error = retryFailure ?? (
     item &&
     (item.status === 'pending' ||
       item.status === 'failed' ||
       item.status === 'result-pending')
       ? item.error
-      : undefined;
+      : undefined);
   return {
     error,
     pending: !!queue?.items.some((value) => value.status === 'result-pending'),

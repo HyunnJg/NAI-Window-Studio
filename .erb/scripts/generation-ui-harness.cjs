@@ -66,6 +66,7 @@ if (phase === 'recipe') {
     assert.equal(body.generationConfig.topP, 0.9);
     assert.ok(new URL(url).pathname.endsWith('/gemini-3.8-flash:generateContent'));
     const input = JSON.parse(body.contents[0].parts[0].text);
+    if (input.instruction === '모의 응답 유실') throw Error('simulated disconnect');
     if (['한 컷. 맑은 하늘.', '취소할 컷'].includes(input.instruction)) {
       assert.equal(input.sharedInstruction, input.instruction === '취소할 컷' ? '인물의 얼굴과 복장 유지' : undefined);
       options.signal.throwIfAborted();
@@ -632,6 +633,9 @@ app.on('web-contents-created', (_event, contents) => {
       } else if (phase === 'mcp') {
         await require('./studio-mcp-probe.cjs')({evaluate, click, until, checks, holdNetworkStatus});
       } else if (phase === 'wildcard') {
+        // Keep caret and blur checks independent of the desktop's foreground window.
+        contents.debugger.attach('1.3');
+        await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
         assert.ok((await evaluate("window.electron.naiAuth.setToken('synthetic-never-a-real-token', false)")).ok);
         await evaluate(`(() => {
           for (const [id, value] of [['live-quality', 'none'], ['live-seed-mode', 'fixed']]) {
@@ -745,6 +749,7 @@ app.on('web-contents-created', (_event, contents) => {
           }))`), true);
           assert.equal(await evaluate("document.querySelector('#live-prompt').value"), typed);
         }
+        contents.debugger.detach();
         await fill('#live-prompt', '{red coat|blue coat}');
         await fill('#live-interval', '0');
         await click('[data-testid=preview-wildcard]');
@@ -1047,8 +1052,22 @@ app.on('web-contents-created', (_event, contents) => {
         assert.ok(unsentRows > 0);
         assert.ok((await evaluate("document.querySelector('[data-testid=live-queue-progress]').textContent"))
           .endsWith('미전송 ' + unsentRows + '건'));
+        // Stop only the new approval during its interval. Keep the old 429 on its row.
+        await fill('#live-interval', '120');
+        await click('[data-testid=retry-failed-cut]');
+        await confirm();
+        await until(() => evaluate("!!document.querySelector('[data-testid=stop-live-queue]:enabled') && document.querySelector('[data-testid=live-queue-progress]').textContent.includes('다음 생성')"));
+        await click('[data-testid=stop-live-queue]');
+        await until(() => evaluate("document.querySelector('[data-testid=generation-status]').innerText.includes('전송 전 취소')"));
+        assert.doesNotMatch(await evaluate("document.querySelector('[data-testid=generation-status]').innerText"), /요청 한도/);
+        assert.equal(requests, 1);
+        const afterStop = (await evaluate('window.electron.generation.queueStatus()')).value.queue;
+        assert.equal(afterStop.stopped, true);
+        assert.equal(afterStop.items[0].error.httpStatus, 429);
+        assert.equal(afterStop.items.filter(i => i.status === 'pending').length, unsentRows);
+        await fill('#live-interval', '0');
         checks.push(
-          'first429 stops the reservation without retrying and exposes the current stop item',
+          'first 429 stops the queue and a cancelled retry shows the new reason without resending',
         );
         await until(() =>
           evaluate(
@@ -1633,6 +1652,18 @@ app.on('web-contents-created', (_event, contents) => {
           5,
         );
         assert.equal(requests, 7);
+        await click('[data-testid=retry-failed-cut]');
+        await until(()=>evaluate("!!document.querySelector('[data-testid=retry-summary]')"));
+        assert.equal(await evaluate("document.querySelectorAll('[data-testid=queue-confirm] li').length"),1);
+        assert.match(await evaluate("document.querySelector('[data-testid=retry-summary]').textContent"),/입력 동일/);
+        if (process.env.SDSTUDIO_GENERATION_SCREENSHOT) {
+          await pause();
+          fs.writeFileSync(process.env.SDSTUDIO_GENERATION_SCREENSHOT+'.retry.png',(await contents.capturePage()).toPNG());
+        }
+        await evaluate("Array.from(document.querySelectorAll('[data-testid=queue-confirm] button')).find(b=>b.innerText.includes('취소')).click()");
+        await until(()=>evaluate("!!document.querySelector('[data-testid=resume-live-queue]:enabled')"));
+        assert.deepEqual((await evaluate('window.electron.generation.queueStatus()')).value.queue.items,stopped.items);
+        assert.equal(requests,7);
         checks.push(
           'stop aborts the one in-flight request; five unsent tasks remain and no automatic eighth request starts',
         );

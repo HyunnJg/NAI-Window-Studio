@@ -251,6 +251,7 @@ test('stop during metadata preflight sends nothing; pending items require a new 
   await entered.promise;
   assert.throws(() => f.service.cancel('other-ticket'), { code: 'CONFIRMATION_EXPIRED' });
   f.service.cancel(p.ticket);
+  assert.throws(() => f.service.cancel(p.ticket), { code:'CONFIRMATION_EXPIRED' });
   release.resolve();
   const stopped = await run;
   assert.equal(f.count, 0);
@@ -333,6 +334,103 @@ test('429 stops at the failed task, keeps earlier saved PNG and later untransmit
   );
   assert.equal(next.total, 4);
   assert.equal(f.count, 2);
+});
+test('a failed shot gets its own fresh approval without replaying completed or pending cuts', async t => {
+  const f = fixture(t,{send:async ({number,bytes})=>{
+    if (number === 2) throw new NaiError('NETWORK',true);
+    return bytes;
+  }});
+  const p = await f.prepare();
+  const first = await f.service.runQueue(p.ticket,true);
+  const {items} = first.queue;
+  const project = first.latest.snapshot;
+  const review = (item,revision=project.revision) =>
+    f.service.prepareRemaining(p.queueId,project.project.id,revision,0,item.id);
+  for (const item of [items[0],items[2]]) await assert.rejects(review(item),{code:'INVALID_INPUT'});
+  const trial = await review(items[1]);
+  assert.deepEqual(trial.retry.changes,[]);
+  assert.equal(trial.total,1);
+  assert.equal(trial.items[0].seed,items[1].seed);
+  assert.notEqual(trial.items[0].id,items[1].id);
+  f.service.cancel(trial.ticket);
+  assert.deepEqual(f.service.queueStatus().queue.items,items);
+  await assert.rejects(f.service.runQueue(trial.ticket,true),{code:'CONFIRMATION_EXPIRED'});
+  const {name,selectedSceneId,scenes} = project.project;
+  const changed = structuredClone(scenes);
+  changed[1].draft.prompt = 'new sleeve';
+  const saved = f.core.save(project.project.id,project.revision,{name,selectedSceneId,scenes:changed});
+  const next = await review(items[1],saved.revision);
+  assert.deepEqual(next.retry.changes,['프롬프트']);
+  assert.notEqual(next.ticket,trial.ticket);
+  assert.equal(f.count,2);
+  assert.throws(()=>f.service.cancel(p.ticket),{code:'CONFIRMATION_EXPIRED'});
+  const last = await f.service.runQueue(next.ticket,true);
+  assert.equal(f.count,3);
+  assert.deepEqual(last.queue.items[0],items[0]);
+  assert.deepEqual(last.queue.items.slice(2),items.slice(2));
+  assert.equal(last.queue.items[1].status,'done');
+  assert.equal(last.queue.stopped, true, 'other pending cuts must not block a new MCP reservation');
+  assert.equal(last.queue.stoppedItemId, undefined);
+  const { queueCompletionMessage } = require('../renderer/generation/generationPresentation');
+  assert.equal(queueCompletionMessage(last.queue,false,next.items[0].id),'완료');
+  assert.equal(queueCompletionMessage(last.queue,true,next.items[0].id),'중단보다 먼저 완료');
+  assert.match(queueCompletionMessage(last.queue,true),/남은 요청/);
+  assert.equal(last.latest.snapshot.project.images.length,2);
+  assert.match(Buffer.from(f.bodies[2]).toString(),/new sleeve/);
+  await assert.rejects(f.service.runQueue(next.ticket,true),{code:'CONFIRMATION_EXPIRED'});
+  await assert.rejects(review(items[1],last.latest.snapshot.revision),{code:'INVALID_INPUT'});
+});
+test('stopping a retry during the interval preserves the failed slot but does not replay its error or snapshot', async t => {
+  const f = fixture(t, { send: async ({ number, bytes }) => {
+    if (number === 2) throw new NaiError('NETWORK', true);
+    return bytes;
+  } });
+  const p = await f.prepare(1);
+  const first = await f.service.runQueue(p.ticket, true);
+  const saved = first.latest.snapshot;
+  const retry = await f.service.prepareRemaining(p.queueId, saved.project.id, saved.revision, 60, p.items[1].id);
+  const run = f.service.runQueue(retry.ticket, true);
+  assert.ok(f.service.queueStatus().queue.nextRequestAt);
+  f.service.cancel(retry.ticket);
+  const result = await run;
+  assert.deepEqual(result.queue.items, first.queue.items);
+  assert.equal(result.queue.stopped, true);
+  assert.equal(result.queue.stoppedItemId, undefined);
+  assert.equal(result.retryFailure.code, 'CANCELLED');
+  assert.equal(result.retryFailure.mayHaveReachedServer, false);
+  assert.equal(result.latest, undefined);
+  assert.equal(f.service.queueStatus().retryFailure, undefined);
+  assert.equal(f.count, 2);
+});
+test('a retry rejected before sending reports the current conflict and keeps the original failure for review', async t => {
+  const f = fixture(t, { send: async () => { throw new NaiError('NETWORK', true); } });
+  const p = await f.prepare(1);
+  const first = await f.service.runQueue(p.ticket, true);
+  const { project, revision } = f.first;
+  const retry = await f.service.prepareRemaining(p.queueId, project.id, revision, 0, p.items[0].id);
+  const { name, selectedSceneId, scenes } = project;
+  scenes[0].draft.prompt = 'modified after confirmation';
+  const changed = f.core.save(project.id, revision, { name, selectedSceneId, scenes });
+  const result = await f.service.runQueue(retry.ticket, true);
+  assert.deepEqual(result.queue.items, first.queue.items);
+  assert.equal(result.queue.stoppedItemId, undefined);
+  assert.equal(result.retryFailure.code, 'QUEUE_INPUT_CHANGED');
+  assert.equal(result.retryFailure.conflictSceneId, scenes[0].id);
+  const next = await f.service.prepareRemaining(p.queueId, project.id, changed.revision, 0, p.items[0].id);
+  assert.deepEqual(next.retry.changes, ['프롬프트']);
+  assert.equal(f.count, 1);
+});
+test('a delayed cancel for a single generation cannot stop another approval',async t=>{
+  const f=fixture(t);
+  const single=()=>f.service.prepare(f.first.project.id,f.first.revision,f.scenes[0].id);
+  const a=await single();
+  f.service.cancel(a.ticket);
+  const b=await single();
+  assert.throws(()=>f.service.cancel(a.ticket),{code:'CONFIRMATION_EXPIRED'});
+  const run=f.service.run(b.ticket,true);
+  assert.throws(()=>f.service.cancel(a.ticket),{code:'CONFIRMATION_EXPIRED'});
+  await run;
+  assert.equal(f.count,1);
 });
 test('PNG storage failure stops the batch; save-only retry completes that task without sending; continuation still needs confirmation', async (t) => {
   let fail = true;
@@ -1304,6 +1402,30 @@ test('omitted interval defaults to ten seconds and invalid values are refused be
     });
   }
   assert.equal(f.count, 0);
+});
+
+test('failed wildcard retry preserves only its original slot and rejects a changed candidate list', async t=>{
+  const f=fixture(t,{send:async({number,bytes})=>{
+    if (number===2) throw new NaiError('NETWORK',true);
+    return bytes;
+  }});
+  const scene=structuredClone(f.scenes[0]);
+  Object.assign(scene.draft,{prompt:'<wear.coat>',pieces:[{key:'wear.coat',text:'red\nblue',multi:true}]});
+  const save=rev=>f.core.save(f.first.project.id,rev,{name:'test',selectedSceneId:scene.id,scenes:[scene]});
+  const {project,revision}=save(f.first.revision);
+  const plan=await f.service.prepareQueue(project.id,revision,[scene.id],2,0,{key:'wear.coat',seed:0});
+  const first=await f.service.runQueue(plan.ticket,true);
+  const retry=rev=>f.service.prepareRemaining(plan.queueId,project.id,rev,0,plan.items[1].id);
+  scene.draft.pieces[0].text='red\ngreen';
+  const modified=save(first.latest.snapshot.revision);
+  await assert.rejects(retry(modified.revision),{code:'QUEUE_INPUT_CHANGED'});
+  scene.draft.pieces[0].text='red\nblue';
+  const next=await retry(save(modified.revision).revision);
+  assert.equal(next.items[0].candidateLabel,'blue');
+  assert.equal(next.total,1);
+  await f.service.runQueue(next.ticket,true);
+  assert.equal(f.count,3);
+  assert.deepEqual(f.bodies[1],f.bodies[2]);
 });
 
 test('wildcard shots freeze one seed, bind each candidate on send and keep the original scene', async (t) => {

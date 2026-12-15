@@ -15,4 +15,6 @@
 .vj-item summary { padding: 4px 0; }
 .vj-branch { border-left: 3px solid #21978c; margin-block: 8px; padding: 6px 10px; }
 .vj-branch strong { display: block; margin-top: 4px; }
+.vj-branch > span, .vj-branch > details { display:block; margin-top:4px; overflow-wrap:anywhere; }
+.vj-branch > details { white-space:pre-wrap; }
 .vj-item article { min-width: 0; }

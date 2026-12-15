@@ -1,6 +1,8 @@
 import type { CutScope, CutSuggestion, Provider } from './recipeAssistant';
 import type { Criterion, Finding, ReviewSource } from './vibeReview';
 
+export type VibeEnd = 'unsent' | 'stopped' | 'unknown';
+
 // One deliberate snapshot. No provider payloads, file handles, tickets or undo objects.
 export interface VibeTurn {
   id: string;
@@ -10,6 +12,7 @@ export interface VibeTurn {
   instruction: string;
   model: { provider: Provider; model: string; tier: string; optionsHash: string };
   outcome: 'suggested' | 'failed' | 'cancelled';
+  end?: VibeEnd;
   action?: 'edited' | 'applied' | 'picked' | 'discarded' | 'undone';
   target?: { id: string; editable: CutScope; hash: string };
   suggestion?: CutSuggestion;
