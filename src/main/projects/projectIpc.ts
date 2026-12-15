@@ -20,6 +20,8 @@ export type ProjectOperations = { restartStorage?: () => Promise<void> } & {
       | 'purgeProject'
       | 'emptyResultTrash'
       | 'resultPicks'
+      | 'vibeThreads'
+      | 'changeVibeThreads'
       | 'setResultPicks'
       | 'addEditedCuts'
       | 'setImageDeleted'
@@ -62,6 +64,8 @@ export function registerProjects(
     return store.restartStorage();
   });
   handle('workspace-project-result-picks', (id) => store.resultPicks(id));
+  handle('workspace-vibe-threads', id => store.vibeThreads(id));
+  handle('workspace-vibe-change', (id, revision, change) => store.changeVibeThreads(id, revision, change));
   handle('workspace-project-set-result-picks', (id, revision, ids, picked) =>
     store.setResultPicks(id, revision, ids, picked),
   );

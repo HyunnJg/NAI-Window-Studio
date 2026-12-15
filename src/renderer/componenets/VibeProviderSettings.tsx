@@ -120,7 +120,7 @@ export function ModelFields({
               </option>
             ))}
           </select>
-          {choice.options.tier && !choice.name && (
+          {choice.options.tier && !choice.name && !choice.detached && (
             <small>{tx('이 공급자와 모델의 다음 요청에도 적용됩니다.')}</small>
           )}
         </label>

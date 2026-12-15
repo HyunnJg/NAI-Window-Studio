@@ -18,11 +18,11 @@ export function ProfileBar({ choice }: { choice: Choice }) {
   return <div className="vp-controls">
     <label>{tx('API 프로필')}
       <select data-testid="profile-select" value={name} onChange={e => choice.activate(e.target.value)}>
-        <option value="">{tx('기본 설정 · 자동 저장')}</option>
+        <option value="">{choice.detached ? tx('이 초안에서만 사용') : tx('기본 설정 · 자동 저장')}</option>
         {list.map(p => <option key={p.name}>{p.name}</option>)}
       </select>
     </label>
-    <details>
+    {!choice.detached && <details>
       <summary>{changed ? tx('변경 저장') : tx('프로필 관리')}</summary>
       <label>{tx('프로필 이름')}
         <input data-testid="profile-name" value={label} maxLength={48}
@@ -39,7 +39,7 @@ export function ProfileBar({ choice }: { choice: Choice }) {
         onBlur={() => setConfirm(false)}>{confirm ? tx('삭제 확인') : tx('삭제')}</button>}
       <small>{provider === 'compatible' ? tx('같은 기본 주소에서만 키를 공유합니다. 이름을 바꾸면 새 프로필로 저장합니다.')
         : tx('키는 공급자 연결을 공유합니다. 이름을 바꾸면 새 프로필로 저장합니다.')}</small>
-    </details>
+    </details>}
     {choice.error && <small role="alert">{choice.error}</small>}
   </div>;
 }

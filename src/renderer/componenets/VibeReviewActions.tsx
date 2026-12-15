@@ -24,8 +24,9 @@ const verdictNames = { same: '일치', different: '차이 있음', uncertain: '�
 type Row = Finding & { source: ReviewSource };
 
 export default function VibeReviewActions({
-  rows, pages, projectId, revision, isCurrent, original, onOriginal, onRetry,
+  rows, pages, projectId, revision, isCurrent, original, onOriginal, onRetry, onPicked,
 }: {
+  onPicked: () => void;
   rows: Row[];
   pages: Uint8Array[];
   projectId?: string;
@@ -119,6 +120,7 @@ export default function VibeReviewActions({
       // Add only the checked delta. The store merges with the latest human picks under its project lock.
       const reply = await projects.setResultPicks(projectId!, revision!, ids, true);
       if (!reply.ok) throw Error(projectErrorMessage(reply.code));
+      onPicked();
       workspace!.refreshPicks();
       if (!current()) return;
       setPicks(new Set(reply.value));

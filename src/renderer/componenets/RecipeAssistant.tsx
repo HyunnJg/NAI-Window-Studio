@@ -26,27 +26,18 @@ import { safeModel } from '../../vibeProfiles';
 import { Receipt } from './VibeUsage';
 import { ModelFields, useVibeModel } from './VibeProviderSettings';
 import useCutRequest from '../generation/useCutRequest';
+import VibeJournal from './VibeJournal';
+import useVibeJournal from '../generation/useVibeJournal';
+import { captureTurn, scopeNames, type VibeBranch } from '../generation/vibeJournal';
 import type { OpenVibeTools } from '../generation/workspaceTools';
 import './NaiAuthSettings.css';
 
 const sharedInstructionKey = 'vibe.sharedInstruction';
 
-export default function RecipeAssistant({
-  openTools,
-  style,
-  characters,
-  recipe,
-  scope,
-  repeats,
-  scene,
-  sceneLabel,
-  onRevisePrompt,
-  room,
-  onApply,
-  onClose,
-  onSettings,
-  disabled,
-}: {
+export default function RecipeAssistant(props: {
+  scenes: WorkspaceScene[];
+  branch?: VibeBranch;
+  onDismiss?: () => void;
   openTools: OpenVibeTools;
   style: string;
   characters: { id: string; name: string }[];
@@ -62,22 +53,32 @@ export default function RecipeAssistant({
   onSettings: () => void;
   disabled: boolean;
 }) {
-  const choice = useVibeModel();
+  const { openTools,style,characters,recipe,scope,repeats,scene,sceneLabel,onRevisePrompt,room,
+    onApply,onClose,onSettings,disabled,scenes,branch,onDismiss } = props;
+  const seed = branch?.source;
+  const cutSeed = seed && !seed.review ? seed : undefined;
+  const choice = useVibeModel('draft', branch && (cutSeed ? branch.profile : true));
+  const reviewChoice = useVibeModel('review', branch && (seed?.review ? branch.profile : true));
+  const [child,setChild] = useState<VibeBranch>();
+  const [refresh,setRefresh] = useState(0);
+  const [reviewBusy,setReviewBusy] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
   const followUpField = useRef<HTMLTextAreaElement>(null);
   const responseStatus = useRef<HTMLParagraphElement>(null);
-  const [request, setRequest] = useState('');
-  const [followUp, setFollowUp] = useState('');
-  const [plan, setPlan] = useState<CutSuggestion>();
+  const [request, setRequest] = useState(!branch?.target ? cutSeed?.instruction ?? '' : '');
+  const [followUp, setFollowUp] = useState(branch?.target ? cutSeed?.instruction ?? '' : '');
+  const [plan, setPlan] = useState<CutSuggestion | undefined>(branch?.draft ??
+    (cutSeed && !cutSeed.target ? cutSeed.suggestion : undefined));
   const drafts = useAnswerUndo(plan);
-  const [editable, setEditable] = useState<CutScope>('emotion');
+  const [editable, setEditable] = useState<CutScope>(branch?.target?.editable ?? 'emotion');
   const [originalRecipe] = useState(recipe);
-  const [selection, setSelection] = useState('');
+  const [selection, setSelection] = useState(branch?.target?.id ?? '');
   const [shared, setShared] = useState(() => localStorage.getItem(sharedInstructionKey) ?? '');
   const [storageError, setStorageError] = useState(false);
   const [requestedShared, setRequestedShared] = useState('');
   const [tools] = useState(openTools);
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewing, setReviewing] = useState(!!seed?.review);
+  const log = useVibeJournal(tools,branch?.turns);
   const { run, cancel, reset, pending, result } = useCutRequest(tools.suggest);
   useEffect(() => {
     if (result) responseStatus.current?.scrollIntoView({ block: 'center' });
@@ -157,6 +158,11 @@ export default function RecipeAssistant({
     choice.connection?.baseUrl, choice.connection?.format, choice.connection?.auth, reset]);
   const suggest = async () => {
     const reply = await run(input);
+    if (tools.isCurrent()) {
+      const entry = await captureTurn(scene,choice.options,input.instruction,
+        reply?.ok ? 'suggested' : reply ? 'failed' : 'cancelled',target);
+      log.record({ ...entry, suggestion:reply?.ok ? reply.suggestion : undefined });
+    }
     if (!reply?.ok || !tools.isCurrent()) return;
     if (!target) {
       if (plan) drafts.remember({ before: plan, after: reply.suggestion });
@@ -169,6 +175,11 @@ export default function RecipeAssistant({
       return;
     if (plan) {
       const next = { ...plan, cuts: reviseCut(plan.cuts, index, accepted) };
+      if (result?.ok) {
+        log.mark(result.suggestion,'edited');
+        const turn = log.link.get(result.suggestion);
+        if (turn) log.link.set(next,turn);
+      }
       drafts.remember({ before: plan, after: next });
       setPlan(next);
       changeTarget('');
@@ -176,6 +187,7 @@ export default function RecipeAssistant({
     }
     if (editingScene) onRevisePrompt(accepted.setting);
     else onApply({ cuts: [accepted], repeats: 0 }, index);
+    if (result?.ok) log.mark(result.suggestion,'applied');
     onClose();
   };
   return (
@@ -187,23 +199,37 @@ export default function RecipeAssistant({
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
-        onClose();
+        (onDismiss ?? onClose)();
       }}
     >
       <header>
-        <h2>{tx('바이브 에디터')}</h2>
-        <button type="button" onClick={onClose}>
+        <h2>{branch ? tx('분기한 임시 대화') : tx('바이브 에디터')}</h2>
+        <button type="button" onClick={onDismiss ?? onClose}>
           {tx('닫기')}
         </button>
       </header>
+      {branch && <div className="vj-branch" role="note">
+        {tx('기존 대화와 초안은 그대로입니다. 전송할 내용과 모델을 다시 확인하세요.')}
+        {branch.mismatch && <strong>{tx('원본 또는 모델 설정이 달라졌습니다. 일치하지 않는 자료와 추가 옵션은 복원하지 않습니다.')}</strong>}
+        {seed?.target && !branch.target && <strong>{tx('원래 대상을 찾지 못해 요청문만 열었습니다.')}</strong>}
+      </div>}
+      <VibeJournal log={log} tools={tools} scene={scene} scenes={scenes} rows={recipe.situations}
+        draft={choice.options} review={reviewChoice.options}
+        disabled={stale || pending || disabled || reviewBusy} refresh={refresh} openBranch={branch ? undefined : setChild} />
+      {child && <RecipeAssistant {...props} branch={child} onDismiss={() => {
+        setChild(undefined);
+        setRefresh(n => n + 1);
+        if (!storageError) setShared(localStorage.getItem(sharedInstructionKey) ?? '');
+      }} />}
       <div className="vr-switch">
-        <button type="button" aria-pressed={!reviewing} onClick={() => setReviewing(false)}>{tx('컷 초안')}</button>
+        <button type="button" aria-pressed={!reviewing} disabled={reviewBusy} onClick={() => setReviewing(false)}>{tx('컷 초안')}</button>
         <button type="button" data-testid="vibe-review" aria-pressed={reviewing}
           disabled={pending || disabled || stale} onClick={() => setReviewing(true)}>{tx('이미지 검수')}</button>
       </div>
       {reviewing ? (disabled || stale
         ? <p role="alert">{tx('프로젝트가 변경되었습니다.')}</p>
-        : <VibeReview tools={tools} onSettings={onSettings} />) : <>
+        : <VibeReview choice={reviewChoice} tools={tools} onSettings={onSettings} branch={branch} scene={scene}
+            log={log} onBusy={setReviewBusy} />) : <>
       <fieldset disabled={pending || disabled}>
         <ModelFields
           choice={{
@@ -252,9 +278,9 @@ export default function RecipeAssistant({
                 setEditable(e.target.value as CutScope);
               }}
             >
-              <option value="emotion">{tx('표정·동작만')}</option>
-              <option value="setting">{tx('배경·구도만')}</option>
-              <option value="both">{tx('표정·동작과 배경·구도')}</option>
+              <option value="emotion">{tx(scopeNames.emotion)}</option>
+              <option value="setting">{tx(scopeNames.setting)}</option>
+              <option value="both">{tx(scopeNames.both)}</option>
             </select>
           </label>
         )}
@@ -402,7 +428,7 @@ export default function RecipeAssistant({
                 : tx('조합의 이 컷 교체')
           }
           onApply={applyRevision}
-          onDiscard={reset}
+          onDiscard={() => { if (result?.ok) log.mark(result.suggestion,'discarded'); reset(); }}
         />
       )}
       {!stale && plan && (
@@ -439,6 +465,7 @@ export default function RecipeAssistant({
                 disabled={disabled || pending || !!revision}
                 onClick={() =>
                   drafts.undo(({ before }) => {
+                    log.mark(plan,'undone');
                     setPlan(before);
                     changeTarget('');
                   })
@@ -452,6 +479,7 @@ export default function RecipeAssistant({
               disabled={pending}
               onClick={() => {
                 changeTarget('');
+                log.mark(plan,'discarded');
                 setPlan(undefined);
               }}
             >
@@ -464,6 +492,7 @@ export default function RecipeAssistant({
               onClick={() => {
                 if (!tools.isCurrent() || originalRecipe !== recipe) return;
                 onApply(plan);
+                log.mark(plan,'applied');
                 onClose();
               }}
             >
