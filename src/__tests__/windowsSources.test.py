@@ -33,7 +33,7 @@ class WindowsSourcesTest(unittest.TestCase):
         (repo / "package.json").write_text(json.dumps({"devDependencies": {"electron": "45.4.1"}}))
         (repo / "release/app/package.json").write_text(json.dumps({
             "version": "1.0.0",
-            "dependencies": {"sharp": "0.35.5", "sdsnative": "file:../../src/native"}}))
+            "dependencies": {"sharp": "0.35.5"}}))
         sources.git("init", "-q")
         sources.git("add", ".")
         sources.git("-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
@@ -43,12 +43,11 @@ class WindowsSourcesTest(unittest.TestCase):
         paths = ["ffmpeg.dll"] + [addon + "@img/" + name for name in
                                    ("a.dll", "b.dll", "c.node", "versions.json")]
         hashes = {}
-        for name in paths + [addon + "sdsnative/build/Release/sdnative.node"]:
+        for name in paths:
             file = self.package / name
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(b"binary")
-            if name in paths:
-                hashes[name] = sources.sha(file)
+            hashes[name] = sources.sha(file)
         hashes[addon + "exiftool-vendored.exe/bin/exiftool.exe"] = "obsolete"
         with ZipFile(self.base, "w") as archive:
             rows = []
@@ -93,7 +92,7 @@ class WindowsSourcesTest(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_retired_binary_or_changed_hash(self):
-        stale = self.package / "resources/app.asar.unpacked/old.exe"
+        stale = self.package / "resources/app.asar.unpacked/sdnative.node"
         stale.touch()
         with self.assertRaisesRegex(ValueError, "native components"):
             sources.main()

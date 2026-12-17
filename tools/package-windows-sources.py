@@ -39,7 +39,6 @@ def verify_binaries(package, old):
               if file.suffix.lower() in {".exe", ".node", ".dll"}}
     expected = {name for name in binaries if name.startswith("resources/")
                 and name.endswith((".node", ".dll"))}
-    expected.add("resources/app.asar.unpacked/node_modules/sdsnative/build/Release/sdnative.node")
     if len(binaries) != 5 or actual != expected:
         raise ValueError("Review Windows native components before reusing sources")
     for name, digest in binaries.items():
@@ -79,7 +78,7 @@ def make_archive(app, commit):
             if hashlib.sha1(header + data).hexdigest() != meta.split()[2].decode():
                 raise ValueError(f"Git archive mismatch for {name!r}")
         manifest = json.loads(archive.read("release/app/package.json"))
-        if (manifest["dependencies"] != {"sharp": "0.35.5", "sdsnative": "file:../../src/native"}
+        if (manifest["dependencies"] != {"sharp": "0.35.5"}
                 or json.loads(archive.read("package.json"))["devDependencies"]["electron"] != "45.4.1"):
             raise ValueError("Review new dependencies before reusing sources")
         return manifest["version"]

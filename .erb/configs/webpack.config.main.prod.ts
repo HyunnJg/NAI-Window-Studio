@@ -27,6 +27,7 @@ const configuration: webpack.Configuration = {
   entry: {
     main: path.join(webpackPaths.srcMainPath, 'main.ts'),
     preload: path.join(webpackPaths.srcMainPath, 'preload.ts'),
+    tagSearchWorker: path.join(webpackPaths.srcMainPath, 'tagSearchWorker.ts'),
     projectWorker: path.join(
       webpackPaths.srcMainPath,
       'projects/projectWorker.ts',
@@ -88,7 +89,6 @@ const configuration: webpack.Configuration = {
 
   externals: {
     sharp: 'commonjs sharp',
-    sdsnative: 'commonjs sdsnative',
   },
 };
 

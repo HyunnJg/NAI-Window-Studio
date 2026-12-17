@@ -244,7 +244,7 @@ test('only installed libvips components need vendor evidence and matching texts'
     assert.equal(entry.sha256, hash(bytes));
   }
   assert.equal(index.vendors.length, licenses.length + 2);
-  assert.ok(index.vendors.every(item => item.available));
+  assert.ok(index.vendors.every((item) => item.available));
 });
 
 test('real ASAR runtime metadata is checked with either path separator and unindexed packages are rejected', async (t) => {
@@ -280,7 +280,10 @@ test('real ASAR runtime metadata is checked with either path separator and unind
   const archive = path.join(resources, 'app.asar');
   const pack = async () => {
     // The pinned ASAR writer returns its stream after end(), before all bytes flush.
-    const output = await asar.createPackage(path.join(root, 'release/app'), archive);
+    const output = await asar.createPackage(
+      path.join(root, 'release/app'),
+      archive,
+    );
     await require('node:stream/promises').finished(output);
   };
   await pack();
@@ -315,8 +318,32 @@ test('real ASAR runtime metadata is checked with either path separator and unind
   assert.notEqual(rejected.status, 0);
   assert.match(rejected.stderr, /Unindexed copied runtime package/);
   put('package/LICENSE.electron.txt', 'truncated notice');
-  const damaged = spawnSync(process.execPath, [checker, path.dirname(resources)], {
-    encoding: 'utf8',
-  });
+  const damaged = spawnSync(
+    process.execPath,
+    [checker, path.dirname(resources)],
+    {
+      encoding: 'utf8',
+    },
+  );
   assert.match(damaged.stderr, /Electron runtime notice mismatch/);
+});
+
+test('a declared license or unverified libvips README never replaces the supplier evidence', async (t) => {
+  const { root, put, run } = await fixture(t);
+  const name = '@img/sharp-libvips-linux-x64';
+  const dir = 'release/app/node_modules/' + name;
+  const pkg = { name, license: 'LGPL-3.0-or-later', version: '1.3.4' };
+  put(dir + '/package.json', JSON.stringify(pkg));
+  put(dir + '/README.md', '## Licensing\nLGPLv3');
+  put(dir + '/versions.json', '{"vips":"unknown"}');
+  const mismatch = run();
+  assert.notEqual(mismatch.status, 0);
+  assert.match(mismatch.stderr, /Recheck Linux libvips vendor notice/);
+  put(dir + '/package.json', JSON.stringify({ ...pkg, version: '1.3.5' }));
+  const changed = run();
+  assert.equal(changed.status, 0, changed.stderr);
+  const index = JSON.parse(
+    fs.readFileSync(path.join(root, '.erb/generated/notices/index.json')),
+  );
+  assert.ok(index.unresolved.some((p) => p.name === name));
 });

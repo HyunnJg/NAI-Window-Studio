@@ -87,7 +87,7 @@ if (Test-Path -LiteralPath $profileRoot) {
 첫 기동 시험은 아래처럼 체크아웃 밖의 **별도 개발 프로필**로 한다. 이 프로필은 기본 오프라인이며 기존 토큰/프로젝트를 자동 복사하지 않는다. 일반 앱의 온라인 기본값은 바꾸지 않는다.
 
 ```powershell
-git clone --branch main https://github.com/HyunnJg/SDStudio.git SDStudio-modern
+git clone --branch main https://github.com/HyunnJg/NAI-Window-Studio.git SDStudio-modern
 cd SDStudio-modern
 node --version
 npm --version
@@ -97,15 +97,15 @@ npm run build
 npm run start:isolated -- "$env:LOCALAPPDATA\SDStudio-Modern-Test"
 ```
 
-위 명령은 PR29 병합 후 main 기준이다. PR 검토 중에는 clone의 --branch를 해당 PR 브랜치로 바꾼다. 별도 프로필에서 창·저장·이미지 복사를 확인하고 일반 프로필을 백업한 뒤에만 `npm start`로 평소 데이터를 연다.
+PR 검토 중에는 clone의 --branch를 해당 PR 브랜치로 바꾼다. 별도 프로필에서 창·저장·이미지 복사를 확인하고 일반 프로필을 백업한 뒤에만 `npm start`로 평소 데이터를 연다.
 
 **새 Electron으로 연 일반 프로필을 Electron26 체크아웃으로 다시 열지 않는다.** 되돌릴 때는 앱을 모두 닫고, 업그레이드 뒤 프로필과 새 결과를 별도로 보존한 뒤 백업 전체를 복원한다. 복원은 백업 시점으로 돌아가는 작업이며 백업 이후 편집/결과를 자동 병합하지 않는다. 새 저장 형식(v3)을 모르는 옛 앱은 해당 프로젝트를 열 수 없다는 점도 별개다. 이 앱의 E45→E26 프로필 다운그레이드는 검증하지 않았다.
 
-Node/npm 버전이 다르면 먼저 선택한 설치의 PATH를 확인한다. npm만 맞출 때는 `npm install --global npm@11.21.3 --ignore-scripts`를 사용한다. npm12 새 버전 안내만 보고 올리지 않는다. 이미 올렸다면 같은 명령으로 npm11.21.3을 다시 선택한다. Windows에는 Python과 Visual Studio C++ 데스크톱 워크로드/Windows SDK가 필요하다. 기존 VS2026/Python 설치를 그대로 사용하고, 필요하면 해당 셸에서 `$env:npm_config_python = 'C:\실제경로\python.exe'`로 Python을 지정한다. 새 node-gyp12.2는 Windows CI에서 실제 VS2026 Enterprise/Python3.15.2 탐지·빌드에 성공했다. 사용자 Windows10/Community 설치와 실제 GUI 확인까지 대신한 것은 아니다.
+Node/npm 버전이 다르면 먼저 선택한 설치의 PATH를 확인한다. npm만 맞출 때는 `npm install --global npm@11.21.3 --ignore-scripts`를 사용한다. npm12 새 버전 안내만 보고 올리지 않는다. 이미 올렸다면 같은 명령으로 npm11.21.3을 다시 선택한다. 태그 검색기는 TypeScript로 빌드하며 C++ 컴파일러와 Electron 헤더를 따로 설치할 필요가 없다. Windows x64와 Ubuntu amd64의 이미지 처리는 sharp의 플랫폼별 바이너리를 사용한다. 고지·대응 소스 검사에서는 별도로 Python을 사용한다.
 
-`npm ci`의 루트 postinstall이 자식 lock 설치 → 명시적 Electron 다운로드 → Electron 헤더 대상 native 빌드 → 실제 바이너리 확인 → 개발 DLL 빌드를 순서대로 수행한다. npm11의 외부 설치 스크립트 기본 차단에 기대지 않는다. 자세한 허용 목록은 package.json의 allowScripts와 변경 문서를 참고한다. 루트 `--ignore-scripts` 설치만으로 앱이 준비됐다고 보지 않는다. 의도적으로 설치 스크립트를 생략했다면 이후 `npm run setup:desktop`을 실행한다. 재빌드만 필요하면 `npm run rebuild`다. 설치 실패와 앱 실행을 연달아 진행하지 않고 실패 단계부터 해결한다.
+`npm ci --include=optional`은 배포용 잠금 파일 설치, Electron 다운로드, 태그·이미지 처리 확인과 개발 DLL 빌드를 수행한다. 루트 스크립트를 생략했다면 `npm run setup:desktop`으로 설치를 마무리한다. electron-builder가 간접적으로 사용하는 빌드 도구는 잠금 파일에 남아 있다.
 
-- `npm run verify:desktop`: 실제 Electron에서 sdsnative 검색과 sharp PNG/알파 왕복 검사. 계정·프로필·네트워크를 사용하지 않는다.
+- `npm run verify:desktop`은 실제 Electron에서 합성 태그 검색과 sharp PNG·알파 왕복을 확인한다.
 - `npm run test:unit`: CJS 단위 회귀. Electron 창 검사는 별도다.
 - `npm run build`: main/preload/worker/renderer와 고지 생성.
 - `npm start`: 개발 서버와 Electron 창. 포크 기본 프로필은 원본과 별개이며 일반 실행은 온라인이다. 원격 호출 없는 확인에는 아래 격리 오프라인 명령을 사용한다.

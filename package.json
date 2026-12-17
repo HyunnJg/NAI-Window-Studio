@@ -50,7 +50,6 @@
     "package:windows": "npm run build && electron-builder --win nsis --x64 --publish never",
     "package-corss": "ts-node ./.erb/scripts/clean.js dist && npm run build && electron-builder build -w --x64 --publish never && npm run build:dll",
     "package": "cross-env ts-node ./.erb/scripts/clean.js dist && npm run build && electron-builder build --publish never && npm run build:dll",
-    "rebuild": "node .erb/scripts/setup-desktop.cjs --rebuild-only",
     "start": "ts-node ./.erb/scripts/check-port-in-use.js && npm run start:renderer",
     "start:main": "cross-env NODE_ENV=development electronmon .",
     "start:preload": "cross-env NODE_ENV=development TS_NODE_TRANSPILE_ONLY=true webpack --config ./.erb/configs/webpack.config.preload.dev.ts",
@@ -160,7 +159,6 @@
   },
   "devDependencies": {
     "@electron/notarize": "^2.1.0",
-    "@electron/rebuild": "4.2.1",
     "@pmmmwh/react-refresh-webpack-plugin": "^0.5.11",
     "@svgr/webpack": "^8.1.0",
     "@teamsupercell/typings-for-css-modules-loader": "^2.5.2",
@@ -228,8 +226,7 @@
     "webpack-bundle-analyzer": "^4.9.1",
     "webpack-cli": "^5.1.4",
     "webpack-dev-server": "^4.15.1",
-    "webpack-merge": "^5.9.0",
-    "node-gyp": "12.2.0"
+    "webpack-merge": "^5.9.0"
   },
   "build": {
     "productName": "NAI Window Studio",
@@ -237,19 +234,17 @@
     "executableName": "sdstudio-hyunnjg",
     "appId": "io.github.hyunnjg.sdstudio",
     "asar": true,
+    "npmRebuild": false,
     "asarUnpack": [
       "**\\*.{node,dll}",
       "**/node_modules/sharp/**/*",
-      "**/node_modules/sdsnative/**/*",
       "**/node_modules/@img/**/*"
     ],
     "files": [
       "dist",
       "node_modules",
       "package.json",
-      "data",
-      "!node_modules/sdsnative/db.csv",
-      "!node_modules/sdsnative/test.js"
+      "data"
     ],
     "beforePack": ".erb/scripts/collect-bundle-notices.cjs",
     "afterPack": ".erb/scripts/build-update-helper.cjs",
@@ -379,9 +374,6 @@
     "version": "1.0.0"
   },
   "packageManager": "npm@11.21.3",
-  "overrides": {
-    "node-gyp": "12.2.0"
-  },
   "allowScripts": {
     "@parcel/watcher": false,
     "core-js": false,

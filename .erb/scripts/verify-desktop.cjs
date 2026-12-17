@@ -8,18 +8,12 @@ async function probe() {
     path.join(root, 'node_modules/electron/package.json'),
   ).version;
   assert.equal(process.versions.electron, expected);
-  const native = require(path.join(root, 'src/native'));
-  const id = native.createDB('synthetic-runtime');
-  try {
-    native.loadDB(id, 'synthetic_cat,0,50,\nsynthetic_dog,0,30,');
-    assert.ok(
-      native
-        .search(id, 'synthetic_cat')
-        .some((item) => item.word === 'synthetic_cat'),
-    );
-  } finally {
-    native.releaseDB(id);
-  }
+  require('ts-node/register/transpile-only');
+  const { createTagSearch } = require('../../src/main/tagSearch');
+  const find = createTagSearch(
+    'synthetic cat,0,50,null\nsynthetic dog,0,30,null',
+  );
+  assert.equal(find('synthetic c')[0].word, 'synthetic cat');
   const sharp = require(path.join(root, 'release/app/node_modules/sharp'));
   const png = await sharp({
     create: {
@@ -43,7 +37,7 @@ async function probe() {
       napi: process.versions.napi,
       sharp: sharp.versions.sharp,
       vips: sharp.versions.vips,
-      nativeSearch: true,
+      tagSearch: true,
       pngAlphaRoundTrip: true,
     }),
   );

@@ -88,7 +88,7 @@ let runtimePackages = 0;
 for (const name of asar
   .listPackage(archive)
   .map((p) => p.replaceAll('\\', '/').replace(/^\//, ''))) {
-  if (/^(?:localai\/|node_modules\/(?:exiftool-vendored(?:\.exe|\.pl)?|chokidar|tar-fs|batch-cluster)\/)/.test(name))
+  if (/^(?:localai\/|node_modules\/(?:exiftool-vendored(?:\.exe|\.pl)?|sdsnative|chokidar|tar-fs|batch-cluster)\/)/.test(name))
     throw new Error('Retired runtime in package: ' + name);
   if (!name.startsWith('node_modules/') || !name.endsWith('/package.json'))
     continue;
@@ -116,6 +116,7 @@ const result = {
   copiedRuntimePackagesIndexed: runtimePackages,
   runtimeIdentityBasis:
     'name/version/license/author/repository (builder strips scripts and other build metadata)',
+  packagesWithVendorNotices: index.packages.filter(p => p.vendorNotices).map(p => p.name),
   unresolvedNoticeFiles: index.unresolved,
   allIdentifiedPackagesHaveNoticeFiles: index.unresolved.length === 0,
   completeRedistributionReview: false,

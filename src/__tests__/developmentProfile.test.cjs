@@ -136,7 +136,7 @@ test('actual main entry selects the profile and exits before loading native modu
         isReady: () => false,
         exit: (code) => process.exit(code),
       }};
-      if (['sharp', 'sdsnative', 'electron-log'].includes(name)) throw new Error('Loaded before profile check exited: ' + name);
+      if (['sharp', 'electron-log'].includes(name)) throw new Error('Loaded before profile check exited: ' + name);
       return load.call(this, name, ...args);
     };
     require('ts-node/register/transpile-only');
