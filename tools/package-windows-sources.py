@@ -37,7 +37,8 @@ def verify_binaries(package, old):
     folder = package / "resources/app.asar.unpacked"
     actual = {file.relative_to(package).as_posix() for file in folder.rglob("*")
               if file.suffix.lower() in {".exe", ".node", ".dll"}}
-    expected = {name for name in binaries if name.endswith((".node", ".dll"))}
+    expected = {name for name in binaries if name.startswith("resources/")
+                and name.endswith((".node", ".dll"))}
     expected.add("resources/app.asar.unpacked/node_modules/sdsnative/build/Release/sdnative.node")
     if len(binaries) != 5 or actual != expected:
         raise ValueError("Review Windows native components before reusing sources")
