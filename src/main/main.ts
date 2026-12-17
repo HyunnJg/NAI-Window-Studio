@@ -253,7 +253,6 @@ if (!gotTheLock) {
       const trustedFrame = (event: Electron.IpcMainInvokeEvent) =>
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
       const tags = startTagSearch(path.join(dataDir, 'db.csv'), isDevelopment);
-      app.once('will-quit', tags.stop);
       registerPreferences(ipcMain, trustedFrame, configPath, config, tags.search);
       const supportsMcp = process.platform === 'win32' || process.platform === 'linux';
       if (supportsMcp) clearStudioMcpSession(app.getPath('userData'));
@@ -304,8 +303,12 @@ if (!gotTheLock) {
       workspaceGeneration = new WorkspaceGeneration({ store: projectService, journal: new GenerationJournal(app.getPath('userData')), offline: () => runtimeOptions.offline,
         sendImage: (bytes, signal) => generationTransport.sendImage(bytes, signal) });
       registerGeneration(ipcMain, workspaceGeneration, (event) => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));
-      app.on('will-quit', () => { closeMcp?.(); workspaceGeneration?.cancel(); });
-      app.on('will-quit', () => projectService.close());
+      app.on('will-quit', () => {
+        closeMcp?.();
+        workspaceGeneration?.cancel();
+        tags.stop();
+        projectService.close();
+      });
       const converting = registerImageConversion(ipcMain, projectService, app.getPath('userData'), trustedFrame, async () => {
         if (!mainWindow) return undefined;
         const result = await dialog.showOpenDialog(mainWindow, {
