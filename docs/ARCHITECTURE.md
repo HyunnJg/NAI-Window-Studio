@@ -9,6 +9,15 @@
 | 단건·큐 생성 | `src/main/nai/workspaceGeneration.ts` | `generationApprovals.ts`가 일회용 승인과 취소를 처리한다. 큐는 `generationQueueRun.ts`에서 입력을 다시 확인한다. 전송은 `generationExecution.ts`를 거치며 저장 재시도는 전송 함수가 없는 `generationRecovery.ts`에서 끝난다. |
 | 작업실 화면 | `src/renderer/componenets/ConnectedWorkspace.tsx` | 예약과 중단은 `useWorkspaceGeneration`, 확인과 복구는 `WorkspaceRunFeedback`, 조합과 검수는 `WorkspaceRecipes`에서 다룬다. `useWorkspaceTools`는 MCP 명령을 받을 때 최신 상태를 읽고 `useWorkspaceEffects.ts`는 프리셋 단축키와 미리보기를 관리한다. |
 
+## 현재 작업실에서 요청을 따라가기
+
+- **프로젝트**. `src/main/projects/projectIpc.ts`가 화면의 요청을 받고 `projectService.ts`가 작업을 `projectWorker.ts`로 보낸다. 워커에서 `ProjectStore`를 호출한다. 워커가 멈추면 대기 요청을 실패로 끝낸다. 재시작 시 목록을 읽어 준비를 확인하며 중간에 끊긴 쓰기 작업을 자동으로 반복하지 않는다.
+- **바이브와 이미지 검수**. `src/main/vibeIpc.ts`가 프로필과 모델 목록, 초안, 검수를 연결한다. `geminiCuts.ts`는 초안 요청을, `vibeReview.ts`는 검수를 처리한다. 화면의 `WorkspaceRecipes`가 사용자가 고른 검수 결과를 선별·원본 마스크·재촬영 검토로 넘긴다. LLM 응답만으로 이미지 생성을 시작하지 않는다.
+- **MCP**. [동봉 서버](../tools/studio-mcp.cjs)가 표준 입출력으로 받은 명령을 로컬 연결로 `src/main/studioMcp.ts`에 전달한다. `useWorkspaceTools`에서 현재 프로젝트 상태를 읽고 예약 검토와 시작을 구분한다. 상태 조회는 사람이 선별한 이미지 ID를 반환한다. 연결 해제 시 세션과 소켓, 대기 요청이 정리된다. [설치와 사용 예시](STUDIO_SKILL.md)
+- **Windows 업데이트**. `src/main/desktopUpdates.ts`에서 설정과 현재 창을 연결한다. `signedUpdate.ts`에서 배포 명세를 검증하고 `windowsUpdate.ts`에서 받은 파일의 크기와 해시를 확인한다. 다운로드를 자동으로 설정해도 설치 전에는 사용자 승인을 받는다. [지원 버전과 복구 절차](WINDOWS_UPDATES.md)
+
+이하의 초기 조사와 단계별 기록에는 현재 경로에서 제거한 코드도 등장한다. 구형 IPC와 로컬 AI 관련 변경은 [#270 이후의 데스크톱 경계](#270-이후의-데스크톱-경계)를 참고한다.
+
 ## 원본 저장소 조사
 
 조사 기준: `sunho/SDStudio@f2088add103ad683a31e0590448e6e5bb4d71556`.
