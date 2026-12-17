@@ -151,6 +151,8 @@ exports.checkGallery = async ({
       const bounds = bar.getBoundingClientRect();
       const rects = buttons.map(button => button.getBoundingClientRect());
       return {
+        width: bounds.width,
+        buttonWidths: rects.map(rect => rect.width),
         labels: buttons.map(button => button.textContent.trim()),
         rows: new Set(rects.map(rect => Math.round(rect.top + rect.height / 2))).size,
         fits: rects.every(rect => rect.width > 0 && rect.left >= bounds.left && rect.right <= bounds.right + 1),
@@ -225,9 +227,10 @@ exports.checkGallery = async ({
     await until(() => evaluate('innerWidth===390'));
     if (await evaluate("getComputedStyle(document.querySelector('.connected-results')).display === 'none'"))
       await click('.connected-mobile-switch');
+    await until(() => evaluate("document.querySelector('.workspace-results-tray .gallery-primary-actions').offsetWidth > 0"));
     const narrow = await toolbarLayout();
     assert.deepEqual(actionNames(narrow.labels), actionNames(wide.labels));
-    assert.ok(narrow.fits && narrow.rows > 1, '390px result buttons wrap within the tray');
+    assert.ok(narrow.fits && narrow.rows > 1, `390px result buttons wrap within the tray: ${JSON.stringify(narrow)}`);
     checks.push('six result actions share one row at 1400px and wrap at 390px in the same order');
     await evaluate("document.querySelector('[data-testid=gallery-zip]').focus()");
     contents.sendInputEvent({type:'keyDown',keyCode:'Enter'});
