@@ -2,6 +2,10 @@
 
 갱신일: 2026-12-17 (Asia/Seoul)
 
+## 3.1.26 이후 정리 제안 검토
+
+main `0fb93ef`에서 [#270~#273 검토 기록](reviews/2026-12-17-issues-270-273.md)과 이 상태 문서만 갱신한다. 구형 IPC 호출·설치 검사와 태그 검색을 대조했고 관련 오프라인 검사 19건이 통과했다. 앱 재빌드와 실계정 요청은 수행하지 않았다. 다음 작업 후보는 기존 화면과 설치 검사의 구형 호출 분리다. 후속 정식판 자동 업데이트는 공개 후 실환경 확인이 남는다.
+
 ## Windows 3.1.26 기존 사용자 안내
 
 [#268](https://github.com/HyunnJg/NAI-Window-Studio/pull/268) 병합본 `44aacd3`에서 시작했다. README 첫 화면과 [3.1.26 정식판](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.26) 안내, 상태·결정 기록만 다룬다. [설치 검사](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49985801470)와 공개 배포는 완료했다. 안내에 쓴 설치 경로와 SHA-256을 공개 자산에 대조했다. 이번 문서 변경으로 앱을 다시 빌드하거나 생성 API를 호출하지 않았다.
