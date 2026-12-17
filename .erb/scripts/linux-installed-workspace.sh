@@ -44,5 +44,6 @@ if kill -0 "$app_pid" 2>/dev/null; then
   echo "Workspace process $app_pid did not exit after closing its window" >&2
   exit 1
 fi
+npm run smoke:package -- "$1" generation
 npm run smoke:package -- "$1" generation-mcp
 npm run smoke:package -- "$1" generation-mask-assist

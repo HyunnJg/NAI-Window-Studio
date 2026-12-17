@@ -1,6 +1,8 @@
 # P0-04b2 번들·복사 런타임 고지 묶음
 
-현재 런타임 갱신(D-050)은 sharp0.35.5/libvips8.18.7과 @img 패키지 구성을 쓴다. [이번 수집·검증](../validation/2026-11-24-runtime-modernization.md)은215레코드/219사본/원문 미확인8건이다. 아래0.32.6/vendor8.14.5 및244/250 수치는 PR7~9 당시 이력으로 보존하며 현재 설치에 소급하지 않는다. 누락8건에는 새 @img/sharp-libvips-linux-x64 원문 미확인이 포함되고 이전 beep-boop metadata는 현재 산출물에 없다. README의 라이선스 표/versions 증거 보존과 전문 충족 판정은 구분한다.
+2026-12-17. #271 이후 태그 검색기를 TypeScript로 교체했다. Ubuntu의 `@img/sharp-libvips-linux-x64@1.3.4`는 [공급자 패키지](https://registry.npmjs.org/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-1.3.4.tgz)를 배포용 잠금 파일의 SHA-512와 대조했다. 별도 LICENSE가 없어 README의 Licensing 표와 versions.json, 저장소의 libvips 8.18.7·LGPLv3·GPLv3 원문을 수집한다. 해시 5개와 실제 사본을 검증한 경우에만 색인에 `vendor-notices-collected`로 구분한다. 버전이나 파일이 바뀌면 재검토한다. 이전 빌드의 미확인 기록은 보존한다.
+
+당시 런타임 갱신(D-050)은 sharp0.35.5/libvips8.18.7과 @img 패키지 구성을 쓴다. [이번 수집·검증](../validation/2026-11-24-runtime-modernization.md)은215레코드/219사본/원문 미확인8건이다. 아래0.32.6/vendor8.14.5 및244/250 수치는 PR7~9 당시 이력으로 보존하며 현재 설치에 소급하지 않는다. 누락8건에는 새 @img/sharp-libvips-linux-x64 원문 미확인이 포함되고 이전 beep-boop metadata는 현재 산출물에 없다. README의 라이선스 표/versions 증거 보존과 전문 충족 판정은 구분한다.
 
 2026-11-21 / 기준: PR #8 보완·병합 `58a6f4af05fbbb83c232bc2b4563aa654e64b057`.
 구현·증거 조사: `b260ffefbc715f0f81ce5f0848a4f8786ebc37c0`.

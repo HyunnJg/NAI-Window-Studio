@@ -22,8 +22,6 @@ class EvidenceTest(unittest.TestCase):
             'package-lock.json': json.dumps({'packages': {'': {}}}),
             'release/app/package.json': '{}',
             'release/app/package-lock.json': json.dumps({'packages': {'': {}}}),
-            'src/native/package.json': '{}',
-            'src/native/package-lock.json': json.dumps({'packages': {'': {}}}),
             'assets/example.txt': 'synthetic asset',
         }
         for path, text in files.items():

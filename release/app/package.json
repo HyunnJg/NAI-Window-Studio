@@ -12,7 +12,6 @@
   },
   "main": "./dist/main/main.js",
   "dependencies": {
-    "sdsnative": "file:../../src/native",
     "sharp": "0.35.5"
   }
 }

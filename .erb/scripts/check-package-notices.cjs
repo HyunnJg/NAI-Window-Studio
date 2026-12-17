@@ -59,6 +59,16 @@ for (const entry of [
     throw new Error(`Notice hash mismatch: ${entry.copy}`);
   copiedFiles += 1;
 }
+const verifiedVendors = new Set(
+  index.vendors.filter((v) => v.available === true).map((v) => v.source),
+);
+for (const pkg of index.packages) {
+  if (pkg.status === 'vendor-notices-collected' && !pkg.vendorNotices?.length)
+    throw new Error('Missing vendor notice list: ' + pkg.name);
+  for (const source of pkg.vendorNotices ?? [])
+    if (!verifiedVendors.has(source))
+      throw new Error('Missing vendor notice: ' + source);
+}
 let bundlePackages = 0;
 for (const build of index.buildInputs) {
   const name = build.path.replace(/^release\/app\//, '');
@@ -88,7 +98,7 @@ let runtimePackages = 0;
 for (const name of asar
   .listPackage(archive)
   .map((p) => p.replaceAll('\\', '/').replace(/^\//, ''))) {
-  if (/^(?:localai\/|node_modules\/(?:exiftool-vendored(?:\.exe|\.pl)?|chokidar|tar-fs|batch-cluster)\/)/.test(name))
+  if (/^(?:localai\/|node_modules\/(?:exiftool-vendored(?:\.exe|\.pl)?|sdsnative|chokidar|tar-fs|batch-cluster)\/)/.test(name))
     throw new Error('Retired runtime in package: ' + name);
   if (!name.startsWith('node_modules/') || !name.endsWith('/package.json'))
     continue;
@@ -116,6 +126,7 @@ const result = {
   copiedRuntimePackagesIndexed: runtimePackages,
   runtimeIdentityBasis:
     'name/version/license/author/repository (builder strips scripts and other build metadata)',
+  packagesWithVendorNotices: index.packages.filter(p => p.vendorNotices).map(p => p.name),
   unresolvedNoticeFiles: index.unresolved,
   allIdentifiedPackagesHaveNoticeFiles: index.unresolved.length === 0,
   completeRedistributionReview: false,

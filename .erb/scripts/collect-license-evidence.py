@@ -114,7 +114,7 @@ def main():
         path = ROOT / name
         asset = name.startswith(('assets/', 'images/', 'examples/', 'src/renderer/defaultassets/'))
         image = path.suffix.lower() in {'.png', '.jpg', '.jpeg', '.svg', '.ico', '.icns', '.ttf'}
-        database = name in {'src/native/db.csv', 'release/app/data/db.csv'}
+        database = name == 'release/app/data/db.csv'
         if path.is_file() and (asset or image or database):
             record = {'path': name, 'bytes': path.stat().st_size, 'sha256': digest(path),
                       'kind': 'tag-database' if database else 'font' if path.suffix == '.ttf' else 'example' if name.startswith('examples/') else 'asset',
@@ -128,7 +128,7 @@ def main():
                 record['fontNames'] = font_names(path)
             selected.append(record)
     root_package = load(ROOT / 'package.json')
-    source_paths = ['.erb/scripts/collect-license-evidence.py', 'package.json', 'release/app/package.json', 'src/native/package.json']
+    source_paths = ['.erb/scripts/collect-license-evidence.py', 'package.json', 'release/app/package.json']
     source_paths += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'LICENSES').glob('*.txt'))
     source_paths += [name for name in ['LICENSE', 'CREDITS.md', 'docs/licenses/APP_LICENSE_STATUS.md'] if (ROOT / name).is_file()]
     links = [line for line in subprocess.check_output(['git', 'ls-files', '--stage'], cwd=ROOT, text=True).splitlines()
@@ -136,7 +136,7 @@ def main():
     tracked_report = {'formatVersion': 2, **context, 'purpose': 'evidence inventory, not a redistribution approval',
                       'sourceFiles': [{'path': name, 'sha256': digest(ROOT / name)} for name in source_paths],
                       'submodules': links, 'buildConfiguration': {key: root_package['build'].get(key) for key in ('files', 'extraResources', 'asarUnpack', 'directories')},
-                      'locks': [lock_summary(scope) for scope in ('.', 'release/app', 'src/native')],
+                      'locks': [lock_summary(scope) for scope in ('.', 'release/app')],
                       'assets': selected}
     write(output / 'tracked-inventory.json', tracked_report)
     if args.installed:

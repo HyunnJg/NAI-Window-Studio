@@ -65,8 +65,7 @@ import webpackPaths from '../../.erb/configs/webpack.paths';
 import { readConfig, registerPreferences } from './config';
 import contextMenu from 'electron-context-menu';
 
-const native = require('sdsnative');
-let tagDBId = -1;
+import { startTagSearch } from './tagSearchClient';
 
 let mainWindow: BrowserWindow | null = null;
 if (developmentProfile.active) {
@@ -214,9 +213,6 @@ async function init() {
   await fs.mkdir(DEFAULT_APP_DIR, { recursive: true });
   config = await readConfig(configPath);
   setInterfaceLanguage(config.workspaceLanguage);
-  const dbCsvContent = await fs.readFile(path.join(dataDir, 'db.csv'), 'utf-8');
-  tagDBId = native.createDB('danbooru');
-  native.loadDB(tagDBId, dbCsvContent);
 }
 
 const gotTheLock = app.requestSingleInstanceLock();
@@ -256,7 +252,9 @@ if (!gotTheLock) {
       );
       const trustedFrame = (event: Electron.IpcMainInvokeEvent) =>
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
-      registerPreferences(ipcMain, trustedFrame, configPath, config, query => native.search(tagDBId, query));
+      const tags = startTagSearch(path.join(dataDir, 'db.csv'), isDevelopment,
+        reason => log.warn('Tag autocomplete unavailable', reason));
+      registerPreferences(ipcMain, trustedFrame, configPath, config, tags.search);
       const supportsMcp = process.platform === 'win32' || process.platform === 'linux';
       if (supportsMcp) clearStudioMcpSession(app.getPath('userData'));
       const closeMcp = runtimeOptions.offline || !supportsMcp ? undefined : registerStudioMcp(ipcMain, app.getPath('userData'),
@@ -306,8 +304,12 @@ if (!gotTheLock) {
       workspaceGeneration = new WorkspaceGeneration({ store: projectService, journal: new GenerationJournal(app.getPath('userData')), offline: () => runtimeOptions.offline,
         sendImage: (bytes, signal) => generationTransport.sendImage(bytes, signal) });
       registerGeneration(ipcMain, workspaceGeneration, (event) => isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html')));
-      app.on('will-quit', () => { closeMcp?.(); workspaceGeneration?.cancel(); });
-      app.on('will-quit', () => projectService.close());
+      app.on('will-quit', () => {
+        closeMcp?.();
+        workspaceGeneration?.cancel();
+        tags.stop();
+        projectService.close();
+      });
       const converting = registerImageConversion(ipcMain, projectService, app.getPath('userData'), trustedFrame, async () => {
         if (!mainWindow) return undefined;
         const result = await dialog.showOpenDialog(mainWindow, {

@@ -188,6 +188,28 @@ function collectNotices() {
       });
       text += `\n--- ${source} (exact bytes in ${copy}) ---\n${bytes.toString('utf8')}\n`;
     }
+    // This exact Linux distribution ships its component notices in README.md.
+    // Keep this separate from a package LICENSE and fail closed on supplier changes.
+    if (!item.notices.length &&
+        item.root === 'release/app/node_modules/@img/sharp-libvips-linux-x64' &&
+        item.version === '1.3.4' && item.declaredLicense === 'LGPL-3.0-or-later') {
+      const expected = {
+        [item.root + '/README.md']: 'b4fb1a9f5909cfd58edb4177c2028ce3033cf8651aef740a554c1dc58b3c5ee3',
+        [item.root + '/versions.json']: 'e2611d5d854815a8b33c8a3d2ec649511a9596ccf16844e8eae7cf81e79881c4',
+        'LICENSES/libvips-8.18.7.txt': 'dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551',
+        'LICENSES/lgpl-3.0.txt': 'e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118',
+        'LICENSES/gpl-3.0.txt': '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986',
+      };
+      for (const [source, digest] of Object.entries(expected)) {
+        const file = path.join(root, source);
+        if (!fs.realpathSync(file).startsWith(root + path.sep) || hash(fs.readFileSync(file)) !== digest)
+          throw Error('Recheck Linux libvips vendor notice: ' + source);
+      }
+      item.vendorNotices = Object.keys(expected);
+      item.status = 'vendor-notices-collected';
+      text += 'Component notices in vendor README.md and separate license texts (see vendor section).\n';
+      continue;
+    }
     item.status = item.notices.length
       ? 'notice-files-collected'
       : 'missing-notice-file';
@@ -233,6 +255,10 @@ function collectNotices() {
     text += `\n===== Vendored material: ${file} =====\n`;
     text += bytes.toString('utf8') + '\n';
   }
+  for (const item of records)
+    for (const source of item.vendorNotices ?? [])
+      if (!vendors.some(v => v.available && v.source === source))
+        throw Error('Missing vendor notice: ' + source);
   fs.writeFileSync(path.join(output, 'THIRD_PARTY_NOTICES.txt'), text);
   fs.copyFileSync(
     path.join(root, 'docs/licenses/APP_LICENSE_STATUS.md'),
@@ -278,7 +304,7 @@ function collectNotices() {
     ],
     completeRedistributionReview: false,
     limitations: [
-      'Separate upstream application copyright notice and original native ISC notice not located',
+      'Separate upstream application copyright notice not located',
       'Vendor conditions and non-Linux binaries need review',
       'Asset redistribution review remains open; bundled tag data is documented in CREDITS.md',
     ],
