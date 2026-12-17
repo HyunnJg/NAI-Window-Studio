@@ -12,7 +12,6 @@ import { tx, setInterfaceLanguage } from '../interfaceLanguage';
 import developmentProfile from './profileBootstrap';
 import appMetadata from '../../release/app/package.json';
 import { FORK_APP_ID, PRODUCT_NAME } from '../appIdentity';
-import { storageDirectory } from './developmentProfile';
 import { usesDevelopmentAssets, resolvePreloadPath, startDesktop } from './desktopStartup';
 import { createRuntimeOptions } from '../runtimeOptions';
 import { WindowsUpdate } from './windowsUpdate';
@@ -218,9 +217,6 @@ async function init() {
   const dbCsvContent = await fs.readFile(path.join(dataDir, 'db.csv'), 'utf-8');
   tagDBId = native.createDB('danbooru');
   native.loadDB(tagDBId, dbCsvContent);
-  // Existing profiles may still point at a custom V3 storage directory.
-  const directory = storageDirectory(developmentProfile, config.saveLocation, DEFAULT_APP_DIR);
-  await fs.mkdir(directory, { recursive: true });
 }
 
 const gotTheLock = app.requestSingleInstanceLock();

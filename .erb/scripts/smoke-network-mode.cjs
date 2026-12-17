@@ -22,6 +22,13 @@ fs.mkdirSync(appData);
 // Preserve the user's previously saved offline choice across the new online default.
 const forkProfile = path.join(appData, 'SDStudio-HyunnJg');
 fs.mkdirSync(forkProfile);
+// A legacy path below a regular file cannot be created, even by an administrator.
+const profileData = path.join(forkProfile, 'SDStudio');
+fs.mkdirSync(profileData);
+const config = path.join(profileData, 'config.json');
+const oldLocation = path.join(root, 'old-drive', 'unavailable');
+fs.writeFileSync(path.dirname(oldLocation), 'not a directory');
+fs.writeFileSync(config, JSON.stringify({ saveLocation: oldLocation }));
 fs.writeFileSync(
   path.join(forkProfile, 'network-mode.v1.json'),
   JSON.stringify({ version: 1, mode: 'offline' }),
@@ -153,6 +160,7 @@ function awaitPort() {
     }
     try {
       assert.equal(report.done, true);
+      assert.equal(JSON.parse(fs.readFileSync(config)).saveLocation, oldLocation);
       assert.equal(report.pids.length, 3);
       assert.equal(report.relaunchCalls, 2);
       assert.equal(hash(), beforeHash);

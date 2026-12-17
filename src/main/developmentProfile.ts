@@ -113,22 +113,3 @@ export function initializeDevelopmentProfile(
   });
   return { active: true, appDirectory };
 }
-
-export function storageDirectory(
-  profile: DevelopmentProfile,
-  savedLocation: string | undefined,
-  currentDirectory: string,
-): string {
-  if (
-    profile.active &&
-    savedLocation &&
-    savedLocation !== profile.appDirectory
-  ) {
-    process.stdout.write(
-      '[SDStudio profile] Ignoring config.saveLocation in isolated mode\n',
-    );
-  }
-  return profile.active
-    ? profile.appDirectory
-    : savedLocation || currentDirectory;
-}

@@ -48,6 +48,25 @@ def verify_binaries(package, old):
     return binaries
 
 
+def verify_build(package, version, commit):
+    # Read metadata only. No JS from the packaged app is executed.
+    archive = (package / "resources/app.asar").resolve()
+    script = '''
+        const asar = require('@electron/asar');
+        const { normalize } = require('node:path');
+        const read = name => JSON.parse(asar.extractFile(process.argv[1], normalize(name)));
+        console.log(JSON.stringify([
+          read('package.json').version,
+          read('dist/main/bundle-licenses.json').sourceCommit,
+          read('dist/renderer/bundle-licenses.json').sourceCommit,
+        ]));
+    '''
+    built = json.loads(subprocess.check_output(["node", "-e", script, str(archive)],
+                                              cwd=Path(__file__).resolve().parents[1]))
+    if built != [version, commit, commit]:
+        raise ValueError("Rebuild the Windows package from the clean source commit")
+
+
 def make_archive(app, commit):
     git("archive", "--format=zip", "-o", str(app), commit)
     with ZipFile(app) as archive:
@@ -75,11 +94,13 @@ def main():
     if sha(args.base) != BASE_SHA256:
         raise ValueError("Expected published v3.1.26 source attachment")
     commit = git("rev-parse", "HEAD").decode().strip()
-    git("diff", "--quiet", commit, "--")
+    if git("status", "--porcelain", "--untracked-files=normal"):
+        raise ValueError("Expected a clean Git checkout including untracked files")
     with tempfile.TemporaryDirectory() as temp, ZipFile(args.base) as old:
         app = Path(temp) / APP
         binaries = verify_binaries(args.package, json.loads(old.read("BINARY-SHA256.json")))
         version = make_archive(app, commit)
+        verify_build(args.package, version, commit)
         files = [row for row in json.loads(old.read("SOURCE-MANIFEST.json"))["files"]
                  if keep(row["path"])]
         files.insert(0, dict(path=APP, bytes=app.stat().st_size, sha256=sha(app),

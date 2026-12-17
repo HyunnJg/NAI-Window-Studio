@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import {
@@ -46,20 +47,45 @@ export async function readConfig(file: string): Promise<Config> {
   return {};
 }
 
-function validChange(value: unknown): value is Change {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+function parseChange(value: unknown): Change | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
   const keys = Object.keys(value);
-  if (keys.length === 1 && 'workspaceLanguage' in value)
-    return (
-      value.workspaceLanguage === readInterfaceLanguage(value.workspaceLanguage)
-    );
-  return (
+  if (keys.length === 1 && keys[0] === 'workspaceLanguage') {
+    const { workspaceLanguage } = value as Preferences;
+    if (workspaceLanguage === readInterfaceLanguage(workspaceLanguage))
+      return { workspaceLanguage };
+  }
+  if (
     keys.length === 2 &&
-    'workspaceTheme' in value &&
-    'whiteMode' in value &&
-    themes.some((theme) => theme === value.workspaceTheme) &&
-    typeof value.whiteMode === 'boolean'
-  );
+    keys.includes('workspaceTheme') &&
+    keys.includes('whiteMode')
+  ) {
+    const { workspaceTheme, whiteMode } = value as Preferences;
+    if (
+      workspaceTheme &&
+      themes.includes(workspaceTheme) &&
+      typeof whiteMode === 'boolean'
+    )
+      return { workspaceTheme, whiteMode };
+  }
+  return undefined;
+}
+
+async function replaceConfig(file: string, next: Config) {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  const handle = await fs.open(temporary, 'wx', 0o600);
+  try {
+    try {
+      await handle.writeFile(JSON.stringify(next), 'utf8');
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await fs.rename(temporary, file);
+  } catch (error) {
+    await fs.unlink(temporary).catch(() => {});
+    throw error;
+  }
 }
 
 export function registerPreferences(
@@ -77,11 +103,11 @@ export function registerPreferences(
     return { workspaceLanguage, workspaceTheme, whiteMode };
   });
   ipc.handle('workspace-preferences-save', (event, change: unknown) => {
-    if (!trusted(event) || !validChange(change))
-      throw Error('Invalid preference change');
+    const patch = trusted(event) && parseChange(change);
+    if (!patch) throw Error('Invalid preference change');
     const save = pending.then(async () => {
-      const next = { ...state, ...change };
-      await fs.writeFile(file, JSON.stringify(next), 'utf8');
+      const next = { ...state, ...patch };
+      await replaceConfig(file, next);
       state = next;
       setInterfaceLanguage(state.workspaceLanguage);
     });

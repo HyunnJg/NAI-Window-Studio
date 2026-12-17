@@ -5,7 +5,6 @@ const os = require('node:os');
 const path = require('node:path');
 const Module = require('node:module');
 const { readConfig, registerPreferences } = require('../main/config');
-const { storageDirectory } = require('../main/developmentProfile');
 
 async function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-preferences-'));
@@ -82,18 +81,7 @@ test('preload exposes typed preferences and tags without a generic IPC bridge', 
     workspaceTheme: 'dark',
     whiteMode: false,
   });
-  assert.equal(
-    storageDirectory({ active: false }, saved.saveLocation, 'default'),
-    original.saveLocation,
-  );
-  assert.equal(
-    storageDirectory(
-      { active: true, appDirectory: 'isolated' },
-      saved.saveLocation,
-      'default',
-    ),
-    'isolated',
-  );
+  assert.equal(fs.existsSync(original.saveLocation), false);
 });
 
 test('foreign frames and changes outside the two preference shapes cannot read, write or search', async (t) => {
@@ -109,6 +97,13 @@ test('foreign frames and changes outside the two preference shapes cannot read, 
     [],
     {},
     { workspaceLanguage: 'fr' },
+    Object.assign(Object.create({ workspaceLanguage: 'en' }), {
+      saveLocation: 'new',
+    }),
+    Object.assign(Object.create({ whiteMode: true }), {
+      workspaceTheme: 'dark',
+      other: 1,
+    }),
     { workspaceLanguage: 'en', saveLocation: 'new' },
     { workspaceTheme: 'dark' },
     { workspaceTheme: 'sky', whiteMode: 'yes' },
@@ -120,16 +115,22 @@ test('foreign frames and changes outside the two preference shapes cannot read, 
 });
 
 test('a failed preferences write leaves memory intact and the next save can succeed', async (t) => {
-  const { file, handlers, frame } = await fixture(t);
+  const { file, original, handlers, frame } = await fixture(t);
   const save = handlers.get('workspace-preferences-save');
-  fs.unlinkSync(file);
-  fs.mkdirSync(file);
-  await assert.rejects(save(frame, { workspaceLanguage: 'en' }));
+  const replace = t.mock.method(fs.promises, 'rename', () => {
+    throw Error('simulated replacement failure');
+  });
+  await assert.rejects(
+    save(frame, { workspaceLanguage: 'en' }),
+    /replacement failure/,
+  );
+  replace.mock.restore();
+  assert.deepEqual(await readConfig(file), original);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['config.json']);
   assert.equal(
     handlers.get('workspace-preferences-read')(frame).workspaceLanguage,
     'ko',
   );
-  fs.rmdirSync(file);
   await save(frame, { workspaceTheme: 'sky', whiteMode: true });
   assert.equal((await readConfig(file)).workspaceLanguage, 'ko');
 });
