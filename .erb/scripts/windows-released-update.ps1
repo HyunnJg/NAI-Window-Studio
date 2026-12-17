@@ -24,13 +24,13 @@ function Get-ReleaseInstaller([string]$version, [string]$sha256, [string]$produc
 }
 
 $migrationVersion = '3.1.12-rc.5'
-$baselineVersion = '3.1.25'
+$baselineVersion = '3.1.26'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $migration = Get-ReleaseInstaller $migrationVersion '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662'
 $bridge = Get-ReleaseInstaller '3.1.12-rc.6' '379360e773e2b4f69b1791b152b49a9d2db8cc8377e77dd65e849e76b93ec0ed'
-$baseline = Get-ReleaseInstaller $baselineVersion 'a455b341bf7df651517b9fde719186f4ce3a208705557d27474e8926909e3bdd' 'NAI-Window-Studio'
+$baseline = Get-ReleaseInstaller $baselineVersion '403de6146154ad6ce61b70a1d99096ccfc83795c056377be4f8214c2d60ee282' 'NAI-Window-Studio'
 $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
@@ -78,7 +78,7 @@ $previousKey = (Get-Content -Raw -LiteralPath 'release/build/update-baseline/src
 $currentKey = (Get-Content -Raw -LiteralPath 'src/main/updatePublicKey.json' | ConvertFrom-Json).spki
 if (!$previousKey -or !$currentKey) { throw 'Missing update public key' }
 $rotation = $previousKey -cne $currentKey
-if ($candidateVersion -eq '3.1.26' -and !$rotation) { throw '3.1.26 must rotate the update key' }
+if ($candidateVersion -eq '3.1.27' -and $rotation) { throw '3.1.27 must trust the 3.1.26 update key' }
 if ($rotation) {
     & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
     Write-Output "Verified manual key transition from $baselineVersion to $candidateVersion."

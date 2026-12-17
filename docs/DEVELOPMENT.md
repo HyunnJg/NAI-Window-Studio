@@ -1,6 +1,6 @@
 # 개발 시작과 검증 기록
 
-Windows x64 3.1.26의 대응 소스 ZIP에는 앱 커밋의 추적 파일과 잠금 파일, 설치본에 포함된 외부 구성요소의 소스와 빌드 자료가 들어 있다. 앱 ZIP을 풀고 루트에서 아래 절차를 실행한다. 3.1.26 데스크톱 빌드는 서브모듈 초기화 없이 진행할 수 있다. [3.1.26 대응 소스 ZIP](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.26/NAI-Window-Studio-corresponding-sources-3.1.26-win-x64.zip) · [구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
+Windows x64 3.1.27의 대응 소스 ZIP에는 앱 커밋의 추적 파일과 잠금 파일, 설치본에 포함된 외부 구성요소의 소스와 빌드 자료가 들어 있다. 앱 ZIP을 풀고 루트에서 아래 절차를 실행한다. 3.1.27 데스크톱 빌드는 서브모듈 초기화 없이 진행할 수 있다. [3.1.27 대응 소스 ZIP](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.27/NAI-Window-Studio-corresponding-sources-3.1.27-win-x64.zip) · [구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
 
 #270 이후 작업실의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. 별도 Python 빌드와 BiRefNet은 [3.1.26 당시의 소스](https://github.com/HyunnJg/NAI-Window-Studio/tree/v3.1.26/src/localai)에서 확인할 수 있다.
 
