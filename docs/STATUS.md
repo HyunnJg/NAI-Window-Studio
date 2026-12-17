@@ -2,6 +2,10 @@
 
 갱신일: 2026-12-17 (Asia/Seoul)
 
+## #277 대표 화면 출처
+
+`123e1c5`에 대한 [리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/277#issuecomment-7805041701)를 반영해 동봉 `CREDITS.md`의 설명을 3.1.26에서 촬영한 ‘봄빛 재봉실’ 화면과 맞췄다. 공개 소개 자료는 기존 보관 브랜치에서 확인했다. 다음은 패키지 고지 검사와 3.1.27 후보의 업데이트 검증이다.
+
 ## #273 정식판과 병합본 점검
 
 [#276](https://github.com/HyunnJg/NAI-Window-Studio/pull/276)은 [CI 4종](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/50037624069)을 통과하고 `aa931b1`로 병합됐다. [점검 기록](reviews/2026-12-17-workspace-final.md)에 정식판과 병합본의 비교, 설치 크기, 서명 명세와 마스크 경계 결과를 남겼다. 각 환경에서 격리한 시나리오 11개와 검사 115건이 통과했다. 로컬 이미지 모의 요청은 각 27건이며 외부 요청은 없었다. README의 대표 화면을 Windows 3.1.26 설치본의 예시 프로젝트로 갱신했다.
