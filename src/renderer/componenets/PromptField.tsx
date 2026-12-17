@@ -73,10 +73,7 @@ export default function PromptField({
     const serial = token.current;
     timer.current = setTimeout(async () => {
       try {
-        const tags = await window.electron.ipcRenderer.invoke(
-          'search-tags',
-          range.query,
-        );
+        const tags = await window.electron.searchTags(range.query);
         if (
           serial !== token.current ||
           !Array.isArray(tags) ||

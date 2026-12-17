@@ -265,12 +265,11 @@ app.on('web-contents-created', (_event, contents) => {
           ),
           true,
         );
-        const blocked = await evaluate(
-          `(async()=>{const ops=[['download','https://example.invalid/x','tmp','x'],['spawn-local-ai'],['load-model','x'],['remove-bg','x','x'],['open-web-page','https://example.invalid/']];let n=0;for(const [op,...args]of ops){try{await window.electron.ipcRenderer.invoke(op,...args)}catch(error){if(error.message.includes('disabled in offline preview'))n++}}return n})()`,
-        );
-        assert.equal(blocked, 5);
+        assert.equal(await evaluate("'ipcRenderer' in window.electron"), false);
+        assert.equal(await evaluate("window.electron.updates.check('manual').then(s => s.error)"), 'offline');
+        assert.equal(await evaluate("window.electron.updates.open('latest')"), false);
         state.checks.push(
-          'second native restart restores offline auth and all five dangerous IPC guards',
+          'second native restart restores offline auth and update guards without generic IPC',
         );
         verifySavedProject();
         state.checks.push('workspace project survives both native restarts');

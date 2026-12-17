@@ -2,7 +2,17 @@
 
 Windows x64 3.1.26의 대응 소스 ZIP에는 앱 커밋의 추적 파일과 잠금 파일, 설치본에 포함된 외부 구성요소의 소스와 빌드 자료가 들어 있다. 앱 ZIP을 풀고 루트에서 아래 절차를 실행한다. 3.1.26 데스크톱 빌드는 서브모듈 초기화 없이 진행할 수 있다. [3.1.26 대응 소스 ZIP](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.26/NAI-Window-Studio-corresponding-sources-3.1.26-win-x64.zip) · [구성요소별 빌드 자료](licenses/WINDOWS_RC2_SOURCES.md)
 
-별도 Python 로컬 AI 빌드는 `src/localai/BiRefNet` 서브모듈을 사용한다. 구버전 rc.5의 V3 설정에서 **로컬 배경 제거 모델 설치**를 선택하면 실행 파일과 가중치를 별도로 내려받는다. 3.1.12의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. [별도 로컬 빌드용 BiRefNet 소스](https://github.com/sunho/BiRefNet/tree/15a114c46349f26866eeddc76387053394be2a0a)
+#270 이후 작업실의 **이미지 편집 → 배경 제거**는 NovelAI에서 처리한다. 별도 Python 빌드와 BiRefNet은 [3.1.26 당시의 소스](https://github.com/HyunnJg/NAI-Window-Studio/tree/v3.1.26/src/localai)에서 확인할 수 있다.
+
+### Windows 대응 소스 재구성
+
+Windows x64에서 깨끗한 HEAD를 빌드한 뒤 패키지 고지 검사를 통과한 같은 빌드의 `win-unpacked`를 지정한다. Python 3.11 이상이 필요하다. 첫 인수는 위 링크의 원본 ZIP이다. 출력은 새 파일이어야 한다.
+
+```powershell
+python tools/package-windows-sources.py <3.1.26-대응소스.zip> <win-unpacked> <새-대응소스.zip>
+```
+
+이 도구는 무시되지 않은 미추적 파일과 Git 변경이 있으면 중단한다. 앱 버전 및 ASAR 내 메인·렌더러의 빌드 커밋이 현재 HEAD와 일치해야 한다. Git 이력 없이도 앱 빌드는 가능하지만 배포용 소스를 조립하려면 깨끗한 저장소에서 다시 빌드해야 한다. 이어서 3.1.26 공개 ZIP의 SHA-256, 패키지의 네이티브 파일 목록, FFmpeg와 sharp 관련 5개 파일의 해시를 대조한다. 이 구성이 바뀌면 새 원본·고지와 도구의 검증 조건을 먼저 갱신한다. 앱 소스는 Git 커밋에서 다시 만들고 각 파일을 Git과 비교한다. 외부 자료는 Electron·FFmpeg와 sharp·libvips에 필요한 항목만 재사용하고 최종 ZIP의 소스별 해시를 검사한다. 게시 전에는 설치 파일과 앱 소스의 버전·커밋을 별도로 대조한다.
 
 ## 데스크톱 작업실 빌드
 

@@ -55,7 +55,7 @@ async function verifyMigration(evaluate, mode) {
     );
     for (const query of ['smile', 'short hair', 'school uniform']) {
       const hits = await evaluate(
-        `window.electron.ipcRenderer.invoke('search-tags', ${JSON.stringify(query)})`,
+        `window.electron.searchTags(${JSON.stringify(query)})`,
       );
       assert.ok(
         hits.some((hit) => hit.word === query),

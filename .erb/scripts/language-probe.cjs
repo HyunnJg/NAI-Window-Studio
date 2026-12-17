@@ -21,7 +21,7 @@ module.exports = function languageProbe({ contents, evaluate, click, until }) {
       !!document.querySelector('#workspace-language:enabled')`));
     assert.equal(await evaluate("document.querySelector('#settings-title').textContent"),
       { ko: '환경설정', en: 'Preferences', ja: '環境設定' }[language]);
-    assert.equal(await evaluate("window.electron.ipcRenderer.invoke('get-config').then(c=>c.workspaceLanguage)"), language);
+    assert.equal(await evaluate("window.electron.preferences.read().then(c=>c.workspaceLanguage)"), language);
     assert.ok(await evaluate(`[document.querySelector('.studio-settings'), document.querySelector('.settings-body')]
       .every(el => el.scrollWidth <= el.clientWidth + 1)`), language + ' settings width');
   };

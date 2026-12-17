@@ -4,10 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
-const {
-  initializeDevelopmentProfile,
-  storageDirectory,
-} = require('../main/developmentProfile');
+const { initializeDevelopmentProfile } = require('../main/developmentProfile');
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sdstudio-profile-test-'));
@@ -40,11 +37,6 @@ test('no override preserves legacy paths without creating or changing files', (t
   assert.equal(profile.active, false);
   assert.equal(profile.appDirectory, path.join(f.original, 'SDStudio'));
   assert.deepEqual(f.calls, []);
-  assert.equal(
-    storageDirectory(profile, '/custom/saved', 'old'),
-    '/custom/saved',
-  );
-  assert.equal(storageDirectory(profile, undefined, 'old'), 'old');
   assert.equal(fs.statSync(f.config).mtimeMs, before);
 });
 
@@ -56,10 +48,7 @@ test('isolates Electron storage and ignores a saved path pointing at original da
   const profile = initializeDevelopmentProfile(f.app, selected);
   assert.deepEqual(f.calls, ['userData', 'sessionData', 'logs', 'crashDumps']);
   for (const name of f.calls) assert.ok(f.paths[name].startsWith(selected));
-  assert.equal(
-    storageDirectory(profile, f.original, f.original),
-    path.join(selected, 'SDStudio'),
-  );
+  assert.equal(profile.appDirectory, path.join(selected, 'SDStudio'));
   assert.deepEqual(fs.readFileSync(f.config), contents);
   assert.equal(fs.statSync(f.config).mtimeMs, before);
   assert.equal(

@@ -101,10 +101,6 @@ test('main network and session inventory changes require an explicit offline rev
   // This inventory is a review tripwire, not a network sandbox or data-flow proof.
   assert.deepEqual(findings.sort(), [
     'geminiCuts.ts:fetch',
-    'localai.ts:fetch',
-    'localai.ts:fetch',
-    'main.ts:import:node:net',
-    'main.ts:net.createServer',
     'main.ts:registerDirectorTools:session.defaultSession.fetch',
     'main.ts:registerImageBalance:session.defaultSession.fetch',
     // Fixed public release metadata only. The main handler blocks offline and mock profiles.

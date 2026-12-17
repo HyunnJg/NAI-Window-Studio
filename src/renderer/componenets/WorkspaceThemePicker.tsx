@@ -1,8 +1,8 @@
 import { tx } from '../../interfaceLanguage';
 import { useState } from 'react';
-import type { Config } from '../../main/config';
+import type { Preferences } from '../../main/config';
 
-export type WorkspaceTheme = NonNullable<Config['workspaceTheme']>;
+export type WorkspaceTheme = NonNullable<Preferences['workspaceTheme']>;
 const themes = [
   ['system', '시스템 설정'],
   ['dark', '어두운 테마'],

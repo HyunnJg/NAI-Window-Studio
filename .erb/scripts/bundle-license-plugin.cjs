@@ -2,7 +2,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 const hash = (data) => crypto.createHash('sha256').update(data).digest('hex');
+
+// Source archives and local edits are buildable but cannot attest a release commit.
+function sourceCommit(root) {
+  if (!fs.existsSync(path.join(root, '.git'))) return null;
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  try {
+    return git('status', '--porcelain', '--untracked-files=normal')
+      ? null
+      : git('rev-parse', 'HEAD');
+  } catch {
+    return null;
+  }
+}
 
 function packageRoot(resource, root) {
   let directory = path.dirname(resource.split('?')[0]);
@@ -24,6 +38,7 @@ class BundleLicensePlugin {
   }
   apply(compiler) {
     const root = compiler.context;
+    const commit = sourceCommit(root);
     compiler.hooks.thisCompilation.tap('BundleLicensePlugin', (compilation) => {
       compilation.hooks.processAssets.tap(
         {
@@ -74,6 +89,7 @@ class BundleLicensePlugin {
           const inventory = {
             formatVersion: 1,
             compiler: this.label,
+            sourceCommit: commit,
             basis:
               'production compilation modules (conservative, may include tree-shaken/orphan modules); concatenated children included; externals separate',
             lockSha256: hash(
