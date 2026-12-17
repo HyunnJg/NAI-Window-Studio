@@ -1,6 +1,7 @@
 import { app, ipcMain, safeStorage, session, type BrowserWindow } from 'electron';
 import log from 'electron-log';
 import path from 'path';
+import { shutdownDesktop } from './desktopStartup';
 import { resolveHtmlPath } from './util';
 import { registerPreferences, type readConfig } from './config';
 import { registerNetworkMode, type NetworkModeSettings } from './networkMode';
@@ -95,12 +96,15 @@ export function registerDesktopIpc({
     projectClose,
     cancelGeneration: () => generation.cancel(),
     shutdown() {
-      lockVibe();
-      closeMcp?.();
-      generation.cancel();
-      tags.stop();
-      projectService.close();
-      tokenStore.lock();
+      const failed = shutdownDesktop({
+        lockVibe,
+        closeMcp,
+        cancelGeneration: () => generation.cancel(),
+        stopTags: tags.stop,
+        closeProjects: () => projectService.close(),
+        lockToken: () => tokenStore.lock(),
+      });
+      if (failed.length) log.warn('Desktop cleanup failed', failed);
     },
   };
 }

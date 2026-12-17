@@ -2,6 +2,10 @@
 
 갱신일: 2026-12-17 (Asia/Seoul)
 
+## #276 검토 보완
+
+기준 `fe63960`. [리뷰](https://github.com/HyunnJg/NAI-Window-Studio/pull/276#issuecomment-7803712559)의 두 제안을 반영했다. 종료 단계의 예외가 후속 키 잠금과 워커 정리를 막지 않도록 하고, 큐 승인 발급 시 기존 단건 티켓을 다시 무효화한다. 수정 전 두 실패를 재현했고 수정 후 Windows에서 관련 단위 검사 84건과 타입 검사를 통과했다. 실제 계정과 배포는 사용하지 않았다. 새 커밋의 CI를 확인한 뒤 병합본에서 [#273의 기준](reviews/2026-12-17-workspace-baseline.md)과 대조한다.
+
 ## #272 작업실 내부 구조 분리
 
 [#275](https://github.com/HyunnJg/NAI-Window-Studio/pull/275)는 [네 검사](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/50027273480)를 통과하고 `f66177d`로 병합됐다. 이 커밋을 기준으로 앱과 IPC, 프로젝트 저장소, 생성 실행, 작업실 화면을 순서대로 분리했다. [구조 안내](ARCHITECTURE.md)에 각 진입점과 담당 모듈을 정리했다. 화면 구성, 프로젝트 형식, 생성 요청 형식은 유지했다.

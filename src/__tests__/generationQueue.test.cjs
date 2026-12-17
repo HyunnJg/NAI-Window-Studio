@@ -36,6 +36,23 @@ test('a single-shot approval replaces a queue ticket and rejects a late stop fro
   assert.equal(f.count, 1);
 });
 
+test('offering a queue directly revokes the single ticket without losing the new approval', () => {
+  const { GenerationApprovals } = require('../main/nai/generationApprovals');
+  const approvals = new GenerationApprovals();
+  approvals.offerSingle({ plan: { ticket: 'old' }, expires: Date.now() + 60000 });
+  const plan = approvals.offerQueue({
+    state: { id: 'queue', intervalSeconds: 20, items: [
+      { id: 'item', sceneId: 'scene', status: 'pending', settings: {} },
+    ] },
+    tasks: [{ plan: { ticket: 'item' }, sourceDraft: { seedMode: 'random' } }],
+  });
+  assert.throws(() => approvals.claimSingle('old', true), { code: 'CONFIRMATION_EXPIRED' });
+  assert.throws(() => approvals.cancel('old'), { code: 'CONFIRMATION_EXPIRED' });
+  assert.equal(approvals.claimQueue(plan.ticket, true).controller.signal.aborted, false);
+  approvals.release();
+  assert.throws(() => approvals.claimQueue(plan.ticket, true), { code: 'CONFIRMATION_EXPIRED' });
+});
+
 test('only the claimed approval can abort its active transport, and only once', () => {
   const { GenerationApprovals } = require('../main/nai/generationApprovals');
   const approvals = new GenerationApprovals();

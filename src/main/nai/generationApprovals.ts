@@ -32,6 +32,7 @@ export class GenerationApprovals {
   }
 
   offerQueue(reservation: Reservation, retry?: GenerationQueuePlan['retry'], only?: number): GenerationQueuePlan {
+    this.invalidate();
     const items = reservation.state.items.filter(
       (item,i) => item.status === 'pending' && (only === undefined || i === only),
     );

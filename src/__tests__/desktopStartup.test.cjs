@@ -3,9 +3,27 @@ const path = require('node:path');
 const { test } = require('node:test');
 const {
   startDesktop,
+  shutdownDesktop,
   usesDevelopmentAssets,
   resolvePreloadPath,
 } = require('../main/desktopStartup');
+
+test('shutdown attempts every cleanup even if MCP or worker shutdown throws', () => {
+  for (const failures of [[], ['closeMcp'], ['lockVibe', 'closeMcp', 'stopTags', 'closeProjects']]) {
+    const calls = [];
+    const steps = ['lockVibe', 'closeMcp', 'cancelGeneration', 'stopTags', 'closeProjects', 'lockToken'];
+    const hooks = Object.fromEntries(steps.map(name => [name, () => {
+      calls.push(name);
+      if (failures.includes(name)) throw Error('private diagnostic');
+    }]));
+    assert.deepEqual(shutdownDesktop(hooks), failures);
+    assert.deepEqual(calls, steps);
+    calls.length = 0;
+    assert.deepEqual(shutdownDesktop({ ...hooks, closeMcp: undefined }),
+      failures.filter(name => name !== 'closeMcp'));
+    assert.deepEqual(calls, steps.filter(name => name !== 'closeMcp'));
+  }
+});
 
 test('initialization failure is reported then quits without creating a window', async () => {
   const calls = [];

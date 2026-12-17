@@ -14,6 +14,28 @@ export function resolvePreloadPath(directory: string, development: boolean) {
     : path.join(directory, 'preload.js');
 }
 
+interface ShutdownHooks {
+  lockVibe: () => void;
+  closeMcp?: () => void;
+  cancelGeneration: () => void;
+  stopTags: () => void;
+  closeProjects: () => void;
+  lockToken: () => void;
+}
+
+export function shutdownDesktop(hooks: ShutdownHooks): string[] {
+  const failed: string[] = [];
+  // will-quit runs synchronously. Finish every step before reporting any failures.
+  for (const [name, cleanup] of Object.entries(hooks)) {
+    try {
+      cleanup?.();
+    } catch {
+      failed.push(name); // Do not expose paths, keys or exception text.
+    }
+  }
+  return failed;
+}
+
 interface StartupHooks {
   ready: () => Promise<void>;
   initialize: () => Promise<void>;
