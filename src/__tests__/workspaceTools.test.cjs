@@ -2,6 +2,24 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createWorkspaceTools } = require('../renderer/generation/workspaceTools');
 
+test('workspace dialogs block MCP preparation without disabling stop on an active queue', () => {
+  const { workspaceToolAccess } = require('../renderer/generation/useWorkspaceTools');
+  const idle = { intervalValid: true };
+  assert.equal(workspaceToolAccess(idle).canPrepare, true);
+  for (const field of ['locked', 'vibeOpen', 'previewOpen', 'operating', 'queuePlan',
+    'singlePlan', 'interruption', 'libraryBlocking', 'converterBusy']) {
+    const access = workspaceToolAccess({ ...idle, [field]: true, queue: { running: true, items: [] } });
+    assert.equal(access.canPrepare, false, field);
+    assert.equal(access.canStop, true);
+  }
+  const pending = { items: [{ status: 'pending' }] };
+  assert.equal(workspaceToolAccess({ ...idle, queue: pending }).canPrepare, false);
+  assert.equal(workspaceToolAccess({ ...idle, queue: { ...pending, stopped: true } }).canPrepare, true);
+  assert.equal(workspaceToolAccess({ ...idle, stopSent: true }).canStart, false);
+  assert.equal(workspaceToolAccess({ ...idle, vibeOpen: true }).canSuggest, true);
+  assert.equal(workspaceToolAccess({ ...idle, vibeOpen: true, locked: true }).canSuggest, false);
+});
+
 function fixture() {
   const calls = [];
   const scenes = ['a', 'b', 'c'].map(id => ({ id, name: 'same', draft: { prompt: 'private' } }));

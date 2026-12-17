@@ -1,6 +1,15 @@
 # 원본 구조와 변경 지점
 
-현재 데스크톱 진입점은 `src/renderer/index.tsx`다. 실제 생성에는 `ConnectedWorkspace`, 오프라인 예제에는 `PreviewWorkspace`를 연다. 구 V3 편집기와 모바일 네이티브 프로젝트는 태그 `v3.1.17`에 보관했다. Windows에 남은 구 세션과 이미지의 이관은 데스크톱에서 처리한다. 아래 표는 원본 저장소의 구조다.
+현재 데스크톱 진입점은 `src/renderer/index.tsx`다. 실제 생성에는 `ConnectedWorkspace`, 오프라인 예제에는 `PreviewWorkspace`를 연다. 구 V3 편집기와 모바일 네이티브 프로젝트는 태그 `v3.1.17`에 보관했다. Windows에 남은 구 세션과 이미지의 이관은 데스크톱에서 처리한다. 아래는 #272에서 정리한 현재 코드의 진입점이다.
+
+| 작업 | 진입점 | 변경할 곳과 지켜야 할 동작 |
+| --- | --- | --- |
+| 실행·종료와 IPC | `src/main/main.ts` | `desktopIpc.ts`에서 프로젝트·업데이트·바이브 등 도메인별 핸들러를 등록한다. 창을 다시 열어도 등록은 한 번만 하고 요청마다 현재 창을 확인한다. |
+| 프로젝트 저장 | `src/main/projects/projectStore.ts` | `projectFiles.ts`가 파일 접근을, `projectManifests.ts`가 잠금·리비전·이력을 맡는다. 스키마 판정은 기존 `validateWorkspaceProject`를 공유한다. 자산·백업·휴지통은 각각 `projectAssets.ts`, `projectBackups.ts`, `projectTrash.ts`에서 처리한다. |
+| 단건·큐 생성 | `src/main/nai/workspaceGeneration.ts` | `generationApprovals.ts`가 일회용 승인과 취소를 처리한다. 큐는 `generationQueueRun.ts`에서 입력을 다시 확인한다. 전송은 `generationExecution.ts`를 거치며 저장 재시도는 전송 함수가 없는 `generationRecovery.ts`에서 끝난다. |
+| 작업실 화면 | `src/renderer/componenets/ConnectedWorkspace.tsx` | 예약과 중단은 `useWorkspaceGeneration`, 확인과 복구는 `WorkspaceRunFeedback`, 조합과 검수는 `WorkspaceRecipes`에서 다룬다. `useWorkspaceTools`는 MCP 명령을 받을 때 최신 상태를 읽고 `useWorkspaceEffects.ts`는 프리셋 단축키와 미리보기를 관리한다. |
+
+## 원본 저장소 조사
 
 조사 기준: `sunho/SDStudio@f2088add103ad683a31e0590448e6e5bb4d71556`.
 정적 소스 조사이며 실행 결과가 아니다.
