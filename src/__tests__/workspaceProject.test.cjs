@@ -30,6 +30,28 @@ function fixture(t) {
   return { profile, store, content, file };
 }
 const code = (value) => ({ code: value });
+
+test('all project writers share the same revision lock and release it on failure', (t) => {
+  const { profile, store, content } = fixture(t);
+  const { project, revision } = store.create(content);
+  const { ProjectFiles } = require('../main/projects/projectFiles');
+  const { ProjectManifests } = require('../main/projects/projectManifests');
+  const manifests = new ProjectManifests(new ProjectFiles(profile));
+  const save = () => store.save(project.id, revision, { ...content, name: 'changed' });
+  let locked = false;
+  assert.throws(() => manifests.withRevision(project.id, revision, () => {
+    assert.throws(save, code('PROJECT_BUSY'));
+    locked = true;
+    throw Error('interrupted');
+  }), code('PROJECT_IO'));
+  assert.ok(locked);
+  const next = save();
+  assert.equal(next.project.name, 'changed');
+  assert.throws(() => manifests.withRevision(project.id, revision, () => {
+    throw Error('stale write reached');
+  }), code('PROJECT_CONFLICT'));
+  assert.equal(store.open(project.id).revision, next.revision);
+});
 const imageInput = (content) => ({
   sceneId: content.selectedSceneId,
   model: 'fixture-model-not-for-api',
