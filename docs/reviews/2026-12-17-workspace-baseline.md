@@ -1,5 +1,7 @@
 # 3.1.26 작업실 회귀 검사 기준
 
+[정리 후 최종 비교](2026-12-17-workspace-final.md)에서 같은 조건으로 실행한 결과와 남은 확인 항목을 볼 수 있다.
+
 [상태 점검 #273](https://github.com/HyunnJg/NAI-Window-Studio/issues/273)의 첫 단계다. 2026-12-17에 Codex가 [검토 기록](2026-12-17-issues-270-273.md)을 포함한 `239da29`에서 측정했다. 기준 main은 `0fb93ef`이고 앱 코드는 공개 태그 `v3.1.26`과 같다. 이후 [#270](https://github.com/HyunnJg/NAI-Window-Studio/issues/270)은 구 IPC와 Python 배경 제거, 연결된 빌드·배포 의존성, 검사와 고지 자료만 다룬다.
 
 ## 같은 조건으로 비교하기
