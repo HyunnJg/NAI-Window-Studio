@@ -23,6 +23,52 @@ function deferred() {
   });
   return { promise, resolve };
 }
+test('a single-shot approval replaces a queue ticket and rejects a late stop from that queue', async t => {
+  const f = fixture(t);
+  const queue = await f.prepare(1);
+  const shot = await f.service.prepare(f.first.project.id, f.first.revision, f.scenes[0].id);
+  assert.throws(() => f.service.cancel(queue.ticket), { code: 'CONFIRMATION_EXPIRED' });
+  await assert.rejects(f.service.runQueue(queue.ticket, true), { code: 'CONFIRMATION_EXPIRED' });
+  assert.equal(f.count, 0);
+  const result = await f.service.run(shot.ticket, true);
+  assert.equal(result.snapshot.project.images.length, 1);
+  await assert.rejects(f.service.run(shot.ticket, true), { code: 'CONFIRMATION_EXPIRED' });
+  assert.equal(f.count, 1);
+});
+
+test('offering a queue directly revokes the single ticket without losing the new approval', () => {
+  const { GenerationApprovals } = require('../main/nai/generationApprovals');
+  const approvals = new GenerationApprovals();
+  approvals.offerSingle({ plan: { ticket: 'old' }, expires: Date.now() + 60000 });
+  const plan = approvals.offerQueue({
+    state: { id: 'queue', intervalSeconds: 20, items: [
+      { id: 'item', sceneId: 'scene', status: 'pending', settings: {} },
+    ] },
+    tasks: [{ plan: { ticket: 'item' }, sourceDraft: { seedMode: 'random' } }],
+  });
+  assert.throws(() => approvals.claimSingle('old', true), { code: 'CONFIRMATION_EXPIRED' });
+  assert.throws(() => approvals.cancel('old'), { code: 'CONFIRMATION_EXPIRED' });
+  assert.equal(approvals.claimQueue(plan.ticket, true).controller.signal.aborted, false);
+  approvals.release();
+  assert.throws(() => approvals.claimQueue(plan.ticket, true), { code: 'CONFIRMATION_EXPIRED' });
+});
+
+test('only the claimed approval can abort its active transport, and only once', () => {
+  const { GenerationApprovals } = require('../main/nai/generationApprovals');
+  const approvals = new GenerationApprovals();
+  approvals.offerSingle({ plan: { ticket: 'expired' }, expires: 0 });
+  assert.throws(() => approvals.claimSingle('expired', true), { code: 'CONFIRMATION_EXPIRED' });
+  approvals.offerSingle({ plan: { ticket: 'live' }, expires: Date.now() + 60000 });
+  const { controller } = approvals.claimSingle('live', true);
+  assert.throws(() => approvals.cancel('expired'), { code: 'CONFIRMATION_EXPIRED' });
+  assert.equal(controller.signal.aborted, false);
+  approvals.cancel('live');
+  assert.equal(controller.signal.aborted, true);
+  assert.throws(() => approvals.cancel('live'), { code: 'CONFIRMATION_EXPIRED' });
+  approvals.release();
+  assert.throws(() => approvals.claimSingle('live', true), { code: 'CONFIRMATION_EXPIRED' });
+});
+
 function fixture(t, options = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sdstudio-batch-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));

@@ -1,3 +1,4 @@
+/* eslint no-void: off, jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] -- Promise effects and explicit htmlFor/id controls. */
 import { tx, interfaceLanguage } from '../../interfaceLanguage';
 import { PRODUCT_NAME } from '../../appIdentity';
 import useAnswerUndo from '../generation/useAnswerUndo';
@@ -5,7 +6,6 @@ import { flushSync } from 'react-dom';
 import {
   useEffect,
   useMemo,
-  useCallback,
   useState,
   useRef,
   useSyncExternalStore,
@@ -19,62 +19,25 @@ import type { PresetLibraryLeave } from './PromptLibrary';
 import WorkspaceSplitter from './WorkspaceSplitter';
 import PromptPiecePanel from './PromptPiecePanel';
 import ModelSizeControls from './ModelSizeControls';
-import {
-  draftSize,
-  allowedSize,
-  modelId,
-  characterLimit,
-} from '../../workspaceCatalog';
-/* eslint no-void: off, jsx-a11y/label-has-associated-control: ["error", { "assert": "either" }] -- Promise effects and explicit htmlFor/id controls. */
-import {
-  DEFAULT_QUEUE_INTERVAL,
-  isQueueInterval,
-} from '../../workspaceGeneration';
-import type {
-  GenerationClient,
-  GenerationPlan,
-  GenerationReply,
-  GenerationFailure,
-  ResultInpaint,
-  GeneratedProject,
-  GenerationQueuePlan,
-  GenerationQueueState,
-  GenerationQueueStatus,
-} from '../../workspaceGeneration';
-import {
-  PROJECT_LIMITS,
-  MIN_GENERATION_BYTES,
-  ProjectError,
-  isProjectCapacityCode,
-} from '../../workspaceProject';
-import type {
-  ProjectCapacityCode,
-  ResultTrashReport,
-  ProjectClient,
-} from '../../workspaceProject';
-import {
-  ProjectController,
-  projectErrorMessage,
-} from '../projects/projectController';
+import { draftSize, allowedSize, modelId, characterLimit } from '../../workspaceCatalog';
+import type { GenerationClient } from '../../workspaceGeneration';
+import { PROJECT_LIMITS, MIN_GENERATION_BYTES, ProjectError } from '../../workspaceProject';
+import type { ResultTrashReport, ProjectClient } from '../../workspaceProject';
+import { ProjectController, projectErrorMessage } from '../projects/projectController';
 import type { WorkspaceState, WorkspaceDraft } from '../preview/workspaceDraft';
 import { appendWorkspaceScene } from '../generation/connectedDraft';
 import { selectWorkspaceScene } from '../preview/workspaceDraft';
 import { runtimeOptions } from '../runtime';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
-import ImageAnlasBalance from './ImageAnlasBalance';
-import SceneRecipePanel, { type RecipeBrowserControls } from './SceneRecipePanel';
 import LibraryBrowser from './LibraryBrowser';
-import { matchRecipeScenes, sceneOptionLabels } from '../generation/sceneRecipe';
+import { sceneOptionLabels } from '../generation/sceneRecipe';
 import type { SceneRecipe } from '../generation/sceneRecipe';
-import type { WildcardSweep } from '../../workspaceGeneration';
 import WildcardShots from './WildcardShots';
 import ConnectedQueueControls from './ConnectedQueueControls';
 import ShotPreview from './ShotPreview';
-import { createWorkspaceTools, type WorkspaceToolPort } from '../generation/workspaceTools';
 import { previewShots, type OpenShotPreview } from '../generation/shotPreview';
 import ConnectedCharacters from './ConnectedCharacters';
 import ConnectedImageHistory from './ConnectedImageHistory';
-import { ReviewWorkspace } from './VibeReviewActions';
 import PNGMetadataImport from './PNGMetadataImport';
 import PromptLibrary from './PromptLibrary';
 import WorkspaceMaskEditor from './WorkspaceMaskEditor';
@@ -83,61 +46,36 @@ import WorkspaceImageChoice from './WorkspaceImageChoice';
 import DirectorTools from './DirectorTools';
 import PromptField from './PromptField';
 import SamplingControls from './SamplingControls';
-import { samplingLabel } from '../../workspaceSampling';
-import PromptScopeTabs, { type PromptTab } from './PromptScopeTabs';
 import ResultGenerationInfo from './ResultGenerationInfo';
 import ImageConverter from './ImageConverter';
 import WorkspaceResultTrash from './WorkspaceResultTrash';
-import {
-  matchingPreset,
-  presetTextKey,
-} from '../generation/presetPresentation';
+import { matchingPreset, presetTextKey } from '../generation/presetPresentation';
 import type { PresetUse } from '../generation/presetPresentation';
-import {
-  groupPresets,
-  usePresetShortcuts,
-} from '../generation/presetShortcuts';
-import needsSingleUsageConfirmation from '../generation/workspaceUx';
 import ConnectedReference from './ConnectedReference';
 import {
   REFERENCE_LIMITS,
-  REFERENCE_ROLES,
-  REFERENCE_COST_NOTICE,
   REFERENCE_ANLAS,
   VARIATION_DEFAULTS,
   isInpaintPurpose,
   sceneReferences,
   setSceneReferences,
 } from '../../workspaceReference';
-import type {
-  ImagePurpose,
-  WorkspaceReference,
-} from '../../workspaceReference';
+import type { ImagePurpose, WorkspaceReference } from '../../workspaceReference';
 import { hasActiveCharacterPrompt } from '../../workspaceCharacterInput';
-
 import { applyPromptPreset, presetContent } from '../../promptLibrary';
-import type {
-  PresetKind,
-  PromptPreset,
-  LibrarySnapshot,
-} from '../../promptLibrary';
-import {
-  generationMessage,
-  queueItemLabel,
-  availableQueueSceneIds,
-  queueCompletionMessage,
-  queueOutcome,
-  ANLAS_STEP_WARNING,
-  requiresAnlasWarning,
-} from '../generation/generationPresentation';
-import './PreviewWorkspace.css';
+import type { PresetKind } from '../../promptLibrary';
+import { generationMessage } from '../generation/generationPresentation';
 import { transparentBackgroundTags } from '../../workspaceGenerationSettings';
+import type { RecipeBrowserControls } from './SceneRecipePanel';
+import { unwrap, useWorkspaceGeneration } from '../generation/useWorkspaceGeneration';
+import PromptScopeTabs, { type PromptTab } from './PromptScopeTabs';
+import { useResultPreview, useWorkspaceShortcuts } from '../generation/useWorkspaceEffects';
+import { useWorkspaceTools } from '../generation/useWorkspaceTools';
+import WorkspaceRunFeedback from './WorkspaceRunFeedback';
+import WorkspaceRecipes from './WorkspaceRecipes';
+import './PreviewWorkspace.css';
 import './ConnectedWorkspace.css';
 
-function unwrap<T>(reply: GenerationReply<T>): T {
-  if (!reply.ok) throw reply;
-  return reply.value;
-}
 interface Props {
   state: WorkspaceState;
   setState: Dispatch<SetStateAction<WorkspaceState>>;
@@ -148,17 +86,6 @@ interface Props {
   onOpenAuth: () => void;
   settingsButton: ReactNode;
 }
-// Approval is scoped to the per-output reference count within this renderer session.
-const acknowledgedReferenceCounts = new Set<number>();
-
-function referenceSummary(ref: NonNullable<GenerationPlan['reference']>) {
-  const cards = [ref, ...ref.additional].map(
-    (r) =>
-      tx('{0} 강도 {1}{2}', REFERENCE_ROLES[r.role], r.strength, r.preferSameOutfit ? tx(', 같은 의상 우선') : ''),
-  );
-  return tx('참조 {0}장 ({1})', ref.count, cards.join(' / '));
-}
-
 export default function ConnectedWorkspace({
   state,
   setState,
@@ -191,72 +118,29 @@ export default function ConnectedWorkspace({
   );
   const recipeBase = recipeSources[selectedIndex];
   const selectedSceneLabel = sceneLabels[selectedIndex];
-  const generationEpoch = useRef(0);
-  const runningTicket = useRef<string>();
-  const stopSent = useRef<string>();
-  const [stopping,setStopping] = useState(false);
-  const releaseRun = () => {
-    runningTicket.current = undefined;
-    stopSent.current = undefined;
-    setStopping(false);
-  };
-  const [phase, setPhase] = useState('');
-  const [singlePlan, setSinglePlan] = useState<GenerationPlan & { resumeMask?: MaskImages }>();
-  const singleConfirmation = useRef<HTMLElement>(null);
-  const [queuePlan, setQueuePlan] = useState<GenerationQueuePlan>();
-  const [queue, setQueue] = useState<GenerationQueueState>();
-  const [aiStartedQueueId, setAiStartedQueueId] = useState<string>();
-  const [retakeId,setRetakeId] = useState<string>();
-  const [sceneIds, setSceneIds] = useState<string[]>([]);
-  const [repeats, setRepeats] = useState('2');
-  const [intervalText, setIntervalText] = useState(() => {
-    const saved = localStorage.getItem('workspace.queueIntervalSeconds');
-    return saved?.trim() && isQueueInterval(Number(saved))
-      ? saved
-      : String(DEFAULT_QUEUE_INTERVAL);
+  const [pinned, setPinned] = useState<{
+    projectId: string;
+    imageId: string;
+    knownImages: Set<string>;
+  }>();
+  const [maskImages, setMaskImages] = useState<MaskImages>();
+  const [vibeOpen, setVibeOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<'input' | 'result'>('input');
+  const generation = useWorkspaceGeneration({
+    client, project, view, state, operation, maskImages, setMaskImages,
+    onGenerated: () => { setPinned(undefined); setMobilePane('result'); },
+    onEdit: () => { if (vibeOpen) setVibeOpen(false); },
   });
-  const intervalValid =
-    intervalText.trim() !== '' && isQueueInterval(Number(intervalText));
-  const availableSceneIds = availableQueueSceneIds(sceneIds, state.scenes);
-  const sceneNames = useRef<{ id: string; name: string }[]>([]);
-  sceneNames.current = [
-    ...state.scenes,
-    ...(queue?.items.map((item) => ({
-      id: item.sceneId,
-      name: item.sceneName,
-    })) ?? []),
-  ];
-  const revisionRef = useRef(view.revision);
-  revisionRef.current = view.revision;
-  const [discardConfirmed, setDiscardConfirmed] = useState(false);
-  const [interruption, setInterruption] = useState<string>();
-  const [pending, setPending] = useState(false);
-  const [storageStopped, setStorageStopped] = useState(false);
-  const [active, setActive] = useState(false);
-  const [feedback, setMessage] = useState<
-    | string
-    | { code: ProjectCapacityCode; projectId: string; inputEpoch: number }
-  >('');
-  const capacity =
-    typeof feedback === 'object' &&
-    feedback.projectId === view.id &&
-    feedback.inputEpoch === view.inputEpoch
-      ? feedback
-      : undefined;
-  const textFeedback = typeof feedback === 'string' ? feedback : '';
-  const message = capacity ? projectErrorMessage(capacity.code) : textFeedback;
-  const showGenerationFailure = (error: unknown) => {
-    const failure = error as Partial<GenerationFailure>;
-    const { id, inputEpoch } = project.getSnapshot();
-    if (
-      id &&
-      isProjectCapacityCode(failure?.code) &&
-      !failure.mayHaveReachedServer &&
-      !failure.pendingResult
-    )
-      setMessage({ code: failure.code, projectId: id, inputEpoch });
-    else setMessage(generationMessage(error, sceneNames.current));
-  };
+  const {
+    generationEpoch, phase, setPhase, singlePlan, setSinglePlan,
+    queuePlan, setQueuePlan, stopping, queue, aiStartedQueueId,
+    retakeId, repeats, intervalText, intervalValid, availableSceneIds,
+    sceneNames, interruption, pending, active, setMessage,
+    capacity, message, prepare, cancel, editRepeats,
+    prepareQueue, conflict, excludeConflict,
+  } = generation;
+  const singleConfirmation = useRef<HTMLElement>(null);
   const images = view.imageRecords;
   const [trashReport, setTrashReport] = useState<ResultTrashReport>();
   const [resultTrashOpen, setResultTrashOpen] = useState(false);
@@ -267,11 +151,6 @@ export default function ConnectedWorkspace({
   const undoImageIds = lastTrashedImage?.projectId === view.id
     ? view.trashedImages.filter((image) => lastTrashedImage?.imageIds.includes(image.id)).map((image) => image.id)
     : [];
-  const [pinned, setPinned] = useState<{
-    projectId: string;
-    imageId: string;
-    knownImages: Set<string>;
-  }>();
   const pinnedImage =
     pinned && pinned.projectId === view.id
       ? images.find((image) => image.id === pinned.imageId)
@@ -292,12 +171,7 @@ export default function ConnectedWorkspace({
       : 0;
   const [canvasHost, setCanvasHost] = useState<HTMLDivElement | null>(null);
   const reviewControls = useRef<HTMLDivElement>(null);
-  const [preview, setPreview] = useState<{
-    projectId: string;
-    id: string;
-    url: string;
-    blob: Blob;
-  }>();
+  const preview = useResultPreview(client, view, selected, sceneNames, setMessage);
   const [directorSource, setDirectorSource] = useState<{ blob: Blob; sceneId: string; sourceId?: string }>();
   useEffect(() => setDirectorSource(undefined), [view.inputEpoch, state.selectedSceneId]);
   const [decodedURL, setDecodedURL] = useState('');
@@ -348,18 +222,8 @@ export default function ConnectedWorkspace({
     if (presetLeave.current) presetLeave.current(next);
     else next();
   };
-  const [maskImages, setMaskImages] = useState<MaskImages>();
   const [imageChoice, setImageChoice] = useState<File>();
-  const [presets, setPresets] = useState<PromptPreset[]>([]);
-  const { shortcuts, change: changeShortcut } = usePresetShortcuts(presets);
-  const language = interfaceLanguage();
-  const quickGroups = useMemo(
-    () => ({
-      main: groupPresets(presets, 'main', shortcuts),
-      character: groupPresets(presets, 'character', shortcuts),
-    }),
-    [presets, shortcuts, language],
-  );
+  const { presets, shortcuts, quickGroups, changeShortcut, acceptLibrary } = useWorkspaceShortcuts(view, setMessage);
   const recipeUses = useRef<(token: string) => string[]>(null);
   const copyRecipe = useRef<(draft: SceneRecipe) => void>(null);
   const recipeBrowser = useRef<RecipeBrowserControls>(null);
@@ -393,27 +257,6 @@ export default function ConnectedWorkspace({
         ),
       );
   }, [view.id, view.inputEpoch]);
-  const acceptLibrary = useCallback(
-    (snapshot: LibrarySnapshot) => setPresets(snapshot.entries),
-    [],
-  );
-  useEffect(() => {
-    let alive = true;
-    window.electron.promptLibrary
-      .read()
-      .then((reply) => {
-        if (!reply.ok) throw Error(reply.code);
-        if (alive) setPresets(reply.value.entries);
-        return undefined;
-      })
-      .catch(() => {
-        if (alive && view.restoredLibraryEpoch)
-          setMessage(tx('복원한 프리셋 목록을 읽지 못했습니다. 프리셋 관리 창에서 목록을 다시 열어 주세요.'));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [view.restoredLibraryEpoch]);
   const [libraryBlocking, setLibraryBlocking] = useState(false);
   const [characterEpoch, setCharacterEpoch] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -425,7 +268,6 @@ export default function ConnectedWorkspace({
     setLibraryRequest(undefined);
   }, [view.id, state.selectedSceneId, state.draft.family]);
   const [promptTab, setPromptTab] = useState<PromptTab>('prompt');
-  const [vibeOpen, setVibeOpen] = useState(false);
   const [picksVersion, setPicksVersion] = useState(0);
   const promptEdits = useAnswerUndo(state.draft.prompt, JSON.stringify([
     view.inputEpoch, state.selectedSceneId,
@@ -437,8 +279,6 @@ export default function ConnectedWorkspace({
     setVibeOpen(false);
     setRemoveId('');
   }, [state.selectedSceneId, view.inputEpoch]);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [mobilePane, setMobilePane] = useState<'input' | 'result'>('input');
   const queueConfirmation = useRef<HTMLElement>(null);
   useEffect(() => {
     if (queuePlan) {
@@ -493,98 +333,8 @@ export default function ConnectedWorkspace({
     }
   }, [singlePlan, mobilePane]);
   useEffect(() => {
-    let restored: string[] = [];
-    try {
-      const ids =
-        view.id &&
-        JSON.parse(
-          localStorage.getItem(`workspace.lastShoot.${view.id}`) ?? '[]',
-        );
-      if (
-        Array.isArray(ids) &&
-        ids.length <= PROJECT_LIMITS.scenes &&
-        ids.every((id) => typeof id === 'string')
-      )
-        restored = ids;
-    } catch {
-      /* An unavailable or outdated preference leaves manual selection available. */
-    }
-    setSceneIds(restored);
-  }, [view.id]);
-  useEffect(() => {
-    setSceneIds((previous) => availableQueueSceneIds(previous, state.scenes));
-  }, [state.scenes]);
-  useEffect(() => setDiscardConfirmed(false), [pending]);
-  useEffect(() => {
     onBusyChange(busy || libraryBlocking || converterBusy);
   }, [busy, libraryBlocking, converterBusy, onBusyChange]);
-  useEffect(() => {
-    let alive = true;
-    let refreshing = false;
-    const refresh = async () => {
-      if (refreshing) return;
-      refreshing = true;
-      const epoch = generationEpoch.current;
-      try {
-        const status = unwrap(await client.status());
-        const knownRevision = revisionRef.current;
-        const queued = unwrap(await client.queueStatus(knownRevision));
-        if (alive && epoch === generationEpoch.current) {
-          setQueue(queued.queue);
-          const current = project.getSnapshot();
-          if (
-            queued.latest &&
-            current.id === queued.latest.snapshot.project.id &&
-            current.revision === knownRevision
-          ) {
-            project.acceptGenerated(queued.latest.snapshot);
-          }
-        }
-        if (alive && epoch === generationEpoch.current) {
-          setInterruption(status.interruption);
-          setPending(status.pending || queueOutcome(queued.queue).pending);
-          setActive(status.active || !!queued.queue?.running);
-        }
-      } catch {
-        if (alive && epoch === generationEpoch.current)
-          setMessage(
-            tx('생성 상태를 확인하지 못했습니다. 요청을 다시 보내지 말고 앱 상태를 확인하세요.'),
-          );
-      } finally {
-        refreshing = false;
-      }
-    };
-    void refresh();
-    const timer = setInterval(refresh, 500);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [client, project]);
-  useEffect(() => {
-    let alive = true;
-    let url = '';
-    const projectId = view.id;
-    setPreview(undefined);
-    if (projectId && selected)
-      void client
-        .image(projectId, selected)
-        .then((reply) => {
-          if (!alive) return undefined;
-          const bytes = unwrap(reply);
-          const blob = new Blob([Uint8Array.from(bytes)], { type: 'image/png' });
-          url = URL.createObjectURL(blob);
-          setPreview({ projectId, id: selected, url, blob });
-          return undefined;
-        })
-        .catch((error) => {
-          if (alive) setMessage(generationMessage(error, sceneNames.current));
-        });
-    return () => {
-      alive = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [client, view.id, selected]);
   const patch = (value: Partial<WorkspaceDraft>) => {
     setSinglePlan(undefined);
     setQueuePlan(undefined);
@@ -764,338 +514,10 @@ export default function ConnectedWorkspace({
       if (mounted.current) setPhase('');
     }
   };
-  const accept = (value: GeneratedProject, asNewProject = false) => {
-    project.acceptGenerated(value.snapshot, asNewProject);
-    setPinned(undefined);
-    setMobilePane('result');
-    setPending(false);
-    setMessage(tx('완료'));
-  };
-  const prepare = async (edit?: ResultInpaint, sceneId = state.selectedSceneId) => {
-    if (operation.current) return false;
-    if (edit && vibeOpen) setVibeOpen(false);
-    operation.current = true;
-    generationEpoch.current += 1;
-    setMessage('');
-    setSinglePlan(undefined);
-    setPhase('save');
-    try {
-      if (!(await project.save())) return false;
-      const saved = project.getSnapshot();
-      const prepared = unwrap(
-        await client.prepare(saved.id!, saved.revision!, sceneId, edit),
-      );
-      if (edit) setMaskImages(undefined);
-      if (
-        needsSingleUsageConfirmation(
-          prepared,
-          acknowledgedReferenceCounts.has(prepared.reference?.count ?? 0),
-        )
-      ) {
-        const resumeMask = edit && maskImages?.result ? {
-          ...maskImages,
-          mask: new Blob([Uint8Array.from(edit.mask)], { type: 'image/png' }),
-          result: { ...maskImages.result, prompt: edit.prompt },
-        } : undefined;
-        setSinglePlan({ ...prepared, resumeMask });
-        setPhase('single-confirm');
-        return true;
-      }
-      setPhase('run');
-      runningTicket.current = prepared.ticket;
-      accept(unwrap(await client.run(prepared.ticket, true)));
-      if (stopSent.current === prepared.ticket) setMessage(tx('중단보다 먼저 완료'));
-      return true;
-    } catch (error) {
-      showGenerationFailure(error);
-      setPending(!!(error as GenerationFailure).pendingResult);
-      setStorageStopped(
-        (error as GenerationFailure).projectCode === 'PROJECT_SERVICE_STOPPED',
-      );
-      if (edit) throw Error(generationMessage(error, sceneNames.current));
-      return false;
-    } finally {
-      operation.current = false;
-      generationEpoch.current += 1;
-      releaseRun();
-      setPhase((previous) => (previous === 'single-confirm' ? previous : ''));
-    }
-  };
-  const confirmHighSteps = async () => {
-    if (operation.current || stopSent.current || !singlePlan) return;
-    const { ticket } = singlePlan;
-    operation.current = true;
-    generationEpoch.current += 1;
-    setSinglePlan(undefined);
-    setMessage('');
-    setPhase('run');
-    if (singlePlan.reference)
-      acknowledgedReferenceCounts.add(singlePlan.reference.count);
-    try {
-      runningTicket.current = ticket;
-      accept(unwrap(await client.run(ticket, true)));
-      if (stopSent.current === ticket) setMessage(tx('중단보다 먼저 완료'));
-    } catch (error) {
-      showGenerationFailure(error);
-      setPending(!!(error as GenerationFailure).pendingResult);
-      setStorageStopped(
-        (error as GenerationFailure).projectCode === 'PROJECT_SERVICE_STOPPED',
-      );
-    } finally {
-      releaseRun();
-      operation.current = false;
-      generationEpoch.current += 1;
-      setPhase('');
-    }
-  };
-  const retryResult = async (asNewProject = false) => {
-    if (operation.current) return;
-    operation.current = true;
-    generationEpoch.current += 1;
-    setPhase('run');
-    setMessage('');
-    try {
-      const result = unwrap(await client.retrySave(asNewProject));
-      if (
-        !asNewProject &&
-        project.getSnapshot().id !== result.snapshot.project.id
-      ) {
-        setPending(false);
-        setMessage(
-          tx('‘{0}’ 프로젝트에 복구한 결과를 저장했습니다.', result.snapshot.project.name),
-        );
-      } else {
-        accept(result, asNewProject);
-      }
-    } catch (error) {
-      setStorageStopped(
-        (error as GenerationFailure).projectCode === 'PROJECT_SERVICE_STOPPED',
-      );
-      showGenerationFailure(error);
-      setPending(!!(error as GenerationFailure).pendingResult);
-    } finally {
-      operation.current = false;
-      generationEpoch.current += 1;
-      setPhase('');
-    }
-  };
-  const requestStop = async (ticket:string) => {
-    const epoch = generationEpoch.current;
-    if (stopSent.current || (runningTicket.current && runningTicket.current !== ticket)) return false;
-    stopSent.current = ticket;
-    setStopping(true);
-    try {
-      const reply = await client.cancel(ticket);
-      // A withdrawn or expired plan can still be dismissed, but never stop a different run.
-      if (!reply.ok && (reply.code !== 'CONFIRMATION_EXPIRED' || runningTicket.current ||
-          (queuePlan?.ticket !== ticket && singlePlan?.ticket !== ticket))) unwrap(reply);
-      if (generationEpoch.current !== epoch) {
-        if (stopSent.current === ticket) { stopSent.current = undefined; setStopping(false); }
-        return true;
-      }
-      if (runningTicket.current) return true; // The original invocation owns the terminal result.
-      if (phase === 'single-confirm' && singlePlan?.resumeMask)
-        setMaskImages(singlePlan.resumeMask);
-      setSinglePlan(previous => previous?.ticket === ticket ? undefined : previous);
-      setQueuePlan(previous => previous?.ticket === ticket ? undefined : previous);
-      setPhase(previous => previous === 'confirm' || previous === 'single-confirm' ? '' : previous);
-      setMessage(tx('전송 전 취소'));
-      releaseRun();
-      return true;
-    } catch (error) {
-      if (stopSent.current === ticket) {
-        stopSent.current = undefined;
-        setStopping(false);
-        if (generationEpoch.current !== epoch) return false;
-        if (!runningTicket.current) showGenerationFailure(error);
-        else setMessage(tx('중단 요청 결과를 작업실에서 확인하세요.'));
-      }
-      return false;
-    }
-  };
-  const cancel = () => {
-    const ticket = runningTicket.current ?? singlePlan?.ticket ?? queuePlan?.ticket;
-    if (ticket) void requestStop(ticket);
-  };
-  const acceptQueue = (value: GenerationQueueStatus, retryId?: string) => {
-    setActive(false);
-    setQueue(value.queue);
-    if (
-      value.latest &&
-      value.latest.snapshot.project.id === project.getSnapshot().id
-    ) {
-      project.acceptGenerated(value.latest.snapshot);
-    }
-    const outcome = queueOutcome(value.queue, value.retryFailure);
-    const { error } = outcome;
-    setPending(outcome.pending);
-    setStorageStopped(outcome.storageStopped);
-    if (error) {
-      showGenerationFailure(error);
-    } else setMessage(queueCompletionMessage(value.queue, !!stopSent.current, retryId));
-  };
-  const editRepeats = (value: string) => {
-    setRepeats(value);
-    setQueuePlan(undefined);
-  };
-  const prepareQueue = async (
-    remaining = false,
-    selectedIds = availableSceneIds,
-    wildcard?: { sweep: WildcardSweep; count: number },
-    count = Number(repeats),
-    failedId?:string,
-  ) => {
-    if (operation.current) return;
-    operation.current = true;
-    generationEpoch.current += 1;
-    setPhase('save');
-    setMessage('');
-    setQueuePlan(undefined);
-    try {
-      if (!(await project.save())) return;
-      const saved = project.getSnapshot();
-      const prepared = unwrap(
-        await (remaining
-          ? client.prepareRemaining(
-              queue!.id,
-              saved.id!,
-              saved.revision!,
-              Number(intervalText),
-              failedId,
-            )
-          : client.prepareQueue(
-              saved.id!,
-              saved.revision!,
-              selectedIds,
-              wildcard?.count ?? count,
-              Number(intervalText),
-              wildcard?.sweep,
-            )),
-      );
-      const current = unwrap(await client.queueStatus(saved.revision));
-      if (current.queue?.id !== prepared.queueId)
-        unwrap({
-          ok: false,
-          code: 'CONFIRMATION_EXPIRED',
-          mayHaveReachedServer: false,
-        });
-      setQueue(current.queue);
-      // The first save assigns a project ID and clears the transient scene selection.
-      if (!view.id && !remaining) setSceneIds(selectedIds);
-      setQueuePlan(prepared);
-      setPhase('confirm');
-      return prepared;
-    } catch (error) {
-      try {
-        setQueue(unwrap(await client.queueStatus()).queue);
-      } catch {
-        /* Keep the preparation error if metadata refresh fails. */
-      }
-      showGenerationFailure(error);
-    } finally {
-      operation.current = false;
-      generationEpoch.current += 1;
-      setPhase((previous) => (previous === 'confirm' ? previous : ''));
-    }
-  };
-  const runQueue = async (fromAi = false) => {
-    if (operation.current || stopSent.current || !queuePlan) return;
-    operation.current = true;
-    setAiStartedQueueId(fromAi ? queuePlan.queueId : undefined);
-    generationEpoch.current += 1;
-    setPhase('queue-run');
-    setMessage('');
-    const { ticket, items } = queuePlan;
-    runningTicket.current = ticket;
-    const scope = [...new Set(items.map((item) => item.sceneId))];
-    if (view.id && !queuePlan.retry) {
-      try {
-        const ids = scope.every((id) => availableSceneIds.includes(id))
-          ? availableSceneIds
-          : scope;
-        localStorage.setItem(
-          `workspace.lastShoot.${view.id}`,
-          JSON.stringify(ids),
-        );
-      } catch {
-        /* Generation can proceed when profile preferences are unavailable. */
-      }
-    }
-    setQueuePlan(undefined);
-    try {
-      acceptQueue(unwrap(await client.runQueue(ticket, true)), queuePlan.retry && items[0].id);
-    } catch (error) {
-      showGenerationFailure(error);
-    } finally {
-      releaseRun();
-      operation.current = false;
-      generationEpoch.current += 1;
-      setPhase('');
-    }
-  };
-  const currentFailure = queueOutcome(queue).error;
-  const toolPort = (): WorkspaceToolPort => ({
-    enabled: mounted.current && !runtimeOptions.offline,
-    view: project.getSnapshot(),
-    state,
-    dirty: () => project.dirty(),
-    picks: (id) => projects.resultPicks(id),
-    queue,
-    plan: queuePlan,
-    canSuggest: vibeOpen && !locked,
-    canPrepare: !locked && !vibeOpen && !shotPreview && !operation.current && !queuePlan && !singlePlan &&
-      !interruption && intervalValid && !libraryBlocking && !converterBusy &&
-      !(queue?.items.some(item => item.status === 'pending') && !queue.stopped),
-    canStart: !operation.current && !stopSent.current,
-    canStop: !!queuePlan || phase === 'queue-run' || !!queue?.running,
-    prepare: (ids, count) => prepareQueue(false, ids, undefined, count),
-    start: () => { void runQueue(true); },
-    stop: requestStop,
-    suggest: (request, id) => window.electron.recipeAssistant.suggest(request, id),
+  const tools = useWorkspaceTools({
+    generation, state, project, projects, mounted, operation, locked, vibeOpen,
+    previewOpen: !!shotPreview, libraryBlocking, converterBusy, offline: runtimeOptions.offline,
   });
-  const latestPort = useRef(toolPort);
-  latestPort.current = toolPort;
-  const [tools] = useState(() => createWorkspaceTools(() => latestPort.current()));
-  useEffect(() => window.electron.studioMcp?.onCommand(tools.mcp), [tools]);
-  const conflictSceneId =
-    currentFailure?.code === 'QUEUE_INPUT_CHANGED'
-      ? currentFailure.conflictSceneId
-      : undefined;
-  const excludedCount = conflictSceneId
-    ? (queue?.items.filter(
-        (item) => item.status === 'pending' && item.sceneId === conflictSceneId,
-      ).length ?? 0)
-    : 0;
-  const conflict =
-    conflictSceneId && excludedCount && queue?.projectId === view.id
-      ? {
-          sceneId: conflictSceneId,
-          count: excludedCount,
-          name:
-            sceneNames.current.find((scene) => scene.id === conflictSceneId)
-              ?.name ?? tx('예약 씬'),
-        }
-      : undefined;
-  const excludeConflict = async () => {
-    if (operation.current || !conflict || !queue) return;
-    operation.current = true;
-    generationEpoch.current += 1;
-    setPhase('exclude');
-    try {
-      const value = unwrap(
-        await client.excludePendingScene(queue.id, conflict.sceneId, true),
-      );
-      setQueue(value.queue);
-      setQueuePlan(undefined);
-      setMessage('');
-    } catch (error) {
-      setMessage(generationMessage(error, sceneNames.current));
-    } finally {
-      operation.current = false;
-      generationEpoch.current += 1;
-      setPhase('');
-    }
-  };
   const showResult = (id: string) => {
     const projectId = view.id;
     if (projectId) {
@@ -1955,193 +1377,10 @@ export default function ConnectedWorkspace({
               <small>{tx('{0}장', images.length)}</small>
             </div>
           </header>
-          <div className="connected-feedback">
-            {singlePlan && (
-              <section
-                ref={singleConfirmation}
-                tabIndex={-1}
-                className="connected-confirm"
-                aria-label={tx('생성 사용량 확인')}
-                data-testid="high-steps-confirm"
-              >
-                <h3>{tx('사용량 확인')}</h3>
-                {!runtimeOptions.offline && window.electron?.naiAuth && (
-                  <ImageAnlasBalance key={singlePlan.ticket} client={window.electron.naiAuth} onOpenAuth={onOpenAuth} />
-                )}
-                {requiresAnlasWarning(singlePlan) && (
-                  <p>{tx(ANLAS_STEP_WARNING)}</p>
-                )}
-                {singlePlan.img2img && (
-                  <p>{tx('이미지 변형 · 강도 {0} · 노이즈', singlePlan.img2img.strength)}{' '}
-                    {singlePlan.img2img.noise}
-                  </p>
-                )}
-                {singlePlan.reference && (
-                  <p data-testid="single-reference-cost">{tx('{0} · 참조 추가분', referenceSummary(singlePlan.reference))}{' '}{tx('{0} Anlas. 총 차감액은 생성 설정에 따라 달라집니다. 이 세션에서는 참조 장수별로 처음 한 번 확인합니다.', singlePlan.reference.count * REFERENCE_ANLAS)}</p>
-                )}
-                <p>
-                  {singlePlan.model} · {singlePlan.width}×{singlePlan.height} ·{' '}
-                  {singlePlan.sampling && `${samplingLabel(singlePlan.sampling)} · `}{tx('{0}스텝 · 가이던스 {1} · 시드', singlePlan.steps, singlePlan.scale)}{' '}
-                  {singlePlan.seed}
-                  {singlePlan.transparentBackground && tx(' · 투명 배경')}
-                  {!!singlePlan.characters &&
-                    tx(' · 캐릭터 {0}명 · 자동 배치', singlePlan.characters)}
-                </p>
-                <button
-                  type="button"
-                  data-testid="send-high-steps"
-                  onClick={confirmHighSteps}
-                >{tx('확인하고 생성')}</button>
-                <button
-                  type="button"
-                  data-testid="cancel-high-steps"
-                  onClick={cancel}
-                >{tx('취소·설정 변경')}</button>
-              </section>
-            )}
-            {queuePlan && (
-              <section
-                ref={queueConfirmation}
-                tabIndex={-1}
-                className="connected-confirm"
-                aria-label={tx('대기열 실행 전 확인')}
-                data-testid="queue-confirm"
-              >
-                <h3>{tx('총 {0}회 요청 · 이미지 {1}장 · 간격 {2}초 · 한 번에 최대 60장', queuePlan.total, queuePlan.total, queuePlan.intervalSeconds)}</h3>
-                {queuePlan.retry && <div role="note" data-testid="retry-summary">
-                  <strong>{tx('이 컷만 다시 검토')} · {queuePlan.retry.changes.length
-                    ? tx('변경된 입력 · {0}',queuePlan.retry.changes.join(', ')) : tx('입력 동일')}</strong>
-                  <p>{tx('이전')} · {queuePlan.retry.previous.sceneName} · {queuePlan.retry.previous.settings?.model} · {tx('시드 {0}',queuePlan.retry.previous.seed)}</p>
-                  <p>{tx('완료한 컷과 미전송 예약은 유지됩니다. 같은 요청으로도 요금이 다시 발생할 수 있습니다.')}</p>
-                </div>}
-                {!runtimeOptions.offline && window.electron?.naiAuth && (
-                  <ImageAnlasBalance key={queuePlan.ticket} client={window.electron.naiAuth} onOpenAuth={onOpenAuth} />
-                )}
-                {queuePlan.settings.map((settings) => (
-                  <p key={JSON.stringify(settings)}>
-                    {settings.model} · {settings.width}×{settings.height} ·{' '}{tx('{0}스텝 · 가이던스 {1}', settings.steps, settings.scale)}{settings.sampling && ` · ${samplingLabel(settings.sampling)}`}
-                    {settings.img2img &&
-                      tx(' · 변형 강도 {0} · 노이즈 {1}', settings.img2img.strength, settings.img2img.noise)}
-                    {settings.reference &&
-                      ` · ${referenceSummary(settings.reference)}`}
-                    {settings.transparentBackground && tx(' · 투명 배경')}
-                    {!!settings.characters &&
-                      tx(' · 캐릭터 {0}명 · 자동 배치', settings.characters)}
-                  </p>
-                ))}
-                {queuePlan.settings.some((settings) => settings.reference) && (
-                  <p data-testid="queue-reference-cost">{tx('이번 예약의 참조 추가분')}{' '}
-                    {queuePlan.items.reduce(
-                      (sum, item) =>
-                        sum +
-                        (item.settings?.reference?.count ?? 0) *
-                          REFERENCE_ANLAS,
-                      0,
-                    )}{' '}
-                    Anlas. {REFERENCE_COST_NOTICE()}
-                  </p>
-                )}
-                {queuePlan.repeatsFixedSeed && (
-                  <p>{tx('고정 시드로 반복하는 씬은 조각·와일드카드도 매번 같은 선택을 사용합니다.')}</p>
-                )}
-                {queuePlan.settings.some(requiresAnlasWarning) && (
-                  <p data-testid="queue-anlas-warning">{tx(ANLAS_STEP_WARNING)}</p>
-                )}
-                <p>{tx('아래 씬과 시드로 실행합니다. 비용·Opus 사용량은 설정에 따라 달라집니다. 저장 결과는 새 앱에서 읽을 수 있는 형식으로 보관합니다.')}</p>
-                <ol>
-                  {queuePlan.items.map((item) => (
-                    <li key={item.id}>{tx('{0} · {1} · 시드 {2}', item.sceneName, queueItemLabel(item), item.seed)}{item.settings?.img2img &&
-                        tx(' · I2I 강도 {0}', item.settings.img2img.strength)}
-                      {!!item.settings?.characters &&
-                        tx(' · 캐릭터 {0}명', item.settings.characters)}
-                    </li>
-                  ))}
-                </ol>
-                <button
-                  type="button"
-                  data-testid="send-live-queue"
-                  onClick={() => void runQueue()}
-                >{tx('확인한 {0}회 실행', queuePlan.total)}</button>
-                {!queuePlan.retry && <p>{tx('예약을 변경해도 미전송 목록은 남습니다. 새 예약을 검토하면 새 목록으로 바뀝니다.')}</p>}
-                <button type="button" onClick={cancel}>{tx('취소·예약 변경')}</button>
-              </section>
-            )}
-            {interruption && (
-              <section role="alert">
-                <p>{tx('{0} 재시작 후 자동으로 재전송한 요청은 없습니다. 이전 요청이 처리됐을 수 있습니다. 같은 컷을 다시 생성하면 Anlas가 추가로 들 수 있으니 잔액을 확인한 뒤 결정하세요.', interruption)}</p>
-                <button
-                  type="button"
-                  disabled={!!phase || active}
-                  onClick={async () => {
-                    try {
-                      unwrap(await client.discardPending());
-                      setInterruption(undefined);
-                    } catch (error) {
-                      setMessage(generationMessage(error, sceneNames.current));
-                    }
-                  }}
-                >{tx('이전 요청 기록 지우기')}</button>
-              </section>
-            )}
-            {pending && (
-              <section role="alert">
-                <p>{tx('저장하지 못한 이미지가 있습니다. 창을 닫기 전에 저장해 주세요.')}</p>
-                <button
-                  type="button"
-                  data-testid="retry-result-save"
-                  disabled={!!phase || active}
-                  onClick={() => retryResult()}
-                >{tx('이미지 다시 저장')}</button>
-                <button
-                  type="button"
-                  data-testid="save-result-new-project"
-                  disabled={!!phase || active}
-                  onClick={() => retryResult(true)}
-                >{tx('새 프로젝트에 저장')}</button>
-                {storageStopped && (
-                  <button
-                    type="button"
-                    disabled={!!phase || active}
-                    onClick={async () => {
-                      try {
-                        const restarted = await projects.restartStorage();
-                        if (!restarted.ok) throw restarted;
-                        setStorageStopped(false);
-                        setMessage(tx('이미지 저장을 다시 선택해 주세요.'));
-                      } catch {
-                        setMessage(
-                          tx('저장 기능을 복구하지 못했습니다. PNG는 아직 메모리에 있습니다.'),
-                        );
-                      }
-                    }}
-                  >{tx('저장 기능 다시 시작')}</button>
-                )}
-                <label htmlFor="discard-pending-result">
-                  <input
-                    id="discard-pending-result"
-                    type="checkbox"
-                    checked={discardConfirmed}
-                    onChange={(e) => setDiscardConfirmed(e.target.checked)}
-                  />{tx('저장하지 않은 이미지를 버립니다.')}</label>
-                <button
-                  type="button"
-                  disabled={!!phase || active || !discardConfirmed}
-                  onClick={async () => {
-                    try {
-                      generationEpoch.current += 1;
-                      unwrap(await client.discardPending());
-                      setPending(false);
-                      setMessage('');
-                    } catch (error) {
-                      setMessage(generationMessage(error, sceneNames.current));
-                    } finally {
-                      generationEpoch.current += 1;
-                    }
-                  }}
-                >{tx('미저장 결과 버리기')}</button>
-              </section>
-            )}
-          </div>
+          <WorkspaceRunFeedback
+            client={client} projects={projects} generation={generation} onOpenAuth={onOpenAuth}
+            singleConfirmation={singleConfirmation} queueConfirmation={queueConfirmation}
+          />
           <div className="connected-canvas">
             {imageURL ? (
               <img
@@ -2269,27 +1508,19 @@ export default function ConnectedWorkspace({
             className="connected-sidebar-scroll"
             data-testid="sidebar-scroll"
           >
-            <ReviewWorkspace.Provider value={{
-              images,
-              scenes: new Map(recipeSources.map((s, i) => [s.id, sceneLabels[i]])),
-              refreshPicks: () => setPicksVersion(v => v + 1),
-              mask: editResult,
-              preview: (ids, count, current) => {
-                if (operation.current || !current()) throw Error(tx('프로젝트가 변경되었습니다.'));
-                const plan = previewShots(recipeSources, { ids }, count, view);
-                setShotPreview({ plan, review: () => {
-                  if (!current() || operation.current) return;
-                  setVibeOpen(false);
-                  setSceneIds(ids);
-                  editRepeats(String(count));
-                  void prepareQueue(false, ids, undefined, count).then(plan=>setRetakeId(plan?.queueId));
-                } });
-              },
-            }}>
-            <SceneRecipePanel
+            <WorkspaceRecipes
+              generation={generation}
+              view={view}
+              sceneLabels={sceneLabels}
+              operation={operation}
+              project={project}
+              setState={setState}
+              closeLibrary={() => setLibraryRequest(undefined)}
+              refreshPicks={() => setPicksVersion(v => v + 1)}
+              editResult={editResult}
+              setShotPreview={setShotPreview}
               onPreview={openShotPreview}
               browserControls={recipeBrowser}
-              key={`${view.inputEpoch}:${view.restoredLibraryEpoch}`}
               manage={recipeHost}
               onManage={() => setLibraryRequest({ tab: 'recipes', kind: 'main' })}
               draftReceiver={copyRecipe}
@@ -2297,8 +1528,6 @@ export default function ConnectedWorkspace({
               presets={presets}
               base={recipeBase}
               baseLabel={selectedSceneLabel}
-              repeats={repeats}
-              offline={runtimeOptions.offline}
               vibeOpen={vibeOpen}
               openVibeTools={tools.vibe}
               onRevisePrompt={(prompt) => {
@@ -2312,29 +1541,9 @@ export default function ConnectedWorkspace({
                 setSidebarOpen(true);
                 setMobilePane('result');
               }}
-              onRepeats={editRepeats}
               sources={recipeSources}
               disabled={locked}
-              canPrepare={
-                !interruption && !runtimeOptions.offline && intervalValid
-              }
-              onCreate={(scenes, repeatCount) => {
-                const existing = project.content().scenes;
-                const { ids, additions } = matchRecipeScenes(existing, scenes);
-                if (existing.length + additions.length > PROJECT_LIMITS.scenes)
-                  throw Error(tx('프로젝트에 조합을 담을 씬 자리가 부족합니다.'));
-                flushSync(() => {
-                  setState((old) => ({
-                    ...old,
-                    scenes: [...existing, ...additions],
-                  }));
-                  setSceneIds(ids);
-                  setLibraryRequest(undefined);
-                });
-                void prepareQueue(false, ids, undefined, repeatCount);
-              }}
             />
-            </ReviewWorkspace.Provider>
             <ConnectedQueueControls
               onPreview={openShotPreview}
               aiStarted={!!queue && queue.id === aiStartedQueueId && queue.projectId === view.id}
@@ -2347,12 +1556,7 @@ export default function ConnectedWorkspace({
               repeats={repeats}
               intervalText={intervalText}
               intervalValid={intervalValid}
-              onIntervalChange={(value) => {
-                setIntervalText(value);
-                setQueuePlan(undefined);
-                if (value.trim() && isQueueInterval(Number(value)))
-                  localStorage.setItem('workspace.queueIntervalSeconds', value);
-              }}
+              onIntervalChange={generation.editInterval}
               queue={queue?.projectId === view.id ? queue : undefined}
               disabled={locked}
               canPrepare={
@@ -2361,26 +1565,12 @@ export default function ConnectedWorkspace({
               running={!!queue?.running}
               stopping={stopping}
               onRetry={id => prepareQueue(true,[],undefined,1,id)}
-              onSelection={(ids) => {
-                setSceneIds(ids);
-                setQueuePlan(undefined);
-              }}
+              onSelection={generation.selectScenes}
               onRepeats={editRepeats}
               onPrepare={() => prepareQueue()}
               onResume={() => prepareQueue(true)}
               onStop={cancel}
-              onClear={async () => {
-                generationEpoch.current += 1;
-                try {
-                  unwrap(await client.clearQueue());
-                  setQueue(undefined);
-                  setQueuePlan(undefined);
-                } catch (error) {
-                  setMessage(generationMessage(error, sceneNames.current));
-                } finally {
-                  generationEpoch.current += 1;
-                }
-              }}
+              onClear={generation.clearQueue}
               conflict={conflict}
               onExclude={excludeConflict}
               hasResult={(id) => images.some((image) => image.id === id)}

@@ -8,6 +8,7 @@ const { png } = require('../../src/__tests__/fixtures/nai/png.cjs');
 const JSZip = require('jszip');
 const { pastelColors, checkResultToolbar } = require('./workspace-theme-probe.cjs');
 const expectedPNG = png();
+const initialQuitListeners = app.listenerCount('will-quit');
 function queuePNG(number) {
   const pixels = Buffer.from([25 * number, 40, 220, 255, 0, 255, 25 * number, 255]);
   return require('electron').nativeImage.createFromBitmap(pixels, { width: 2, height: 1 }).toPNG();
@@ -583,6 +584,9 @@ app.on('web-contents-created', (_event, contents) => {
           "!!document.querySelector('[data-testid=connected-workspace]')",
         ),
       );
+      if (phase === 'create')
+        assert.equal(app.listenerCount('will-quit') - initialQuitListeners, 1,
+          'one workspace shutdown listener regardless of provider count');
       await require('./workspace-layout-probe.cjs').checkEditor({ contents, evaluate, click, fill, until, checks });
       await evaluate("(()=>{window.__flowMessages=[];const node=document.querySelector('[data-testid=generation-status]');new MutationObserver(()=>{if(node.textContent.trim())window.__flowMessages.push(node.textContent.trim())}).observe(node,{childList:true,characterData:true,subtree:true})})()");
       if (process.env.SDSTUDIO_RUNTIME_REPORT && phase === 'create')
