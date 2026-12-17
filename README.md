@@ -2,7 +2,9 @@
 
 NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변형을 찍고, 마음에 드는 컷만 골라 저장하는 Windows 작업실입니다. 씬과 촬영 조합을 프로젝트에 저장해 다음 작업에서 다시 쓸 수 있습니다.
 
-[Windows x64 다운로드 · NAI Window Studio 3.1.25](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.25) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
+[Windows x64 다운로드 · NAI Window Studio 3.1.26](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.26) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
+
+> **3.1.25 이하를 사용 중이라면 이번 한 번은 직접 설치하세요.** 업데이트 서명 키가 바뀌었습니다. 작업을 저장하고 앱을 닫은 뒤 [3.1.26 설치 파일](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.26/NAI-Window-Studio-Setup-3.1.26-win-x64.exe)을 실행해 기존 위치에 덮어 설치하세요. 앱을 삭제할 필요가 없습니다. [구 V3 세션을 사용한 경우](#설치와-업데이트)
 
 [Codex · Antigravity · Claude Code용 작업실 스킬](#ai-에이전트와-작업하기)
 
@@ -17,9 +19,7 @@ NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변�
 3. 중앙에서 그림을 확인하고 아래 **결과 목록**을 엽니다. **이미지 선별기**에서 두 컷을 비교하거나 **목록에서 선별**로 남길 컷을 표시합니다.
 4. 한 장은 **PNG 저장**, 여러 장은 **ZIP 저장**을 누릅니다. 선별한 컷을 WebP나 JPG로 받을 때는 **선별 컷 내보내기…**에서 크기와 저장 폴더를 고릅니다.
 
-## 3.1.25에서 바이브 에디터로 초안부터 검수까지
-
-3.1.23·3.1.24를 쓰고 있다면 작업을 저장하고 **설정 → 업데이트 → 지금 확인**을 누르세요. 다운로드가 끝나면 **설치하고 다시 시작…**을 선택해 승인합니다.
+## 바이브 에디터로 초안부터 검수까지
 
 1. **설정 → API 관리**에서 컷 초안과 이미지 검수에 사용할 모델을 각각 고릅니다. 컷 초안에는 OpenAI 호환 주소나 로컬 LLM도 쓸 수 있습니다. 프로필마다 단가를 입력하면 사용량과 예상 비용을 함께 볼 수 있습니다.
 2. **바이브 에디터**에서 “얼굴과 옷은 유지하고 기쁨·슬픔·당황을 두 장씩”이라고 요청해 보세요. 바꿀 항목을 골라 수정 전후를 비교하고 원하는 부분만 적용하세요. 촬영할 때는 예약 검토에서 총 6장을 확인합니다.
@@ -143,19 +143,21 @@ Ubuntu 24.04 x86-64용 설치 후보는 데비안 패키지(`.deb`)로 제공합
 
 이전 버전으로 돌아갈 계획이 있다면 업데이트 전에 **프로젝트 백업**을 만들어 두세요. 편집본 등으로 v15 형식이 된 프로젝트는 3.1.16에서 열 수 없습니다. 기본값과 다른 고급 샘플링 설정을 저장한 v16 프로젝트는 3.1.19에서 열 수 없습니다. [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
-3.1.23 이상 설치판에서는 앱 안에서 업데이트할 수 있습니다. 3.1.22 이하에서는 설치 파일을 직접 받아 같은 위치에 덮어 설치하세요. 기존 프로젝트와 저장한 촬영 조합을 이어서 사용할 수 있습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.12-rc.6)
+3.1.23~3.1.25에서 서명 불일치 안내가 나오면 앱에서 다운로드를 반복해도 해결되지 않습니다. 위 설치 링크로 직접 업데이트하세요. 3.1.26부터는 **설정 → 업데이트**에서 다음 정식판을 확인하고 설치할 수 있습니다. 자동 확인과 자동 다운로드는 선택 사항입니다.
+
+기존 프로젝트와 저장한 촬영 조합을 이어서 사용할 수 있습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.12-rc.6)
 
 덮어 설치 후에도 구 세션 JSON과 원본 PNG는 기존 저장 폴더에 남습니다. 포크의 기본 Windows 경로는 `%APPDATA%\SDStudio-HyunnJg\SDStudio`이며, 세션은 `projects`, 생성 이미지는 `outs`에 있습니다.
 
 설치 후 시작 메뉴에서 **NAI Window Studio**를 열면 됩니다. 개인 PC에 설치할 때는 **현재 사용자**를 선택하세요. 기본 경로는 `%LOCALAPPDATA%\Programs\sdstudio-hyunnjg`입니다. 이전 설치를 업데이트할 때는 기존 설치와 같은 사용자 범위와 폴더를 선택하세요.
 
-설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, 서명된 업데이트 명세(`studio-update-win-x64.json`)와 `SHA256SUMS.txt`를 받을 수 있습니다. 직접 설치할 때는 설치 파일 하나만 있으면 됩니다. [3.1.25 설치본·대응 소스·업데이트 명세·체크섬](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.25)
+설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, 서명된 업데이트 명세(`studio-update-win-x64.json`)와 `SHA256SUMS.txt`를 받을 수 있습니다. 직접 설치할 때는 설치 파일 하나만 있으면 됩니다. [3.1.26 설치본·대응 소스·업데이트 명세·체크섬](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.26)
 
 다운로드한 폴더에서 아래 PowerShell 명령을 실행하고, 출력된 해시가 `SHA256SUMS.txt`의 같은 파일명 옆 값과 일치하는지 확인하세요.
 
 ```powershell
-Get-FileHash .\NAI-Window-Studio-Setup-3.1.25-win-x64.exe -Algorithm SHA256
-Get-FileHash .\NAI-Window-Studio-corresponding-sources-3.1.25-win-x64.zip -Algorithm SHA256
+Get-FileHash .\NAI-Window-Studio-Setup-3.1.26-win-x64.exe -Algorithm SHA256
+Get-FileHash .\NAI-Window-Studio-corresponding-sources-3.1.26-win-x64.zip -Algorithm SHA256
 ```
 
 현재 작업실은 Windows x64용입니다. 이전 Android 개발용 소스는 [3.1.17 태그](https://github.com/HyunnJg/NAI-Window-Studio/tree/v3.1.17/android)에서 볼 수 있습니다. 내장 태그 자동완성은 영문 태그를 기준으로 합니다. 씬과 프리셋에는 한글을 입력하고 저장할 수 있습니다. [소스에서 실행하거나 설치 파일 만들기](docs/DEVELOPMENT.md)

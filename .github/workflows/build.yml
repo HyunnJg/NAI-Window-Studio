@@ -135,14 +135,17 @@ jobs:
         with:
           name: windows-x64-installer
           path: release/build/candidate
-      - name: Install dependencies for the packaged loopback check
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install dependencies for the workspace and the disposable update fixture
         run: |
           npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
-          npm ci --ignore-scripts --no-audit --no-fund
-      - name: Load the updater sources from the published v3.1.24 commit
+          npm ci --include=optional --no-audit --no-fund
+      - name: Load the updater sources from the published v3.1.25 commit
         uses: actions/checkout@v7.0.1
         with:
-          ref: 1e4a176936fa6097b8f3b956adfcab8a20883dcc
+          ref: 9944226c37a60e1cb2dabee15349a974df792f04
           path: release/build/update-baseline
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -154,6 +157,6 @@ jobs:
             /src/main/windowsInstaller.ts
             /src/main/signedUpdate.ts
             /src/main/updatePublicKey.json
-      - name: Upgrade 3.1.24 and verify consent, projects, recipes, Vibe review, retry cancellation and mask selection
+      - name: Upgrade 3.1.25 manually, verify projects and recipes, then test a future automatic update
         shell: pwsh
         run: ./.erb/scripts/windows-released-update.ps1

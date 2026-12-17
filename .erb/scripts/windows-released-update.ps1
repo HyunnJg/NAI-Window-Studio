@@ -24,13 +24,13 @@ function Get-ReleaseInstaller([string]$version, [string]$sha256, [string]$produc
 }
 
 $migrationVersion = '3.1.12-rc.5'
-$baselineVersion = '3.1.24'
+$baselineVersion = '3.1.25'
 $candidateVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
 if ($candidateVersion -eq $baselineVersion) { throw 'The candidate must have a different version from the published baseline' }
 $env:SDSTUDIO_TEST_RELEASE_VERSION = $baselineVersion
 $migration = Get-ReleaseInstaller $migrationVersion '69a1a5ad28df18a1b2d57ef159c331258122009f1eb554c358c868ee88b86662'
 $bridge = Get-ReleaseInstaller '3.1.12-rc.6' '379360e773e2b4f69b1791b152b49a9d2db8cc8377e77dd65e849e76b93ec0ed'
-$baseline = Get-ReleaseInstaller $baselineVersion '010c6520a01452153ff3ae1edef0d44c1f8e41788abde1c1e46568dbf71df4eb' 'NAI-Window-Studio'
+$baseline = Get-ReleaseInstaller $baselineVersion 'a455b341bf7df651517b9fde719186f4ce3a208705557d27474e8926909e3bdd' 'NAI-Window-Studio'
 $env:SDSTUDIO_TEST_MIGRATION_VERSION = $migrationVersion
 $candidate = @(Get-ChildItem -LiteralPath 'release/build/candidate' -Filter '* Setup *.exe' -File)
 if ($candidate.Count -ne 1) { throw 'Expected one candidate installer' }
@@ -54,21 +54,37 @@ if ((Install-PerUser $bridge) -ne $before) { throw 'Published rc.6 installation 
 $baselineExe = Install-PerUser $baseline 'NAI Window Studio.exe'
 if ((Split-Path -Parent $baselineExe) -ne (Split-Path -Parent $before)) { throw "Published $baselineVersion installation directory changed" }
 node .erb/scripts/installed-update-probe.cjs $baselineExe copy-release
-# Verify the unattended handoff on the actual previous release, then retain the wizard check.
-node -r ts-node/register/transpile-only .erb/scripts/approved-update-probe.cjs $baselineExe $candidate[0].FullName
-$deadline = [datetime]::UtcNow.AddMinutes(3)
-do {
-    Start-Sleep -Milliseconds 750
-    $restarted = @(Get-Process -Name 'NAI Window Studio' -ErrorAction SilentlyContinue | Where-Object {
-        $_.Path -eq $baselineExe -and $_.MainWindowHandle -ne [IntPtr]::Zero
-    })
-} until ($restarted.Count -or [datetime]::UtcNow -ge $deadline)
-if ($restarted.Count -ne 1 -or (Get-Item -LiteralPath $baselineExe).VersionInfo.ProductVersion -notin @($candidateVersion, ($candidateVersion + '.0'))) {
-    throw 'Automatic update did not restart the expected candidate in the original directory'
+function Test-ApprovedUpdate([string]$exe, [string]$installer, [string]$expectedVersion, [switch]$Forward) {
+    $extra = @()
+    if ($Forward) { $extra = @($expectedVersion) }
+    node -r ts-node/register/transpile-only .erb/scripts/approved-update-probe.cjs $exe $installer @extra
+    $deadline = [datetime]::UtcNow.AddMinutes(3)
+    do {
+        Start-Sleep -Milliseconds 750
+        $restarted = @(Get-Process -Name 'NAI Window Studio' -ErrorAction SilentlyContinue | Where-Object {
+            $_.Path -eq $exe -and $_.MainWindowHandle -ne [IntPtr]::Zero
+        })
+    } until ($restarted.Count -or [datetime]::UtcNow -ge $deadline)
+    if ($restarted.Count -ne 1 -or (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -notin @($expectedVersion, ($expectedVersion + '.0'))) {
+        throw 'Automatic update did not restart the expected candidate in the original directory'
+    }
+    Start-Sleep -Seconds 3
+    if (!$restarted[0].CloseMainWindow() -or !$restarted[0].WaitForExit(30000)) { throw 'Updated window did not close' }
+    Write-Output 'Verified the signed test update and restart in the existing per-user location.'
 }
-Start-Sleep -Seconds 3
-if (!$restarted[0].CloseMainWindow() -or !$restarted[0].WaitForExit(30000)) { throw 'Updated window did not close' }
-Write-Output 'Verified the signed test update and restart in the existing per-user location.'
+
+# Only test an in-app upgrade from an installation which trusts the same key.
+$previousKey = (Get-Content -Raw -LiteralPath 'release/build/update-baseline/src/main/updatePublicKey.json' | ConvertFrom-Json).spki
+$currentKey = (Get-Content -Raw -LiteralPath 'src/main/updatePublicKey.json' | ConvertFrom-Json).spki
+if (!$previousKey -or !$currentKey) { throw 'Missing update public key' }
+$rotation = $previousKey -cne $currentKey
+if ($candidateVersion -eq '3.1.26' -and !$rotation) { throw '3.1.26 must rotate the update key' }
+if ($rotation) {
+    & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
+    Write-Output "Verified manual key transition from $baselineVersion to $candidateVersion."
+} else {
+    Test-ApprovedUpdate $baselineExe $candidate[0].FullName $candidateVersion
+}
 $after = Join-Path (Split-Path -Parent $before) ($build.win.executableName + '.exe')
 if (!(Test-Path -LiteralPath $after)) { throw 'Renamed executable missing from the existing installation directory' }
 if (!(Test-Path -LiteralPath (Join-Path (Split-Path -Parent $after) 'resources/StudioUpdate.exe'))) { throw 'Update helper missing from installed candidate' }
@@ -111,8 +127,21 @@ foreach ($phase in 'mask-assist','inpaint','release-flow','release-reopen') {
     node .erb/scripts/smoke-package.cjs (Split-Path -Parent $after) "generation-$phase"
     if ($LASTEXITCODE -ne 0) { throw "Installed $phase verification failed" }
 }
-Write-Output "Verified projects, saved recipes, preview and mask selection on the automatic upgrade from $baselineVersion to $candidateVersion before manual reinstallation."
-& ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
+Write-Output "Verified projects, saved recipes, preview and mask selection after upgrading from $baselineVersion to $candidateVersion."
+if ($rotation) {
+    # Build an unpublished higher patch on this disposable runner only. No upload step follows.
+    $v = [version]$candidateVersion
+    $next = "$($v.Major).$($v.Minor).$($v.Build + 1)"
+    npm run build
+    node node_modules/electron-builder/cli.js --win nsis --x64 --publish never "-c.extraMetadata.version=$next" "-c.directories.output=release/build/forward"
+    $fixture = @(Get-ChildItem -LiteralPath 'release/build/forward' -File -Filter '* Setup *.exe')
+    if ($fixture.Count -ne 1 -or $fixture[0].VersionInfo.ProductVersion -notin @($next, ($next + '.0'))) {
+        throw 'Missing or incorrectly versioned forward test installer'
+    }
+    Test-ApprovedUpdate $after $fixture[0].FullName $next -Forward
+} else {
+    & ./.erb/scripts/windows-installer-wizard.ps1 -Setup $candidate[0].FullName -InstallDirectory (Split-Path -Parent $before)
+}
 foreach ($original in $originals) {
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
         throw "Legacy fixture changed during update: $($original.Path)"

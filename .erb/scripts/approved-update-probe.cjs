@@ -8,14 +8,15 @@ const path = require('node:path');
 async function testUpgrade() {
   assert.equal(process.env.GITHUB_ACTIONS, 'true');
   assert.equal(process.env.RUNNER_OS, 'Windows');
-  const [exe,setup] = process.argv.slice(2);
-  const current = process.env.SDSTUDIO_TEST_RELEASE_VERSION;
-  const baseline = path.resolve(__dirname, '../../release/build/update-baseline');
+  const [exe,setup,forwardVersion] = process.argv.slice(2);
+  const candidate = require('../../package.json').version;
+  const current = forwardVersion ? candidate : process.env.SDSTUDIO_TEST_RELEASE_VERSION;
+  const version = forwardVersion || candidate;
+  const baseline = path.resolve(__dirname, forwardVersion ? '../..' : '../../release/build/update-baseline');
   assert.equal(require(path.join(baseline, 'release/app/package.json')).version, current);
   const prepareInstaller = require(path.join(baseline, 'src/main/windowsInstaller')).default;
   const { createUpdates } = require(path.join(baseline, 'src/main/studioUpdates'));
   const { WindowsUpdate } = require(path.join(baseline, 'src/main/windowsUpdate'));
-  const { version } = require('../../package.json');
   const { privateKey,publicKey } = crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'});
   const size = fs.statSync(setup).size;
   const digest = crypto.createHash('sha256');
@@ -27,6 +28,9 @@ async function testUpgrade() {
   const folder = path.join(process.env.RUNNER_TEMP,'verified setup');
   const resources = path.join(path.dirname(exe), 'resources');
   assert.ok(fs.statSync(path.join(resources, 'StudioUpdate.exe')).isFile());
+  const spki = require(path.join(baseline, 'src/main/updatePublicKey.json')).spki;
+  assert.ok(fs.readFileSync(path.join(resources, 'app.asar')).includes(spki),
+    'The installed updater must contain the expected public key');
   console.log('Using the ' + current + ' updater sources and installed StudioUpdate.exe for ' + version);
   let quit = false;
   let approved = false;
