@@ -83,7 +83,14 @@ exports.checkGallery = async ({
   sourceProjectId,
 }) => {
   // Exercise the result tray and the automation column together at desktop width.
-  BrowserWindow.fromWebContents(contents).setContentSize(1400, 900);
+  const window = BrowserWindow.fromWebContents(contents);
+  // XFCE can maximize a window created at the work-area size. It then
+  // restores the full width just after Electron reports a smaller viewport.
+  if (window.isMaximized()) {
+    window.unmaximize();
+    await until(() => !window.isMaximized());
+  }
+  window.setContentSize(1400, 900);
   await until(() => evaluate('innerWidth===1400'));
   assert.notEqual(await evaluate("getComputedStyle(document.querySelector('#connected-sidebar')).display"), 'none');
   checks.push('desktop viewport shows the results tray beneath the canvas and the automation column');
@@ -151,6 +158,7 @@ exports.checkGallery = async ({
       const bounds = bar.getBoundingClientRect();
       const rects = buttons.map(button => button.getBoundingClientRect());
       return {
+        viewport: innerWidth,
         width: bounds.width,
         buttonWidths: rects.map(rect => rect.width),
         labels: buttons.map(button => button.textContent.trim()),
@@ -221,7 +229,6 @@ exports.checkGallery = async ({
       `30-record gallery reads only visible thumbnails (${firstReads} initial IPC reads); scroll/select opens original-aspect PNG`,
     );
     await require('./workspace-selection-probe.cjs')({ contents, evaluate, click, until });
-    const window = BrowserWindow.fromWebContents(contents);
     window.setMinimumSize(360, 500);
     window.setContentSize(390, 844);
     await until(() => evaluate('innerWidth===390'));
@@ -230,7 +237,7 @@ exports.checkGallery = async ({
     await until(() => evaluate("document.querySelector('.workspace-results-tray .gallery-primary-actions').offsetWidth > 0"));
     const narrow = await toolbarLayout();
     assert.deepEqual(actionNames(narrow.labels), actionNames(wide.labels));
-    assert.ok(narrow.fits && narrow.rows > 1, `390px result buttons wrap within the tray: ${JSON.stringify(narrow)}`);
+    assert.ok(narrow.viewport === 390 && narrow.fits && narrow.rows > 1, `390px result buttons wrap within the tray: ${JSON.stringify(narrow)}`);
     checks.push('six result actions share one row at 1400px and wrap at 390px in the same order');
     await evaluate("document.querySelector('[data-testid=gallery-zip]').focus()");
     contents.sendInputEvent({type:'keyDown',keyCode:'Enter'});
