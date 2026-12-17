@@ -1,10 +1,17 @@
 # NAI Window Studio
 
+> [!IMPORTANT]
+> **Windows 3.1.25 이하를 쓰신다면 이번 한 번만 수동으로 덮어 설치하세요.**
+>
+> 업데이트 서명 키가 바뀌어 기존 앱에서는 3.1.26을 설치할 수 없습니다. **기존 앱을 지우지 마세요.** 프로젝트와 저장 조합은 그대로 이어서 쓸 수 있습니다.
+>
+> 1. 촬영을 마치고 작업을 저장한 뒤 앱을 닫으세요. 3.1.12-rc.5 이하라면 [이전 절차](#설치와-업데이트)를 먼저 확인하세요.
+> 2. [**3.1.26 설치 파일(Windows x64)**](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.26/NAI-Window-Studio-Setup-3.1.26-win-x64.exe)을 받아 실행하고 기존과 같은 사용자 범위와 폴더를 선택하세요.
+> 3. **설정 → 업데이트**에서 **3.1.26**이 보이면 완료입니다. 다음 정식판부터는 앱에서 다시 업데이트할 수 있습니다.
+
 NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변형을 찍고, 마음에 드는 컷만 골라 저장하는 Windows 작업실입니다. 씬과 촬영 조합을 프로젝트에 저장해 다음 작업에서 다시 쓸 수 있습니다.
 
 [Windows x64 다운로드 · NAI Window Studio 3.1.26](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.26) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
-
-> **3.1.25 이하를 사용 중이라면 이번 한 번은 직접 설치하세요.** 업데이트 서명 키가 바뀌었습니다. 작업을 저장하고 앱을 닫은 뒤 [3.1.26 설치 파일](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.26/NAI-Window-Studio-Setup-3.1.26-win-x64.exe)을 실행해 기존 위치에 덮어 설치하세요. 앱을 삭제할 필요가 없습니다. [구 V3 세션을 사용한 경우](#설치와-업데이트)
 
 [Codex · Antigravity · Claude Code용 작업실 스킬](#ai-에이전트와-작업하기)
 
@@ -131,6 +138,8 @@ Windows 설치판에서 **설정 → API 관리 → AI 도구 연결(MCP)**을 �
 
 ## 설치와 업데이트
 
+**3.1.12-rc.5 이하에서 올릴 때는 rc.6을 먼저 거치세요.** 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.12-rc.6)
+
 상단 **설정**을 열면 **API 관리**가 먼저 보입니다.
 
 - **설정 → 표시 언어**에서 한국어(기본), English, 日本語 중 하나를 고르면 바로 바뀌고 다음 실행에도 유지됩니다. 프롬프트·UC, 저장한 이름, 이미지 태그와 내보내기 파일명은 그대로 유지됩니다. 다른 언어에서 한국어로 돌아오려면 **Settings → Language** 또는 **設定 → 表示言語**에서 **한국어**를 고르세요.
@@ -143,9 +152,7 @@ Ubuntu 24.04 x86-64용 설치 후보는 데비안 패키지(`.deb`)로 제공합
 
 이전 버전으로 돌아갈 계획이 있다면 업데이트 전에 **프로젝트 백업**을 만들어 두세요. 편집본 등으로 v15 형식이 된 프로젝트는 3.1.16에서 열 수 없습니다. 기본값과 다른 고급 샘플링 설정을 저장한 v16 프로젝트는 3.1.19에서 열 수 없습니다. [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
-3.1.23~3.1.25에서 서명 불일치 안내가 나오면 앱에서 다운로드를 반복해도 해결되지 않습니다. 위 설치 링크로 직접 업데이트하세요. 3.1.26부터는 **설정 → 업데이트**에서 다음 정식판을 확인하고 설치할 수 있습니다. 자동 확인과 자동 다운로드는 선택 사항입니다.
-
-기존 프로젝트와 저장한 촬영 조합을 이어서 사용할 수 있습니다. rc.5 이하에서 올릴 때는 rc.6을 거치세요. 구 V3 세션이 있다면 먼저 rc.5의 **V3 자료 가져오기**에서 필요한 씬·선별 컷·마스크를 작업실 프로젝트로 옮기고 저장하세요. [rc.5 다운로드](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.12-rc.5) · [rc.6 다운로드](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.12-rc.6)
+3.1.23~3.1.25에서 서명 불일치 안내가 나오면 앱에서 다운로드를 반복해도 해결되지 않습니다. [3.1.26 설치 파일](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.26/NAI-Window-Studio-Setup-3.1.26-win-x64.exe)을 받아 기존 위치에 한 번만 덮어 설치하세요. 3.1.26부터는 **설정 → 업데이트**에서 다음 정식판을 확인하고 설치할 수 있습니다. 자동 확인과 자동 다운로드는 선택 사항입니다.
 
 덮어 설치 후에도 구 세션 JSON과 원본 PNG는 기존 저장 폴더에 남습니다. 포크의 기본 Windows 경로는 `%APPDATA%\SDStudio-HyunnJg\SDStudio`이며, 세션은 `projects`, 생성 이미지는 `outs`에 있습니다.
 

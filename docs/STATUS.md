@@ -2,6 +2,12 @@
 
 갱신일: 2026-12-17 (Asia/Seoul)
 
+## Windows 3.1.26 기존 사용자 안내
+
+[#268](https://github.com/HyunnJg/NAI-Window-Studio/pull/268) 병합본 `44aacd3`에서 시작했다. README 첫 화면과 [3.1.26 정식판](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.26) 안내, 상태·결정 기록만 다룬다. [설치 검사](https://github.com/HyunnJg/NAI-Window-Studio/actions/runs/49985801470)와 공개 배포는 완료했다. 안내에 쓴 설치 경로와 SHA-256을 공개 자산에 대조했다. 이번 문서 변경으로 앱을 다시 빌드하거나 생성 API를 호출하지 않았다.
+
+다음 정식판에서는 3.1.25 이하 사용자에게 필요한 수동 설치 안내를 유지하고 3.1.26 이상 사용자에게는 앱 내 업데이트를 먼저 안내한다. 기존 `src/native` ISC 고지 파일 1건은 미해결이다.
+
 ## Windows 3.1.26 업데이트 서명 키 교체
 
 `8a46ce4`에서 시작했다. 새 공개 키와 3.1.26 버전·잠금 파일, Windows 설치 검사와 배포 안내를 변경한다. 개인 키는 저장소 밖에서 보호하고 암호화 백업을 다시 열어 공개 키와 대조했다. 프로젝트·조합 저장 형식은 변경하지 않았다.
