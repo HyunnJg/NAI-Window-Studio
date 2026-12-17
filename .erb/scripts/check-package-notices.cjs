@@ -88,6 +88,8 @@ let runtimePackages = 0;
 for (const name of asar
   .listPackage(archive)
   .map((p) => p.replaceAll('\\', '/').replace(/^\//, ''))) {
+  if (/^(?:localai\/|node_modules\/(?:exiftool-vendored(?:\.exe|\.pl)?|chokidar|tar-fs|batch-cluster)\/)/.test(name))
+    throw new Error('Retired runtime in package: ' + name);
   if (!name.startsWith('node_modules/') || !name.endsWith('/package.json'))
     continue;
   const bytes = extract(name);

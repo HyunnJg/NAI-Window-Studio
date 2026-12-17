@@ -86,23 +86,12 @@ app.on('web-contents-created', (_event, contents) => {
               result.offline,
             );
           if (!result.mock && !authUI) {
-            result.blockedOperations =
-              await contents.executeJavaScript(`(async () => {
-              const calls = [
-                ['download', 'https://example.invalid/fixture', 'tmp', 'fixture'],
-                ['spawn-local-ai'], ['load-model', 'models/fixture'],
-                ['remove-bg', 'fixture', 'outs/fixture.png'], ['open-web-page', 'https://example.invalid/']
-              ];
-              const blocked = [];
-              for (const [operation, ...args] of calls) {
-                try { await window.electron.ipcRenderer.invoke(operation, ...args); }
-                catch (error) {
-                  if (!error.message.includes('disabled in offline preview')) throw error;
-                  blocked.push(operation);
-                }
-              }
-              if (blocked.length !== calls.length) throw new Error('An offline operation was permitted');
-              return blocked;
+            result.offlineGuards = await contents.executeJavaScript(`(async () => {
+              const { updates, naiAuth } = window.electron;
+              return !('ipcRenderer' in window.electron) &&
+                (await naiAuth.status()).code === 'OFFLINE' &&
+                (await updates.check('manual')).error === 'offline' &&
+                !(await updates.open('latest'));
             })()`);
           }
           if (result.mock && resilience) {

@@ -222,7 +222,7 @@ child.on('exit', (code) => {
     (mock === '0' &&
       !authMode &&
       !generationMode &&
-      data.blockedOperations?.length !== 5) ||
+      data.offlineGuards !== true) ||
     (authMode && !data.authUI) ||
     (generationMode &&
       (!data.nativeQuitObserved ||

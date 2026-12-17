@@ -128,28 +128,22 @@ def main():
                 record['fontNames'] = font_names(path)
             selected.append(record)
     root_package = load(ROOT / 'package.json')
-    source_paths = ['.erb/scripts/collect-license-evidence.py', 'package.json', 'release/app/package.json', 'src/native/package.json',
-                    '.gitmodules', 'src/localai/requirements.txt']
+    source_paths = ['.erb/scripts/collect-license-evidence.py', 'package.json', 'release/app/package.json', 'src/native/package.json']
     source_paths += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'LICENSES').glob('*.txt'))
     source_paths += [name for name in ['LICENSE', 'CREDITS.md', 'docs/licenses/APP_LICENSE_STATUS.md'] if (ROOT / name).is_file()]
-    requirements = (ROOT / 'src/localai/requirements.txt').read_bytes()
-    encoding = 'utf-16' if requirements.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8'
-    lines = requirements.decode(encoding).splitlines()
-    links = subprocess.check_output(['git', 'ls-files', '--stage', '--', 'src/localai/BiRefNet'], cwd=ROOT, text=True).splitlines()
+    links = [line for line in subprocess.check_output(['git', 'ls-files', '--stage'], cwd=ROOT, text=True).splitlines()
+             if line.startswith('160000 ')]
     tracked_report = {'formatVersion': 2, **context, 'purpose': 'evidence inventory, not a redistribution approval',
                       'sourceFiles': [{'path': name, 'sha256': digest(ROOT / name)} for name in source_paths],
                       'submodules': links, 'buildConfiguration': {key: root_package['build'].get(key) for key in ('files', 'extraResources', 'asarUnpack', 'directories')},
                       'locks': [lock_summary(scope) for scope in ('.', 'release/app', 'src/native')],
-                      'pythonRequirements': {'encoding': encoding, 'lines': lines, 'licensesVerified': False},
                       'assets': selected}
     write(output / 'tracked-inventory.json', tracked_report)
     if args.installed:
         notices = output / 'notices'
         notices.mkdir(exist_ok=True)
         targets = [
-            ('release/app/node_modules/sharp', ['LICENSE', 'vendor/8.14.5/linux-x64/THIRD-PARTY-NOTICES.md', 'vendor/8.14.5/linux-x64/versions.json']),
-            ('release/app/node_modules/exiftool-vendored', ['LICENSE']),
-            ('release/app/node_modules/exiftool-vendored.pl', ['LICENSE', 'bin/LICENSE', 'bin/README']),
+            ('release/app/node_modules/sharp', ['LICENSE']),
         ]
         img_root = ROOT / 'release/app/node_modules/@img'
         if img_root.is_dir():
@@ -180,7 +174,7 @@ def main():
             observations.append(observed)
         write(output / 'installed-linux-x64.json', {'formatVersion': 2, **context, 'platform': 'linux-x64',
               'purpose': 'selected installed files only; not all dependency notices or a built artifact manifest',
-              'observations': observations, 'notInstalledHere': ['exiftool-vendored.exe (Windows)'],
+              'observations': observations,
               'fullBinaryLicenseReviewComplete': False})
     print(f'Evidence collected in {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}')
 

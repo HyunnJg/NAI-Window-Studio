@@ -68,19 +68,9 @@ function collectNotices() {
     for (const item of inventory.packages)
       add(path.join(root, item.root), `bundle:${inventory.compiler}`, item);
   }
-  const excludedTypes =
-    'node_modules/batch-cluster/types/chai-withintoleranceof';
-  const configFile = path.join(root, 'package.json');
-  const excludesChaiTypes =
-    fs.existsSync(configFile) &&
-    JSON.parse(fs.readFileSync(configFile)).build?.files?.includes(
-      `!${excludedTypes}/**/*`,
-    );
   const embeddedVisited = new Set();
   const walkEmbedded = (directory, container) => {
     const real = fs.realpathSync(directory);
-    if (excludesChaiTypes && relative(real) === `release/app/${excludedTypes}`)
-      return;
     if (embeddedVisited.has(real)) return;
     embeddedVisited.add(real);
     if (!relative(real).startsWith('../')) {
@@ -206,19 +196,8 @@ function collectNotices() {
         '\nNO NOTICE FILE COLLECTED. See unresolved list; do not infer permission from declaration.\n';
   }
   // Binary vendor notices live below the package root and require explicit collection.
-  const vendorFiles = [
-    'release/app/node_modules/sharp/vendor/8.14.5/linux-x64/THIRD-PARTY-NOTICES.md',
-    'release/app/node_modules/sharp/vendor/8.14.5/linux-x64/versions.json',
-    'release/app/node_modules/exiftool-vendored.pl/bin/LICENSE',
-    'release/app/node_modules/exiftool-vendored.pl/bin/README',
-  ];
   const imgRoot = path.join(root, 'release/app/node_modules/@img');
   const requiredVendors = new Set();
-  const exifWin = 'release/app/node_modules/exiftool-vendored.exe';
-  if (fs.existsSync(path.join(root, exifWin, 'package.json'))) {
-    for (const name of ['README', 'LICENSE', 'Licenses_Strawberry_Perl.zip'])
-      requiredVendors.add(`${exifWin}/bin/exiftool_files/${name}`);
-  }
   if (fs.existsSync(imgRoot))
     for (const name of fs
       .readdirSync(imgRoot)
@@ -240,11 +219,7 @@ function collectNotices() {
       }
     }
   const vendors = [];
-  for (const file of [...vendorFiles, ...requiredVendors]) {
-    if (!requiredVendors.has(file) && !fs.existsSync(path.join(root, file))) {
-      vendors.push({ source: file, available: false });
-      continue;
-    }
+  for (const file of requiredVendors) {
     const bytes = fs.readFileSync(path.join(root, file));
     const target = `vendors/${hash(Buffer.from(file)).slice(0, 12)}-${path.basename(file)}`;
     fs.mkdirSync(path.dirname(path.join(output, target)), { recursive: true });
@@ -256,9 +231,7 @@ function collectNotices() {
       sha256: hash(bytes),
     });
     text += `\n===== Vendored material: ${file} =====\n`;
-    text += file.endsWith('.zip')
-      ? `Original ZIP archive: ${target}\n`
-      : bytes.toString('utf8') + '\n';
+    text += bytes.toString('utf8') + '\n';
   }
   fs.writeFileSync(path.join(output, 'THIRD_PARTY_NOTICES.txt'), text);
   fs.copyFileSync(

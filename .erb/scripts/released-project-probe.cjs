@@ -6,7 +6,10 @@ const { setTimeout: delay } = require('node:timers/promises');
 
 module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
   const seed = mode === 'seed-release';
-  const version = await evaluate("window.electron.ipcRenderer.invoke('get-version')");
+  // Only the migration fixture predates workspace update status.
+  const version = seed
+    ? await evaluate("window.electron.ipcRenderer.invoke('get-version')")
+    : await evaluate("window.electron.updates.status().then(s => s.current)");
   const baselineVersion = process.env.SDSTUDIO_TEST_RELEASE_VERSION;
   assert.ok(baselineVersion, 'Missing published baseline version');
   const expectedVersion = { 'seed-release': process.env.SDSTUDIO_TEST_MIGRATION_VERSION,
@@ -173,7 +176,7 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
       input.dispatchEvent(new Event('change', { bubbles: true }));
     })()`);
     await waitFor(`document.documentElement.lang === '${lang}' && document.querySelector('#settings-title')?.textContent === '${title}'`);
-    assert.equal((await evaluate("window.electron.ipcRenderer.invoke('get-config')")).workspaceLanguage, lang);
+    assert.equal((await evaluate("window.electron.preferences.read()")).workspaceLanguage, lang);
     await click('[data-testid=nai-auth-dialog] header button');
     await waitFor("!document.querySelector('[data-testid=nai-auth-dialog]')");
     assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('sdstudio.scene-recipes.v2'))"), expected.recipes);
@@ -238,7 +241,7 @@ module.exports = async function verifyReleasedProject(evaluate, mode, appPid) {
     const canvasColor = await evaluate("getComputedStyle(document.querySelector('.connected-canvas')).backgroundColor");
     const hasResult = await evaluate("!!document.querySelector('.connected-canvas .connected-image')");
     assert.equal(canvasColor, pastelColors[theme][hasResult ? 'mat' : 'empty']);
-    const config = await evaluate("window.electron.ipcRenderer.invoke('get-config')");
+    const config = await evaluate("window.electron.preferences.read()");
     assert.equal(config.workspaceTheme, theme);
     assert.equal(config.whiteMode, true);
   }

@@ -22,7 +22,7 @@ import WorkspaceThemePicker, {
   usesDarkColors,
   type WorkspaceTheme,
 } from './WorkspaceThemePicker';
-import type { Config } from '../../main/config';
+import type { Preferences } from '../../main/config';
 import PreviewWorkspace from './PreviewWorkspace';
 import WorkspaceProjectControls from './WorkspaceProjectControls';
 import { finishProjectClose } from '../projects/finishProjectClose';
@@ -198,16 +198,16 @@ export default function App() {
     update();
     return () => colorScheme.removeEventListener('change', update);
   }, [colorScheme]);
-  const configClient = window.electron?.ipcRenderer;
+  const configClient = window.electron?.preferences;
   const previewLanguageKey = 'sdstudio.preview.language';
   const previewThemeKey = 'sdstudio.preview.theme';
   useEffect(() => {
     let active = true;
     async function loadPreferences() {
       try {
-        const config: Config =
+        const config: Preferences =
           !preview && configClient
-            ? await configClient.invoke('get-config')
+            ? await configClient.read()
             : {};
         const saved = preview
           ? localStorage.getItem(previewThemeKey)
@@ -239,9 +239,7 @@ export default function App() {
       if (preview) {
         localStorage.setItem(previewLanguageKey, value);
       } else {
-        const config: Config = await configClient.invoke('get-config');
-        await configClient.invoke('set-config', {
-          ...config,
+        await configClient.save({
           workspaceLanguage: value,
         });
       }
@@ -259,9 +257,7 @@ export default function App() {
       if (preview) {
         localStorage.setItem(previewThemeKey, value);
       } else {
-        const config = await configClient.invoke('get-config');
-        await configClient.invoke('set-config', {
-          ...config,
+        await configClient.save({
           workspaceTheme: value,
           whiteMode: !usesDarkColors(value, colorScheme.matches),
         });

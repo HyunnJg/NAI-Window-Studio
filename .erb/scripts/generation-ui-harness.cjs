@@ -136,7 +136,7 @@ if (phase === 'theme') {
   const handle = ipcMain.handle.bind(ipcMain);
   let rejectOnce = true;
   let rejectLanguage = true;
-  ipcMain.handle = (channel, listener) => channel !== 'set-config' ? handle(channel, listener) :
+  ipcMain.handle = (channel, listener) => channel !== 'workspace-preferences-save' ? handle(channel, listener) :
     handle(channel, (event, config) => {
       if (rejectLanguage && config.workspaceLanguage === 'en') {
         rejectLanguage = false;
@@ -586,7 +586,7 @@ app.on('web-contents-created', (_event, contents) => {
       await require('./workspace-layout-probe.cjs').checkEditor({ contents, evaluate, click, fill, until, checks });
       await evaluate("(()=>{window.__flowMessages=[];const node=document.querySelector('[data-testid=generation-status]');new MutationObserver(()=>{if(node.textContent.trim())window.__flowMessages.push(node.textContent.trim())}).observe(node,{childList:true,characterData:true,subtree:true})})()");
       if (process.env.SDSTUDIO_RUNTIME_REPORT && phase === 'create')
-        await require('./runtime-ui-probe.cjs')(contents, profile);
+        await require('./runtime-ui-probe.cjs')(contents);
       if (phase === 'sampling' || phase === 'sampling-reopen') {
         const select = async (id, value) => {
           await evaluate(`(()=>{const el=document.getElementById('${id}');el.value='${value}';el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -859,7 +859,7 @@ app.on('web-contents-created', (_event, contents) => {
           checks.push('Japanese survives restart and switches back without resetting theme');
         }
         await verifySettings({ phase, evaluate, click, until, contents, checks });
-        const saved = await evaluate("window.electron.ipcRenderer.invoke('get-config')");
+        const saved = await evaluate("window.electron.preferences.read()");
         if (phase === 'theme') {
           assert.equal(saved.whiteMode, true);
           assert.equal(await light(), true);
@@ -911,7 +911,7 @@ app.on('web-contents-created', (_event, contents) => {
       } else if (['theme-blossom', 'theme-sky', 'theme-leaf'].includes(phase)) {
         const theme = phase.slice('theme-'.length);
         await until(() => evaluate(`!!document.querySelector('[data-workspace-theme="${theme}"] .pw-light')`));
-        const saved = await evaluate("window.electron.ipcRenderer.invoke('get-config')");
+        const saved = await evaluate("window.electron.preferences.read()");
         assert.equal(saved.workspaceTheme, theme);
         assert.equal(saved.whiteMode, true);
         await openThemes();

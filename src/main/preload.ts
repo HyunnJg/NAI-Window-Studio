@@ -15,47 +15,7 @@ import type { LibraryClient } from '../promptLibrary';
 import type { UpdateClient } from '../studioUpdates';
 import type { StudioMcpActivity, StudioMcpCheck, StudioMcpSettings } from './studioMcp';
 import type { NetworkMode, NetworkModeResult } from '../networkMode';
-
-export type Channels =
-  | 'write-file'
-  | 'read-file'
-  | 'delete-file'
-  | 'image-gen'
-  | 'inpaint-image'
-  | 'list-files'
-  | 'prompt'
-  | 'login'
-  | 'rename-file'
-  | 'rename-dir'
-  | 'write-data-file'
-  | 'read-data-file'
-  | 'copy-file'
-  | 'close'
-  | 'show-file'
-  | 'zip-files'
-  | 'get-version'
-  | 'open-web-page'
-  | 'search-tags'
-  | 'get-config'
-  | 'set-config'
-  | 'trash-file'
-  | 'delete-dir'
-  | 'spawn-local-ai'
-  | 'is-local-ai-running'
-  | 'resize-image'
-  | 'exist-file'
-  | 'open-image-editor'
-  | 'watch-image'
-  | 'unwatch-image'
-  | 'load-model'
-  | 'extract-zip'
-  | 'download'
-  | 'remove-bg'
-  | 'select-dir'
-  | 'unzip-files'
-  | 'select-file'
-  | 'copy-image-to-clipboard'
-  | 'lookup-tag';
+import type { PreferenceClient } from './config';
 
 function providerAuth(
   provider: Provider,
@@ -313,26 +273,12 @@ const electronHandler = {
     offline: process.argv.includes('--sdstudio-offline'),
     mockBackend: process.argv.includes('--sdstudio-mock-backend'),
   },
-  ipcRenderer: {
-    on(channel: string, func: (...args: any[]) => void | Promise<void>) {
-      const subscription = (_event: IpcRendererEvent, ...args: unknown[]) =>
-        func(...args);
-      ipcRenderer.on(channel, subscription);
-
-      return () => {
-        ipcRenderer.removeListener(channel, subscription);
-      };
-    },
-    once(channel: Channels, func: (...args: unknown[]) => void) {
-      ipcRenderer.once(channel, (_event, ...args) => func(...args));
-    },
-    invoke(channel: Channels, ...args: unknown[]) {
-      return ipcRenderer.invoke(channel, ...args);
-    },
-    onClose(func: () => void) {
-      ipcRenderer.on('close', func);
-    },
-  },
+  preferences: {
+    read: () => ipcRenderer.invoke('workspace-preferences-read'),
+    save: change => ipcRenderer.invoke('workspace-preferences-save', change),
+  } satisfies PreferenceClient,
+  searchTags: (query: string): Promise<{ word: string; redirect?: string }[]> =>
+    ipcRenderer.invoke('workspace-search-tags', query),
 };
 
 contextBridge.exposeInMainWorld('electron', electronHandler);
