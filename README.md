@@ -1,17 +1,19 @@
 # NAI Window Studio
 
 > [!IMPORTANT]
+> **Windows 3.1.26**에서는 촬영을 마치고 작업을 저장한 뒤 **설정 → 업데이트**에서 3.1.27을 확인하세요. 다운로드가 끝나면 **설치하고 다시 시작**을 선택하세요.
+>
 > **Windows 3.1.25 이하를 쓰신다면 이번 한 번만 수동으로 덮어 설치하세요.**
 >
-> 업데이트 서명 키가 바뀌어 기존 앱에서는 3.1.26을 설치할 수 없습니다. **기존 앱을 지우지 마세요.** 프로젝트와 저장 조합은 그대로 이어서 쓸 수 있습니다.
+> 3.1.26에서 업데이트 서명 키가 바뀌어 이전 앱은 새 설치 파일을 인증할 수 없습니다. **기존 앱을 지우지 마세요.** 프로젝트와 저장 조합은 그대로 이어서 쓸 수 있습니다.
 >
 > 1. 촬영을 마치고 작업을 저장한 뒤 앱을 닫으세요. 3.1.12-rc.5 이하라면 [이전 절차](#설치와-업데이트)를 먼저 확인하세요.
-> 2. [**3.1.26 설치 파일(Windows x64)**](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.26/NAI-Window-Studio-Setup-3.1.26-win-x64.exe)을 받아 실행하고 기존과 같은 사용자 범위와 폴더를 선택하세요.
-> 3. **설정 → 업데이트**에서 **3.1.26**이 보이면 완료입니다. 다음 정식판부터는 앱에서 다시 업데이트할 수 있습니다.
+> 2. [**3.1.27 설치 파일(Windows x64)**](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.27/NAI-Window-Studio-Setup-3.1.27-win-x64.exe)을 받아 실행하고 기존과 같은 사용자 범위와 폴더를 선택하세요.
+> 3. **설정 → 업데이트**에서 **3.1.27**이 보이면 완료입니다. 다음 정식판부터는 앱에서 다시 업데이트할 수 있습니다.
 
 NovelAI에서 같은 인물의 여러 표정이나 같은 장면의 여러 변형을 찍고, 마음에 드는 컷만 골라 저장하는 Windows 작업실입니다. 씬과 촬영 조합을 프로젝트에 저장해 다음 작업에서 다시 쓸 수 있습니다.
 
-[Windows x64 다운로드 · NAI Window Studio 3.1.26](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.26) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
+[Windows x64 다운로드 · NAI Window Studio 3.1.27](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.27) · [설치와 업데이트](#설치와-업데이트) · [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
 [Codex · Antigravity · Claude Code용 작업실 스킬](#ai-에이전트와-작업하기)
 
@@ -154,19 +156,19 @@ Ubuntu 24.04 x86-64용 설치 후보는 데비안 패키지(`.deb`)로 제공합
 
 이전 버전으로 돌아갈 계획이 있다면 업데이트 전에 **프로젝트 백업**을 만들어 두세요. 편집본 등으로 v15 형식이 된 프로젝트는 3.1.16에서 열 수 없습니다. 기본값과 다른 고급 샘플링 설정을 저장한 v16 프로젝트는 3.1.19에서 열 수 없습니다. [프로젝트 백업과 복원](docs/WORKSPACE_BACKUP.md)
 
-3.1.23~3.1.25에서 서명 불일치 안내가 나오면 앱에서 다운로드를 반복해도 해결되지 않습니다. [3.1.26 설치 파일](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.26/NAI-Window-Studio-Setup-3.1.26-win-x64.exe)을 받아 기존 위치에 한 번만 덮어 설치하세요. 3.1.26부터는 **설정 → 업데이트**에서 다음 정식판을 확인하고 설치할 수 있습니다. 자동 확인과 자동 다운로드는 선택 사항입니다.
+3.1.23~3.1.25에서 서명 불일치 안내가 나오면 앱에서 다운로드를 반복해도 해결되지 않습니다. [3.1.27 설치 파일](https://github.com/HyunnJg/NAI-Window-Studio/releases/download/v3.1.27/NAI-Window-Studio-Setup-3.1.27-win-x64.exe)을 받아 기존 위치에 한 번만 덮어 설치하세요. 3.1.26부터는 **설정 → 업데이트**에서 다음 정식판을 확인하고 설치할 수 있습니다. 자동 확인과 자동 다운로드는 선택 사항입니다.
 
 덮어 설치 후에도 구 세션 JSON과 원본 PNG는 기존 저장 폴더에 남습니다. 포크의 기본 Windows 경로는 `%APPDATA%\SDStudio-HyunnJg\SDStudio`이며, 세션은 `projects`, 생성 이미지는 `outs`에 있습니다.
 
 설치 후 시작 메뉴에서 **NAI Window Studio**를 열면 됩니다. 개인 PC에 설치할 때는 **현재 사용자**를 선택하세요. 기본 경로는 `%LOCALAPPDATA%\Programs\sdstudio-hyunnjg`입니다. 이전 설치를 업데이트할 때는 기존 설치와 같은 사용자 범위와 폴더를 선택하세요.
 
-설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, 서명된 업데이트 명세(`studio-update-win-x64.json`)와 `SHA256SUMS.txt`를 받을 수 있습니다. 직접 설치할 때는 설치 파일 하나만 있으면 됩니다. [3.1.26 설치본·대응 소스·업데이트 명세·체크섬](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.26)
+설치 파일에는 코드 서명이 없어 Windows SmartScreen이 게시자 경고를 표시할 수 있습니다. 같은 릴리스의 **Assets**에서 설치 파일, 동봉 바이너리의 대응 소스 ZIP, 서명된 업데이트 명세(`studio-update-win-x64.json`)와 `SHA256SUMS.txt`를 받을 수 있습니다. 직접 설치할 때는 설치 파일 하나만 있으면 됩니다. [3.1.27 설치본·대응 소스·업데이트 명세·체크섬](https://github.com/HyunnJg/NAI-Window-Studio/releases/tag/v3.1.27)
 
 다운로드한 폴더에서 아래 PowerShell 명령을 실행하고, 출력된 해시가 `SHA256SUMS.txt`의 같은 파일명 옆 값과 일치하는지 확인하세요.
 
 ```powershell
-Get-FileHash .\NAI-Window-Studio-Setup-3.1.26-win-x64.exe -Algorithm SHA256
-Get-FileHash .\NAI-Window-Studio-corresponding-sources-3.1.26-win-x64.zip -Algorithm SHA256
+Get-FileHash .\NAI-Window-Studio-Setup-3.1.27-win-x64.exe -Algorithm SHA256
+Get-FileHash .\NAI-Window-Studio-corresponding-sources-3.1.27-win-x64.zip -Algorithm SHA256
 ```
 
 현재 작업실은 Windows x64용입니다. 이전 Android 개발용 소스는 [3.1.17 태그](https://github.com/HyunnJg/NAI-Window-Studio/tree/v3.1.17/android)에서 볼 수 있습니다. 내장 태그 자동완성은 영문 태그를 기준으로 합니다. 씬과 프리셋에는 한글을 입력하고 저장할 수 있습니다. [소스에서 실행하거나 설치 파일 만들기](docs/DEVELOPMENT.md)
