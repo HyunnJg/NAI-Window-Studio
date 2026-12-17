@@ -78,10 +78,13 @@ export interface Tag {
 function parse(csv: string) {
   const entries: Tag[] = [];
   for (const line of csv.split(/\r?\n/)) {
-    const [word, category, freq, redirect] = line.split(',');
+    const fields = line.split(',');
+    if (fields.length !== 4) continue;
+    const [word, category, freq, redirect] = fields;
     if (
       !word ||
-      redirect === undefined ||
+      !category.trim() ||
+      !freq.trim() ||
       Buffer.byteLength(word) > byteLimit ||
       Buffer.byteLength(redirect) > byteLimit ||
       !Number.isSafeInteger(Number(category)) ||
@@ -120,6 +123,7 @@ function ranker(query: string) {
   const end = new Uint8Array(query.length + 1);
   return (text: string) => {
     if (text.startsWith(query) || text.endsWith(query)) return 0;
+    // Preserve the previous 64-position scoring limit after jamo expansion.
     if (text.length < query.length || text.length > byteLimit) return missing;
     if (text.includes(query)) return 1;
     best.fill(missing);

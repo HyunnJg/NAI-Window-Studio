@@ -107,6 +107,17 @@ test('64 UTF-8 bytes per label and redirect, with bounded input and stable CSV t
   assert.deepEqual(find('a'.repeat(10000)), []);
 });
 
+test('invalid CSV rows cannot silently become zero-frequency tags or partial aliases', () => {
+  const find = createTagSearch([
+    'valid,0,0,null',
+    'missing,,10,null',
+    'space,0,  ,null',
+    'alias,1,3,valid,extra',
+  ].join('\n'));
+  assert.deepEqual(find('alias'), []);
+  assert.deepEqual(find('').map(t => t.word), ['valid']);
+});
+
 test('stop at 1600 matches before alias filtering, then keep 256 ranked hits', () => {
   const data = Array.from(
     { length: 1620 },
@@ -127,7 +138,8 @@ test(
   'a worker accepts queries before the corpus is ready and delivers them in order',
   { timeout: 15000 },
   async (t) => {
-    const client = startTagSearch(data, true);
+    const warnings = [];
+    const client = startTagSearch(data, true, reason => warnings.push(reason));
     t.after(client.stop);
     const [alias, full, underscore] = await Promise.all(
       ['sole female', 'short hair', 'short_hair'].map(client.search),
@@ -140,6 +152,7 @@ test(
     client.stop();
     assert.deepEqual(await outstanding, []);
     assert.deepEqual(await client.search('smile'), []);
+    assert.deepEqual(warnings, []);
   },
 );
 
@@ -147,10 +160,12 @@ test(
   'missing data leaves direct input usable and settles in-flight work',
   { timeout: 15000 },
   async (t) => {
-    const client = startTagSearch(data + '.missing', true);
+    const warnings = [];
+    const client = startTagSearch(data + '.missing', true, reason => warnings.push(reason));
     t.after(client.stop);
     assert.deepEqual(await client.search('smile'), []);
     assert.deepEqual(await client.search('another'), []);
+    assert.deepEqual(warnings, ['missing-file']);
   },
 );
 

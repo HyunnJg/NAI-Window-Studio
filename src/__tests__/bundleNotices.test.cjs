@@ -305,6 +305,21 @@ test('real ASAR runtime metadata is checked with either path separator and unind
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(result.stdout).copiedRuntimePackagesIndexed, 3);
   }
+  const packagedIndex = path.join(resources, 'THIRD_PARTY_NOTICES', 'index.json');
+  const original = fs.readFileSync(packagedIndex);
+  const referenced = 'absent/versions.json';
+  index.packages[0].vendorNotices = [referenced];
+  for (const missing of [[], [{ source: referenced, available: false }]]) {
+    fs.writeFileSync(packagedIndex, JSON.stringify({
+      ...index, vendors: [...index.vendors, ...missing],
+    }));
+    const broken = spawnSync(process.execPath, [checker, path.dirname(resources)], {
+      encoding: 'utf8',
+    });
+    assert.notEqual(broken.status, 0);
+    assert.match(broken.stderr, /Missing vendor notice/);
+  }
+  fs.writeFileSync(packagedIndex, original);
   put(
     'release/app/node_modules/unindexed/package.json',
     JSON.stringify({ name: 'unindexed', version: '1.0.0' }),

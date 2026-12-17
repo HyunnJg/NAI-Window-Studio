@@ -252,7 +252,8 @@ if (!gotTheLock) {
       );
       const trustedFrame = (event: Electron.IpcMainInvokeEvent) =>
         isTrustedAuthFrame(event, mainWindow?.webContents, resolveHtmlPath('index.html'));
-      const tags = startTagSearch(path.join(dataDir, 'db.csv'), isDevelopment);
+      const tags = startTagSearch(path.join(dataDir, 'db.csv'), isDevelopment,
+        reason => log.warn('Tag autocomplete unavailable', reason));
       registerPreferences(ipcMain, trustedFrame, configPath, config, tags.search);
       const supportsMcp = process.platform === 'win32' || process.platform === 'linux';
       if (supportsMcp) clearStudioMcpSession(app.getPath('userData'));

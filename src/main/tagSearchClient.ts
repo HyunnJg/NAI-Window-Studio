@@ -5,7 +5,11 @@ import type { Tag } from './tagSearch';
 type Result = Pick<Tag, 'word' | 'redirect'>[];
 
 // A single worker answers in order. Autocomplete is optional even on startup failure.
-export function startTagSearch(csv: string, development: boolean) {
+export function startTagSearch(
+  csv: string,
+  development: boolean,
+  warn: (reason: 'missing-file' | 'startup' | 'error' | 'exit' | 'send') => void,
+) {
   let worker: Worker | undefined;
   const pending: ((hits: Result) => void)[] = [];
   const stop = () => {
@@ -13,6 +17,12 @@ export function startTagSearch(csv: string, development: boolean) {
     worker = undefined;
     for (const resolve of pending.splice(0)) resolve([]);
     if (active) void active.terminate();
+  };
+  // An error also emits exit. Clear the worker before reporting either one.
+  const failed = (reason: 'error' | 'exit' | 'send', error?: unknown) => {
+    if (!worker) return;
+    stop();
+    warn((error as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'missing-file' : reason);
   };
   try {
     worker = new Worker(
@@ -42,10 +52,11 @@ export function startTagSearch(csv: string, development: boolean) {
       },
     );
     worker.on('message', (hits: Result) => pending.shift()?.(hits));
-    worker.once('error', stop);
-    worker.once('exit', stop);
+    worker.once('error', (error) => failed('error', error));
+    worker.once('exit', () => failed('exit'));
   } catch {
     stop();
+    warn('startup');
   }
   function search(query: string): Promise<Result> {
     if (!worker || pending.length >= 16 || query.length > 128)
@@ -56,7 +67,7 @@ export function startTagSearch(csv: string, development: boolean) {
       try {
         active.postMessage(query);
       } catch {
-        stop();
+        failed('send');
       }
     });
   }

@@ -59,6 +59,16 @@ for (const entry of [
     throw new Error(`Notice hash mismatch: ${entry.copy}`);
   copiedFiles += 1;
 }
+const verifiedVendors = new Set(
+  index.vendors.filter((v) => v.available === true).map((v) => v.source),
+);
+for (const pkg of index.packages) {
+  if (pkg.status === 'vendor-notices-collected' && !pkg.vendorNotices?.length)
+    throw new Error('Missing vendor notice list: ' + pkg.name);
+  for (const source of pkg.vendorNotices ?? [])
+    if (!verifiedVendors.has(source))
+      throw new Error('Missing vendor notice: ' + source);
+}
 let bundlePackages = 0;
 for (const build of index.buildInputs) {
   const name = build.path.replace(/^release\/app\//, '');
